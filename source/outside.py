@@ -342,10 +342,12 @@ class OFace:   # a front that runs from p to q. s goes along it, d points out of
     def pan(f,s0,s1,d,z0,z1,mat): a,b_=f.at(s0,d),f.at(s1,d); add([(*a,z0),(*b_,z0),(*b_,z1),(*a,z1)],[(0,1,2,3)],mat)
     def lie(f,s0,s1,d0,d1,z,mat,up=True): q=[(*f.at(s0,d1),z),(*f.at(s1,d1),z),(*f.at(s1,d0),z),(*f.at(s0,d0),z)]; add(q,[(0,1,2,3) if up else (3,2,1,0)],mat)
     def pic(f,s0,s1,d,z0,z1,img,n): a,b_=f.at(s0,d),f.at(s1,d); ouv([(*a,z0),(*b_,z0),(*b_,z1),(*a,z1)],[(0,1,2,3)],[(0,0),(n,0),(n,1),(0,1)],img,0)
-    def tower(f,s,w,d,z0,zm,z1):   # rusted chimney. the foot slopes back to the wall
+    def tower(f,s,w,d,z0,zm,z1,back=None):   # rusted chimney. the foot slopes back to the wall. back is the height where its back starts to show
         s0,s1=s-w/2,s+w/2; a=1.55
         for zz0,zz1,m,foot in((z0,zm,'o_rustp',a),(zm,z1,'o_rusth',0)):
             vs=[(*f.at(s_,d_),z) for s_ in(s0,s1) for d_,z in((-.1,zz0),(d,zz0+foot),(d,zz1),(-.1,zz1))]; fs=[(0,3,2,1),(4,5,6,7),(1,2,6,5)]+([(0,1,5,4)] if foot else [(3,7,6,2)]); add(vs,[q[::-1] for q in fs],m)
+        if back:
+            for a_,b_,m in((back,zm,'o_rustp'),(zm,z1,'o_rusth')): add([(*f.at(s1,-.1),a_),(*f.at(s0,-.1),a_),(*f.at(s0,-.1),b_),(*f.at(s1,-.1),b_)],[(0,1,2,3)],m)
         for k in range(2): f.box(s0-.03,s1+.03,d-.02,d+.02,(z0+a,zm)[k]-.03,(z0+a,zm)[k]+.03,'o_boot')
     def blades(f,skip,z0,z1,dz,full=False,ext=.6):   # skip(z) lists the gaps
         z=z0;i=0
@@ -359,7 +361,7 @@ class OFace:   # a front that runs from p to q. s goes along it, d points out of
             z+=dz;i+=1
 
 # ---------------------------------------------------------------- on the front of the main building: tower and louvres
-OM=OFace(FL,FR); OM.tower(22.125-FL[0],2.25,2.3,5.9,17.4,25)
+OM=OFace(FL,FR); OM.tower(22.125-FL[0],2.25,2.3,5.9,17.4,25,back=15)   # you can stand on this roof
 osk=lambda z:[(a-FL[0],b_-FL[0]) for a,b_ in[(20.9,23.35)]+([(9.2,13.5)] if z>8.3 else [])+([(29.7,33.9)] if z<11.9 else [])]
 OM.blades(osk,5.55,16.95,.36,True)
 def oside():
