@@ -18,15 +18,16 @@ Two agents work on this repository. One owns the main building. The other owns t
 
 * `source/build.py`, `source/furn.py`, `source/mk.py`
 * `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`
-* `source/light`, except the two `light_site` files
+* `source/light`, except the `light_site`, `light_around` and `light_town` files
 * `source/test2.js`, `source/ui2.js`, `source/shot.js`
 * `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`
 
 **Outside agent.** The ground, pool, fountains, trees, sky, louvres, tower and all other buildings.
 
 * `source/outside.py`
-* `source/light/light_site.jpg` and `source/light/light_site.json`
-* `docs/OUTSIDE.md`, `docs/outside_map.svg`, `docs/reference/outside`
+* `source/o_tex.py`, `source/site_plan`, `source/test_out.js`
+* The `light_site`, `light_around` and `light_town` files in `source/light`
+* `docs/OUTSIDE.md`, `docs/site_plan.html`, `docs/outside_map.svg`, `docs/reference/outside`
 * New pictures in `source/tex` whose names start with `o_`
 
 **Shared.** Small changes only, after you pull main.
@@ -42,7 +43,7 @@ The sky, fog, sun and water sit in `app2.js`. The outside agent decides how they
 
 * The baked light must match the shapes. `bash pack2.sh` prints a warning with the name of every part that needs a new bake. Never merge into main with that warning.
 * Furniture uses the random generator `RN`. The outside uses `ORN`. Never mix them, or furniture moves.
-* Keep `LV='0 Outside'` in `outside.py` and `LV='0 Arcade'` for the arcade. The name decides which light picture a shape uses.
+* Keep `LV` at `0 Outside`, `0 Around` or `0 Town` in `outside.py` and `LV='0 Arcade'` for the arcade. The name decides which light picture a shape uses.
 * The page must stay under 25 MiB. `pack2.sh` prints what is left.
 
 ## Before you merge
@@ -50,7 +51,7 @@ The sky, fog, sun and water sit in `app2.js`. The outside agent decides how they
 Run these inside `source`. Every route must say ok, and `ui2.js` must show no errors.
 
 ```bash
-bash pack2.sh && node test2.js none && node ui2.js
+bash pack2.sh && node test2.js none && node test_out.js && node ui2.js
 ```
 
 Do not commit the videos, `source/out`, keys or tokens.

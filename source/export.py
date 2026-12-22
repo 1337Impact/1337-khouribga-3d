@@ -32,7 +32,7 @@ def mesh(name,parts,org=(0,0,0)):   # parts: [(material, verts, faces, uv or Non
     for i,(n,v,f,uv) in enumerate(parts):
         o=len(V); V+=[(x-org[0],y-org[1],z-org[2]) for x,y,z in v]; Fc+=[tuple(o+j for j in q) for q in f]; MI+=[i]*len(f)
         U+=uv if uv and not isinstance(uv[0][0],tuple) and len(uv)==sum(map(len,f)) else [uv[j] for q in f for j in q] if uv else boxuv(v,f,n) if n in TEX else [(0,0)]*sum(map(len,f)); me.materials.append(mat(n))
-    me.from_pydata(V,[],Fc); me.polygons.foreach_set('material_index',MI); l=me.uv_layers.new(name='UVMap'); l.data.foreach_set('uv',[c for p in U for c in p]); me.polygons.foreach_set('use_smooth',[True]*len(Fc)); me.update(); me.set_sharp_from_angle(angle=math.radians(38)); return me
+    me.from_pydata(V,[],Fc); me.polygons.foreach_set('material_index',MI); l=me.uv_layers.new(name='UVMap'); l.data.foreach_set('uv',[c for p in U for c in p]); me.polygons.foreach_set('use_smooth',[True]*len(Fc)); me.update(); me.set_sharp_from_angle(angle=math.radians(75 if name[:4]=='T:o_' or name[:6] in('T:tree','T:palm') else 38)); return me
 from mathutils import Matrix
 with bpy.data.libraries.load(HERE+'/lib/lib.blend') as (src,dst): dst.meshes=list(src.meshes)
 LM={m.name:m for m in dst.meshes}
@@ -64,7 +64,7 @@ tri=lambda ps:sum(len(q)-2 for p in ps for q in p[2]); main=[]; T_={}; DO={}; ST
 for n in LIB: G_.setdefault('T:'+n,[])
 for lv,ps in G_.items():
     if lv.startswith('T:'):
-        n=lv[2:]; ps=ps if n in SOFT else soften(ps)
+        n=lv[2:]; ps=ps if n in SOFT or n[:2]=='o_' or n[-3:]=='~lo' else soften(ps)
         if n in LIB:
             sw={'chairmesh':'baf'} if n=='bluechair' else {}; ps=ps+libparts(LIB[n],False,sw)
             if any(k[0]+'~lo' in LM for k in LIB[n]): lo=libparts(LIB[n],True,sw); T_[n+'~lo']=(mesh(lv+'~lo',lo),tri(lo))
@@ -101,19 +101,25 @@ def charts(me):   # flat faces one by one. the sides of round things roll out in
                 x0=at[k[0]][0]; side=1 if sum(x for x,_ in c)/len(c)<x0 else -1; o=V[k[0]].co; l=[(x0+side*((V[i].co-o)-ax*(V[i].co-o).dot(ax)).length,V[i].co.dot(ax)) for i in q.vertices]; seen.add(q.index); out.append((q,l)); todo.append((q,l))
         yield out
 def inside(x,y): return (y-ff(x))>-.05 and (rf(x)-y)>-.05 and x-eL(y)>-.05 and eR(y)-x>-.05
-NOLM={'glass','frost','water','lamp','glow','led','scr'}; ATL={}; HX={}; SIZE=2048
+NOLM={'glass','frost','water','lamp','glow','led','scr'}; ATL={}; HX={}; SIZE=2048; GRD=[[],[],[]]
 for lv,n,o in STAT:
     if n in NOLM or n.startswith('img:') and float(n.split(':')[2])>0: continue
-    a='site' if lv=='0 Outside' else 'arcade' if lv in('0 Arcade','4 Roof') else lv[0]; me=o.data; me.uv_layers.new(name='Light'); o['atlas']=a
+    a={'0 Outside':'site','0 Around':'around','0 Town':'town'}[lv] if lv in('0 Outside','0 Around','0 Town') else 'arcade' if lv in('0 Arcade','4 Roof') else lv[0]; me=o.data; me.uv_layers.new(name='Light'); o['atlas']=a
+    if a=='around':   # the ground is one flat picture from above, in three steps of detail
+        for p in me.polygons: k=0 if -75<p.center.x<75 and -100<p.center.y<22 else 1 if -160<p.center.x<112 and -195<p.center.y<116 else 2; GRD[k].extend((me,i,*me.vertices[me.loops[i].vertex_index].co[:2]) for i in p.loop_indices)
+        continue
     for grp in charts(me):
         ps=[q for q,_ in grp]; A_=sum(q.area for q in ps)
         if A_<1e-9: continue
         u=[c[0] for _,l in grp for c in l]; w=[c[1] for _,l in grp for c in l]; p=max(ps,key=lambda q:q.area); N_=p.normal; c=p.center+N_*.12; m=1
-        if a in('site','arcade'): m=.12 if n=='louver' else .6 if n!='plaza' or -30<p.center.x<72 and -62<p.center.y<30 else .01
+        if a=='town': m=.12 if n.startswith('o_lou') else .3 if n in('o_soffit','o_grille','o_sand','o_cream2','o_rust') or not(-142<p.center.x<20 and -100<p.center.y<22) else 1
+        elif a in('site','arcade'): m=.12 if n.startswith('o_lou') else .6 if n!='plaza' or -30<p.center.x<72 and -62<p.center.y<30 else .01
         elif not inside(c.x,c.y): m=.45
         elif abs(N_.z)<.1 and A_<.02: m=.6
         if n=='plaza' and N_.z<.9 or lv[2:]=='Floor' and N_.z<-.5 and n not in('slab','dark'): m=.02
         HX.setdefault(a,[]).append((n,round(c.x,2),round(c.y,2),round(c.z,2))); ATL.setdefault(a,[]).append((max(u)-min(u),max(w)-min(w),m,me,[i for q in ps for i in q.loop_indices],[(x-min(u),y-min(w)) for x,y in zip(u,w)]))
+for k,L in enumerate(GRD):
+    if L: xs,ys=[q[2] for q in L],[q[3] for q in L]; x0_,y0_=min(xs),min(ys); HX.setdefault('around',[]).append((k,len(L),round(sum(xs),1),round(sum(ys),1))); ATL.setdefault('around',[]).append((max(xs)-x0_,max(ys)-y0_,(1,.5,.04)[k],None,[(q[0].name,q[1]) for q in L],[(q[2]-x0_,q[3]-y0_) for q in L]))
 def pack(L,d,W):
     it=sorted(((min(W-4,math.ceil(w*d*m))+3,math.ceil(h*d*m)+3,i) for i,(w,h,m,*_) in enumerate(L)),key=lambda q:-q[1]); x=y=H=0; P={}
     for w,h,i in it:
@@ -122,8 +128,9 @@ def pack(L,d,W):
         if y+h>W: return None
         P[i]=(x,y,w,h); x+=w
     return P
-import hashlib; LAY={}
+import hashlib; LAY={}; SIZES={'site':1024,'around':3072}
 for a,L in ATL.items():
+    SIZE=SIZES.get(a,2048)
     lo,hi,best=1,400,None
     for _ in range(14):
         d=(lo+hi)/2; P_=pack(L,d,SIZE)
@@ -131,9 +138,9 @@ for a,L in ATL.items():
         else: hi=d
     d,P_=best; LAY[a]=hashlib.md5(repr((sorted((i,*P_[i]) for i in P_),HX[a])).encode()).hexdigest()[:12]; print('light picture',a,'faces',len(L),'texels per metre',round(d,1))
     for i,(w,h,m,me,li_,uv) in enumerate(L):
-        x,y,pw,ph=P_[i]; k=d*m; sx_=min(k,(pw-3)/max(w,1e-9)); l=me.uv_layers['Light'].data
-        for li,(u,v) in zip(li_,uv): l[li].uv=((x+1.5+u*sx_)/SIZE,(y+1.5+v*k)/SIZE)
-cm=bpy.data.meshes.new('COLLIDER'); cm.from_pydata(COL[0],[],COL[1]); co=link(bpy.data.objects.new('COLLIDER',cm),'Collider'); main.append(co)
+        x,y,pw,ph=P_[i]; k=d*m; sx_=min(k,(pw-3)/max(w,1e-9)); l=me and me.uv_layers['Light'].data; g_={} if me else {n:bpy.data.meshes[n].uv_layers['Light'].data for n in {q[0] for q in li_}}
+        for li,(u,v) in zip(li_,uv): (l[li] if l else g_[li[0]][li[1]]).uv=((x+1.5+u*sx_)/SIZE,(y+1.5+v*k)/SIZE)
+cm=bpy.data.meshes.new('COLLIDER'); cm.from_pydata(COL[0],[],COL[1]); cm.polygons.foreach_set('use_smooth',[True]*len(COL[1])); co=link(bpy.data.objects.new('COLLIDER',cm),'Collider'); main.append(co)
 tm=[]
 for n,(me,_) in T_.items(): o=link(bpy.data.objects.new('T|'+n,me),'Library'); tm.append(o); main.append(o)
 sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=24; w=bpy.data.worlds.new('ao'); sc.world=w; w.light_settings.distance=.45
@@ -141,7 +148,7 @@ gp=bpy.data.meshes.new('gp'); gp.from_pydata([(-4,-4,-.001),(4,-4,-.001),(4,4,-.
 for o in tm: o.hide_render=True
 for o in tm:
     n=o.name[2:]
-    if n in SOFT-{'imac'}: continue
+    if n in SOFT-{'imac'} or n[:2]=='o_' or n[-3:]=='~lo': continue
     ca=o.data.color_attributes.new('Col','BYTE_COLOR','POINT'); o.data.color_attributes.active_color=ca; o.hide_render=False; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active=o
     bpy.ops.object.bake(type='AO',target='VERTEX_COLORS'); o.hide_render=True
     q=[0.0]*(4*len(ca.data)); ca.data.foreach_get('color',q); q=[1.0 if i%4==3 else .28+.72*min(1,c*1.05) for i,c in enumerate(q)]; ca.data.foreach_set('color',q)
@@ -153,7 +160,7 @@ bpy.ops.export_scene.gltf(filepath=OUT+'.glb',export_format='GLB',use_selection=
 json.dump({'dyn':DYN,'inst':[[i[0],int(i[1]),*[round(c,3) for c in i[2:]]] for i in INST]},open(OUT+'.json','w'),separators=(',',':'))
 for o in tm: bpy.data.objects.remove(o)
 bpy.data.collections.remove(cols.pop('Library'))
-for k,(n,lv,x,y,z,r) in enumerate(INST): o=bpy.data.objects.new(n,T_[n][0]); o.location=(x,y,z); o.rotation_euler=(0,0,math.radians(r)); link(o,f'{lv} Furniture')
+for k,(n,lv,x,y,z,r,*s_) in enumerate(INST): o=bpy.data.objects.new(n,T_[n][0]); o.location=(x,y,z); o.scale=(s_[0] if s_ else 1,)*3; o.rotation_euler=(0,0,math.radians(r)); link(o,f'{lv} Furniture')
 co.hide_render=True; co.hide_viewport=True
 # elevator run on the timeline: every stop, doors open and close
 FPS=24; sc.render.fps=FPS; t=1; stops=[0,1,2,3,2,1,0]; H=[0,5.3,8.55,11.8]
