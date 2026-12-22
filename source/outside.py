@@ -257,7 +257,7 @@ def oground():
     p,q=og.DRAIN; n=round(math.dist(p,q)/2)
     for k in range(n): a=osp(oband(lerp2(p,q,k/n),lerp2(p,q,(k+1)/n),.62)); ouv([(*c,-.022) for c in a],[(0,1,2,3)],[(0,0),(2,0),(2,1),(0,1)],'o_drain',0)
     # what you walk on: flat ground with a hole for the garden, a ramp in place of the two steps, and the garden floor
-    ccw=lambda P_:P_ if sum(a[0]*b_[1]-b_[0]*a[1] for a,b_ in zip(P_,P_[1:]+P_[:1]))>0 else P_[::-1]; a=[(-600,-600),(600,-600),(600,600),(-600,600)]; V,_,F,_,_,W=ogeo.delaunay_2d_cdt([OV(p) for p in a+OG0],[],[list(range(4)),list(range(4,8))],1,1e-3)
+    ccw=lambda P_:P_ if sum(a[0]*b_[1]-b_[0]*a[1] for a,b_ in zip(P_,P_[1:]+P_[:1]))>0 else P_[::-1]; a=[(-600,-600),(600,-600),(600,600),(-600,600)]; V,_,F,_,_,W=ogeo.delaunay_2d_cdt([OV(p) for p in a+ccw(OG0)],[],[list(range(4)),list(range(4,8))],1,1e-3)
     for f,w in zip(F,W):
         if 1 not in w: addc([(*p,-.02) for p in ccw([tuple(V[i]) for i in f])],[tuple(range(len(f)))])
     addc([(*p,OZ2) for p in ccw(OG1)],[(0,1,2,3)])
