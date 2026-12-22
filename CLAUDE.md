@@ -1,0 +1,56 @@
+# 1337 Khouribga in 3D
+
+A first person walkthrough of the 1337 campus in Khouribga. Scripts build a Blender model and one web page. `README.md` explains how to build it. `docs/OUTSIDE.md` is the guide for the outside.
+
+Two agents work on this repository. One owns the main building. The other owns the outside.
+
+## Rules for both agents
+
+1. Edit only the files you own.
+2. Make only small changes to shared files. Pull main before you touch them.
+3. Work on your own branch and merge into main often.
+4. Only the main building agent commits `site/index.html` and `model/1337_khouribga.blend`. The outside agent builds its own previews in `source/out`, which stays out of git.
+5. Nobody changes the origin, the axes or the scale.
+
+## Who owns what
+
+**Main building agent.** The main building's walls, windows, doors and everything inside.
+
+* `source/build.py`, `source/furn.py`, `source/mk.py`
+* `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`
+* `source/light`, except the two `light_site` files
+* `source/test2.js`, `source/ui2.js`, `source/shot.js`
+* `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`
+
+**Outside agent.** The ground, pool, fountains, trees, sky, louvres, tower and all other buildings.
+
+* `source/outside.py`
+* `source/light/light_site.jpg` and `source/light/light_site.json`
+* `docs/OUTSIDE.md`, `docs/outside_map.svg`, `docs/reference/outside`
+* New pictures in `source/tex` whose names start with `o_`
+
+**Shared.** Small changes only, after you pull main.
+
+* `source/mats.py`, `source/export.py`, `source/app2.js`, `source/page2.html`
+* `source/bake.py`, `source/light.py`, `source/page.py`, `source/pack2.sh`
+* `source/requirements.txt`, `source/package.json`, `source/package-lock.json`
+* `CREDITS.md`, `CLAUDE.md`, `.gitignore`
+
+The sky, fog, sun and water sit in `app2.js`. The outside agent decides how they look, but still follows the shared file rule. To change a file the other agent owns, ask for it instead of editing it.
+
+## Things that break easily
+
+* The baked light must match the shapes. `bash pack2.sh` prints a warning with the name of every part that needs a new bake. Never merge into main with that warning.
+* Furniture uses the random generator `RN`. The outside uses `ORN`. Never mix them, or furniture moves.
+* Keep `LV='0 Outside'` in `outside.py` and `LV='0 Arcade'` for the arcade. The name decides which light picture a shape uses.
+* The page must stay under 25 MiB. `pack2.sh` prints what is left.
+
+## Before you merge
+
+Run these inside `source`. Every route must say ok, and `ui2.js` must show no errors.
+
+```bash
+bash pack2.sh && node test2.js none && node ui2.js
+```
+
+Do not commit the videos, `source/out`, keys or tokens.

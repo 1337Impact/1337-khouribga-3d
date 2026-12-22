@@ -1,7 +1,7 @@
-# Cleans the baked light and writes it as pictures for the web page: out/light_<n>.jpg plus out/light.json with the brightness range
+# Cleans the baked light and writes it to light/light_<n>.jpg, with its brightness range and layout in light/light_<n>.json. Run: v/bin/python light.py out 0 1 2 3 arcade site
 import bpy,sys,os,json,numpy as np
 from PIL import Image
-OUT=os.path.abspath(sys.argv[-1]); J={}
+i=next(k for k,v in enumerate(sys.argv) if v.endswith('light.py')); OUT=os.path.abspath(sys.argv[i+1]); TO=os.path.dirname(os.path.abspath(__file__))+'/light'; os.makedirs(TO,exist_ok=True)
 def denoise(a):
     h,w=a.shape[:2]; sc=bpy.context.scene; f=OUT+'/_in.exr'; im=bpy.data.images.new('i',w,h,float_buffer=True,is_data=True); im.pixels.foreach_set(np.dstack([a,np.ones((h,w),'f4')]).astype('f4').ravel()); im.filepath_raw=f; im.file_format='OPEN_EXR'; im.save(); im=bpy.data.images.load(f); im.colorspace_settings.name='Linear Rec.709'
     t=bpy.data.node_groups.new('d','CompositorNodeTree'); t.interface.new_socket('Image',in_out='OUTPUT',socket_type='NodeSocketColor'); i=t.nodes.new('CompositorNodeImage'); i.image=im; d=t.nodes.new('CompositorNodeDenoise'); o=t.nodes.new('NodeGroupOutput'); t.links.new(i.outputs[0],d.inputs[0]); t.links.new(d.outputs[0],o.inputs[0]); sc.compositing_node_group=t; sc.render.use_compositing=True; sc.render.compositor_device='CPU'
@@ -16,9 +16,7 @@ def spread(a,m,n):   # fill the gaps between patches from their edges
         n_=(m==0)&(c>0); a[n_]=s[n_]/c[n_][:,None]; m[n_]=1
     return a
 bpy.ops.wm.read_factory_settings(use_empty=True)
-for k in('0','1','2','3','out'):
+for k in sys.argv[i+2:]:
     f=f'{OUT}/light_{k}.npy'
-    if not os.path.exists(f): continue
     x=np.load(f).astype('f4'); m=x[...,3]>0; a=np.nan_to_num(x[...,:3]); a=spread(a,m,3); raw=a.copy(); d=denoise(a); d=np.maximum(d,0); assert d.mean()>raw.mean()*.7,(d.mean(),raw.mean()); d=spread(d,m,4)
-    R=float(max(1,np.percentile(d[m],99.7))); v=np.clip(d/R,0,1); s=np.where(v<=.0031308,v*12.92,1.055*v**(1/2.4)-.055); Image.fromarray((s[::-1]*255+.5).astype('uint8')).save(f'{OUT}/light_{k}.jpg',quality=88,subsampling=0); J[k]=round(R,3); print(k,'range',R,'mean',d[m].mean(),os.path.getsize(f'{OUT}/light_{k}.jpg'))
-json.dump(J,open(OUT+'/light.json','w'))
+    R=float(max(1,np.percentile(d[m],99.7))); v=np.clip(d/R,0,1); s=np.where(v<=.0031308,v*12.92,1.055*v**(1/2.4)-.055); Image.fromarray((s[::-1]*255+.5).astype('uint8')).save(f'{TO}/light_{k}.jpg',quality=88,subsampling=0); json.dump({'range':round(R,3),'layout':json.load(open(f'{OUT}/bake_{k}.json'))},open(f'{TO}/light_{k}.json','w')); print(k,'range',R,'mean',d[m].mean(),os.path.getsize(f'{TO}/light_{k}.jpg'))
