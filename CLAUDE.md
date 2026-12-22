@@ -19,7 +19,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/build.py`, `source/furn.py`, `source/mk.py`
 * `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`
 * `source/light`, except the `light_site`, `light_around` and `light_town` files
-* `source/test2.js`, `source/ui2.js`, `source/shot.js`
+* `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`
 * `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`
 
 **Outside agent.** The ground, pool, fountains, trees, sky, louvres, tower and all other buildings.
@@ -45,6 +45,8 @@ The sky, fog, sun and water sit in `app2.js`. The outside agent decides how they
 * Furniture uses the random generator `RN`. The outside uses `ORN`. Never mix them, or furniture moves.
 * Keep `LV` at `0 Outside`, `0 Around` or `0 Town` in `outside.py` and `LV='0 Arcade'` for the arcade. The name decides which light picture a shape uses.
 * The page must stay under 25 MiB. `pack2.sh` prints what is left.
+
+* `sound.js` finds the fountains, trees and palms by their template names `jet`, `tree`, `palm`, `o_tree` and `o_weep`. If you rename one, it goes silent.
 
 ## Before you merge
 

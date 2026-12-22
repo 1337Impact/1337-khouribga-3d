@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {Octree} from 'three/examples/jsm/math/Octree.js';
 import {Capsule} from 'three/examples/jsm/math/Capsule.js';
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js';
+import * as sound from './sound.js';
 const $=s=>document.querySelector(s), R=new THREE.WebGLRenderer({antialias:true,canvas:$('#c'),powerPreference:'high-performance'});
 const D2R=Math.PI/180, sc=new THREE.Scene(); sc.fog=new THREE.Fog(new THREE.Color(1.35,1.75,2.2),150,560);
 const cam=new THREE.PerspectiveCamera(72,1,.09,720); cam.rotation.order='YXZ';
@@ -62,7 +63,7 @@ function hint(){const c=inCab(), n=nearLift(), dr=nearDoor(), s=c?(L.used||aimed
 function act(){if(inCab())return click(0,0); const d=nearDoor(); if(d){d.on=!d.on;return} const n=nearLift(); if(n>=0)call(n)}
 function loop(){requestAnimationFrame(loop); const n=performance.now(); const raw=(n-clk.t)/1000, dt=Math.min(.1,raw); clk.t=n; if(!ready)return;
   if(!window.T.pause){let fx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+mv.x, fy=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+mv.y; const m=Math.hypot(fx,fy); if(m>1){fx/=m;fy/=m}
-    const k=Math.max(1,Math.ceil(dt/.012)); for(let i=0;i<k;i++)step(dt/k,fx,fy,keys.ShiftLeft||keys.ShiftRight); hint(); glow();
+    const k=Math.max(1,Math.ceil(dt/.012)); for(let i=0;i<k;i++)step(dt/k,fx,fy,keys.ShiftLeft||keys.ShiftRight); hint(); glow(); sound.update(dt,{cam,L,zone,pos:window.T.pos(),ground,cab:inCab()});
     if(raw<.5){slow+=raw;if(++cnt===50){if(slow/50>.036&&(ratio>.7||Q.refl)){if(Q.refl)Q.refl=false; else{ratio=Math.max(.65,ratio*.82);fit()}} slow=0;cnt=0}}}
   draw()}
 // quality switches. reflections are the first thing to go on a slow machine
@@ -201,7 +202,8 @@ unzip().then(bin=>new GLTFLoader().parse(bin,'',g=>{
     const make=(src,cap)=>{const made=[]; src.updateMatrixWorld(true); parts(src,m=>{const im=new THREE.InstancedMesh(m.geometry,m.material,cap); for(let i=0;i<cap;i++)im.setMatrixAt(i,ms[i]); const t=m.material.transparent; im.castShadow=!t&&!/^(o_house|tube|disc|ring|sqlamp|spot|boxbaf|baf|star|framelamp)/.test(n); im.receiveShadow=!t; sc.add(im); made.push(im); if(+l<4)furn[+l].push(im)}); return made};
     const lo=by['T|'+n+'~lo']; if(lo){const tr=TREES[n], cap=Math.min(A.length,tr?tr[2]:70), g={hi:make(by['T|'+n],cap),lo:make(lo,A.length),m:ms,p:A.map(a=>[a[2],a[4]+(tr?tr[0]*(a[6]??1):0),-a[3]]),cap,d:tr?tr[1]:n==='imac'?4.2:5,r:tr?tr[3]:1.1,c:tr&&A.map((a,i)=>{const u=(i*.618)%1,w=(i*.755)%1;return new THREE.Color(.84+.3*u,.9+.2*w,.82+.25*u*w)})}; if(g.c)for(const o of[...g.hi,...g.lo])for(let i=0;i<o.count;i++)o.setColorAt(i,g.c[i]); for(const o of[...g.hi,...g.lo]){o.frustumCulled=false;o.instanceMatrix.setUsage(THREE.DynamicDrawUsage)} for(const o of g.hi)o.castShadow=false; lods.push(g)}
     else{const made=make(by['T|'+n],A.length); made.forEach(o=>o.computeBoundingSphere()); if(n==='jet'){fountains(A); made.forEach(o=>{if(/spray/.test(o.material.name))o.visible=false})}}}
+  sound.setup(data,dyn,$('#snd'));
   for(let k=0;k<4;k++){const r=new THREE.Mesh(new THREE.RingGeometry(.082,.094,40),new THREE.MeshBasicMaterial({color:'#ffb020',side:THREE.DoubleSide,toneMapped:false})); r.position.set(CX+.86,0,-14.822); r.rotation.y=Math.PI; r.visible=false; sc.add(r); rings.push(r)}
   sc.add(g.scene); lod(true); R.shadowMap.needsUpdate=true; put(PL.Outside); cull(0,-30,0); ready=true; window.T.ready=true; $('#go').disabled=false; $('#go').textContent='Start walking'},oops)).catch(oops);
-window.T={lookAt:(x,y,z)=>{const c=cam.position; yaw=Math.atan2(-(x-c.x),-(z-c.z)); pitch=Math.atan2(y-c.y,Math.hypot(x-c.x,z-c.z))},sc,cam,press,Q,U,ZONES,envs,pick,click,act,put,step,draw,PL,L,call,dyn,R,pause:false,go,aim:(x,y)=>{yaw=Math.atan2(-(x-me.start.x),(y+me.start.z))},pos:()=>[me.start.x,-me.start.z,me.start.y-r],view:(x,y,z,h,p)=>{cam.position.set(x,z,-y);cam.rotation.set(p*D2R,h*D2R,0);render()}};
+window.T={sound:sound.S,lookAt:(x,y,z)=>{const c=cam.position; yaw=Math.atan2(-(x-c.x),-(z-c.z)); pitch=Math.atan2(y-c.y,Math.hypot(x-c.x,z-c.z))},sc,cam,press,Q,U,ZONES,envs,pick,click,act,put,step,draw,PL,L,call,dyn,R,pause:false,go,aim:(x,y)=>{yaw=Math.atan2(-(x-me.start.x),(y+me.start.z))},pos:()=>[me.start.x,-me.start.z,me.start.y-r],view:(x,y,z,h,p)=>{cam.position.set(x,z,-y);cam.rotation.set(p*D2R,h*D2R,0);render()}};
 loop();
