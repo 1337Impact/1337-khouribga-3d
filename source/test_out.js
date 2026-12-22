@@ -6,6 +6,7 @@ const W={
  'garden, from the pools to the avenue':[[2,-20],[-21,-29],[-44,-32],[-80,-31],[-126,-30]],
  'down the two steps into the garden':[[2,-20],[-9,-26.5],[-16,-28],-.34],
  'up the steps on the west side':[['z',-.34],[-37,-30],[-37,-10.8],-.02],
+ 'over the water channel and back':[['z',-.34],[-24,-37.6],[-24,-27],[-26,-37.6],-.34],
  'across the gravel, between the round tables':[[8.4,-14.6],[8.4,-3.2],[1.2,-3.2],-.02],
  'round the back of the west building':[[-17,-8],[-14,8],[-20,22.5],[-60,24],[-120,24]],
  'behind the east building':[[20,-72],[17,-99],[-20,-103],[-60,-90]],

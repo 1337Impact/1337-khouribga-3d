@@ -83,13 +83,15 @@ You can walk inside the line `OEDGE`. An invisible wall stops you there and at t
 
 `BEDL`, `BEDR` and `BEDP` hold the beds, and `KINDL` and `KINDR` say what grows in them. The satellite picture fits the plan when you match the 20 jets.
 
+A water channel 0.7 m wide runs down the middle, with small fountains about every 4 m. `RILL` and `RILLW` in `geo.py` set its line and its width. The zigzag path covers it at four places, and `RILLS` holds the five pieces of water in between. The line comes from the satellite picture and the owner's photo. The owner said it holds water and has small fountains. Their number, height and spacing are a guess. You can step over the channel, so it has no collider.
+
 Garden and terrace pieces take their random numbers from their own generators. Do the same when you add more, or every tree after them changes.
 
 To compare with the owner's garden photo, stand at `-6.1,-53.9,2.3,28.8,-3.4`.
 
 ## Open questions
 
-* The owner's garden photo shows a thin blue strip behind the round columns. It looks like a narrow water channel. The model does not have it.
+* `sound.js` only knows the big fountains by the name `jet`. The small ones in the garden are `o_jet` and stay silent until the main building agent adds that name.
 
 * The right window box looks green in K01 and pale pink in the tour video. The model uses green.
 * `video_day_05m01s` probably shows the 1337 building, but nothing in the frame proves it.

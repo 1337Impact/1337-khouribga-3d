@@ -134,6 +134,8 @@ def _(): prism([(-.2,-.22),(.2,-.22),(.2,.22),(-.2,.22)],.05,.85,'grey'); prism(
 def _(): prism([(-.22,-.22),(.22,-.22),(.22,.22),(-.22,.22)],0,.9,'o_white'); prism([(-.23,-.23),(.23,-.23),(.23,.23),(-.23,.23)],.9,.96,'o_boot')
 @tpl('jet')
 def _(): lathe(0,0,[(.06,-.3),(.06,.02),(.035,.06),(.035,.10)],'dark',10); [quad([(-.45*math.cos(a),-.45*math.sin(a),0),(.45*math.cos(a),.45*math.sin(a),0),(.45*math.cos(a),.45*math.sin(a),2.2),(-.45*math.cos(a),-.45*math.sin(a),2.2)],'spray',0,True) for a in(0,math.pi/3,2*math.pi/3)]
+@tpl('o_jet')   # the small fountains of the channel in the garden
+def _(): lathe(0,0,[(.03,-.15),(.03,.01),(.018,.03),(.018,.05)],'dark',8); [quad([(-.12*math.cos(a),-.12*math.sin(a),0),(.12*math.cos(a),.12*math.sin(a),0),(.12*math.cos(a),.12*math.sin(a),.5),(-.12*math.cos(a),-.12*math.sin(a),.5)],'spray',0,True) for a in(0,math.pi/3,2*math.pi/3)]
 for _k in [k for k in M if k[0]=='T:headpot']: M.pop(_k); UV.pop(_k,None)   # the head pots keep their places from furn.py and get a new shape here
 @tpl('headpot',(.58,.52,.86))
 def _():   # white head cut in flat faces, looks toward +x (owner's photo). every face has its own corners, so the edges stay sharp
@@ -234,9 +236,10 @@ def oground():
     A('o_turf',[(72.5,3),(86,0),(106,-4),(88,-8.5),(72,-12)])
     for P_,n in((OG0,'EDGE'),(OG1,'LOW')): A('o_band',ooff(P_,.07),False); A('o_slab',P_,False); A(n,P_,False)   # a dark line marks the edge of each step
     for P_ in OBEDS: A('o_band',ooff(osp(P_),.10),False); A('o_turf',P_)
-    for p,q in zip(og.ZIG,og.ZIG[1:]): A('o_band',oband(p,q,2.2))
+    for p,q in zip(og.ZIG,og.ZIG[1:]): A('o_band',oband(p,q,og.ZIGW))
     for p in og.ZIG[1:-1]: A('o_band',odisc(p,1.1,10))
-    A('o_kerb',oband(*og.SLOT,.12)); A('HOLE',oband(*og.DRAIN,.62))
+    for P_ in og.RILLS: A('HOLE',ooff(osp(P_),.12),False)
+    A('HOLE',oband(*og.DRAIN,.62))
     A('o_kerb',ooff(og.GRAVEL,.14),False); A('o_gravel',og.GRAVEL,False)
     for P_ in(OPN,OPS): A('o_band',ooff(P_,1.75),False); A('o_slab',ooff(P_,1.45),False)
     for P_ in(OPN,OPS): A('HOLE',ooff(P_,.48),False)
@@ -273,6 +276,12 @@ def opool(P_):
     for i in range(n):
         j=(i+1)%n; q=[A[i],B_[i],B_[j],A[j]]; prism(q,-.5,-.02,'o_edge',False); prism(q,-.5,.7,None)   # the invisible part keeps people out of the water
 for P_ in(OPN,OPS): opool(P_)
+def orill():   # the water channel in the garden. its edge is flat with the garden floor and you can step over it
+    for P_ in og.RILLS:
+        A,B_=ooff(osp(P_),0),ooff(osp(P_),.12); add([(x,y,ORZ) for x,y in A],[(0,1,2,3)],'o_water')
+        for i in range(4): j=(i+1)%4; prism([A[i],B_[i],B_[j],A[j]],-.6,OZ2,'o_edge',False)
+    for p in og.RILLJ: q=os_(p); put('o_jet',q[0],q[1],ORZ)
+ORZ=OZ2-.06; orill()
 def orisers():   # the upright faces of the two steps round the garden
     for P_,z0,z1 in((OG0,OZ1,-.02),(OG1,OZ2,OZ1)):
         for i in range(4):

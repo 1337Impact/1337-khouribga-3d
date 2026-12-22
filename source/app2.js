@@ -81,16 +81,16 @@ function env(){fill.intensity=1.3; const x=cam.position.x,y=-cam.position.z,z=ca
 const U={on:{value:0},tex:{value:null},mat:{value:new THREE.Matrix4()},y:{value:0}}, rt=new THREE.WebGLRenderTarget(512,512,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter}); U.tex.value=rt.texture; const blank=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1); blank.needsUpdate=true;
 const rc=new THREE.PerspectiveCamera(), pl=new THREE.Plane(), cp=new THREE.Vector4(), qv=new THREE.Vector4(), v3=new THREE.Vector3();
 const FLOORS=[0,2.75,5.3,8.55,11.8];
-let WATER=.05; function reflect(){U.on.value=0; const out=zone==='out'||zone==='roof'; if(!Q.refl||zone[0]==='s'||!ready)return; let h=-1; if(out){if(cam.position.y>WATER+.1&&(waterMesh?waterMesh.userData.seen():true))h=WATER-.004} else for(const f of FLOORS)if(cam.position.y>f+.4)h=f; if(h<0)return;
+const waters=[]; function reflect(){U.on.value=0; const out=zone==='out'||zone==='roof'; if(!Q.refl||zone[0]==='s'||!ready)return; let h=-1; if(out){let near=1e9; for(const w of waters){const d=w.b.distanceToPoint(cam.position); if(d<near&&cam.position.y>w.y+.1&&fr.intersectsBox(w.b)){near=d;h=w.y-.004}} if(near===1e9)return} else for(const f of FLOORS)if(cam.position.y>f+.4)h=f; if(h<0)return;
   const w=Math.min(1024,R.domElement.width>>1), k=Math.min(1024,R.domElement.height>>1); if(rt.width!==w||rt.height!==k)rt.setSize(w,k); h+=.004;
   rc.copy(cam); rc.matrixAutoUpdate=false; const S=new THREE.Matrix4().set(1,0,0,0, 0,-1,0,2*h, 0,0,1,0, 0,0,0,1); cam.updateMatrixWorld(); const F=new THREE.Matrix4().makeScale(1,-1,1); rc.matrixWorld.multiplyMatrices(S,cam.matrixWorld).multiply(F); rc.matrixWorldInverse.copy(rc.matrixWorld).invert(); rc.matrixWorld.decompose(rc.position,rc.quaternion,rc.scale); rc.matrix.copy(rc.matrixWorld); rc.matrixWorldAutoUpdate=false; rc.projectionMatrix.copy(cam.projectionMatrix);
   U.mat.value.set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.5, 0,0,0,1).multiply(cam.projectionMatrix).multiply(new THREE.Matrix4().copy(rc.matrixWorldInverse));
   U.mat.value.set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.5, 0,0,0,1).multiply(cam.projectionMatrix).multiply(rc.matrixWorldInverse);
   pl.setComponents(0,1,0,-h).applyMatrix4(rc.matrixWorldInverse); cp.set(pl.normal.x,pl.normal.y,pl.normal.z,pl.constant); const p=rc.projectionMatrix.elements; qv.set((Math.sign(cp.x)+p[8])/p[0],(Math.sign(cp.y)+p[9])/p[5],-1,(1+p[10])/p[14]); cp.multiplyScalar(2/cp.dot(qv)); p[2]=cp.x;p[6]=cp.y;p[10]=cp.z+1-.003;p[14]=cp.w; rc.projectionMatrixInverse.copy(rc.projectionMatrix).invert();
   const mv_=mirror&&mirror.visible; if(mirror)mirror.visible=false; U.tex.value=blank; R.setRenderTarget(rt); R.clear(); R.render(sc,rc); R.setRenderTarget(null); U.tex.value=rt.texture; if(mirror)mirror.visible=mv_; U.y.value=h; U.on.value=1}
-let waterMesh=null; const wt={value:0};
-// two shallow pools. waves from the wind, rings and foam from every fountain, a tiled floor that shows when you look down
-const NJ=24, jetU={value:Array.from({length:NJ},()=>new THREE.Vector4(0,0,0,0))}, SUND=new THREE.Vector3(-38,44,58).normalize();
+const wt={value:0};
+// two shallow pools and the channel in the garden. waves from the wind, rings and foam from every fountain, a tiled floor that shows when you look down
+const NJ=24, jets4=()=>({value:Array.from({length:NJ},()=>new THREE.Vector4(0,0,0,0))}), jetU=jets4(), rillU=jets4(), SUND=new THREE.Vector3(-38,44,58).normalize();
 const waterMat=new THREE.ShaderMaterial({uniforms:{uOn:U.on,uM:U.mat,uR:U.tex,uT:wt,uS:{value:SUND},uJ:jetU},vertexShader:'varying vec3 vW; void main(){vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}',
  fragmentShader:`varying vec3 vW; uniform float uOn,uT; uniform mat4 uM; uniform sampler2D uR; uniform vec3 uS; uniform vec4 uJ[${NJ}];
   float h1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z);}
@@ -100,8 +100,8 @@ const waterMat=new THREE.ShaderMaterial({uniforms:{uOn:U.on,uM:U.mat,uR:U.tex,uT
   float tile(vec2 p){vec2 f=abs(fract(p*3.3)-.5); return smoothstep(.47,.44,max(f.x,f.y));}
   float caus(vec2 p){float a=nd(p*2.3+uT*.35).x, b=nd(p*2.9-uT*.3+7.).x; return pow(1.-abs(a-b)*1.6,9.);}
   void main(){vec3 V=normalize(cameraPosition-vW); float d=length(cameraPosition-vW); vec2 p=vW.xz; vec2 g=waves(p,d); float foam=0.;
-   for(int i=0;i<${NJ};i++){vec4 j=uJ[i]; if(j.w<.01)continue; vec2 o=p-j.xy; float q=length(o); if(q>9.)continue; vec2 n=o/max(q,.001); float s=j.w*.30; float A=.30*exp(-q*.42)*smoothstep(.05,.5,q); float ph=q*11.-uT*7.5+j.z; g+=n*cos(ph)*A; g+=n*cos(q*5.3-uT*4.6+j.z*2.)*A*.55;
-     float c=nd(p*7.+vec2(uT*1.7,-uT*1.3)+j.z).x*.6+nd(p*17.-uT*2.1).x*.5; foam=max(foam,.85*smoothstep(.15,1.15,c*1.15+.35-(q-s*.3)/(s*1.3+.25)));}
+   for(int i=0;i<${NJ};i++){vec4 j=uJ[i]; if(j.w<.01)continue; vec2 o=p-j.xy; float q=length(o); if(q>9.)continue; vec2 n=o/max(q,.001); float s=j.w*.30; float A=.30*min(1.,j.w*1.3)*exp(-q*.42)*smoothstep(.05,.5,q); float ph=q*11.-uT*7.5+j.z; g+=n*cos(ph)*A; g+=n*cos(q*5.3-uT*4.6+j.z*2.)*A*.55;
+     float c=nd(p*7.+vec2(uT*1.7,-uT*1.3)+j.z).x*.6+nd(p*17.-uT*2.1).x*.5; foam=max(foam,.85*smoothstep(.15,1.15,c*1.15+.35-(q-s*.3)/(s*1.3+.25*min(1.,j.w))));}
    vec3 N=normalize(vec3(-g.x,1.,-g.y)); float nv=max(dot(V,N),.02); vec3 r=reflect(-V,N); r.y=abs(r.y);
    vec3 c=mix(vec3(1.35,1.75,2.2),vec3(.13,.36,1.15),pow(r.y,.6)); if(uOn>.5){vec4 q=uM*vec4(vW,1.); vec2 u=q.xy/q.w, k=N.xz*vec2(.16,.30)*(1.+4./(1.+d*.2)); c=texture2D(uR,clamp(u+k,.002,.998)).rgb;}
    float F=.02+.98*pow(1.-nv,5.);
@@ -111,25 +111,27 @@ const waterMat=new THREE.ShaderMaterial({uniforms:{uOn:U.on,uM:U.mat,uR:U.tex,uT
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
   }`});
+// the channel has its own list of fountains, so the big pools do not pay for them
+const rillMat=new THREE.ShaderMaterial({uniforms:{...waterMat.uniforms,uJ:rillU},vertexShader:waterMat.vertexShader,fragmentShader:waterMat.fragmentShader});
 // fountains: every drop is thrown up from the nozzle and falls back on its own path. all of it runs on the graphics card
-const DROPS=innerWidth<800?420:900; let spray=null;
-function fountains(A){A.slice(0,NJ).forEach((a,i)=>{const h=.95+1.9*((i*.618+.13)%1); jetU.value[i].set(a[2],-a[3],i*2.1,h)}); const n=Math.min(A.length,NJ), g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3)); g.setIndex([0,1,2,0,2,3]);
+const DROPS=innerWidth<800?420:900; 
+function fountains(A,jetU,h0,h1,DROPS,nozzle){A.slice(0,NJ).forEach((a,i)=>{const h=h0+h1*((i*.618+.13)%1); jetU.value[i].set(a[2],-a[3],i*2.1,h)}); const n=Math.min(A.length,NJ), g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3)); g.setIndex([0,1,2,0,2,3]);
   const S=new Float32Array(n*DROPS*4), J=new Float32Array(n*DROPS*4); let q=1; const rnd=()=>(q=(q*16807)%2147483647)/2147483647; for(let i=0,k=0;i<n;i++)for(let j=0;j<DROPS;j++,k++){S.set([rnd(),rnd(),rnd(),rnd()],k*4); const u=jetU.value[i]; J.set([u.x,u.y,u.z,u.w],k*4)}
   g.setAttribute('aS',new THREE.InstancedBufferAttribute(S,4)); g.setAttribute('aJ',new THREE.InstancedBufferAttribute(J,4)); g.instanceCount=n*DROPS;
-  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uT:wt,uW:{value:WATER},uS:{value:SUND}},vertexShader:`attribute vec4 aS,aJ; uniform float uT,uW; varying vec2 vU; varying float vA,vK,vB; varying float vD;
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uT:wt,uW:{value:A[0][4]},uN:{value:nozzle},uS:{value:SUND}},vertexShader:`attribute vec4 aS,aJ; uniform float uT,uW,uN; varying vec2 vU; varying float vA,vK,vB; varying float vD;
    void main(){float h0=aJ.w; bool mist=aS.w>.93, core=aS.w<.60;
     float v0=sqrt(19.62*h0), T=2.*v0/9.81*(core?.86:1.), c=uT/T+aS.x*7.+aJ.z, a=fract(c), n=floor(c), t=a*T; float r1=fract(aS.y+n*.618), r2=fract(aS.z+n*.381), r3=fract(aS.x*13.+n*.77);
     float tb=uT-t, pulse=1.+.07*sin(tb*2.3+aJ.z*3.)+.05*sin(tb*6.1+aJ.z)+.03*sin(tb*15.); float sp=core?.012+.034*r1:.04+.15*r1*r1; if(mist)sp=.10+.1*r1; float an=6.2832*r2; float v=v0*sqrt(pulse)*(core?mix(.52,1.,pow(r3,.8)):mix(.55,1.04,r3)); T*=v/v0; t=a*T;
-    vec3 V0=vec3(cos(an)*sp*v0,v,sin(an)*sp*v0), P=vec3(aJ.x,uW+.10,aJ.y)+V0*t+vec3(.05,0.,.03)*t*t; P.y-=4.905*t*t; vec3 VV=V0-vec3(0.,9.81*t,0.); if(mist){P.y=uW+.1+V0.y*t*.8-3.2*t*t;}
+    vec3 V0=vec3(cos(an)*sp*v0,v,sin(an)*sp*v0), P=vec3(aJ.x,uW+uN,aJ.y)+V0*t+vec3(.05,0.,.03)*t*t; P.y-=4.905*t*t; vec3 VV=V0-vec3(0.,9.81*t,0.); if(mist){P.y=uW+uN+V0.y*t*.8-3.2*t*t;}
     float wob=.02*h0; P.xz+=wob*vec2(sin(tb*5.+aJ.z),cos(tb*4.3+aJ.z*2.));
     vA=1.; if(P.y<uW){float k=clamp((uW-P.y)*6.,0.,1.); P.y=uW+.015; vA=1.-k; VV=vec3(0.,.3,0.);}
     vec4 mv=viewMatrix*vec4(P,1.); vec3 vv=(viewMatrix*vec4(VV,0.)).xyz; float sl=length(vv.xy); vec2 dir=sl>.01?vv.xy/sl:vec2(0.,1.); vec2 nr=vec2(-dir.y,dir.x);
-    float s=mist?.10+.10*r3:core?mix(.022,.046,fract(r3*7.))*(.8+.5*a)*sqrt(h0/1.8+.25):mix(.007,.020,fract(r3*5.)); s=max(s,-mv.z*.0011); float len=mist?1.:1.+min(sl*(core?.42:.55),4.2); if(!core&&!mist)len=1.+min(sl*.5,2.8);
+    float s=mist?(.10+.10*r3)*min(1.,h0*1.2):core?mix(.022,.046,fract(r3*7.))*(.8+.5*a)*sqrt(h0/1.8+.25):mix(.007,.020,fract(r3*5.)); s*=min(1.,.25+h0*.8); s=max(s,-mv.z*.0011); float len=mist?1.:1.+min(sl*(core?.42:.55),4.2); if(!core&&!mist)len=1.+min(sl*.5,2.8);
     mv.xy+=nr*position.x*s+dir*position.y*s*len; vU=position.xy; vK=core?1.:mist?2.:0.; vB=r3; vA*=smoothstep(0.,.03,a)*(mist?.030*(1.-a):core?.58*(1.-.35*a):.9); vD=-mv.z; gl_Position=projectionMatrix*mv;}`,
    fragmentShader:`varying vec2 vU; varying float vA,vK,vB,vD; void main(){float r=dot(vU,vU); if(r>1.)discard; float a=vA*(vK>1.5?(1.-r)*(1.-r):smoothstep(1.,.35,r)); vec3 c=mix(vec3(.72,.90,1.12),vec3(2.0,2.0,1.98),smoothstep(-.6,.7,vU.x*-.4+vU.y*.5+vB*.7-.15)); if(vK<.5)c+=vec3(1.7)*smoothstep(.25,.0,length(vU-vec2(-.25,.3)))*vB; c=mix(c,vec3(1.35,1.75,2.2),smoothstep(150.,560.,vD)); gl_FragColor=vec4(c,a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-   }`}); spray=new THREE.Mesh(g,m); spray.frustumCulled=false; spray.renderOrder=3; sc.add(spray)}
+   }`}); const spray=new THREE.Mesh(g,m); g.boundingSphere=new THREE.Box3().setFromPoints(A.map(a=>new THREE.Vector3(a[2],a[4],-a[3]))).expandByScalar(4).getBoundingSphere(new THREE.Sphere()); spray.renderOrder=3; sc.add(spray)}
 // leaves: they sway, light shines through them, and both sides look alike
 const matte=m=>{m.roughness=1; m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n reflectedLight.indirectSpecular*=.08; reflectedLight.directSpecular*=.2; reflectedLight.indirectDiffuse*=vec3(1.75,1.55,1.3);')}; m.customProgramCacheKey=()=>'matte'};
 function leafy(m,sway){m.onBeforeCompile=s=>{s.uniforms.uT=wt; s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float uT;').replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -189,7 +191,7 @@ unzip().then(bin=>new GLTFLoader().parse(bin,'',g=>{
     if(n.startsWith('T|')){o.removeFromParent();continue}
     parts(o,m=>{const t=m.material.transparent; m.castShadow=!t; m.receiveShadow=!t});
     const s=/^(\d)_(\w+)\|/.exec(n); if(s&&s[2]==='Stuff')furn[+s[1]].push(o);
-    if(/\|water$/.test(n)||o.material?.name==='water')parts(o,m=>{m.material=waterMat;m.geometry.computeBoundingBox();const bx=new THREE.Box3().setFromObject(m);WATER=bx.max.y;m.userData.seen=()=>fr.intersectsBox(bx);waterMesh=m});
+    if(/\|(o_)?water$/.test(n)||/^(o_)?water$/.test(o.material?.name))parts(o,m=>{m.material=/o_water/.test(n+m.material.name)?rillMat:waterMat; const b=new THREE.Box3().setFromObject(m); waters.push({b,y:b.max.y})});
     const at=o.userData.atlas; if(at&&lt[at])parts(o,m=>{if(!m.geometry.attributes.uv1)return; const q=m.material.name, k=at+q; if(!bk.has(k))bk.set(k,baked(m.material,lt[at],lights[at][1],SHINY[q])); m.material=bk.get(k)})}
   for(const d of data.dyn){const o=by[d.n]; if(!o)continue; const e={...d,o,t:0}; parts(o,m=>{m.castShadow=false});
     if(d.k==='cab')cabParts.push(o); else if(d.k==='cabpanel'){cabParts.push(o);press.push({o,k:'panel'})} else if(d.k==='mirror'){o.visible=false; const m=new Reflector(new THREE.PlaneGeometry(2.2,1.22),{textureWidth:1024,textureHeight:568,clipBias:.003,color:0xe9eeee}); m.rotation.y=0; m.position.set(CX,1.61,-17.035); const g=new THREE.Group(); g.add(m); sc.add(g); mirror=m; cabParts.push(g)} else if(d.k==='cabind'||d.k==='ind'){if(d.k==='cabind')cabParts.push(o); parts(o,m=>{m.material=new THREE.MeshBasicMaterial({map:itx,side:THREE.DoubleSide,toneMapped:false}); const u=m.geometry.attributes.uv; for(let i=0;i<u.count;i++)u.setY(i,1-u.getY(i))})}
@@ -201,7 +203,7 @@ unzip().then(bin=>new GLTFLoader().parse(bin,'',g=>{
   for(const k in gr){const [n,l]=k.split('|'), A=gr[k], ms=A.map(a=>new THREE.Matrix4().compose(new THREE.Vector3(a[2],a[4],-a[3]),q.setFromAxisAngle(up,a[5]*D2R),one.setScalar(a[6]??1)));
     const make=(src,cap)=>{const made=[]; src.updateMatrixWorld(true); parts(src,m=>{const im=new THREE.InstancedMesh(m.geometry,m.material,cap); for(let i=0;i<cap;i++)im.setMatrixAt(i,ms[i]); const t=m.material.transparent; im.castShadow=!t&&!/^(o_house|tube|disc|ring|sqlamp|spot|boxbaf|baf|star|framelamp)/.test(n); im.receiveShadow=!t; sc.add(im); made.push(im); if(+l<4)furn[+l].push(im)}); return made};
     const lo=by['T|'+n+'~lo']; if(lo){const tr=TREES[n], cap=Math.min(A.length,tr?tr[2]:70), g={hi:make(by['T|'+n],cap),lo:make(lo,A.length),m:ms,p:A.map(a=>[a[2],a[4]+(tr?tr[0]*(a[6]??1):0),-a[3]]),cap,d:tr?tr[1]:n==='imac'?4.2:5,r:tr?tr[3]:1.1,c:tr&&A.map((a,i)=>{const u=(i*.618)%1,w=(i*.755)%1;return new THREE.Color(.84+.3*u,.9+.2*w,.82+.25*u*w)})}; if(g.c)for(const o of[...g.hi,...g.lo])for(let i=0;i<o.count;i++)o.setColorAt(i,g.c[i]); for(const o of[...g.hi,...g.lo]){o.frustumCulled=false;o.instanceMatrix.setUsage(THREE.DynamicDrawUsage)} for(const o of g.hi)o.castShadow=false; lods.push(g)}
-    else{const made=make(by['T|'+n],A.length); made.forEach(o=>o.computeBoundingSphere()); if(n==='jet'){fountains(A); made.forEach(o=>{if(/spray/.test(o.material.name))o.visible=false})}}}
+    else{const made=make(by['T|'+n],A.length); made.forEach(o=>o.computeBoundingSphere()); if(n==='jet'||n==='o_jet'){n==='jet'?fountains(A,jetU,.95,1.9,DROPS,.1):fountains(A,rillU,.35,.25,DROPS/3,.05); made.forEach(o=>{if(/spray/.test(o.material.name))o.visible=false})}}}
   sound.setup(data,dyn,$('#snd'));
   for(let k=0;k<4;k++){const r=new THREE.Mesh(new THREE.RingGeometry(.082,.094,40),new THREE.MeshBasicMaterial({color:'#ffb020',side:THREE.DoubleSide,toneMapped:false})); r.position.set(CX+.86,0,-14.822); r.rotation.y=Math.PI; r.visible=false; sc.add(r); rings.push(r)}
   sc.add(g.scene); lod(true); R.shadowMap.needsUpdate=true; put(PL.Outside); cull(0,-30,0); ready=true; window.T.ready=true; $('#go').disabled=false; $('#go').textContent='Start walking'},oops)).catch(oops);
