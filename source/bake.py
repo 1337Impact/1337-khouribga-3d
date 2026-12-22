@@ -1,9 +1,9 @@
-# Bakes sunlight, sky and lamps into one light picture per floor. Run: v/bin/python bake.py out/full.blend <0|1|2|3|arcade|site> <samples> [size]
+# Bakes sunlight, sky and lamps into one light picture per floor. Run: v/bin/python bake.py out/full.blend <0|1|2|3|arcade|site|around|town> <samples> [size]
 import bpy,sys,math,time,os,numpy as np
 from mathutils import Vector
-F,A,SPP=sys.argv[-4:-1] if sys.argv[-1].isdigit() and sys.argv[-2].isdigit() else sys.argv[-3:]; SZ=int(sys.argv[-1]) if sys.argv[-1].isdigit() and sys.argv[-2].isdigit() else 2048; SPP=int(SPP); t0=time.time()
+F,A,SPP=sys.argv[-4:-1] if sys.argv[-1].isdigit() and sys.argv[-2].isdigit() else sys.argv[-3:]; SZ=int(sys.argv[-1]) if sys.argv[-1].isdigit() and sys.argv[-2].isdigit() else 2048; SPP=int(SPP); SZ={'site':1024,'around':3072}.get(A,SZ); t0=time.time()
 bpy.ops.wm.open_mainfile(filepath=os.path.abspath(F),load_ui=False); sc=bpy.context.scene; sc.frame_set(1); OUT=os.path.dirname(os.path.abspath(F))
-SUN,SKY,LAMP=5.5,2.2,24.0
+OUTD=A in('site','around','town'); SUN,SKY,LAMP=(8.0,1.1,24.0) if OUTD else (5.5,2.2,24.0)   # outside the sun is much stronger than the sky, so trees throw clear shadows
 mine=[o for o in sc.objects if o.type=='MESH' and o.get('atlas')==A]; dg=bpy.context.view_layer
 im=bpy.data.images.new('light',SZ,SZ,float_buffer=True,is_data=True)
 for m in bpy.data.materials:
@@ -18,13 +18,13 @@ for m in bpy.data.materials:
     elif m.name.startswith('img:') and e.default_value: e.default_value*=.8
     t=nt.nodes.new('ShaderNodeTexImage'); t.image=im; nt.nodes.active=t; [setattr(n,'select',n==t) for n in nt.nodes]
 # far floors and far furniture only cost time
-lv={'0':(-1,5.4),'1':(-1,8.7),'2':(5,11.9),'3':(8.2,17),'arcade':(-1,40),'site':(-1,40)}[A]
+lv={'0':(-1,5.4),'1':(-1,8.7),'2':(5,11.9),'3':(8.2,17),'arcade':(-1,40),'site':(-1,40),'around':(-1,60),'town':(-1,60)}[A]
 for o in sc.objects:
     if o.type=='LIGHT': o.data.energy=SUN; o.data.angle=.02; o.data.color=(1,.93,.82)
     if o.type=='MESH' and '|' not in o.name and not o.name.startswith('D'):
         z=o.matrix_world.translation.z
-        if A in('arcade','site') and abs(o.location.x-20)<27 and -1.5<o.location.y<21 and z<15 or not lv[0]-.4<z<lv[1]: o.hide_render=True
-w=sc.world; b=w.node_tree.nodes['Background']; b.inputs[0].default_value=(.62,.78,1,1); b.inputs[1].default_value=SKY
+        if A in('arcade','site','around','town') and abs(o.location.x-20)<27 and -1.5<o.location.y<21 and z<15 or not lv[0]-.4<z<lv[1]: o.hide_render=True
+w=sc.world; b=w.node_tree.nodes['Background']; b.inputs[0].default_value=(.72,.82,1,1) if OUTD else (.62,.78,1,1); b.inputs[1].default_value=SKY
 s=next(o for o in sc.objects if o.type=='LIGHT'); s.rotation_euler=(Vector((-18,-52,48))-Vector((20,6,4))).to_track_quat('Z','Y').to_euler()
 for o in mine:
     me=o.data; me.uv_layers.active=me.uv_layers['Light']; me.uv_layers['UVMap'].active_render=True
