@@ -45,6 +45,8 @@ You need Python 3.13 and Node. Run these inside `source`.
 python3.13 -m venv v && v/bin/pip install -r requirements.txt && npm ci
 ```
 
+Build the model, bake the light and make the page. The bake is the slow part.
+
 ```bash
 bash pack2.sh --bake
 ```
@@ -53,16 +55,23 @@ bash pack2.sh --bake
 cp out/walk2.html ../site/index.html && cp out/full.blend ../model/1337_khouribga.blend
 ```
 
-Skip `--bake` for a faster build that reuses the floor shadows from the last one.
+Use `bash pack2.sh` after you change furniture or colors. It keeps the last baked light. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. Use `bash pack2.sh --page` after you change only `app2.js` or `page2.html`.
 
 1. `build.py` holds the walls, floors, stairs and windows.
 2. `mk.py` patches it and joins all the parts into `full.py`.
 3. `furn.py` holds the furniture, murals, lights and elevator.
-4. `mats.py` holds the colors and textures.
-5. `app2.js` and `page2.html` are the walkthrough itself.
-6. `tex.py` made the images in `tex`. It needs the original photos and video frames, which are not in this repository.
-7. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls at computer and phone size. Both need Playwright.
+4. `mats.py` holds the colors, textures and surface relief.
+5. `export.py` turns it all into a Blender file and a web model.
+6. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise.
+7. `app2.js` and `page2.html` are the walkthrough itself. `page.py` packs everything into one file.
+8. `assets.py` made `lib/lib.blend` from the downloaded models. You only need it to change them.
+9. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository.
+10. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls at computer and phone size. `shot.js` takes pictures. All three need Playwright.
 
 ## What is guessed
 
-Room sizes and the pool's size are estimates. The kitchen, the ground floor toilets, and the furniture in the nurse room and prayer room are made up. The dark room is empty, and the straight cantine stairs are missing. Some mural positions need checking.
+Room sizes and the pool's size are estimates. The kitchen, the ground floor toilets, and the furniture in the nurse room and prayer room are made up. The dark room is empty. The size of the second room on the cantine deck and its furniture are guesses too. Some mural positions need checking.
+
+## Credits
+
+The iMac, keyboard, mouse, yucca and office chair come from BlendSwap. See [CREDITS.md](CREDITS.md). Some of them do not allow commercial use.

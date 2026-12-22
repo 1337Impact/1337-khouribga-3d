@@ -66,14 +66,14 @@ def pillar(x,y,z0,z1,mat='pillar',r=.375): box(x-r,y-r,x+r,y+r,z0,z1,mat)
 
 # ---------------------------------------------------------------- outside and pool
 LV='0 Outside'
-box(-45,-75,85,60,-.5,-.02,'plaza')
+box(-30,-62,72,30,-.5,-.02,'plaza'); [box(*a,-.5,-.02,'plaza') for a in((-170,-190,-30,170),(72,-190,210,170),(-30,-190,72,-62),(-30,30,72,170))]
 px0,px1,py0,py1=3,39,-52,-17   # fountain pool, position and size estimated from photo K01
 for a in((px0-.5,py0-.5,px1+.5,py0),(px0-.5,py1,px1+.5,py1+.5),(px0-.5,py0,px0,py1),(px1,py0,px1+.5,py1)): box(*a,-.02,.4,'stone')
 box(px0,py0,px1,py1,-.02,.28,'water')
 prism([FL,FR,CR,(P[8],G),(P[0],G),CL],-.02,0,'tile')
 for x in P: pillar(x,0,0,5.0); pillar(x,4.1,0,5.0)
 # chimney, louvres
-box(21.0,ff(22)-2.35,23.25,ff(22)-.08,5.9,25,'brick')
+box(21.0,ff(22)-2.35,23.25,ff(22)-.08,5.9,19,'brick'); box(21.0,ff(22)-2.35,23.25,ff(22)-.08,19,25,'rusth')
 skip=lambda z:[(20.9,23.35)]+([(9.2,13.5)] if z>8.3 else [])+([(29.7,33.9)] if z<11.9 else [])
 z=5.55
 while z<16.95:
@@ -87,7 +87,7 @@ for x in (-1,1.8,4.57,7,14.7,17.2,19.76,24.93,27.3,34.9,37.4,40.05,42.4): seg(FL
 
 # ---------------------------------------------------------------- ground floor
 LV='0 Ground'; TOP=Z[1]-T
-prism([CL,(P[0],G),(pa,G),(pa,rf(pa)),BL],-.02,0,'floor'); prism([(pa,G),(pb,G),(pb,rf(pb)),(pa,rf(pa))],-.02,0,'tile'); prism([(pb,G),(P[8],G),CR,BR,(pb,rf(pb))],-.02,0,'floor')
+prism([CL,(P[0],G),(P[3],G),(P[3],rf(P[3])),BL],-.02,0,'floor'); box(P[3],G,pa,rf(P[3]),-.02,0,'floorB'); prism([(P[3],rf(P[3])),(pa,rf(P[3])),(pa,rf(pa))],-.02,0,'floorB'); prism([(pa,G),(pb,G),(pb,rf(pb)),(pa,rf(pa))],-.02,0,'tile'); prism([(pb,G),(P[8],G),CR,BR,(pb,rf(pb))],-.02,0,'floor')
 def glazing(a,b,door=None):
     p,q=(a,G),(b,G); L=b-a
     if door:
@@ -106,7 +106,7 @@ def Rw(xs,z0,z1,mat,wins,a=BL,b=BR):   # rear wall between x positions, wins (x0
     p,q=(xs[0],rf(xs[0])),(xs[1],rf(xs[1])); wall(p,q,z0,z1,mat,[(x0-xs[0],x1-xs[0],zb,zt,'glass') for x0,x1,zb,zt in wins],t=.3)
 def two(p,q,z0,zm,z1,ops0,ops1,mat): wall(p,q,z0,zm,mat,ops0,t=.3); wall(p,q,zm,z1,mat,ops1,t=.3)
 wins=[(-4.4,-2.0),(-1.2,1.0),(2.2,4.2)]
-Rw((BL[0],C0),0,2.6,'stone',[(a,b,.15,2.35) for a,b in wins]); Rw((BL[0],C0),2.6,TOP,'stone',[(a,b,3.4,4.7) for a,b in wins])
+Rw((BL[0],C0),0,2.6,'stone',[(a,b,.15,2.35) for a,b in wins]); Rw((BL[0],C0),2.6,TOP,'stone',[(a,b,3.4,4.7) for a,b in wins+[(7.6,10.0),(11.4,13.8)]])
 Rw((C0,C1),0,TOP,'stone',[(XM-.45,XM+.45,2.45,3.2)]) ; Rw((C1,pa),0,TOP,'stone',[]); Rw((pb,BR[0]),0,TOP,'stone',[(36,38,3.6,4.6),(40,42,3.6,4.6)])
 L=math.dist(CR,BR); sy=lambda y:(y-CR[1])/(BR[1]-CR[1])*L
 wall(CR,BR,0,TOP,'stone',[(sy(5.6),sy(7.4),0,2.3,'door')],t=.3)
@@ -123,11 +123,23 @@ for z0,z1 in((0,2.5),(3.05,TOP)): pane((pa,G+.4),(pa,11.2),0,6.45,z0,z1); pane((
 seg((pa,G),(pa,11.2),.4,6.87,.12,2.5,3.05,'frame'); seg((pb,G),(pb,rf(pb)),.4,rf(pb)-G,.12,2.5,3.05,'frame')
 # cantine
 DK=2.75; ed=12.7
-wall((P[1],14),(xl,14),0,TOP,'stone',[(8.1,9.1,0,2.1,'door')]); wall((P[1],14),(P[1],rf(P[1])),0,TOP,'stone')
-prism([(gL(ed),ed),(P[1],ed),(P[1],rf(P[1])),BL],DK-.25,DK,'floor'); box(P[1],ed,10.6,14,DK-.25,DK,'floor')
-for x in(P[0],P[1]): cyl(x,13.3,.4,0,TOP,'yellow')
+KD=DK-.25; DR=P[1]+2.0; DO=10.0
+wall((P[1],14),(xl,14),0,KD,'slate',[(8.1,9.1,0,2.1,'door')]); wall((P[1],14),(DO,14),DK,TOP,'slate',[(.55,1.45,DK,DK+2.05,'shut')]); wall((P[1],14),(P[1],rf(P[1])),0,KD,'slate'); wall((P[1],14),(P[1],rf(P[1])),DK,TOP,'slate'); wall((DR,14.08),(DR,rf(DR)),DK,TOP)
+LV='0 Deck'; prism([(gL(ed),ed),(P[1],ed),(P[1],rf(P[1])),BL],KD,DK,'floor'); box(P[1],ed,xl,14,KD,DK,'floor'); prism([(P[1],14),(xl,14),(xl,rf(xl)),(P[1],rf(P[1]))],KD,DK,'floor'); prism([(gL(ed),ed),(P[1],ed),(P[1],rf(P[1])),BL],KD-.012,KD,'dark',False); LV='0 Ground'
+cyl(P[0],13.3,.4,0,TOP,'yellow',32); cyl(P[1],13.3,.36,0,KD,'white',32)
 cx,cy,R=-2.6,11.5,1.2; NS=14; A=240; S=-30
-rail((gL(ed)+.15,ed),(cx-.75,ed),DK); rail((cx+.75,ed),(10.6,ed),DK); rail((10.6,ed),(10.6,14),DK)
+rail((gL(ed)+.15,ed),(cx-.75,ed),DK); rail((cx+.75,ed),(11.2,ed),DK); rail((12.3,ed),(xl-.08,ed),DK)
+# straight stairs with the slatted side, as in the photos
+sa,sb=7.0,11.2; flight((sa,12.1),(sb,12.1),1.1,0,DK,15,'osb'); box(sb,11.5,12.3,ed,DK-.1,DK,'osb'); rail((sb,11.5),(12.3,11.5),DK); rail((12.3,11.5),(12.3,ed),DK)
+for y in(11.51,12.69):
+    prism([(sa,y-.02),(sb,y-.02),(sb,y+.02),(sa,y+.02)],0,.3,'black',False,[.12,DK+.02,DK+.02,.12]); prism([(sa,y-.02),(sb,y-.02),(sb,y+.02),(sa,y+.02)],0,1.1,None,True,[1.1,DK+1.1,DK+1.1,1.1])
+    prism([(sa,y-.025),(sb,y-.025),(sb,y+.025),(sa,y+.025)],0,.05,'black',False,[1.0,DK+1.0,DK+1.0,1.0]) if y>12 else None
+for i in range(5): x=sa+.05+i*1.03; box(x-.03,11.44,x+.03,11.5,0,min(TOP,DK*(x-sa)/(sb-sa)+2.0),'black')
+z=.35; i=0
+while z<4.7:
+    a=max(sa,sa+(sb-sa)*(z-1.9)/DK); b=min(sb,sa+(sb-sa)*(z+.05)/DK)
+    if b-a>.3: box(a-.1,11.40,b+.05,11.44,z,z+.075,'black' if i%3==2 else 'osb',False)
+    z+=.21; i+=1
 cyl(cx,cy,.08,0,DK+1,'black',12)
 pol=lambda r,a:(cx+r*math.cos(math.radians(a)),cy+r*math.sin(math.radians(a)))
 for i in range(NS):
@@ -160,6 +172,7 @@ def shaft(z0,z1,zdoor):
     wall((S0,Y0),(S0,Y1),z0,z1); wall((S1,Y0),(S1,Y1),z0,z1); wall((S0,Y1),(S1,Y1),z0,z1)
 def turn(z0,z1,n):
     m=(z0+z1)/2; flight(((C0+S0)/2,Y0),((C0+S0)/2,Y1),S0-C0-.15,z0,m,n); box(C0,Y1,C1,rf(XM)-.1,m-.2,m,'floor'); flight(((C1+S1)/2,Y1),((C1+S1)/2,Y0),C1-S1-.15,m,z1,n)
+wall((S1+.075,Y0),(C1-.075,Y0),0,mid-.2)
 shaft(0,mid,0); shaft(mid,Z[1],None); turn(0,mid,8); turn(mid,Z[1],8)
 for k in(1,2,3):
     LV=f'{k} Core'; shaft(Z[k],Z[k+1]-(T if k==3 else 0),Z[k])
@@ -172,7 +185,7 @@ BX={1:[(31.81,'green')],2:[(11.37,'blue'),(31.81,'green')],3:[(11.37,'blue')]}
 for k in(1,2,3):
     LV=f'{k} Floor'; z=Z[k]; top=Z[k+1]-T; fl={1:'floor',2:'floor',3:'floor'}[k]
     for q in([FL,(C0,ff(C0)),(C0,rf(C0)),BL],[(C0,ff(C0)),(C1,ff(C1)),(C1,Y0),(C0,Y0)],[(C1,ff(C1)),FR,BR,(C1,rf(C1))]): prism(q,z-T-.012,z-T,'slab',False)
-    prism([FL,(C0,ff(C0)),(C0,rf(C0)),BL],z-T,z,'carpet' if k==3 else fl); prism([(C0,ff(C0)),(C1,ff(C1)),(C1,Y0),(C0,Y0)],z-T,z,'tile'); prism([(C1,ff(C1)),FR,BR,(C1,rf(C1))],z-T,z,fl)
+    prism([FL,(C0,ff(C0)),(C0,rf(C0)),BL],z-T,z,'carpet' if k==3 else 'terrazzo'); prism([(C0,ff(C0)),(C1,ff(C1)),(C1,Y0),(C0,Y0)],z-T,z,'tile'); prism([(C1,ff(C1)),FR,BR,(C1,rf(C1))],z-T,z,fl)
     # outside walls
     LV=f'{k} Facade'; ops=[(a-FL[0],b-FL[0],z+.6,z+2.7,'glass') for a,b in W[k]]+[(19.95-FL[0],20.55-FL[0],z+1.5,z+2.1,'glass'),(24.1-FL[0],24.7-FL[0],z+1.5,z+2.1,'glass')]
     for c,m in BX[k]:
@@ -211,7 +224,7 @@ for k in(1,2,3):
             d0,d1=ds[0][0]-a,ds[0][1]-a; p,q=(30.4,a),(30.4,b); pane(p,q,0,d0,z,top); pane(p,q,d1,b-a,z,top); pane(p,q,d0,d1,z+2.1,top,1); y=b if b<8 else a; pane((C1,y),(30.4,y),0,5.2,z,top)
         if b>8: wall((C1,b),(30.4,b),z,top)
     if k<3:
-        w0=2.05; wall((eL(4.7)+.1,4.7),(w0,4.7),z,top); wall((w0,4.7),(w0,12.3),z,top); x0=eL(12.3)+.1; wall((x0,12.3),(w0,12.3),z,top,'wall',[(.55-x0,1.55-x0,z,z+2.1,'steel')])
+        w0=1.0; ws=11.7; wall((eL(4.7)+.1,4.7),(w0,4.7),z,top); wall((w0,4.7),(w0,ws),z,top); x0=eL(ws)+.1; wall((x0,ws),(w0,ws),z,top,'wall',[(-.55-x0,.45-x0,z,z+2.1,'steel','manual')])
         box(40.4,5.2,40.7,10.8,z,top,'wall')
     else:
         x1=C0-5.6; wall((3.6,5.2),(x1,5.2),z,top); wall((3.6,12.4),(x1,12.4),z,top); wall((3.6,5.2),(3.6,12.4),z,top)

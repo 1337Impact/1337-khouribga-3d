@@ -1,13 +1,15 @@
-set -e; cd "$(dirname "$0")"; mkdir -p out; PY=${PY:-v/bin/python}; $PY -I mk.py; $PY -I -c "t=open('full.py').read(); open('full.py','w').write(t.replace('OUT=sys.argv[-1]','OUT=sys.argv[1]'))"; $PY -I full.py out/full $1 > out/log.txt 2>&1 || { tail -8 out/log.txt; exit 1; }; grep -a "^seats\|^triangles\|Traceback\|Error" out/log.txt || true
+# bash pack2.sh            builds the model and the page, reuses the baked light
+# bash pack2.sh --bake 64  also bakes the light again (64 samples, about 6 minutes a floor on 4 cores)
+# bash pack2.sh --page     only puts the page together again
+set -e; cd "$(dirname "$0")"; mkdir -p out; PY=${PY:-v/bin/python}
+if [ "$1" != "--page" ]; then
+  $PY -I mk.py; $PY -I -c "t=open('full.py').read(); open('full.py','w').write(t.replace('OUT=sys.argv[-1]','OUT=sys.argv[1]'))"
+  $PY -I full.py out/full > out/log.txt 2>&1 || { tail -8 out/log.txt; exit 1; }
+  grep -a "^seats\|^triangles\|^light" out/log.txt || true
+fi
+if [ "$1" = "--bake" ]; then
+  for a in ${ATLAS:-0 1 2 3 out}; do $PY -I bake.py out/full.blend $a ${2:-64} ${3:-2048} > out/bake_$a.txt 2>&1 || { tail -5 out/bake_$a.txt; exit 1; }; grep -a "^baked\|^mean" out/bake_$a.txt; done
+  $PY -I light.py out 2>&1 | grep -a "range\|Error"
+fi
 npx esbuild app2.js --bundle --minify --format=iife --outfile=out/app2.min.js --log-level=error
-$PY -I -c "
-import base64,os,json,io
-from PIL import Image,ImageFilter
-A=[]
-for k in range(4):
-    f=f'out/full_ao{k}.png'
-    if os.path.exists(f): b=io.BytesIO(); Image.open(f).convert('L').filter(ImageFilter.GaussianBlur(1.1)).point([int(255*min(1,(v/255)**1.7)) for v in range(256)]).save(b,'JPEG',quality=80); A.append('data:image/jpeg;base64,'+base64.b64encode(b.getvalue()).decode())
-    else: A.append('')
-t=open('page2.html').read(); g=base64.b64encode(open('out/full.glb','rb').read()).decode(); j=open('out/app2.min.js').read().replace('</script','<\\\\/script')
-open('out/walk2.html','w').write(t.replace('@@GLB@@',g).replace('@@DATA@@',open('out/full.json').read()).replace('@@AO@@',json.dumps(A)).replace('@@JS@@',j))"
-ls -la out/walk2.html | awk '{print $5}'
+$PY -I page.py; ls -la out/walk2.html | awk '{print $5}'

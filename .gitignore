@@ -8,3 +8,5 @@ __pycache__/
 .env*
 .dev.vars*
 .DS_Store
+source/v
+source/node_modules

@@ -1,6 +1,9 @@
 
 # ================================================================ furniture, fittings, murals
 RN=random.Random(13)
+_rod=rod
+def rod(p,q,r,mat,n=8): _rod(p,q,r,mat,max(n,8))
+LIB={}   # pieces that use the detailed models in lib/lib.blend: (model, x, y, z, turn, scale)
 def quad(v4,img,em=0,alpha=False):   # corners: bottom left, bottom right, top right, top left as seen
     m=f'img:{img}:{em}:{int(alpha)}'; UV.setdefault((LV,m),[]).extend([(0,0),(1,0),(1,1),(0,1)]); add(list(v4),[(0,1,2,3)],m)
 def pic(p,q,z0,z1,img,off=.085,em=0,alpha=False):   # p is the left end, q the right end for someone facing it
@@ -40,16 +43,18 @@ def office(seat,mesh):
         for k in range(5): a=k*2*math.pi/5; x,y=.29*math.cos(a),.29*math.sin(a); rod((0,0,.12),(x,y,.08),.02,'plastic',5); B(x,y,.05,.05,0,.06,'plastic')
         for s in(-1,1): rod((-.05,s*.27,.45),(-.05,s*.27,.66),.015,'plastic',5); B(0,s*.27,.24,.06,.66,.69,'plastic')
     return f
-tpl('office')(office('plastic','plastic')); tpl('bluechair')(office('baf','baf'))
+for n in('office','bluechair'): LIB[n]=[('office',0,0,0,0,1)]; tpl(n)(lambda:None)
 @tpl('imac')
 def _():
-    b(-.012,-.325,.012,.325,.10,.52,'alu'); b(.012,-.318,.0135,.318,.168,.513,'plastic'); pic((.0135,-.305),(.0135,.305),.18,.502,'imac',.002,.9); prism([(-.13,-.09),(-.015,-.09),(-.015,.09),(-.13,.09)],0,.012,'alu'); cone((-.1,0,.01),(-.012,0,.26),.05,.05,'alu',6); b(-.1,-.095,.11,.095,0,.01,'alu')
-    b(.24,-.21,.35,.12,.0,.014,'white'); sq(.3,.2,.012,.055,.03,.012,'white',.8,.9,8,4)
+    b(.24,.14,.42,.34,0,.003,'plastic')   # mouse pad
+    for c,pts in(('white',((-.03,.03,.12),(-.09,.02,.13),(-.15,.02,.05),(-.19,.0,.008),(-.2,-.1,.006),(-.17,-.16,.006),(-.2,-.21,.006),(-.24,-.17,.006),(-.21,-.12,.006),(-.17,-.2,.006))),('red',((-.03,-.05,.13),(-.08,-.04,.12),(-.13,0,.075),(-.16,.02,.02),(-.19,.1,.006),(-.23,.19,.006)))):
+        for u,v in zip(pts,pts[1:]): rod(u,v,.0035,c,6)
+LIB['imac']=[('imac',0,0,0,0,1),('kb',.32,0,0,0,1),('mouse',.33,.24,.003,0,1)]
 @tpl('table5',(.8,3.5,.75))
 def _():
-    b(-.4,-1.75,.4,1.75,.71,.75,'white')
-    for y in(-1.68,0,1.68): b(-.33,y-.02,.33,y+.02,0,.71,'plastic')
-    b(-.02,-1.66,.02,1.66,.45,.71,'plastic')
+    e=[(.1*math.cos(a),.1*math.sin(a)) for a in(0,math.pi/8,math.pi/4,3*math.pi/8,math.pi/2)]; c=[(.3+x,1.65+y) for x,y in e]+[(-.3-y,1.65+x) for x,y in e]+[(-.3-x,-1.65-y) for x,y in e]+[(.3+y,-1.65-x) for x,y in e]
+    prism(c,.675,.75,'white'); b(-.3,-1.6,.3,1.6,.62,.675,'white')
+    for y in(-1.3,0,1.3): b(-.3,y-.06,.3,y+.06,0,.62,'plastic'); b(-.32,y-.07,.32,y+.07,0,.02,'plastic')
 @tpl('hightable',(.75,1.35,1.02))
 def _():
     b(-.375,-.675,.375,.675,.98,1.03,'dwood')
@@ -113,11 +118,24 @@ def _(): B(0,0,.55,1.15,0,.26,'white')
 def _(): lathe(0,0,[(.09,-.004),(.09,.01)],'lamp',12)
 # machines, games
 @tpl('snack',(.8,.95,1.9))
-def _(): B(0,0,.78,.95,0,1.9,'black'); pic((.39,-.45),(.39,.45),.12,1.85,'snack',.004,.75)
+def _():
+    b(-.39,-.475,-.02,.475,0,1.9,'black'); b(-.02,-.475,.36,-.44,0,1.9,'black'); b(-.02,.44,.36,.475,0,1.9,'black'); b(-.02,-.44,.36,.44,0,.42,'black'); b(-.02,-.44,.36,.44,1.82,1.9,'black'); b(-.02,.2,.36,.23,.42,1.82,'black'); b(-.02,.23,.35,.44,.42,1.82,'black')
+    b(.36,-.475,.385,-.43,.04,1.88,'steel'); b(.36,.43,.385,.475,.04,1.88,'steel'); b(.36,-.43,.385,.43,1.83,1.88,'steel'); b(.36,-.38,.375,.1,.12,.3,'plastic'); b(.35,.27,.362,.41,1.2,1.42,'scr'); b(.35,.29,.362,.39,.98,1.12,'steel'); b(.35,.31,.366,.37,.85,.9,'plastic')
+    b(-.019,-.44,-.014,.2,.42,1.82,'cooler'); b(.33,-.43,.34,-.41,.45,1.8,'lamp'); b(.33,.17,.34,.19,.45,1.8,'lamp')
+    cs=['red','orange','lime','yellow','baf','pink','teal','cream','navy','leaf']
+    for k in range(6):
+        z=.46+k*.225; b(-.01,-.44,.3,.2,z,z+.008,'steel'); b(.3,-.44,.304,.2,z-.004,z+.03,'white')
+        for j in range(7):
+            y=-.395+j*.088; c=cs[(k*3+j*7)%10]
+            for x in(.24,.13):
+                if k<2: lathe(x,y,[(.028,z+.008),(.031,z+.02),(.031,z+.12),(.012,z+.155),(.012,z+.175)],c,10); lathe(x,y,[(.0315,z+.05),(.0315,z+.1)],'cream',10)
+                elif k==2: lathe(x,y,[(.027,z+.008),(.031,z+.018),(.031,z+.118),(.026,z+.128)],c,12)
+                else: sq(x,y,z+.085,.02,.036,.077,c,.35,.35,10,6); b(x+.017,y-.022,x+.0215,y+.022,z+.06,z+.11,'cream')
+    b(.352,-.43,.356,.19,.43,1.82,'glass')
 @tpl('coffee',(.7,.75,1.85))
-def _(): B(0,0,.68,.75,0,1.85,'black'); pic((.34,-.36),(.34,.36),.15,1.8,'coffee',.004,.6)
+def _(): B(0,0,.68,.75,.04,1.85,'gloss'); B(0,0,.62,.69,0,.04,'plastic'); pic((.34,-.36),(.34,.36),.06,1.82,'coffee',.004,.5); b(.34,-.13,.347,.13,.62,.82,'plastic'); [b(.34,s*.374-.006,.35,s*.374+.006,.04,1.85,'steel') for s in(-1,1)]
 @tpl('water',(.34,.34,1.3))
-def _(): B(0,0,.32,.32,0,1.0,'plastic'); lathe(0,0,[(.09,1.0),(.14,1.05),(.14,1.36),(.1,1.42)],'glass',14); B(.17,0,.02,.18,.7,.85,'white')
+def _(): B(0,0,.32,.32,0,1.0,'plastic'); lathe(0,0,[(.09,1.0),(.14,1.05),(.14,1.15),(.132,1.17),(.14,1.19),(.14,1.36),(.1,1.42)],'jug',24); B(.165,0,.012,.24,.55,.88,'black'); [B(.185,y,.04,.03,.76,.8,c) for y,c in((-.05,'red'),(.05,'baf'))]; B(.18,0,.06,.2,.55,.57,'steel')
 @tpl('bin')
 def _(): lathe(0,0,[(.16,0),(.19,.55),(.17,.6)],'red',16); lathe(0,0,[(.18,.6),(.12,.68)],'plastic',16)
 @tpl('ext')
@@ -142,20 +160,37 @@ def fronds(z,n,l,mat,w=.05):
         a=k*2.4; t=RN.uniform(.5,1.15); x=lambda s:(s*l*math.cos(a)*math.sin(t),s*l*math.sin(a)*math.sin(t),z+l*math.cos(t)*s-l*.35*s*s); s=(-math.sin(a)*w,math.cos(a)*w)
         p=[x(0),x(.5),x(1)]; vs=[(p[0][0],p[0][1],p[0][2]),(p[1][0]+s[0],p[1][1]+s[1],p[1][2]),(p[1][0]-s[0],p[1][1]-s[1],p[1][2]),p[2]]; add(vs,[(0,1,2),(1,3,2)],mat)
 @tpl('headpot',(.55,.55,.7))
-def _(): lathe(0,0,[(.17,0),(.2,.1),(.27,.35),(.28,.55),(.25,.68)],'white',14); sq(.24,0,.33,.06,.045,.09,'white',.9,.9,8,6); [sq(.23,s*.1,.45,.05,.05,.03,'white',.9,.9,8,6) for s in(-1,1)]; lathe(0,0,[(.23,.67),(.23,.685)],'soil',12); fronds(.68,26,.62,'leaf',.035)
+def _(): lathe(0,0,[(.17,0),(.2,.1),(.27,.35),(.28,.55),(.25,.68)],'white',28); sq(.24,0,.33,.06,.045,.09,'white',.9,.9,12,8); [sq(.23,s*.1,.45,.05,.05,.03,'white',.9,.9,12,8) for s in(-1,1)]; lathe(0,0,[(.23,.66),(.23,.665)],'soil',16)
+LIB['headpot']=[('yuccatop',0,0,.06,40,.92)]
+@tpl('yucca',(.45,.45,2))
+def _(): lathe(0,0,[(.14,0),(.15,.01),(.215,.7),(.225,.74),(.205,.745),(.2,.7)],'white',32); lathe(0,0,[(.2,.685),(.2,.69)],'soil',16)
+LIB['yucca']=[('yuccatop',0,0,.02,0,1)]
 @tpl('plant',(.45,.45,.5))
-def _(): lathe(0,0,[(.16,0),(.22,.45)],'white',14); lathe(0,0,[(.2,.44),(.2,.455)],'soil',12); rod((0,0,.4),(0,0,1.1),.02,'bark',5); fronds(.9,22,.55,'leaf',.05); fronds(1.15,18,.5,'leaf2',.05)
-@tpl('palm',(.5,.5,3))
+def _(): lathe(0,0,[(.16,0),(.17,.01),(.22,.45),(.2,.455)],'white',28); lathe(0,0,[(.195,.44),(.195,.445)],'soil',16)
+LIB['plant']=[('yuccatop',0,0,-.01,120,.66)]
+def tube(pts,r0,r1,mat):   # bent branch or stalk
+    n=len(pts)-1; [rod(p,q,r0+(r1-r0)*i/n,mat,6) for i,(p,q) in enumerate(zip(pts,pts[1:]))]
+@tpl('palm',(.35,.35,3))
 def _():
-    lathe(0,0,[(.34,0),(.26,.4),(.22,2.5),(.24,5.2),(.3,5.6)],'bark',10)
-    for k in range(26):
-        a=k*2.4; t=.55+1.35*(k/26); l=2.5; pr=None
-        for i in range(7):
-            s=i/6; p=(l*s*math.cos(a)*math.sin(t),l*s*math.sin(a)*math.sin(t),5.6+l*s*math.cos(t)-1.1*s*s); w=.34*math.sin(math.pi*min(1,s*.9+.12)); n=(-math.sin(a)*w,math.cos(a)*w); c=[(p[0]+n[0],p[1]+n[1],p[2]-w*.35),p,(p[0]-n[0],p[1]-n[1],p[2]-w*.35)]
-            if pr: add(pr+c,[(0,3,4,1),(1,4,5,2)],'leaf')
-            pr=c
-@tpl('tree',(.35,.35,2))
-def _(): rod((0,0,0),(0,0,1.7),.08,'bark',7); [sq(x,y,z,r,r,r*.8,m,1,1,9,6) for x,y,z,r,m in((0,0,2.3,.95,'leaf'),(.5,.3,2.1,.6,'leaf2'),(-.45,.35,2.2,.65,'leaf'),(.1,-.5,2.0,.6,'leaf2'),(-.2,-.1,2.9,.6,'leaf2'))]
+    H=5.4; n=14; r=[(.36,0),(.3,.35),(.24,1.6),(.23,4.4),(.3,5.0),(.26,H)]
+    for (r0,z0),(r1,z1) in zip(r,r[1:]):
+        for j in range(n): a,e=2*math.pi*j/n,2*math.pi*(j+1)/n; m='img:trunk:0:0'; UV.setdefault((LV,m),[]).extend([(j/n*2,z0*.7),((j+1)/n*2,z0*.7),((j+1)/n*2,z1*.7),(j/n*2,z1*.7)]); add([(r0*math.cos(a),r0*math.sin(a),z0),(r0*math.cos(e),r0*math.sin(e),z0),(r1*math.cos(e),r1*math.sin(e),z1),(r1*math.cos(a),r1*math.sin(a),z1)],[(0,1,2,3)],m)
+    for k in range(48):   # t is the angle from straight up. the last ones are dry and hang down
+        a=k*2.4; t=.12+2.0*(k/40)**.8 if k<40 else RN.uniform(2.55,2.9); dry=k>=40; L=1.15 if not dry else .45; W=.98 if not dry else .6
+        d=(math.cos(a)*math.sin(t),math.sin(a)*math.sin(t),math.cos(t)); s=(-math.sin(a),math.cos(a),0); o=(.12*math.cos(a),.12*math.sin(a),H-.12); c=tuple(o[i]+d[i]*L for i in range(3))
+        if not dry: rod(o,c,.016,'leaf2',6)
+        u=(d[1]*s[2]-d[2]*s[1],d[2]*s[0]-d[0]*s[2],d[0]*s[1]-d[1]*s[0]); f='fandry' if dry else 'fan'; m=f'img:{f}:0:1'
+        P=lambda x,y:(lambda q:(c[0]+s[0]*x*W+d[0]*y+u[0]*abs(x)*.3,c[1]+s[1]*x*W+d[1]*y+u[1]*abs(x)*.3,c[2]+d[2]*y+u[2]*abs(x)*.3-q))(.5*y*y*(1 if t<2 else .1))
+        for x0,x1 in((-1,0),(0,1)):
+            for y0,y1 in((0,.6),(.6,1.15)): UV.setdefault((LV,m),[]).extend([((x0+1)/2,y0/1.15),((x1+1)/2,y0/1.15),((x1+1)/2,y1/1.15),((x0+1)/2,y1/1.15)]); add([P(x0,y0),P(x1,y0),P(x1,y1),P(x0,y1)],[(0,1,2,3)],m)
+@tpl('tree',(.25,.25,2))
+def _():
+    tube([(0,0,0),(.03,.02,.8),(0,.03,1.6)],.075,.06,'bark')
+    for k in range(6): a=k*1.05; tube([(0,.03,1.5),(.3*math.cos(a),.3*math.sin(a),2.0),(.75*math.cos(a),.75*math.sin(a),2.35+.25*(k%2))],.04,.02,'bark')
+    for k in range(230):
+        u=1-2*(k+.5)/230; a=k*2.39996; r=RN.uniform(.55,1.02)*(1+.09*math.sin(3*a)*math.cos(2*u)); q=math.sqrt(1-u*u); c=(1.12*r*q*math.cos(a),1.12*r*q*math.sin(a),2.5+.86*r*u)
+        n=[c[0]+RN.uniform(-.7,.7),c[1]+RN.uniform(-.7,.7),(c[2]-2.5)*1.3+RN.uniform(-.7,.7)]; l=math.hypot(*n) or 1; n=[i/l for i in n]; b_=RN.uniform(0,6.28); e1=(-n[1],n[0],0) if abs(n[2])<.95 else (1,0,0); l=math.hypot(*e1); e1=[i/l for i in e1]; e2=[n[1]*e1[2]-n[2]*e1[1],n[2]*e1[0]-n[0]*e1[2],n[0]*e1[1]-n[1]*e1[0]]; w=RN.uniform(.27,.4)
+        quad([tuple(c[i]+w*(x*(e1[i]*math.cos(b_)+e2[i]*math.sin(b_))+y*(e2[i]*math.cos(b_)-e1[i]*math.sin(b_))) for i in range(3)) for x,y in((-1,-1),(1,-1),(1,1),(-1,1))],'foli',0,True)
 @tpl('bollard',(.14,.14,.8))
 def _(): B(0,0,.12,.12,0,.8,'frame')
 # hall and office pieces
@@ -199,17 +234,18 @@ def _(): [b(-.16,-.6,.16,.6,z,z+.03,'dwood') for z in(.02,.4,.8,1.17)]; [b(-.16,
 tpl('gcube')(lambda:(prism([(.42*math.cos(a),.42*math.sin(a)) for a in(.3,1.87,3.44,5.01)],0,.6,'grey'),rod((0,0,.6),(0,0,1.4),.006,'black',4)))
 tpl('ycone')(lambda:cone((0,0,1.5),(0,0,0),.22,.02,'yellow',6)); tpl('bcone')(lambda:cone((0,0,1.3),(0,0,0),.2,.02,'baf',6))
 @tpl('jet')
-def _(): lathe(0,0,[(.05,0),(.07,1.2),(.16,1.9),(.26,2.3),(.1,2.6)],'jet',10); lathe(0,0,[(.45,0),(.3,.25),(.12,.9)],'jet',12)
+def _(): [quad([(-.45*math.cos(a),-.45*math.sin(a),0),(.45*math.cos(a),.45*math.sin(a),0),(.45*math.cos(a),.45*math.sin(a),2.6),(-.45*math.cos(a),-.45*math.sin(a),2.6)],'spray',0,True) for a in(0,math.pi/3,2*math.pi/3)]
 
 # ---------------------------------------------------------------- elevator cabin
 CX,CY=XM,15.96; LV='0 Core'; hw,hd=1.2,1.13; CH=2.3
 def cab():
     box(CX-hw,14.69,CX+hw,CY+hd,-.12,.012,'steelD'); box(CX-hw,14.75,CX+hw,CY+hd,CH,CH+.06,'steelD'); box(CX-.45,CY-.4,CX+.45,CY+.4,CH-.012,CH,'lamp')
     for a in((CX-hw,14.75,CX-hw+.04,CY+hd),(CX+hw-.04,14.75,CX+hw,CY+hd),(CX-hw,CY+hd-.04,CX+hw,CY+hd),(CX-hw,14.75,CX-.55,14.81),(CX+.55,14.75,CX+hw,14.81)): box(*a,0,CH,'steel')
-    box(CX-.55,14.75,CX+.55,14.81,2.1,CH,'steel'); box(CX-1.0,CY+hd-.05,CX+1.0,CY+hd-.04,1.0,2.1,'alu'); rod((CX-1.05,CY+hd-.1,.95),(CX+1.05,CY+hd-.1,.95),.02,'alu')
+    box(CX-.55,14.75,CX+.55,14.81,2.1,CH,'steel'); box(CX-1.12,CY+hd-.05,CX+1.12,CY+hd-.041,.98,2.24,'steelD'); rod((CX-1.05,CY+hd-.11,.9),(CX+1.05,CY+hd-.11,.9),.02,'alu'); [rod((CX+s*.9,CY+hd-.11,.9),(CX+s*.9,CY+hd-.04,.9),.012,'alu') for s in(-1,1)]
     box(CX-hw+.05,14.82,CX+hw-.05,CY+hd-.05,.012,.02,'darkwall')
 dyn('cab',cab,(CX,CY,0),0,(CX-hw,14.69,0,CX+hw,CY+hd,CH),o=(0,0,0))
-dyn('cabpanel',lambda:quad([(CX+.98,14.815,.9),(CX+.70,14.815,.9),(CX+.70,14.815,1.74),(CX+.98,14.815,1.74)],'panel',.35),(CX,CY,0),0,(0,)*6)
+dyn('cabpanel',lambda:quad([(CX+1.04,14.816,.78),(CX+.68,14.816,.78),(CX+.68,14.816,1.86),(CX+1.04,14.816,1.86)],'panel',.25),(CX,CY,0),0,(0,)*6)
+dyn('mirror',lambda:quad([(CX-1.1,CY+hd-.052,1.0),(CX+1.1,CY+hd-.052,1.0),(CX+1.1,CY+hd-.052,2.22),(CX-1.1,CY+hd-.052,2.22)],'ind',0),(CX,CY,0),0,(0,)*6)
 dyn('cabind',lambda:quad([(CX+.2,14.815,2.13),(CX-.2,14.815,2.13),(CX-.2,14.815,2.27),(CX+.2,14.815,2.27)],'ind',1),(CX,CY,0),0,(0,)*6)
 for s in(-1,1): dyn('cabdoor',lambda s=s:box(CX-.553 if s<0 else CX+.003,14.70,CX-.003 if s<0 else CX+.553,14.74,.012,2.1,'steel'),(CX,14.72,0),0,(min(CX,CX+s*.553),14.70,0,max(CX,CX+s*.553),14.74,2.1),d=(s*.53,0,0))
 for k,z in enumerate((0,5.3,8.55,11.8)):
@@ -241,16 +277,32 @@ for i in range(19):
     if x<29.95: paint((x,yf),(x+.11,yf),.15,4.6,'moss',off=.09) if not 26.9<x<29.2 else (paint((x,yf),(x+.11,yf),3.0,4.6,'moss',off=.09))
 box(27.0,yf-.16,29.2,yf-.08,1.2,2.55,'black',False); pic((27.05,yf),(29.15,yf),1.25,2.5,'map',.165,.9)
 pic((xl,7.2),(xl,9.75),.95,4.6,'numbers',.1); box(xl+.075,7.15,xl+.095,9.8,.9,4.65,'black',False)
-put('spike',16.0,7.7); put('spike',16.0,8.95); put('plant',15.3,8.33); put('plant',29.5,10.6); put('plant',26.0,10.75); put('plant',15.2,10.6)
+put('spike',16.0,7.7); put('spike',16.0,8.95); put('plant',15.3,8.33); put('plant',29.5,10.6); put('yucca',26.0,10.6); put('plant',15.2,10.6)
 for k,(x,y) in enumerate(((15.5,4.95),(16.25,4.95),(17.0,4.95),(17.75,4.95),(15.87,5.6),(17.4,5.6))): put(('hexa','hexb','hexc')[k%3],x,y,0,30)
 for c,x,y in(('pink',28.9,8.7),('yel',28.3,9.3),('teal',29.3,9.4),('pink',27.7,8.6),('gr',28.6,10.0)): put('cube'+c,x,y,0,RN.uniform(0,40))
 for i in range(5): put('gate',XM-2.45+i*1.15,7.4,0,90)
 for i in range(4):
     x0=XM-2.45+i*1.15+.16; x1=x0+.83; m=(x0+x1)/2
     for a,e,g in((x0,m-.03,-1),(m+.03,x1,1)): dyn('slide',lambda a=a,e=e:box(a,7.385,e,7.415,.25,1.0,'frost'),(m,7.4,0),1.35,(a,7.37,0,e,7.43,1.0),d=(g*.36,0,0))
-box(XM+2.3,7.385,26.35,7.415,.05,1.05,'glass'); 
-prism([(26.3,6.4),(29,5.4),(29.05,5.8),(26.45,6.8)],0,1.12,'white'); prism([(26.2,6.33),(29.05,5.28),(29.2,6.1),(26.5,7.1)],1.12,1.17,'white'); prism([(26.33,6.38),(28.98,5.39),(28.98,5.38),(26.32,6.36)],.12,.2,'led',False); put('imac',27.3,6.6,.78,110,False); put('imac',28.4,6.2,.78,110,False); prism([(26.55,6.8),(29.05,5.85),(29.2,6.3),(26.75,7.2)],.72,.76,'white',False)
-put('office',27.6,7.35,0,-110); put('office',28.7,6.95,0,-110); box(25.55,6.0,25.95,6.1,0,2.0,'teal'); box(25.45,5.9,26.05,6.2,0,.12,'black')
+# reception desk: from the last gate to the pillar in the window, so nobody walks around the gates
+da,db=(25.3,7.02),(29.42,4.72); DL=math.dist(da,db); du=((db[0]-da[0])/DL,(db[1]-da[1])/DL); dn=(-du[1],du[0])   # dn points to the staff side
+dp=lambda s,o:(da[0]+du[0]*s+dn[0]*o,da[1]+du[1]*s+dn[1]*o)
+def dk(s0,s1,o0,o1,z0,z1,mat,col=False): prism([dp(s0,o0),dp(s1,o0),dp(s1,o1),dp(s0,o1)],z0,z1,mat,col)
+dk(0,DL,.02,.8,0,1.1,None,True); dk(.1,DL,.14,.2,.06,.74,'white'); dk(.1,DL,.18,.24,0,.06,'black'); dk(.02,1.05,0,.8,.74,.8,'white'); dk(1.55,DL,0,.5,1.09,1.15,'white'); dk(1.5,DL,.1,.16,.74,1.09,'white'); dk(1.3,DL,.35,.95,.72,.76,'white')
+for i in range(8):   # the swoosh that joins the low top to the high one
+    s0,s1=1.05+i*.0625,1.05+(i+1)*.0625; f=lambda s:.74+.35*(lambda t:t*t*(3-2*t))((s-1.05)/.5); p=[dp(s0,0),dp(s1,0),dp(s1,.6),dp(s0,.6)]; z=[f(s0)+.06,f(s1)+.06,f(s1)+.06,f(s0)+.06]; prism(p,0,.06,'white',False,z); prism([dp(s0,.1),dp(s1,.1),dp(s1,.16),dp(s0,.16)],0,.5,'white',False,[f(s0)+.03,f(s1)+.03,f(s1)+.03,f(s0)+.03])
+dk(.12,DL,.128,.14,.08,.1,'led'); hd_=math.degrees(math.atan2(dn[1],dn[0]))
+for s in(.55,2.2,3.5): p=dp(s,.55); put('imac',*p,.8 if s<1 else .76,hd_,False)
+for s in(1.9,3.3): p=dp(s,1.45); put('office',*p,0,hd_+180+RN.uniform(-20,20))
+box(24.72,6.98,25.28,7.06,.35,1.95,'teal'); box(24.70,6.99,25.30,7.05,.33,1.97,'steel',False); box(24.72,6.93,25.28,7.11,.06,.36,'black'); [box(x-.03,y-.03,x+.03,y+.03,0,.06,'plastic',False) for x in(24.8,25.2) for y in(6.92,7.12)]; box(24.88,6.972,25.12,6.98,1.2,1.62,'black',False); box(24.93,6.968,25.07,6.972,1.3,1.44,'white',False)
+# left side: glass gate for wheelchairs between the first turnstile and the window. it opens by itself
+gx=XM-2.45; g0,g1=4.52,6.58
+for y in(g0+.03,5.06,6.28,g1-.03): box(gx-.03,y-.03,gx+.03,y+.03,0,1.1,'steel')
+box(gx-.008,g0+.06,gx+.008,5.03,.12,1.05,'glass'); box(gx-.008,6.31,gx+.008,g1-.06,.12,1.05,'glass'); box(gx-.02,5.0,gx+.02,5.06,1.05,1.09,'steel',False)
+def ggate():
+    box(gx-.006,5.13,gx+.006,6.22,.12,1.04,'glass'); [box(gx-.014,a,gx+.014,e,z0,z1,'steel') for a,e,z0,z1 in((5.1,5.14,.1,1.06),(6.2,6.24,.1,1.06),(5.1,6.24,1.03,1.06),(5.1,6.24,.1,.13))]
+    pic((gx,5.82),(gx,5.52),.52,.82,'access',.009,0,True); pic((gx,5.52),(gx,5.82),.52,.82,'access',.009,0,True)
+dyn('swing',ggate,(gx,5.67,0),1.5,(gx-.03,5.09,0,gx+.03,6.25,1.06),o=(gx,5.08,0),ang=95)
 for a in((21.75,4.6,21.95,6.5),(22.75,4.6,22.95,6.5),(21.95,5.4,22.05,5.6),(22.65,5.4,22.75,5.6)): box(*a,0,.004,'tealfl',False)
 box(18.6,8.75,25.2,8.9,0,.004,'tealfl',False)
 for x,y in((16,6),(17.6,8),(19.4,5.5),(21,9.6),(23.6,9.4),(25.2,5.4),(27.2,9.6),(28.6,8)): put('disc',x,y,3.9+RN.uniform(-.2,.3))
@@ -274,9 +326,9 @@ box(-.6,6.9,2.8,7.6,1.02,1.08,'yellow'); box(.8,7.6,1.5,9.8,1.02,1.08,'yellow');
 for x in(-.1,.7,1.5,2.3): put('stool',x,6.55)
 for y in(8.1,8.8,9.5): put('stool',.45,y); put('stool',1.85,y)
 for k,y in enumerate((5.5,6.5)): put('snack' if k else 'coffee',eL(y)+.62,y,0,13)
-put('snack',eL(7.45)+.62,7.42,0,13); put('bin',-1.2,5.0)
+put('bin',-1.2,5.0); put('bin',-1.75,7.35)
 for x in(5.4,7.1,8.8):
-    for y in(9.35,11.75):
+    for y in(9.3,):
         put('hightable',x,y); [put('stool',x+s*.55,y+e) for s in(-1,1) for e in(-.35,.35)]
 # serving counter and lamps
 box(10.9,9.6,14.2,10.5,0,.92,'osb'); box(10.85,9.55,14.25,10.55,.92,.97,'white'); box(10.9,9.75,14.2,9.77,1.1,1.45,'glass'); [box(x,9.74,x+.03,9.78,.97,1.45,'steel',False) for x in(10.9,12.5,14.17)]
@@ -288,7 +340,7 @@ yw=14-.09
 for k in range(12): a=k*math.pi/6; rod((8+.42*math.cos(a),yw-.02,3.95+.42*math.sin(a)),(8+.56*math.cos(a),yw-.02,3.95+.56*math.sin(a)),.022,'black',5)
 for k in range(24): a,c=k*math.pi/12,(k+1)*math.pi/12; [rod((8+R0*math.cos(a),yw-.02,3.95+R0*math.sin(a)),(8+R0*math.cos(c),yw-.02,3.95+R0*math.sin(c)),.016,'black',5) for R0 in(.38,.6)]
 rod((8,yw-.03,3.95),(8.2,yw-.03,4.12),.016,'black',5); rod((8,yw-.03,3.95),(7.95,yw-.03,4.3),.012,'black',5)
-box(-1.65,ed-.04,10.6,ed-.005,2.12,2.76,'white',False); pic((-1.6,ed),(4.5,ed),2.14,2.74,'food',.045); pic((4.5,ed),(10.6,ed),2.14,2.74,'food',.045)
+box(-1.65,ed-.04,xl-.08,ed-.005,2.12,2.76,'white',False); box(-1.65,ed,xl-.08,ed+.06,2.12,DK-.25,'white',False); paint((10.4,14),(14.6,14),0,KD,'yellow',[(2.27,3.27,0,2.1)]); pic((-1.6,ed),(4.5,ed),2.14,2.74,'food',.045); pic((4.5,ed),(10.6,ed),2.14,2.74,'food',.045)
 # yellow path on the floor
 for a in((13.2,5.95,14.5,6.1),(4.2,5.95,13.2,6.1),(4.05,5.95,4.2,8.2),(3.2,8.05,4.2,8.2),(4.05,8.2,4.2,13.6),(1.8,13.45,4.2,13.6)): box(*a,0,.004,'yline',False)
 for x,y in((2.9,8.12),(1.5,13.52)):
@@ -307,8 +359,13 @@ LV='0 Stuff'
 # kitchen
 for y in(15.2,16.8,18.4): put('counter',5.05,y)
 put('stove',8,19.35,0,-90); put('stove',9.4,19.35,0,-90); put('fridge',11.6,19.35,0,-90); put('fridge',13.4,19.35,0,-90); put('counter',8.4,16.8,0,90); put('counter',10.2,16.8,0,90); put('sink',14.35,16.5,0,180)
-for x in(6.5,9.5,12.5): put('sqlamp',x,16.8,2.9)
-box(P[1]+.1,14.1,xl-.1,19.75,2.95,3.0,'white',False)
+for x in(6.5,9.5,12.5): put('sqlamp',x,16.8,KD-.09)
+box(P[1]+.1,14.1,xl-.1,19.75,KD-.05,KD-.012,'white',False)
+# second small room on the deck, above the kitchen
+LV='0 Deck'
+for x,y in((8.3,16.0),(8.3,18.4),(10.9,16.0),(10.9,18.4),(13.2,16.9)): put('table4',x,y,DK); [put('chairblack' if (x>9)^(s>0) else 'chairw',x+s*.6,y+e,DK,180 if s>0 else 0) for s in(-1,1) for e in(-.28,.28)]
+for x in(8.6,11.0,13.2): put('sqlamp',x,17.2,TOP-.06)
+put('yucca',14.2,19.2,DK); put('yucca',DR+.5,14.6,DK); paint((DR,rf(DR)),(DR,14),DK,TOP,'yellow'); LV='0 Stuff'
 # nurse room
 put('bed',36.0,17.6,0,0); put('bed',38.6,17.6,0,0); box(37.25,16.3,37.29,18.9,.2,2.0,'lblue'); put('desk',36.2,8.4,0,0); put('office',35.45,8.4,0,0); put('imac',36.1,8.4,.75,180); put('chairw',37.2,8.1,0,180); put('chairw',37.2,8.8,0,180)
 put('cabinet',35.1,14.3); put('cabinet',35.1,12.2); put('sink',41.2,19.55,0,-90); put('armgrey',40.6,8.6,0,180); put('armgrey',40.6,9.7,0,180); put('plant',35.3,5.2); put('bin',37.4,9.6)
@@ -320,7 +377,7 @@ put('koran',35.05,15,DK); put('koran',35.05,16.6,DK); put('koran',35.05,18.2,DK)
 LV='0 Stuff'
 # ---------------------------------------------------------------- stairs and lobby graphics
 LV='0 Core'; pic((C0,11.3),(C0,14.6),0,2.44,'shard1',.09); pic((C1,14.6),(C1,11.3),0,2.44,'shard2',.09)
-pic((S0,Y0),(21.72,Y0),0,2.44,'shard3',.09); pic((23.05,Y0),(S1,Y0),0,2.44,'shard3',.09); [put('spot',x,13,2.43) for x in(20.6,22.35,24.1)]
+pic((S0+.075,Y0),(21.70,Y0),0,2.44,'shard3',.082); pic((23.03,Y0),(C1-.09,Y0),0,2.44,'shard3',.082); [put('spot',x,13,2.43) for x in(20.6,22.35,24.1)]
 pic((25.05,11.3),(22.3,11.3),2.75,4.95,'cap',.1); pic((22.2,11.3),(19.65,11.3),2.75,4.95,'shard2',.1); pic((C0,14.6),(C0,17.3),2.4,4.9,'shard2',.09); pic((C1,17.3),(C1,14.6),2.0,4.9,'shard1',.09)
 for x in(21,23.7): put('spot',x,13,4.96)
 box(C0+.08,11.38,C1-.08,Y0-.08,mid-.212,mid-.2,'slab',False)
@@ -338,6 +395,7 @@ for k in(1,2,3):
     put('coffee',22.95 if k==1 else 21.8,3.48,z,90)
     if k==1: put('snack',21.88,3.5,z,90)
     else: put('water',22.75,3.32,z,90)
+    if k==1: put('yucca',C0+.45,11.55,z,0); put('yucca',C1-.45,11.55,z,140)
     put('bin',23.65,3.35,z); [put('spot',x,y,z+2.93) for x in(20.8,22.35,23.9) for y in(5,7.6,10.2)]
     for x0,xw in((19.6,21.1),(23.6,25.1)):
         m=(x0+xw)/2; put('wc',m,-1.0,z,90); put('sink',x0+.25 if x0<22 else xw-.25,1.2,z,0 if x0<22 else 180); put('sqlamp',m,.8,z+2.88)
@@ -366,9 +424,9 @@ for k in(1,2):
     paint((C0,yN),(C0,2.35),z,z+2.95,'bluebrick' if k==1 else 'night',[(yN-9,yN-6.4,z,z+2.37)])
     if k==1: pic((C0,14.0),(C0,9.45),z+.05,z+2.9,'ctrl',.095); pic((C0,2.3),(C0,-1.8),z+.04,z+2.9,'mario',.095)
     else: pic((C0,15.0),(C0,9.4),z+.45,z+2.65,'invader',.095); pic((C0,2.3),(C0,-1.8),z+.6,z+2.35,'zelda',.095); paint((C0,2.34),(C0,-1.85),z,z+.6,'leaf'); paint((C0,2.34),(C0,-1.85),z+2.35,z+2.95,'leaf')
-    if k==1: pic((2.05,6.1),(2.05,9.5),z+.45,z+2.7,'hood',.085); pic((2.05,10.1),(2.05,12.1),z+.75,z+2.55,'curious',.085)
-    for j in range(5): put('rack',.6-j*.02,5.5+j*.75,z,0)
-    put('tube',1.4,8,z+2.6); put('ext',19.2,5.9,z)
+    if k==1: pic((w0,5.8),(w0,9.2),z+.45,z+2.7,'hood',.085); pic((w0,9.6),(w0,11.5),z+.75,z+2.55,'curious',.085)
+    for j in range(5): put('rack',-.6-j*.02,5.5+j*.75,z,0)
+    put('tube',.35,8,z+2.6); put('ext',19.2,5.9,z)
 # ---------------------------------------------------------------- playgrounds
 for k in(1,2):
     z=Z[k]; LV=f'{k} Stuff'; m1='doodle' if k==1 else 'sea'; F=ff(28)

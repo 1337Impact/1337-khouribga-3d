@@ -17,21 +17,42 @@ def mat(n):
         if em: nt.links.new(t.outputs[0],s.inputs['Emission Color']); s.inputs['Emission Strength'].default_value=em; s.inputs['Base Color'].default_value=(.02,.02,.02,1); s.inputs['Roughness'].default_value=.25
         else: nt.links.new(t.outputs[0],s.inputs['Base Color'])
         if al=='1': nt.links.new(t.outputs[1],s.inputs['Alpha'])
+    if n in REL: rn,rs=REL[n]; q=nt.nodes.new('ShaderNodeTexImage'); q.image=image(rn); q.image.colorspace_settings.name='Non-Color'; w=nt.nodes.new('ShaderNodeNormalMap'); w.inputs[0].default_value=rs; nt.links.new(q.outputs[0],w.inputs[1]); nt.links.new(w.outputs[0],s.inputs['Normal'])
     if gl: s.inputs['Emission Color'].default_value=(*c,1); s.inputs['Emission Strength'].default_value=gl
     if a<1 or al=='1': m.surface_render_method='BLENDED'
     bm[n]=m; return m
-def boxuv(me,v,f,n):
+def boxuv(v,f,n):   # picture laid flat on each face, never mirrored
     _,sx,sz,z0=TEX[n]; out=[]
     for q in f:
-        a,b_,c=v[q[0]],v[q[1]],v[q[2]]; u=[b_[i]-a[i] for i in range(3)]; w=[c[i]-a[i] for i in range(3)]; N=[abs(u[1]*w[2]-u[2]*w[1]),abs(u[2]*w[0]-u[0]*w[2]),abs(u[0]*w[1]-u[1]*w[0])]; k=N.index(max(N))
-        for i in q: x,y,z=v[i]; out.append((x/sx,y/sz) if k==2 else ((y if k==0 else x)/sx,(z-z0)/sz))
+        a,b_,c=v[q[0]],v[q[1]],v[q[2]]; u=[b_[i]-a[i] for i in range(3)]; w=[c[i]-a[i] for i in range(3)]; N=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]]; A=[abs(i) for i in N]; k=A.index(max(A)); g=1 if (N[0]>0 if k==0 else N[1]<0) else -1
+        for i in q: x,y,z=v[i]; out.append((x/sx,y/sz) if k==2 else (g*(y if k==0 else x)/sx,(z-z0)/sz))
     return out
 def mesh(name,parts,org=(0,0,0)):   # parts: [(material, verts, faces, uv or None)]
     V=[];Fc=[];MI=[];U=[]; me=bpy.data.meshes.new(name)
     for i,(n,v,f,uv) in enumerate(parts):
         o=len(V); V+=[(x-org[0],y-org[1],z-org[2]) for x,y,z in v]; Fc+=[tuple(o+j for j in q) for q in f]; MI+=[i]*len(f)
-        U+=[uv[j] for q in f for j in q] if uv else boxuv(me,v,f,n) if n in TEX else [(0,0)]*sum(map(len,f)); me.materials.append(mat(n))
+        U+=uv if uv and not isinstance(uv[0][0],tuple) and len(uv)==sum(map(len,f)) else [uv[j] for q in f for j in q] if uv else boxuv(v,f,n) if n in TEX else [(0,0)]*sum(map(len,f)); me.materials.append(mat(n))
     me.from_pydata(V,[],Fc); me.polygons.foreach_set('material_index',MI); l=me.uv_layers.new(name='UVMap'); l.data.foreach_set('uv',[c for p in U for c in p]); me.polygons.foreach_set('use_smooth',[True]*len(Fc)); me.update(); me.set_sharp_from_angle(angle=math.radians(38)); return me
+from mathutils import Matrix
+with bpy.data.libraries.load(HERE+'/lib/lib.blend') as (src,dst): dst.meshes=list(src.meshes)
+LM={m.name:m for m in dst.meshes}
+def libparts(L,lo,swap={}):
+    out=[]
+    for n,x,y,z,r,s in L:
+        me=LM.get(n+'~lo' if lo else n) or LM[n]; X=Matrix.Translation((x,y,z))@Matrix.Rotation(math.radians(r),4,'Z')@Matrix.Scale(s,4); vs=[tuple(X@v.co) for v in me.vertices]; uv=me.uv_layers.active.data
+        for i,m in enumerate(me.materials):
+            mn=m.name.split('.00')[0]; mn=swap.get(mn,mn); ps=[p for p in me.polygons if p.material_index==i]
+            if not ps: continue
+            ids=sorted({j for p in ps for j in p.vertices}); q={j:k for k,j in enumerate(ids)}; out.append((mn,[vs[j] for j in ids],[tuple(q[j] for j in p.vertices) for p in ps],None if mn in TEX else [tuple(uv[k].uv) for p in ps for k in p.loop_indices]))
+    return out
+SOFT={'palm','tree','jet','snack','disc','discw','ring','tube','star','sqlamp','framelamp','spot','boxbaf','bafb','bafl','bafw','imac'}
+def soften(ps):   # small rounded edges, so light catches them
+    out=[]
+    for n,v,f,uv in ps:
+        if n.startswith('img:'): out.append((n,v,f,uv)); continue
+        me=bpy.data.meshes.new('s'); me.from_pydata(v,[],f); me.update(); o=bpy.data.objects.new('s',me); sc.collection.objects.link(o); m=o.modifiers.new('b','BEVEL'); m.width=.007; m.segments=2; m.limit_method='ANGLE'; m.angle_limit=math.radians(52); m.use_clamp_overlap=True
+        r=bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); out.append((n,[tuple(x.co) for x in r.vertices],[tuple(p.vertices) for p in r.polygons],None)); bpy.data.objects.remove(o)
+    return out
 cols={}
 def link(o,coll):
     c=cols.get(coll)
@@ -39,32 +60,99 @@ def link(o,coll):
     c.objects.link(o); return o
 G_={}
 for (lv,n),(v,f) in sorted(M.items()): G_.setdefault(lv,[]).append((n,v,f,UV.get((lv,n))))
-tri=lambda ps:sum(len(q)-2 for p in ps for q in p[2]); main=[]; T_={}; DO={}
+tri=lambda ps:sum(len(q)-2 for p in ps for q in p[2]); main=[]; T_={}; DO={}; STAT=[]
+for n in LIB: G_.setdefault('T:'+n,[])
 for lv,ps in G_.items():
-    if lv.startswith('T:'): T_[lv[2:]]=(mesh(lv,ps),tri(ps))
+    if lv.startswith('T:'):
+        n=lv[2:]; ps=ps if n in SOFT else soften(ps)
+        if n in LIB:
+            sw={'chairmesh':'baf'} if n=='bluechair' else {}; ps=ps+libparts(LIB[n],False,sw)
+            if any(k[0]+'~lo' in LM for k in LIB[n]): lo=libparts(LIB[n],True,sw); T_[n+'~lo']=(mesh(lv+'~lo',lo),tri(lo))
+        T_[n]=(mesh(lv,ps),tri(ps))
     elif lv[0]=='D' and lv[1:].isdigit(): d=DYN[int(lv[1:])]; o=bpy.data.objects.new(lv,mesh(lv,ps,d['o'])); o.location=d['o']; DO[lv]=link(o,'Moving parts'); main.append(o)
     else:
-        for p in ps: o=link(bpy.data.objects.new(f'{lv}|{p[0]}',mesh(f'{lv}|{p[0]}',[p])),lv); main.append(o)
+        for p in ps: o=link(bpy.data.objects.new(f'{lv}|{p[0]}',mesh(f'{lv}|{p[0]}',[p])),lv); main.append(o); STAT.append((lv,p[0],o))
+# room for baked light: every flat face gets its own patch in the light picture of its floor
+def charts(me):   # flat faces one by one. the sides of round things roll out into one strip
+    E={}; P=me.polygons; V=me.vertices
+    for p in P:
+        for k in p.edge_keys: E.setdefault(k,[]).append(p.index)
+    seen=set()
+    for p0 in P:
+        if p0.index in seen: continue
+        vs=[V[i].co for i in p0.vertices]; e=max(((vs[(i+1)%len(vs)]-vs[i]) for i in range(len(vs))),key=lambda q:q.length); seen.add(p0.index)
+        if e.length<1e-6: continue
+        ax=None
+        for k in p0.edge_keys:   # is there a neighbour that bends a little? then its shared edge is the axis
+            for j in E[k]:
+                if j!=p0.index and j not in seen and len(E[k])==2 and .02<p0.normal.angle(P[j].normal,9)<.75: q=(V[k[1]].co-V[k[0]].co); ax=q.normalized() if ax is None or q.length>ax_l else ax; ax_l=q.length
+        if ax is None:
+            e=e.normalized(); f=p0.normal.cross(e); yield [(p0,[(v.dot(e),v.dot(f)) for v in vs])]; continue
+        s=ax.cross(p0.normal).normalized(); out=[(p0,[(v.dot(s),v.dot(ax)) for v in vs])]; todo=[(p0,out[0][1])]
+        while todo:
+            p,c=todo.pop(0); at=dict(zip(p.vertices,c))
+            for k in p.edge_keys:
+                d=V[k[1]].co-V[k[0]].co
+                if len(E[k])!=2 or d.length<1e-6 or abs(d.normalized().dot(ax))<.9995: continue
+                j=[x for x in E[k] if x!=p.index]
+                if not j or j[0] in seen: continue
+                q=P[j[0]]
+                if abs(q.normal.dot(ax))>.02 or q.normal.angle(p.normal,9)>.75: continue
+                x0=at[k[0]][0]; side=1 if sum(x for x,_ in c)/len(c)<x0 else -1; o=V[k[0]].co; l=[(x0+side*((V[i].co-o)-ax*(V[i].co-o).dot(ax)).length,V[i].co.dot(ax)) for i in q.vertices]; seen.add(q.index); out.append((q,l)); todo.append((q,l))
+        yield out
+def inside(x,y): return (y-ff(x))>-.05 and (rf(x)-y)>-.05 and x-eL(y)>-.05 and eR(y)-x>-.05
+NOLM={'glass','frost','water','lamp','glow','led','scr'}; ATL={}; SIZE=2048
+for lv,n,o in STAT:
+    if n in NOLM or n.startswith('img:') and float(n.split(':')[2])>0: continue
+    a='out' if lv in('0 Outside','4 Roof') else lv[0]; me=o.data; me.uv_layers.new(name='Light'); o['atlas']=a
+    for grp in charts(me):
+        ps=[q for q,_ in grp]; A_=sum(q.area for q in ps)
+        if A_<1e-9: continue
+        u=[c[0] for _,l in grp for c in l]; w=[c[1] for _,l in grp for c in l]; p=max(ps,key=lambda q:q.area); N_=p.normal; c=p.center+N_*.12; m=1
+        if a=='out': m=.12 if n=='louver' else .6 if n!='plaza' or -30<p.center.x<72 and -62<p.center.y<30 else .01
+        elif not inside(c.x,c.y): m=.45
+        elif abs(N_.z)<.1 and A_<.02: m=.6
+        if n=='plaza' and N_.z<.9 or a!='out' and lv[2:]=='Floor' and N_.z<-.5 and n not in('slab','dark'): m=.02
+        ATL.setdefault(a,[]).append((max(u)-min(u),max(w)-min(w),m,me,[i for q in ps for i in q.loop_indices],[(x-min(u),y-min(w)) for x,y in zip(u,w)]))
+def pack(L,d,W):
+    it=sorted(((min(W-4,math.ceil(w*d*m))+3,math.ceil(h*d*m)+3,i) for i,(w,h,m,*_) in enumerate(L)),key=lambda q:-q[1]); x=y=H=0; P={}
+    for w,h,i in it:
+        if x+w>W: x=0; y+=H; H=0
+        if not H: H=h
+        if y+h>W: return None
+        P[i]=(x,y,w,h); x+=w
+    return P
+for a,L in ATL.items():
+    lo,hi,best=1,400,None
+    for _ in range(14):
+        d=(lo+hi)/2; P_=pack(L,d,SIZE)
+        if P_: lo,best=d,(d,P_)
+        else: hi=d
+    d,P_=best; print('light picture',a,'faces',len(L),'texels per metre',round(d,1))
+    for i,(w,h,m,me,li_,uv) in enumerate(L):
+        x,y,pw,ph=P_[i]; k=d*m; sx_=min(k,(pw-3)/max(w,1e-9)); l=me.uv_layers['Light'].data
+        for li,(u,v) in zip(li_,uv): l[li].uv=((x+1.5+u*sx_)/SIZE,(y+1.5+v*k)/SIZE)
 cm=bpy.data.meshes.new('COLLIDER'); cm.from_pydata(COL[0],[],COL[1]); co=link(bpy.data.objects.new('COLLIDER',cm),'Collider'); main.append(co)
 tm=[]
 for n,(me,_) in T_.items(): o=link(bpy.data.objects.new('T|'+n,me),'Library'); tm.append(o); main.append(o)
+sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=24; w=bpy.data.worlds.new('ao'); sc.world=w; w.light_settings.distance=.45
+gp=bpy.data.meshes.new('gp'); gp.from_pydata([(-4,-4,-.001),(4,-4,-.001),(4,4,-.001),(-4,4,-.001)],[],[(0,1,2,3)]); gp=bpy.data.objects.new('gp',gp); sc.collection.objects.link(gp); [setattr(o,'hide_render',True) for o in main if o.name[:2]!='T|']
+for o in tm: o.hide_render=True
+for o in tm:
+    n=o.name[2:]
+    if n in SOFT-{'imac'}: continue
+    ca=o.data.color_attributes.new('Col','BYTE_COLOR','POINT'); o.data.color_attributes.active_color=ca; o.hide_render=False; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active=o
+    bpy.ops.object.bake(type='AO',target='VERTEX_COLORS'); o.hide_render=True
+    q=[0.0]*(4*len(ca.data)); ca.data.foreach_get('color',q); q=[1.0 if i%4==3 else .28+.72*min(1,c*1.05) for i,c in enumerate(q)]; ca.data.foreach_set('color',q)
+bpy.data.objects.remove(gp); [setattr(o,'hide_render',False) for o in main]
 print('triangles building',sum(tri(p) for l,p in G_.items() if l[0]!='T'),'pieces',sum(T_[i[0]][1] for i in INST),'collider',sum(len(q)-2 for q in COL[1]))
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in main]
-bpy.ops.export_scene.gltf(filepath=OUT+'.glb',export_format='GLB',use_selection=True,export_yup=True,export_animations=False,export_image_format='AUTO')
+bpy.ops.export_scene.gltf(filepath=OUT+'.glb',export_format='GLB',use_selection=True,export_yup=True,export_animations=False,export_extras=True,export_image_format='WEBP',export_image_quality=82,export_vertex_color='ACTIVE',export_active_vertex_color_when_no_material=True)
 json.dump({'dyn':DYN,'inst':[[i[0],int(i[1]),*[round(c,3) for c in i[2:]]] for i in INST]},open(OUT+'.json','w'),separators=(',',':'))
 for o in tm: bpy.data.objects.remove(o)
 bpy.data.collections.remove(cols.pop('Library'))
 for k,(n,lv,x,y,z,r) in enumerate(INST): o=bpy.data.objects.new(n,T_[n][0]); o.location=(x,y,z); o.rotation_euler=(0,0,math.radians(r)); link(o,f'{lv} Furniture')
 co.hide_render=True; co.hide_viewport=True
-# soft floor shadows for the browser version
-if '--bake' in sys.argv:
-    sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=40; w=bpy.data.worlds.new('w'); sc.world=w; w.light_settings.distance=1.1
-    hid=[o for o in sc.objects if o.type=='MESH' and any(m and m.name in('glass','frost') for m in o.data.materials) and '|' in o.name]; [setattr(o,'hide_render',True) for o in hid]
-    for k in range(4):
-        im=bpy.data.images.new(f'ao{k}',1344,624); m=bpy.data.materials.new(f'ao{k}'); m.use_nodes=True; t=m.node_tree.nodes.new('ShaderNodeTexImage'); t.image=im; m.node_tree.nodes.active=t
-        me=bpy.data.meshes.new('ao'); z=Z[k]+.012; me.from_pydata([(-8,-4,z),(48,-4,z),(48,22,z),(-8,22,z)],[],[(0,1,2,3)]); me.uv_layers.new().data.foreach_set('uv',[0,0,1,0,1,1,0,1]); me.materials.append(m); o=bpy.data.objects.new('ao',me); sc.collection.objects.link(o)
-        bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active=o; bpy.ops.object.bake(type='AO',margin=2); im.filepath_raw=f'{OUT}_ao{k}.png'; im.file_format='PNG'; im.save(); bpy.data.objects.remove(o); bpy.data.images.remove(im); bpy.data.materials.remove(m)
-    [setattr(o,'hide_render',False) for o in hid]
 # elevator run on the timeline: every stop, doors open and close
 FPS=24; sc.render.fps=FPS; t=1; stops=[0,1,2,3,2,1,0]; H=[0,5.3,8.55,11.8]
 cabs=[DO[d['n']] for d in DYN if d['k'].startswith('cab')]; cd=[(DO[d['n']],d) for d in DYN if d['k']=='cabdoor']; ld={k:[(DO[d['n']],d) for d in DYN if d['g']==f'lift{k}'] for k in range(4)}
