@@ -159,8 +159,8 @@ wall((S1+.075,Y0),(C1-.075,Y0),0,mid-.2)
 shaft(0,mid,0); shaft(mid,Z[1],None); turn(0,mid,8); turn(mid,Z[1],8)
 for k in(1,2,3):
     LV=f'{k} Core'; shaft(Z[k],Z[k+1]-(T if k==3 else 0),Z[k])
-    if k<3: turn(Z[k],Z[k+1],9)
-rail((C0+.1,Y0),(S0-.08,Y0),Z[3])
+    turn(Z[k],Z[k+1],9)
+hrail(Z[3],Z[4]); rail((C0+.1,Y0),(S0-.08,Y0),Z[4])   # the last flight reaches the roof
 
 # ---------------------------------------------------------------- upper floors
 W={1:[(.25,19.2),(25.4,29.7),(34.8,40.8)],2:[(.4,9.2),(14.0,19.2),(25.4,29.6),(34.8,40.7)],3:[(.4,9.2),(14.0,19.2),(25.4,40.6)]}
@@ -184,9 +184,9 @@ for k in(1,2,3):
         for i in range(n): c=a+(b-a)*(i+.5)/n; rw.append((c-.65,c+.65,z+.8,z+2.6))
     Rw((BL[0],C0),z-T,top,'stone',[w for w in rw if w[1]<C0]); Rw((C1,BR[0]),z-T,top,'stone',[w for w in rw if w[0]>C1]); Rw((C0,C1),z-T,top,'stone',[(XM-.45,XM+.45,z+2.0,z+2.7)] if k<3 else [])
     # landing between the two halves
-    LV=f'{k} Core'; dr=[(6.4,9.0)]
+    LV=f'{k} Core'; TW=4.5
     for x in(C0,C1): y=ff(x); wall((x,y),(x,rf(x)),z,top,'wall',[(6.4-y,9-y,z,z+2.35,'steel')])
-    wall((C0,3),(C1,3),z,top,'wall',[(.4,1.3,z,z+2.1,'steel'),(4.4,5.3,z,z+2.1,'steel')]); wall((21.1,ff(21)),(21.1,3),z,top); wall((23.6,ff(23.6)),(23.6,3),z,top)
+    wall((C0,TW),(C1,TW),z,top,'wall',[(.4,1.3,z,z+2.1,'steel'),(4.4,5.3,z,z+2.1,'steel')]); wall((XM,ff(XM)),(XM,TW),z,top)   # two toilet rooms, back to back
     wall((C0,12),(C1,12),z,top,'wall',[(1.9,3.8,z,z+2.25,'steel')])
     LV=f'{k} Rooms'
     for x in P:
@@ -196,15 +196,13 @@ for k in(1,2,3):
             pillar(x,y,z,top,'black' if k<3 else 'wall')
     # rooms next to the landing on the right half
     F=ff(28)
-    for a,b in((F,5.0),(10.4,15.6)):
+    for a,b in((F,5.0),(10.4,15.6)) if k<3 else ():   # floor 3 is one open events area
         m=(a+b)/2; m=1.8 if b<8 else m
         g=lambda p,q,o=():(pane(p,q,0,math.dist(p,q),z,top,1.5) if 0 else wall(p,q,z,top,'wall',o))
         ds=[(m+.6,m+1.5),(a+.5 if b>8 else a+.6,a+1.4 if b>8 else a+1.5)] if k<3 else [(m+.6,m+1.5)]
         if k<3:
             wall((30.4,a),(30.4,b),z,top,'wall',[(d0-a,d1-a,z,z+2.1,'bdoor') for d0,d1 in ds]+([(3.0-.0,3.5,z+.9,z+2.1,'glass')] if 0 else [])); wall((C1,m),(30.4,m),z,top)
             wall((C1,b if b<8 else a),(30.4,b if b<8 else a),z,top)
-        else:
-            d0,d1=ds[0][0]-a,ds[0][1]-a; p,q=(30.4,a),(30.4,b); pane(p,q,0,d0,z,top); pane(p,q,d1,b-a,z,top); pane(p,q,d0,d1,z+2.1,top,1); y=b if b<8 else a; pane((C1,y),(30.4,y),0,5.2,z,top)
         if b>8: wall((C1,b),(30.4,b),z,top)
     if k<3:
         w0=1.0; ws=11.7; wall((eL(4.7)+.1,4.7),(w0,4.7),z,top); wall((w0,4.7),(w0,ws),z,top); x0=eL(ws)+.1; wall((x0,ws),(w0,ws),z,top,'wall',[(-.55-x0,.45-x0,z,z+2.1,'steel','manual')])
@@ -216,7 +214,13 @@ for k in(1,2,3):
         wall((2.6,2),(x1,2),z,top,'wall',[(3.6,4.5,z,z+2.1,'bdoor'),(7.4,8.3,z,z+2.1,'door')])
         for x in(2.6,8.2,x1): wall((x,ff(x)),(x,2),z,top)
         box(-1.6,13.2,-1.3,19,z,top,'blue'); box(40.2,3.2,40.45,12.6,z,top,'wall')
-LV='4 Roof'; z=Z[4]; prism([FL,FR,BR,BL],z-T,z,'slab')
+LV='4 Roof'; z=Z[4]; RT=z+2.7; FY=11.9   # the slab leaves a hole for the stairs. a small room with a door covers them
+for q in([FL,FR,(eR(Y0),Y0),(eL(Y0),Y0)],[(eL(Y0),Y0),(C0,Y0),(C0,rf(C0)),BL],[(C1,Y0),(eR(Y0),Y0),BR,(C1,rf(C1))]): prism(q,z-T,z,'slab'); prism(q,z,z+.004,'roofc',False)
+prism([FL,(C0,ff(C0)),(C0,rf(C0)),BL],z-T-.012,z-T,'dark',False)
+wall((C0,FY),(C1,FY),z,RT,'wall',[(2.35,3.35,z,z+2.1,'steel')])
+for x in(C0,C1): L=math.dist((x,FY),(x,rf(x))); wall((x,FY),(x,rf(x)),z-T,RT,'wall',[(3.9,5.0,z+1.2,z+2.0,'glass')])
+a,b=(C0,rf(C0)),(C1,rf(C1)); wall(a,b,16.9,RT,'stone',t=.3); liner(a,b,z-T,RT,[],-1); shaft(z-T,RT,None)
+prism([(C0-.25,FY-.25),(C1+.25,FY-.25),(C1+.25,rf(C1)+.15),(C0-.25,rf(C0)+.15)],RT,RT+.18,'slab')
 for p,q in((FL,FR),(FR,BR),(BR,BL),(BL,FL)): wall(p,q,z-T,16.9,'stone',t=.3)
 
 # ---------------------------------------------------------------- to Blender

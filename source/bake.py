@@ -23,7 +23,7 @@ for o in sc.objects:
     if o.type=='LIGHT': o.data.energy=SUN; o.data.angle=.02; o.data.color=(1,.93,.82)
     if o.type=='MESH' and '|' not in o.name and not o.name.startswith('D'):
         z=o.matrix_world.translation.z
-        if A in('arcade','site') and abs(o.location.x-20)<27 and -1.5<o.location.y<21 or not lv[0]-.4<z<lv[1]: o.hide_render=True
+        if A in('arcade','site') and abs(o.location.x-20)<27 and -1.5<o.location.y<21 and z<15 or not lv[0]-.4<z<lv[1]: o.hide_render=True
 w=sc.world; b=w.node_tree.nodes['Background']; b.inputs[0].default_value=(.62,.78,1,1); b.inputs[1].default_value=SKY
 s=next(o for o in sc.objects if o.type=='LIGHT'); s.rotation_euler=(Vector((-18,-52,48))-Vector((20,6,4))).to_track_quat('Z','Y').to_euler()
 for o in mine:

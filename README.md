@@ -74,7 +74,7 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 
 ## What is guessed
 
-Room sizes and the pool's size are estimates. The kitchen, the ground floor toilets, and the furniture in the nurse room and prayer room are made up. The dark room is empty. The size of the second room on the cantine deck and its furniture are guesses too. Some mural positions need checking.
+Room sizes and the pool's size are estimates. The kitchen, the ground floor toilets, the order of the cubicles and showers, the room over the stairs on the roof, and the furniture in the nurse room and prayer room are made up. The dark room is empty. The size of the second room on the cantine deck and its furniture are guesses too. Some mural positions need checking.
 
 ## Credits
 

@@ -191,10 +191,18 @@ def _(): sq(0,0,.24,.4,.72,.2,'sofab',.3,.3); b(-.42,-.8,-.3,.8,0,1.3,'sofab'); 
 @tpl('rack',(1.0,.6,2.0))
 def _(): B(0,0,1.0,.6,0,2.0,'black'); pic((.5,-.28),(.5,.28),.1,1.95,'rack',.005,.8)
 # toilets, kitchen, nurse, prayer
-@tpl('wc',(.6,.4,.8))
-def _(): lathe(.08,0,[(.12,0),(.13,.2),(.2,.38),(.21,.42)],'white',14); b(-.3,-.2,-.1,.2,.35,.8,'white')
+@tpl('wc',(.6,.4,.8))   # back at -x
+def _():
+    O=lambda rx,ry,z,c=.06:[(c+rx*math.cos(a*math.pi/12)*(1.12 if math.cos(a*math.pi/12)>0 else .9),ry*math.sin(a*math.pi/12),z) for a in range(24)]
+    R_=[O(.12,.11,0),O(.12,.11,.12),O(.15,.13,.24),O(.21,.18,.36),O(.23,.19,.40)]; vs=sum(R_,[]); add(vs,[tuple(reversed(range(24))),tuple(range(96,120))]+[(e*24+a,e*24+(a+1)%24,(e+1)*24+(a+1)%24,(e+1)*24+a) for e in range(4) for a in range(24)],'gloss_w')
+    vs=O(.235,.195,.402)+O(.235,.195,.44); add(vs,[tuple(reversed(range(24))),tuple(range(24,48))]+[(a,(a+1)%24,24+(a+1)%24,24+a) for a in range(24)],'gloss_w')
+    b(-.3,-.12,-.05,.12,0,.36,'gloss_w'); b(-.3,-.19,-.13,.19,.40,.78,'gloss_w'); b(-.31,-.2,-.12,.2,.78,.81,'gloss_w'); lathe(-.215,0,[(.03,.81),(.03,.818)],'steel',14)
+    rod((-.12,.33,.7),(.02,.33,.7),.055,'white',14); rod((-.28,.33,.7),(.04,.33,.7),.012,'steel',6)
+@tpl('shower')   # back at -x
+def _():
+    b(-.43,-.42,.43,.42,0,.05,'gloss_w'); b(-.38,-.37,.38,.37,.05,.054,'lgrey'); lathe(-.1,0,[(.05,.054),(.05,.06)],'steel',14); rod((-.39,0,1.0),(-.39,0,2.05),.012,'steel',8); rod((-.39,0,2.05),(-.08,0,2.05),.012,'steel',8); lathe(-.08,0,[(.11,2.01),(.11,2.03),(.02,2.05)],'steel',18); b(-.42,-.12,-.36,.12,1.0,1.05,'steel'); [rod((-.39,s*.1,1.025),(-.39,s*.17,1.025),.024,'steel',10) for s in(-1,1)]; b(-.42,.22,-.32,.38,1.15,1.17,'steel')
 @tpl('sink',(.45,.9,.85))
-def _(): b(-.22,-.45,.22,.45,.72,.85,'white'); lathe(.02,0,[(.15,.851),(.15,.855)],'lgrey',14); rod((-.15,0,.85),(-.15,0,1.02),.012,'steel',6); rod((-.15,0,1.02),(-.02,0,1.0),.01,'steel',6); b(-.215,-.42,-.205,.42,1.2,1.9,'alu')
+def _(): b(-.22,-.45,.22,.45,.72,.85,'white'); lathe(.02,0,[(.15,.851),(.15,.855)],'lgrey',14); rod((-.15,0,.85),(-.15,0,1.02),.012,'steel',6); rod((-.15,0,1.02),(-.02,0,1.0),.01,'steel',6); b(-.215,-.42,-.205,.42,1.2,1.9,'mirr')
 @tpl('counter',(.75,1.6,.9))
 def _(): b(-.37,-.8,.37,.8,.84,.9,'steel'); b(-.33,-.78,.33,.78,.1,.84,'steelD')
 @tpl('stove',(.8,1.2,.95))
@@ -350,20 +358,31 @@ for m in(mid/2,(mid+Z[1])/2,(Z[1]+Z[2])/2,(Z[2]+Z[3])/2): box(C0+.08,Y1+.01,C1-.
 def rw(x0,x1,z0,z1,img): pic((x0,rf(x0)-.1),(x1,rf(x1)-.1),z0,z1,img,.1)
 for k,m in((1,(Z[1]+Z[2])/2),(2,(Z[2]+Z[3])/2)):
     LV=f'{k} Core'; rw(23.55,25.0,m+.75,m+2.2,'pacman'); rw(19.7,20.95,m+.75,m+2.1,'ghost' if k==1 else 'tomato'); pic((C0,14.6),(C0,17.3),m-.3,m+2.0,'squares',.09); pic((C1,17.3),(C1,14.6),m-.3,m+2.4,'squares',.09)
+m=(Z[3]+Z[4])/2; LV='3 Core'; box(C0+.08,Y1+.01,C1-.08,rf(XM)-.17,m-.212,m-.2,'slab',False); box(XM-.12,rf(XM)-.24,XM+.12,rf(XM)-.17,m+1.75,m+1.95,'lamp',False); pic((C0,14.6),(C0,17.3),m-.3,m+1.25,'squares',.09); pic((C1,17.3),(C1,14.6),m-.3,m+1.25,'squares',.09)
+LV='4 Roof'; [put('sqlamp',x,13.2,RT-.05) for x in(20.8,23.9)]; box(C0+.08,FY+.08,C1-.08,Y0,Z[4],Z[4]+.006,'tile',False)
 for m in(mid/2,(mid+Z[1])/2,(Z[1]+Z[2])/2,(Z[2]+Z[3])/2): LV='0 Core'; box(XM-.12,rf(XM)-.24,XM+.12,rf(XM)-.17,m+1.75,m+1.95,'lamp',False)
 # ---------------------------------------------------------------- landings
 for k in(1,2,3):
     z=Z[k]; LV=f'{k} Core'
     for dx,dy,w,h in((21.3,1.62,1.02,.62),(22.4,1.62,1.02,.62)): pass
-    box(21.2,3.08,23.5,3.12,z+.1,z+1.95,'osb',False); pic((23.5,3.12),(21.2,3.12),z+2.0,z+2.6,'ready',.03); box(21.15,3.08,23.55,3.13,z+1.96,z+1.99,'glow',False); box(21.15,3.08,23.55,3.13,z+2.61,z+2.64,'glow',False)
-    for x in(21.13,23.52): box(x,3.08,x+.03,3.13,z+.1,z+2.64,'glow',False)
-    put('coffee',22.95 if k==1 else 21.8,3.48,z,90)
-    if k==1: put('snack',21.88,3.5,z,90)
-    else: put('water',22.75,3.32,z,90)
+    e=TW+.08; box(21.2,e,23.5,e+.04,z+.1,z+1.95,'osb',False); pic((23.5,e+.04),(21.2,e+.04),z+2.0,z+2.6,'ready',.03); box(21.15,e,23.55,e+.05,z+1.96,z+1.99,'glow',False); box(21.15,e,23.55,e+.05,z+2.61,z+2.64,'glow',False)
+    for x in(21.13,23.52): box(x,e,x+.03,e+.05,z+.1,z+2.64,'glow',False)
+    put('coffee',22.95 if k==1 else 21.8,TW+.48,z,90)
+    if k==1: put('snack',21.88,TW+.5,z,90)
+    else: put('water',22.75,TW+.32,z,90)
     if k==1: put('yucca',C0+.45,11.55,z,0); put('yucca',C1-.45,11.55,z,140)
-    put('bin',23.65,3.35,z); [put('spot',x,y,z+2.93) for x in(20.8,22.35,23.9) for y in(5,7.6,10.2)]
-    for x0,xw in((19.6,21.1),(23.6,25.1)):
-        m=(x0+xw)/2; put('wc',m,-1.0,z,90); put('sink',x0+.25 if x0<22 else xw-.25,1.2,z,0 if x0<22 else 180); put('sqlamp',m,.8,z+2.88)
+    put('bin',23.65,TW+.35,z); [put('spot',x,y,z+2.93) for x in(20.8,22.35,23.9) for y in(5.6,7.9,10.2,13.3)]
+    # six cubicles in each toilet room, split by thin white boards. on floor 3 one is a toilet and five are showers
+    for s in(-1,1):
+        y0=ff(XM)+.17; w=.92; D_=1.3; xb=XM+s*.075; xf=xb+s*D_; bar=lambda y0_,y1_,x,z0,z1,m:box(min(x-.015,x+.015),y0_,max(x-.015,x+.015),y1_,z0,z1,m)
+        for i in range(7):
+            y=y0+i*w
+            if i: box(min(xb,xf),y-.013,max(xb,xf),y+.013,z+.12,z+2.1,'white'); rod((xf-s*.06,y,z),(xf-s*.06,y,z+.12),.014,'steel',8)
+            if i==6: continue
+            bar(y,y+.14,xf,z+.12,z+2.1,'white'); bar(y+w-.14,y+w,xf,z+.12,z+2.1,'white'); leaf((xf,y),(xf,y+w),.145,w-.145,z+.12,z+2.05,'leafw',0,-s,man=1,stall=1)
+            c=y+w/2; wc=k<3 or i==5; put('wc' if wc else 'shower',xb+s*(.33 if wc else .45),c,z,0 if s>0 else 180)
+        box(xf-.025,y0,xf+.025,y0+6*w,z+2.1,z+2.14,'steel',False)
+        xw=C0 if s<0 else C1; [put('sink',xw-s*.31,y,z,0 if s<0 else 180) for y in(.9,1.9,2.9)]; [put('sqlamp',XM+s*x,y,z+2.88) for x,y in((2.1,-.3),(2.1,2.9),(.9,1.3))]
     for s,x in((-1,C0),(1,C1)): box(x-.16,6.2,x+.16,9.2,z+2.36,z+2.62,'steelD',False); box(min(x,x+s*1.1),6.45,max(x,x+s*1.1),8.95,z,z+.004,'yline' if k<3 else 'lgrey',False)
     for x in P:
         for y in(0,4.1,13.3):
@@ -438,12 +457,10 @@ for a,e in((12.6,13.7),(5.0,5.7)): paint((e,12.4),(a,12.4),z,z+2.95,'moss',off=.
 put('board',11.2,12.5,z+1.35,90); put('board',9.2,12.5,z+1.35,90); [put('tvdash',x,12.62,z+2.45,90) for x in(8.6,10.0,11.4)]
 [put('cabinet',x,12.75,z,90) for x in(6.6,7.65)]; put('shelf',4.45,12.7,z,90)
 pic((-1.3,13.2),(-1.3,19),z,z+2.95,'tri',.012); [put('tvdash',-1.26,y,z+2.35) for y in(15.2,16.9)]
-for x in(1.4,4.6,7.8,11.0,14.2,17.0):
+for x in(2.6,8.2,13.8):   # 12 seats, half of what stood here before
     for y in(16.0,17.62):
         put('desk',x,y,z); put('desk',x+.82,y,z); put('imac',x-.02,y,z+.75,180); put('imac',x+.84,y,z+.75,0); put('bluechair',x-.75,y,z,RN.uniform(-20,20)); put('bluechair',x+1.57,y,z,180+RN.uniform(-20,20))
     put('cubepink',x+.4,14.75,z,20) if x<14 else None
-for x,y in((16.4,13.6),(18.2,13.6)): put('booth',x,y,z,90)
-put('cubeyel',15.7,14.7,z); put('cubeyel',18.75,14.8,z); put('lowtable',17.3,14.75,z,90)
 for x in(0,2.4,4.8,7.2,9.6,12,14.4,16.8):
     for y in(14.2,16.8): put('framelamp',x,y,z+2.7)
 rod((-.8,18.7,z+2.7),(19.2,18.7,z+2.7),.16,'alu',12)
@@ -483,11 +500,8 @@ def letters(x,y,z,h,s='1337',mat='yellow'):   # block letters facing the chairs,
         y-=h*.62
 letters(39.3,12.75,z,.8)
 [put('shelf',x,19.3,z,-90) for x in(29.5,31.2,32.9,34.6,36.3,38.0)]
-for x in(32.2,34.0,36.8,38.4): put('desk',x,.6,z,90); put('chairw',x,1.45,z,-90)
-for F0,e in((ff(28)+.1,4.9),(10.5,15.5)): 
-    for y in((F0+1.6,3.4) if e<6 else (12,14.2)): put('desk',27.6,y,z,90); put('bluechair',27.6,y+.8,z,-90); put('imac',27.6,y,z+.75,90)
-for a in range(8):
-    for e in range(8): put('sqlamp',26.6+a*2.35,.2+e*2.55,z+2.9)
+for a in range(4):
+    for e in range(4): put('sqlamp',28+a*4.4,1.4+e*5.0,z+2.9)
 for x,y in((42.6,5),(42.8,8),(43,11)): put('shelf',x,y,z,180)
 put('plant',31.0,17.5,z); put('plant',41.2,14.2,z)
 print('seats',seats,'pieces',len(INST),'moving parts',len(DYN))
