@@ -1,43 +1,9 @@
-# Draws plan/site_plan_draft1.html. Run: python3 draw.py. Shapes live in geo.py, in metres, x east and y north.
+# Draws docs/site_plan.html. Run: python3 draw.py. Shapes live in geo.py, in metres, x east and y north.
 import json,math,os
 from geo import *
-H=os.path.dirname(os.path.abspath(__file__)); SEEN=json.load(open(H+'/trees_seen.json')); ROADS=json.load(open(H+'/roads.json'))
-def inside(p,P):
-    x,y=p; c=False
-    for (a,b),(d,e) in zip(P,P[1:]+P[:1]):
-        if (b>y)!=(e>y) and x<(d-a)*(y-b)/(e-b)+a: c=not c
-    return c
-lerp=lambda p,q,t:(p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t)
-ORCH=[[(-66,-12),(-20,-14),(-24,-34),(-62,-43)],[(-59,-60),(-16,-50),(-27,-145),(-39,-145)],[(110,-22),(148,-13),(166,-62),(104,-76)],[(98,-90),(167,-76),(177,-116),(84,-137)]]
-PALM=[(43,19),(52,17),(60.5,15),(67,13),(45,31),(54,29),(62,27.5),(70.5,25.5)]+[(-40,38),(-32,36),(-22,34),(-13,32),(-4,30.5),(-41,53),(-34,50.5),(-26,48.5),(-19,46.5),(-10,44.5),(-2,43)]+[(60.3,-19.7),(69.7,-17.8),(76,-16),(85.4,-13.4),(94,-12.4),(110.5,-8.4),(70.3,-22),(37,-23),(37,-27),(29,-31.5),(23.3,-33)]
-ORANGE=[M(3+i*5.4,-8.6-r*4.2) for i in range(8) for r in(0,1)]
-fw=lambda y:12.1+(y+42.4)*(13.1/113.1); fe=lambda y:85.8+(y+25.9)*(36.8/120.1)
-ORANGE+=[(fw(y)+o,y) for i in range(16) for y in[-47-6.8*i] for o in(3.2,7.6)]+[(fe(y)-o,y) for i in range(16) for y in[-36-6.8*i] for o in(5,9.5)]
-ORANGE+=[(21,-101),(20,-107),(19,-114),(18,-122),(17,-128),(15,-135),(22,-94),(38,-97),(36,-103),(34,-110),(32,-117),(30,-124),(28,-130),(26,-138)]
-hand=PALM+ORANGE
-def ok(t):
-    p=t[:2]
-    if inside(p,PLAZA) or any(inside(p,o) for o in ORCH) or inside(p,DECK) and p[0]<72: return False
-    if inside(p,[M(-2,3),M(43,3),M(43,-17),M(-2,-17)]) or any(math.dist(p,s)<13 for s in SILO): return False
-    if any(inside(p,o) for o in OVENS): return False
-    return all(math.dist(p,h)>3.4 for h in hand)
-SHADE=[t for t in SEEN if ok(t)]
-OR=[]
-for P in ORCH:
-    xs=[p[0] for p in P]; ys=[p[1] for p in P]; y=min(ys)
-    while y<max(ys):
-        x=min(xs)
-        while x<max(xs):
-            q=(x+.25*(y-min(ys))*.4,y+(x-min(xs))*.2)
-            if inside(q,P): OR.append(q)
-            x+=6
-        y+=6
+from plant import *
+H=os.path.dirname(os.path.abspath(__file__)); ROADS=json.load(open(H+'/roads.json'))
 C={'teal':'#1f86a3','green':'#4f9f73','orange':'#d9793f','blue':'#4f9fc4','red':'#c9422e','rust':'#8f4326'}
-TW=[-65.5,-97.5,-130]; TE=[-52,-84,-115]
-def strip(ends,tw,seq): # boxes sit between the towers: seq of 6 colours, north to south
-    y=[(ends[0]*.45+tw[0]*.55)]+[tw[0]+(tw[1]-tw[0])*k for k in(.2,.78)]+[tw[1]+(tw[2]-tw[1])*k for k in(.2,.78)]+[(tw[2]*.5+ends[1]*.5)]
-    return list(zip(y,seq))
-BW=strip((-42,-155),TW,['orange','green','blue','orange','green','teal']); BE=strip((-26,-146),TE,['red','green','blue','orange','green','red'])
 class S:
     def __init__(s,x0,y0,x1,y1,k): s.x0,s.y1,s.k=x0,y1,k; s.w,s.h=(x1-x0)*k,(y1-y0)*k; s.o=[]
     def q(s,p): return (p[0]-s.x0)*s.k,(s.y1-p[1])*s.k
@@ -156,4 +122,19 @@ html=f'''<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="
 <tr><td>Houses, mosque and minaret, sheds, roads, hills</td><td>Low. Simple shapes for the horizon.</td></tr></table></section>
 <section><h2>Please check</h2><ol><li>Do the two pools and the walkway between them match what you remember?</li><li>What is at the narrow end of the pools? Trees hide it from above.</li><li>Are the trees in the rows beside the buildings orange trees?</li><li>What are the grey zigzag lines in the garden? I drew them as paths.</li><li>Is anything missing, new or gone since the satellite picture?</li></ol></section>
 <p class="src">Satellite picture: Esri World Imagery. Map data: OpenStreetMap contributors, under the Open Database License.</p></body></html>'''
-out=H+'/../../plan/site_plan_draft1.html'; open(out,'w').write(html); print(len(html),len(SHADE),len(OR),len(ORANGE),len(PALM))
+out=H+'/../../docs/site_plan.html'; open(out,'w').write(html); print(len(html),len(SHADE),len(OR),len(ORANGE),len(PALM))
+
+# docs/outside_map.svg, the same shapes in model metres: x to the right along the 1337 front, y into the building
+def I(p): a,b=p[0]-O[0],p[1]-O[1]; return (a*U[0]+b*U[1],a*V[0]+b*V[1])
+k=4; X=lambda x:(x+160)*k; Y=lambda y:(45-y)*k; o=[]
+def pg(P,f,site=True,st='#333'): o.append('<polygon points="%s" fill="%s" stroke="%s"/>'%(' '.join('%.1f,%.1f'%(X(a),Y(b)) for a,b in(map(I,P) if site else P)),f,st))
+def tx(x,y,t,z=15): o.append('<text x="%.0f" y="%.0f" text-anchor="middle" font-size="%d" font-family="sans-serif">%s</text>'%(X(x),Y(y),z,t))
+for P in(PROM_N,PROM_S,CROSS): pg(P,'#dcae97')
+pg(PLAZA,'#efe0c0'); pg(DECK,'#efe0c0'); pg(WEST,'#fff'); pg(EAST,'#fff'); pg([(-1.01,-2.01),(42.03,-1.49),(45.17,20.07),(-6.55,19.73)],'#f3c9b8',False,'#c8441b'); pg(POOLN,'#7fb4d6'); pg(POOLS,'#7fb4d6')
+for x,y in map(I,JETS): o.append('<circle cx="%.1f" cy="%.1f" r="3" fill="#fff" stroke="#174a60"/>'%(X(x),Y(y)))
+for x,y in map(I,PALM): o.append('<circle cx="%.1f" cy="%.1f" r="6" fill="#4f8f55"/>'%(X(x),Y(y)))
+for x,y in map(I,ORANGE): o.append('<circle cx="%.1f" cy="%.1f" r="4" fill="#7fae6b"/>'%(X(x),Y(y)))
+tx(20,9,'1337'); tx(-79,6,'Long building, west'); tx(-52,-73,'Long building, east'); tx(-60,-28,'Garden'); tx(16,-32,'South pool'); tx(47,-35,'North pool',13)
+for x in range(-150,81,25): o.append('<path d="M%.0f %.0fv8" stroke="#333"/>'%(X(x),Y(-125))); tx(x,-131,'x %d'%x,12)
+for y in range(-100,41,20): tx(-155,y,'y %d'%y,12)
+open(H+'/../../docs/outside_map.svg','w').write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 720"><rect width="100%%" height="100%%" fill="#e9e1d3"/>%s</svg>'%''.join(o))

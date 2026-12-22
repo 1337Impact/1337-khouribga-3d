@@ -1,0 +1,114 @@
+# Makes the pictures for the outside: tex/o_*. Leaves are modelled and photographed in Blender. Run: v/bin/python o_tex.py [name ...]
+import bpy,math,random,sys,os,numpy as np
+from PIL import Image,ImageFilter
+T=os.path.dirname(os.path.abspath(__file__))+'/tex/'; want=[a for a in sys.argv[1:] if not a.startswith('-') and not a.endswith('.py')]
+R=random.Random(5); N=np.random.default_rng(5)
+# ---------------------------------------------------------------- flat pictures that repeat
+def noise(n,b,lo=1,hi=1e9):   # soft random clouds without seams. b is how fast fine detail fades
+    f=np.hypot(*np.meshgrid(np.fft.fftfreq(n)*n,np.fft.fftfreq(n)*n)); f[0,0]=1; a=np.fft.ifft2(np.fft.fft2(N.normal(size=(n,n)))*np.where((f>=lo)&(f<=hi),f**-b,0)).real; return (a-a.mean())/a.std()
+def save(n,a,q=90): Image.fromarray((np.clip(a,0,1)*255+.5).astype('uint8')).save(T+n+'.jpg',quality=q)
+def relief(n,h,k,size=512):
+    h=np.asarray(Image.fromarray(h.astype('f4')).resize((size,size),Image.BOX)); dx=(np.roll(h,-1,1)-np.roll(h,1,1))*k; dy=(np.roll(h,-1,0)-np.roll(h,1,0))*k; l=np.sqrt(dx*dx+dy*dy+1); save(n,np.dstack([-dx/l,dy/l,1/l])*.5+.5,92)
+C=lambda h:np.array([int(h[i:i+2],16)/255 for i in(0,2,4)])
+def brick():
+    n=1024; u=16; c=n//u; y,x=np.mgrid[0:n,0:n]; i,j=x//c,y//c; k=(i-j)%4; fx,fy=(x%c)/c,(y%c)/c
+    hor=k<2; bi=np.where(k==1,i-1,i)%u; bj=np.where(k==2,j-1,j)%u; s=np.where(hor,np.where(k==0,fx,fx+1)/2,np.where(k==3,fy,fy+1)/2); t=np.where(hor,fy,fx)
+    e=np.minimum(np.minimum(s,1-s)*2,np.minimum(t,1-t)); v=N.random((u,u,2)); v1,v2=v[bi,bj,0]*.99+hor*.01,v[bi,bj,1]
+    a=C('a97c62')[None,None]*(.82+.3*v1[...,None]); a=a*(1-.3*v2[...,None])+C('937d6b')*.3*v2[...,None]; g=noise(n,.7,8); b=noise(n,1.4,1,30); a=a*(1+.05*g+.05*b)[...,None]
+    m=np.clip((e-.035)/.04,0,1)[...,None]; a=a*m+C('8b8075')*(1+.06*g[...,None])*(1-m); save('o_brick',a,88); relief('o_brickn',np.clip(e/.09,0,1)*1.+.05*g+.12*v1,1.6)
+def slab():
+    n=1024; y,x=np.mgrid[0:n,0:n]; r=y//128; xx=(x+(r%2)*128)%n; q=xx//256; e=np.minimum(np.minimum(xx%256,255-xx%256),np.minimum(y%128,127-y%128)); v=N.random((8,4))[r,q]; g=noise(n,.8,6); b=noise(n,1.5,1,24)
+    a=C('c8b48f')*(.93+.12*v+.025*g+.045*b)[...,None]; m=np.clip((e-1)/2.5,0,1)[...,None]; save('o_slab',a*m+C('938771')*(1-m),88); relief('o_slabn',np.clip(e/5,0,1)*.9+.06*g+.06*v,1.3)
+def soil():
+    n=512; b=noise(n,1.5,1,40); g=noise(n,.55,10); a=C('a98f68')*(1+.07*g+.08*b)[...,None]; p=noise(n,.2,60,240); m=np.clip((p-1.9)*2,0,1)[...,None]; a=a*(1-m*.4)+C('cdbd9c')*m*.4
+    d=noise(n,.35,30,220)+.9*noise(n,1.6,1,14); m=np.clip((d-.9)*1.1,0,.75)[...,None]; a=a*(1-m)+C('87814a')*(.8+.2*g[...,None])*m; save('o_soil',a,84)
+def turf():
+    n=512; g=noise(n,.45,20); b=noise(n,1.3,1,20); a=C('66733a')*(1+.13*g+.1*b)[...,None]; m=np.clip(noise(n,.8,3,160)*.5-.25,0,.6)[...,None]; save('o_turf',a*(1-m)+C('9c8f5a')*(1+.12*g[...,None])*m,84)
+def grille():
+    n=512; y,x=np.mgrid[0:n,0:n]; s=(y%32)/32; f=np.clip(np.minimum(s-.3,1-s)*12,0,1); o=((x//64+(y//32)%2)%2)*.16; a=C('6b4031')*(.72+.35*s+o+.05*noise(n,1))[...,None]; save('o_grille',a*f[...,None]+C('160e0b')*(1-f[...,None]),88)
+def rust():   # weathered steel panels, and the same with star shaped holes that get fewer toward the bottom
+    h,w=1024,512; y,x=np.mgrid[0:h,0:w]; big=noise(1024,1.5,1,30)[:h,:w]; g=noise(1024,.7,8)[:h,:w]; st=noise(1024,1.1,2,200).mean(0)[:w]; st=(st-st.mean())/st.std()
+    a=C('7d4c39')*(1+.10*big+.05*g+.045*st)[...,None]; m=np.clip(big*.5-.2,0,.6)[...,None]; a=a*(1-m)+C('5a372c')*m; m=np.clip(-big*.4-.35,0,.5)[...,None]; a=a*(1-m)+C('a0644a')*m
+    def seams(a,nx,ny): e=np.minimum(np.minimum(x%(w//nx),w//nx-1-x%(w//nx)),np.minimum(y%(h//ny),h//ny-1-y%(h//ny))); return a*(.55+.45*np.clip(e/2.,0,1))[...,None]
+    save('o_rustp',seams(a,2,4),84); b=seams(a,2,8)
+    for j in range(26):
+        for i in range(7):
+            cy,cx=22+j*38,36+i*73+(j%2)*14
+            if N.random()>(1 if j<3 else .8-.7*(j/26)): continue
+            r0=9 if j%3 else 11; dy,dx=y-cy,x-cx; an=np.arctan2(dy,dx)+N.uniform(0,1); rr=np.hypot(dx,dy); k=np.clip((r0*(.62+.38*np.cos(an*5))-rr)/1.5,0,1)[...,None]; b=b*(1-k)+C('1a100d')*k
+    save('o_rusth',b,84)
+def win():   # one bay of the ribbon windows on the long buildings, 5 m by 1.9 m
+    w,h=1024,400; a=np.zeros((h,w,3)); y,x=np.mgrid[0:h,0:w]; a[:]=C('2a2f31'); a+=((1-y/h)**1.5*.24)[...,None]*C('b4c0c6'); a+=noise(1024,1.6,1,12)[:h,:w][...,None]*.02
+    for k in range(7): cx=int(N.integers(20,w-120)); cy=int(N.integers(30,120)); a[cy:cy+7,cx:cx+int(N.integers(50,110))]+=.35*C('fff2d8')
+    for i in(1,4): x0=i*w//6; a[8:int(h*N.uniform(.35,.7)),x0:x0+w//6]=C('b9b3a4')*.62
+    for k in range(7): c=int(k*w/6); a[:,max(0,c-5):c+5]=C('3a2a26')
+    for c in(0,int(h*.68),h): a[max(0,c-6):c+6]=C('3a2a26')
+    for i in(0,2,3,5): c=i*w//6; a[int(h*.12):int(h*.68),c+12:c+17]=C('3a2a26')
+    Image.fromarray((np.clip(a,0,1)*255).astype('uint8')).save(T+'o_win.jpg',quality=86)
+def bark():
+    n=512; g=noise(n,.9,4); y,x=np.mgrid[0:n,0:n]; r=np.sin((x/n*14+.5*noise(n,1.6,1,10))*2*np.pi); save('o_bark',C('7b6a56')*(.85+.16*r+.13*g)[...,None],84)
+def palm():   # rings left by old leaves, with cracks and loose fibre
+    n=512; y,x=np.mgrid[0:n,0:n]; g=noise(n,.8,6); wob=noise(n,1.6,1,8); t=(y/n*11+.22*wob+.10*np.sin(x/n*2*np.pi*3))%1; ring=np.clip(np.minimum(t,1-t)*9,0,1); f=np.fft.fft2(N.normal(size=(n,n))); ky,kx=np.meshgrid(np.fft.fftfreq(n)*n,np.fft.fftfreq(n)*n,indexing='ij'); cr=np.fft.ifft2(f*np.exp(-(ky/9)**2-((abs(kx)-34)/18)**2)).real; cr/=cr.std()
+    a=C('75675a')*(.68+.20*ring+.13*(t-.5)+.07*g+.07*cr)[...,None]; m=np.clip(-cr-1.3,0,1)[...,None]*.7; save('o_palm',a*(1-m)+C('35291f')*m,84)
+# ---------------------------------------------------------------- leaves
+def shoot(n,V,F,cols,w,size,dark=.55):   # straight down photo of a flat spray of leaves, clear background
+    bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; me=bpy.data.meshes.new('l'); me.from_pydata(V,[],F); ca=me.color_attributes.new('c','FLOAT_COLOR','CORNER'); ca.data.foreach_set('color',[c for f,q in zip(F,cols) for _ in f for c in(*q,1)]); o=bpy.data.objects.new('l',me); sc.collection.objects.link(o)
+    m=bpy.data.materials.new('m'); m.use_nodes=True; nt=m.node_tree; s=nt.nodes['Principled BSDF']; s.inputs['Roughness'].default_value=.55; s.inputs['Specular IOR Level'].default_value=.25; a=nt.nodes.new('ShaderNodeVertexColor'); a.layer_name='c'; nt.links.new(a.outputs[0],s.inputs['Base Color']); me.materials.append(m)
+    c=bpy.data.cameras.new('c'); c.type='ORTHO'; c.ortho_scale=w; co=bpy.data.objects.new('c',c); co.location=(0,0,5); sc.collection.objects.link(co); sc.camera=co
+    s=bpy.data.lights.new('s','SUN'); s.energy=1.5; s.angle=.6; so=bpy.data.objects.new('s',s); so.rotation_euler=(.6,.5,0); sc.collection.objects.link(so); W=bpy.data.worlds.new('w'); sc.world=W; W.use_nodes=True; W.node_tree.nodes['Background'].inputs[0].default_value=(1,1,1,1); W.node_tree.nodes['Background'].inputs[1].default_value=.75
+    sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=48; sc.cycles.use_denoising=False; sc.render.film_transparent=True; sc.view_settings.view_transform='Standard'; sc.render.resolution_x=sc.render.resolution_y=size*2; sc.render.image_settings.file_format='PNG'; sc.render.image_settings.color_mode='RGBA'; sc.render.filepath=f=T+'_l.png'; bpy.ops.render.render(write_still=True)
+    im=Image.open(f).convert('RGBA'); a=np.asarray(im).astype('f4')/255; os.remove(f); rgb,al=a[...,:3]*a[...,3:],a[...,3]
+    r=lambda q:np.asarray(Image.fromarray(q.astype('f4')).resize((size,size),Image.BOX)); al2=r(al); c=np.dstack([r(rgb[...,i]) for i in range(3)])/np.maximum(al2,1e-4)[...,None]; ok=al2>.35; base=c.copy()
+    k=1; fill=np.where(ok[...,None],c,0); wt=ok.astype('f4')      # spread leaf colour under the clear parts, so far away leaves get no pale edge
+    while not (wt>0).all():
+        s_=sum(np.roll(fill,(dy,dx),(0,1)) for dy in(-k,0,k) for dx in(-k,0,k)); w_=sum(np.roll(wt,(dy,dx),(0,1)) for dy in(-k,0,k) for dx in(-k,0,k)); n_=(wt==0)&(w_>0); fill[n_]=s_[n_]/w_[n_][:,None]; wt[n_]=1; k=min(k*2,64)
+    Image.fromarray((np.dstack([fill,al2])*255+.5).clip(0,255).astype('uint8'),'RGBA').save(T+n+'.png',optimize=True); print(n,'cover',round(float((al2>.42).mean()),2),os.path.getsize(T+n+'.png')//1024,'KB')
+lin=lambda h,k=1:tuple(((c/12.92) if c<=.04045 else ((c+.055)/1.055)**2.4)*k for c in C(h))
+class Spray:
+    def __init__(s): s.V=[];s.F=[];s.C=[]
+    def leaf(s,p,a,L,W,col,z=0,tilt=0,curl=.2):   # one leaf from its stalk, with a fold along the middle
+        n=6; b=len(s.V); ca,sa=math.cos(a),math.sin(a)
+        for i in range(n+1):
+            t=i/n; w=W*math.sin(math.pi*min(1,t*.93+.03))**.8*(1-.25*t) if 0<i<n else .02*W; x=L*t; h=z-curl*L*t*t
+            for q in(-1,0,1): yy=q*w; s.V.append((p[0]+x*ca-yy*sa,p[1]+x*sa+yy*ca,h+abs(q)*w*.45+q*w*tilt))
+        for i in range(n):
+            for q in(0,1): s.F.append((b+i*3+q,b+i*3+3+q,b+i*3+4+q,b+i*3+1+q)); s.C.append(tuple(c*(1.12 if q else .92) for c in col))
+    def twig(s,p,q,r0,r1,col,z=0):
+        d=math.atan2(q[1]-p[1],q[0]-p[0]); nx,ny=-math.sin(d),math.cos(d); b=len(s.V); s.V+=[(p[0]+nx*r0,p[1]+ny*r0,z),(p[0]-nx*r0,p[1]-ny*r0,z),(q[0]-nx*r1,q[1]-ny*r1,z),(q[0]+nx*r1,q[1]+ny*r1,z)]; s.F.append((b,b+1,b+2,b+3)); s.C.append(col)
+def cluster(name,cols,L,W,twigs,per,size=512,seed=1):
+    global R; R=random.Random(seed); s=Spray(); k=0
+    for i in range(twigs):
+        a=i*2.4+R.uniform(-.3,.3); p=(0,0); ln=R.uniform(.55,.92); m=7
+        for j in range(m):
+            a+=R.uniform(-.28,.28); q=(p[0]+ln/m*math.cos(a),p[1]+ln/m*math.sin(a)); s.twig(p,q,.011*(1-j/m)+.004,.011*(1-(j+1)/m)+.004,lin('5a4a36'),-.02)
+            for u in range(per):
+                sd=1 if (u+j)%2 else -1; b=a+sd*R.uniform(.35,1.35); t=R.random(); o=(p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t); l=L*R.uniform(.7,1.15); e=(o[0]+l*math.cos(b),o[1]+l*math.sin(b))
+                if math.hypot(*e)>.985: continue
+                s.leaf(o,b,l,W*R.uniform(.8,1.15),tuple(c*R.uniform(.75,1.2) for c in lin(R.choice(cols))),R.uniform(0,.12),R.uniform(-.7,.7),R.uniform(.05,.4)); k+=1
+            p=q
+    shoot(name,s.V,s.F,s.C,2,size)
+def frond():   # fan leaf of a Washingtonia palm. the stalk comes in at (0.5, 0.32) of the picture
+    R.seed(3); s=Spray(); n=62; V,F,Cl=s.V,s.F,s.C; oy=-.36
+    for i in range(n):
+        a=math.radians(90-128+256*(i+.5)/n)+R.uniform(-.012,.012); L=(1.02+.26*math.cos(a-math.pi/2))*R.uniform(.9,1.03)*(.86 if abs(a-math.pi/2)>1.9 else 1); hw=math.radians(256/n)/2; b=len(V); m=9; bend=R.uniform(-.09,.09); col=tuple(c*R.uniform(.82,1.15) for c in lin(R.choice(['6d7f42','627539','778549'])))
+        for j in range(m+1):
+            t=j/m; r=.03+L*t; w=r*math.sin(hw)*1.04 if t<.5 else L*.5*math.sin(hw)*1.1*max(.03,(1-(t-.5)/.5))**.75; aa=a+bend*max(0,t-.5)**1.3*2
+            for q in(-1,0,1): V.append((r*math.cos(aa)-q*w*math.sin(aa),oy+r*math.sin(aa)+q*w*math.cos(aa),(.0 if q else .55*w)+R.uniform(0,.004)+.01*(i%2)))
+        for j in range(m):
+            tip=lin('a89b62') if j==m-1 and R.random()<.6 else col
+            for q in(0,1): F.append((b+j*3+q,b+j*3+3+q,b+j*3+4+q,b+j*3+1+q)); Cl.append(tuple(c*(1.22 if q else .78) for c in tip))
+        if i%3==0: r=.03+L*R.uniform(.55,.8); s.leaf((r*math.cos(a+hw),oy+r*math.sin(a+hw)),a+R.uniform(-.8,.8),R.uniform(.12,.25),.003,lin('c9bd95'),.03,0,0)   # loose threads
+    s.twig((0,-1),(0,oy+.05),.026,.018,lin('8d8a4a'),.03); shoot('o_frond',V,F,Cl,2,512)
+def weep():    # hanging strands of a pepper tree
+    R.seed(9); s=Spray()
+    for i in range(30):
+        x=-.9+1.8*(i+.5)/30+R.uniform(-.04,.04); y=R.uniform(.75,.97); a=-math.pi/2+R.uniform(-.12,.12); ln=R.uniform(1.0,1.8); m=26; p=(x,y); cl=R.choice(['8a9348','78873f','9a9b50'])
+        for j in range(m):
+            a+=R.uniform(-.07,.07)+(-math.pi/2-a)*.15; q=(p[0]+ln/m*math.cos(a),p[1]+ln/m*math.sin(a))
+            if q[1]<-.93 or abs(q[0])>.95: break
+            s.twig(p,q,.004,.004,lin('7c6c42'),0)
+            for sd in(-1,1): s.leaf(q,a+sd*R.uniform(.45,.85),R.uniform(.07,.12),.0085,tuple(c*R.uniform(.75,1.25) for c in lin(cl)),R.uniform(0,.06),R.uniform(-.5,.5),.1)
+            p=q
+    shoot('o_weep',s.V,s.F,s.C,2,384)
+ALL=dict(brick=brick,slab=slab,soil=soil,turf=turf,grille=grille,rust=rust,win=win,bark=bark,palm=palm,frond=frond,weep=weep,leaf=lambda:cluster('o_leaf',['4d6a35','3f5b2c','587740'],.25,.062,17,4,512,4),shade=lambda:cluster('o_shade',['5d7040','6a7a48','4f6338'],.17,.036,20,6,512,7))
+for k in want or ALL: ALL[k]()

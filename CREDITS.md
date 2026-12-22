@@ -13,3 +13,5 @@ These models come from BlendSwap. They were made lighter for the browser and giv
 Do not use this walkthrough commercially while it contains the iMac, the keyboard and the mouse.
 
 The murals come from photos of other artists' work. They belong to those artists. The Apple and 1337 names and logos belong to their owners.
+
+The places of the roads, the pools and the neighbouring buildings use data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL. Tree positions were measured on satellite pictures. Those pictures are not in this repository.
