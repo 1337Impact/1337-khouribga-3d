@@ -50,20 +50,21 @@ Never change the origin, the axes or the scale.
 
 The scripts call these `FL`, `FR`, `BL`, `BR`, `P`, `G`, `Z`. `ff(x)` gives the y of the front at any x. Use the names, not copies of the numbers.
 
-The arcade floor, its pillars, the head pots, the ping pong table and the ceiling spots stay with the main building. The window boxes do too.
+The arcade floor, its pillars, the ping pong table and the ceiling spots stay with the main building. The window boxes do too. `furn.py` decides where the head pots stand. `outside.py` draws their shape, so change the look of the pots there.
 
 ## What `source/outside.py` builds
 
 | Part | What it is | Status |
 | --- | --- | --- |
-| Pools | Two tapered pools with a stone path between them. Water at z 0.05, edge at 0.15 | Mapped, seen |
+| Pools | Two tapered pools with a stone path between them. The edge is flat with the paving at z −0.02 and the water sits at −0.10. An invisible wall keeps people out | Mapped, seen. The owner asked for the flat edge |
+| Terrace | Fine gravel under two rows of trees in front of 1337, with six round tables, chairs and parasols | Gravel and tables from the owner, trees mapped. Exact places of the tables are a guess |
 | Fountains | 20 jets at the places the satellite shows. Heights from 1 to 2.8 m | Places mapped, heights a guess |
 | Paving | Brick in a herringbone pattern, pale slabs, a dark band round the pools | Seen |
-| Garden | Pale slabs, 17 beds with hedges, a grey zigzag path | Mapped. What the zigzag is made of is a guess |
-| Trees | 30 palms, 94 small round trees, up to 625 shade trees, 262 orchard trees | Places mapped, species a guess |
+| Garden | A sunken floor between the long buildings, 0.32 m down. Two steps of 0.16 m on every side and a wide drain along the brick path. 29 beds, 21 palms on grass, mixed shrubs, tall hedges, round light columns and rust lamps | Steps and planting seen in the owner's photo, outline and beds mapped. What the zigzag is made of is a guess |
+| Trees | 51 palms, 80 small round trees, up to 625 shade trees, 262 orchard trees | Places mapped, species a guess |
 | Long buildings | 114 m and 124 m long. Outside only. Three chimneys on the garden side and four on the street side | Garden side mapped and seen. Places on the street side come from K05 and are a guess |
 | On the 1337 front | Rusted tower with a sloped foot, louvres in three wood colors | Seen. Tower height is an estimate from K01 |
-| Small things | Lamps, street lamps, bollards, white loops, bins | Seen. Exact places are a guess |
+| Small things | Lamps, street lamps, bollards, bins, and four white arch chairs between the front pillars | Seen. Exact places are a guess |
 | Far away | Library, open air theatre, drying ovens with chimneys, two tanks, square tower, sheds, mosque with minaret, houses, roads | Mapped. Heights are guesses, and the houses are filler |
 
 You can walk inside the line `OEDGE`. An invisible wall stops you there and at the pool edges.
@@ -76,7 +77,19 @@ You can walk inside the line `OEDGE`. An invisible wall stops you there and at t
 * **Near and far trees.** A template named `x~lo` is the light version of `x`. `TREES` in `app2.js` sets the distance where one takes over.
 * **Light.** The outside is baked with a stronger sun and a weaker sky than the inside, so trees throw clear shadows. See `OUTD` in `bake.py`.
 
+## The sunken garden
+
+`GARDEN` in `geo.py` is the outline. `STEPW` and `STEPH` set the depth and the height of the steps. `oz(p)` in `outside.py` gives the ground height at any point, and `oput` uses it, so things you place in the garden land on its floor. The steps you see are only shapes. You walk on an invisible ramp, because the player cannot climb a sharp step of 0.16 m.
+
+`BEDL`, `BEDR` and `BEDP` hold the beds, and `KINDL` and `KINDR` say what grows in them. The satellite picture fits the plan when you match the 20 jets.
+
+Garden and terrace pieces take their random numbers from their own generators. Do the same when you add more, or every tree after them changes.
+
+To compare with the owner's garden photo, stand at `-6.1,-53.9,2.3,28.8,-3.4`.
+
 ## Open questions
+
+* The owner's garden photo shows a thin blue strip behind the round columns. It looks like a narrow water channel. The model does not have it.
 
 * The right window box looks green in K01 and pale pink in the tour video. The model uses green.
 * `video_day_05m01s` probably shows the 1337 building, but nothing in the frame proves it.

@@ -9,8 +9,16 @@ def os_(p): a,b_=p[0]-og.O[0],p[1]-og.O[1]; return (a*og.U[0]+b_*og.U[1],a*og.V[
 def osp(P_): return [os_(p) for p in P_]
 def ouv(vs,fs,uvs,img,alpha=1):   # faces with their own picture corners
     m=f'img:{img}:0:{alpha}'; UV.setdefault((LV,m),[]).extend([uvs[i] for f in fs for i in f]); add(vs,fs,m)
-def oput(name,p,z=-.02,rot=None,s=1):   # like put, with a size. only things you can reach stop you, and only with their sides
-    rot=ORN.uniform(0,360) if rot is None else rot; put(name,p[0],p[1],z,rot,False); INST[-1]=(*INST[-1],round(s,3)); f=FOOT[name]
+def oinset(P_,ds):   # move every side of a convex shape inward by its own distance
+    a=sum(p[0]*q[1]-q[0]*p[1] for p,q in zip(P_,P_[1:]+P_[:1])); g=1 if a>0 else -1; E=[]
+    for (p,q),d in zip(zip(P_,P_[1:]+P_[:1]),ds): l=math.dist(p,q); n=(-(q[1]-p[1])/l*g,(q[0]-p[0])/l*g); E.append((n,n[0]*p[0]+n[1]*p[1]+d))
+    out=[]
+    for i in range(len(P_)): (a,c),(b_,d)=E[i-1],E[i]; k=a[0]*b_[1]-a[1]*b_[0]; out.append(((c*b_[1]-d*a[1])/k,(a[0]*d-b_[0]*c)/k))
+    return out
+OG0=osp(og.GARDEN); OG1=oinset(OG0,og.STEPW); OZ1,OZ2=-.02-og.STEPH,-.02-2*og.STEPH   # the garden: edge, foot of the first step, and the heights of the step and of the floor
+def oz(p): return OZ2 if op.inside(p,OG1) else OZ1 if op.inside(p,OG0) else -.02
+def oput(name,p,z=None,rot=None,s=1):   # like put, with a size. only things you can reach stop you, and only with their sides
+    z=oz(p) if z is None else z; rot=ORN.uniform(0,360) if rot is None else rot; put(name,p[0],p[1],z,rot,False); INST[-1]=(*INST[-1],round(s,3)); f=FOOT[name]
     if f and oinside(p,OEDGE): c,s_=math.cos(math.radians(rot)),math.sin(math.radians(rot)); q=[(p[0]+c*a-s_*e,p[1]+s_*a+c*e) for a,e in((-f[0]/2,-f[1]/2),(f[0]/2,-f[1]/2),(f[0]/2,f[1]/2),(-f[0]/2,f[1]/2))]; addc([(*i,z) for i in q]+[(*i,z+f[2]) for i in q],[(i,(i+1)%4,4+(i+1)%4,4+i) for i in range(4)])
 oinside=op.inside; OEDGE=osp([(-88,70),(150,14),(172,5),(190,-118),(49,-156),(-34,-172),(-66,-55)])   # you can walk up to here
 
@@ -91,7 +99,7 @@ def _(): tube([(0,0,0),(.05,0,1.3)],.09,.07,'o_bark',5); ocrown([(0,0,1.9,1.1),(
 @tpl('o_shrub')
 def _():
     for k in range(46): a=k*2.4; r=.5*math.sqrt((k+.5)/46); ocard((r*math.cos(a),r*math.sin(a),.1+.5*(1-2.4*r*r)*ORN.uniform(.4,1.1)),(math.cos(a)*r*1.6,math.sin(a)*r*1.6,ORN.uniform(.25,1)),ORN.uniform(.16,.27),'o_shade' if k%3 else 'o_leaf')
-@tpl('o_hedge',(2.1,.8,.75))
+@tpl('o_hedge',(2.1,.8,.75))   # not placed at the moment. drawing it still uses up random numbers, so taking it out moves the trees
 def _():
     box(-.95,-.22,.95,.22,0,.5,'o_core')
     for k in range(96): f=k%3; x=ORN.uniform(-1,1); s=ORN.choice((-1,1)); c,n=((x,ORN.uniform(-.34,.34),.68),(0,0,1)) if f==0 else ((x,s*.36,ORN.uniform(.08,.62)),(0,s,.25)); ocard(c,[i+ORN.uniform(-.4,.4) for i in n],ORN.uniform(.17,.25),'o_leaf')
@@ -105,19 +113,81 @@ def _():   # rust post, clear lantern, dark cap (video 04m43s)
     lathe(0,0,[(.085,3.62),(.085,4.12)],'glass',14); lathe(0,0,[(.03,3.62),(.03,3.95)],'white',8)
 @tpl('o_street',(.2,.2,3))
 def _(): lathe(0,0,[(.09,0),(.075,.5),(.05,6.4),(.03,6.6)],'steel',10); rod((0,0,5.9),(.9,0,6.0),.025,'steel',6); sq(1.0,0,6.0,.26,.12,.05,'steel',.5,.5,10,6); rod((0,0,4.2),(-.5,0,4.25),.02,'steel',6); sq(-.55,0,4.25,.16,.09,.04,'steel',.5,.5,8,5)
-@tpl('o_loop',(.7,.45,1.7))
-def _():   # white loop sculptures by the arcade
-    n=40; vs=[]; 
-    for i in range(n):
-        a=2*math.pi*i/n; cy,cz=.56*math.sin(a),.86-.82*math.cos(a); k=.5+.5*math.cos(a); r=.07+.13*k; w=.2+.12*k; dy,dz=math.sin(a),-math.cos(a)
-        for e,f in((-1,-1),(1,-1),(1,1),(-1,1)): vs.append((e*w,cy+dy*r*f*.6-.12*(cz-.8),max(0,cz+dz*r*f*.6)))
-    add(vs,[(i*4+j,i*4+(j+1)%4,((i+1)%n)*4+(j+1)%4,((i+1)%n)*4+j) for i in range(n) for j in range(4)],'o_white')
+def ospline(P_,n=5):
+    out=[]; Q=[P_[0]]+P_+[P_[-1]]
+    for i in range(1,len(Q)-2):
+        for k in range(n): u=k/n; out.append(tuple(.5*(2*b_+(c-a)*u+(2*a-5*b_+4*c-d)*u*u+(3*b_-a-3*c+d)*u**3) for a,b_,c,d in zip(*Q[i-1:i+3])))
+    return out+[P_[-1]]
+@tpl('o_chair',(2.04,.56,1.5))
+def _():   # white arch chair for two. one ribbon goes over the top, and each leg curls inward into a seat (video 00m02s, owner's photo)
+    H=[((0,2.34),(0,2.21),.36),((.25,2.26),(.17,2.13),.37),((.48,2.0),(.35,1.88),.40),((.68,1.6),(.53,1.5),.44),((.85,1.1),(.68,1.05),.49),((.96,.66),(.765,.72),.53),((1.01,.34),(.785,.56),.55),((.985,.12),(.73,.46),.56),((.9,.02),(.62,.43),.56),((.62,0),(.46,.425),.56),((.30,0),(.30,.425),.56)]   # outer line, inner line, width
+    R_=ospline([(*o,*i,w) for o,i,w in H]); R_=[(-a,b_,-c,d,w) for a,b_,c,d,w in R_[:0:-1]]+R_; vs=[]; m=12
+    for x0,z0,x1,z1,w in R_:   # a rounded bar across the ribbon at every step
+        l=math.dist((x0,z0),(x1,z1)); ux,uz=(x1-x0)/l,(z1-z0)/l; r=.045
+        for sx,sy,a0 in((1,1,0),(-1,1,90),(-1,-1,180),(1,-1,270)):
+            for k in range(3): a=math.radians(a0+45*k); e=l/2+sx*(l/2-r)+r*math.cos(a); y=sy*(w/2-r)+r*math.sin(a); vs.append((x0+ux*e,y,z0+uz*e))
+    n=len(R_); fs=[(i*m+j,i*m+(j+1)%m,(i+1)*m+(j+1)%m,(i+1)*m+j) for i in range(n-1) for j in range(m)]+[tuple(range(m))[::-1],tuple(range((n-1)*m,n*m))]
+    add(vs,fs,'o_white')
 @tpl('o_bin',(.5,.5,1))
 def _(): prism([(-.2,-.22),(.2,-.22),(.2,.22),(-.2,.22)],.05,.85,'grey'); prism([(-.24,-.26),(.24,-.26),(.24,.26),(-.24,.26)],.85,.93,'steelD')
 @tpl('o_binw',(.5,.5,1))
 def _(): prism([(-.22,-.22),(.22,-.22),(.22,.22),(-.22,.22)],0,.9,'o_white'); prism([(-.23,-.23),(.23,-.23),(.23,.23),(-.23,.23)],.9,.96,'o_boot')
 @tpl('jet')
 def _(): lathe(0,0,[(.06,-.3),(.06,.02),(.035,.06),(.035,.10)],'dark',10); [quad([(-.45*math.cos(a),-.45*math.sin(a),0),(.45*math.cos(a),.45*math.sin(a),0),(.45*math.cos(a),.45*math.sin(a),2.2),(-.45*math.cos(a),-.45*math.sin(a),2.2)],'spray',0,True) for a in(0,math.pi/3,2*math.pi/3)]
+for _k in [k for k in M if k[0]=='T:headpot']: M.pop(_k); UV.pop(_k,None)   # the head pots keep their places from furn.py and get a new shape here
+@tpl('headpot',(.58,.52,.86))
+def _():   # white head cut in flat faces, looks toward +x (owner's photo). every face has its own corners, so the edges stay sharp
+    V=dict(r0=(.225,0,.86),r1=(.215,.135,.86),r2=(.13,.255,.86),r3=(-.03,.285,.86),r4=(-.19,.225,.86),r5=(-.275,.10,.86),r6=(-.285,0,.86),
+     b0=(.285,0,.60),b1=(.262,.17,.615),t1=(.175,.262,.60),t2=(-.02,.292,.58),t4=(-.20,.23,.58),t5=(-.285,.10,.58),t6=(-.295,0,.58),
+     e0=(.243,.034,.575),e1=(.195,.168,.565),n0=(.262,0,.58),n1=(.322,0,.40),n2=(.262,.05,.385),n3=(.262,0,.372),
+     c1=(.232,.115,.40),j1=(.165,.222,.40),l0=(.274,0,.318),l1=(.243,.075,.300),l2=(.258,0,.300),l3=(.272,0,.278),l4=(.246,0,.245),
+     h0=(.262,0,.165),h1=(.236,.085,.170),j2=(.135,.19,.225),j3=(-.02,.235,.30),j4=(-.19,.19,.30),j5=(-.27,.085,.30),j6=(-.28,0,.30),
+     k0=(.17,0,.12),k1=(.15,.145,.13),k3=(-.02,.215,.17),k4=(-.18,.18,.19),k5=(-.26,.08,.19),k6=(-.27,0,.19),
+     f0=(.18,0,0),f1=(.16,.165,0),f3=(-.03,.235,0),f4=(-.21,.225,0),f5=(-.31,.10,0),f6=(-.32,0,0))
+    T_=['r0 r1 b1 b0','r1 r2 t1 b1','r2 r3 t2 t1','r3 r4 t4 t2','r4 r5 t5 t4','r5 r6 t6 t5','b0 b1 e1 e0','b0 e0 n0','b1 t1 e1','n0 e0 n2 n1','n1 n2 n3','e0 e1 c1','e0 c1 n2','e1 t1 j1','e1 j1 c1','n3 n2 l1 l0','n2 c1 l1','l0 l1 l2','l2 l1 l3','l3 l1 l4','l4 l1 h1 h0','l1 c1 h1','c1 j1 j2 h1',
+     't1 t2 j3 j1','j1 j3 j2','t2 t4 j4 j3','t4 t5 j5 j4','t5 t6 j6 j5','h0 h1 k1 k0','h1 j2 k1','j2 j3 k3 k1','j3 j4 k4 k3','j4 j5 k5 k4','j5 j6 k6 k5','k0 k1 f1 f0','k1 k3 f3 f1','k3 k4 f4 f3','k4 k5 f5 f4','k5 k6 f6 f5']
+    for s in(1,-1):
+        for q in T_:
+            v=[(V[k][0],V[k][1]*s,V[k][2]) for k in q.split()]; n=ogeo.normal([OV(p) for p in v]); c=[sum(p[i] for p in v)/len(v) for i in range(3)]; o=n[0]*(c[0]+.02)+n[1]*c[1]+n[2]*(c[2]-.45)*.3
+            for a in range(1,len(v)-1): w=[v[0],v[a],v[a+1]]; add(w if o>0 else w[::-1],[(0,1,2)],'white')
+    R_=[V['r%d'%i] for i in range(7)]; R_+=[(x,-y,z) for x,y,z in R_[5:0:-1]]; I=[(x*.86,y*.86,z) for x,y,z in R_]; D=[(x*.8,y*.8,.80) for x,y,z in R_]; n=len(R_)
+    add(R_+I+D,[(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)]+[(n+i,n+(i+1)%n,2*n+(i+1)%n,2*n+i) for i in range(n)],'white'); add(D,[tuple(range(n))],'soil')
+LIB['headpot']=[('yuccatop',0,0,.20,40,.92)]
+# ---------------------------------------------------------------- garden and terrace pieces. they use their own random numbers, so the trees above never move
+OKEEP,ORN=ORN,random.Random(29)
+def obush(r,h,n,w,imgs,core=.8):   # dense round bush
+    sq(0,0,h*.42,r*core,r*core,h*.42,'o_core',1,1,8,5)
+    for k in range(n): u=1-1.25*(k+.5)/n; a=k*2.39996; q=math.sqrt(max(0,1-u*u)); f=ORN.uniform(.82,1.06); ocard((r*q*math.cos(a)*f,r*q*math.sin(a)*f,max(.07,h*.42+h*.5*u*f)),(q*math.cos(a)+ORN.uniform(-.5,.5),q*math.sin(a)+ORN.uniform(-.5,.5),u+.35+ORN.uniform(-.4,.4)),w*ORN.uniform(.8,1.2),imgs[k%len(imgs)])
+@tpl('o_bush')
+def _(): obush(.92,.9,130,.27,('o_flora','o_shade','o_shade'),.72)
+@tpl('o_bushf')
+def _(): obush(.88,.72,120,.25,('o_shade','o_flora','o_leaf'),.72)
+@tpl('o_bushg')
+def _(): obush(.95,1.5,130,.27,('o_leaf','o_leaf','o_shade'))
+@tpl('o_thuja')
+def _():   # small round conifer, pointed at the top
+    lathe(0,0,[(.03,0),(.03,.2)],'bark',6); lathe(0,0,[(.05,.14),(.17,.3),(.17,.5),(.03,.88)],'o_core',8)
+    for k in range(64): f=(k+.5)/64; a=k*2.39996; z=.14+.8*f; r=.235*min(1,(f+.10)*3.2)*(1-f**2.2)**.8+.02; ocard((r*math.cos(a),r*math.sin(a),z),(math.cos(a)+ORN.uniform(-.3,.3),math.sin(a)+ORN.uniform(-.3,.3),.25),.105*ORN.uniform(.8,1.2)*(1-.35*f),'o_leaf')
+@tpl('o_column',(.5,.5,2.1))
+def _():   # round light column with rings at the top
+    lathe(0,0,[(.25,0),(.25,1.42),(.23,1.44)],'o_conc',20); lathe(0,0,[(.17,1.4),(.17,2.1)],'o_boot',14); lathe(0,0,[(.27,2.09),(.28,2.11),(.28,2.17),(.25,2.2)],'o_conc',20)
+    for k in range(6): z=1.49+.1*k; lathe(0,0,[(.18,z+.05),(.285,z),(.285,z+.022),(.18,z+.075)],'o_conc',20)
+@tpl('o_table',(.8,.8,.76))
+def _(): lathe(0,0,[(.44,.725),(.45,.73),(.45,.752),(.44,.757)],'o_white',28); lathe(0,0,[(.035,.02),(.035,.725)],'steelD',12); lathe(0,0,[(.24,0),(.24,.014),(.04,.03)],'steelD',20)
+@tpl('o_seat',(.46,.46,.8))
+def _():   # light metal chair, faces +x
+    for y in(-.2,.2):
+        tube([(.21,y,0),(.19,y,.44),(-.17,y,.44)],.011,.011,'steelD',5); tube([(-.24,y,0),(-.19,y,.44),(-.25,y*.96,.84)],.011,.011,'steelD',5)
+    box(-.19,-.2,.2,.2,.44,.456,'steelD')
+    for k in range(5): z=.56+.062*k; rod((-.2-.05*(z-.44)/.4,-.195,z),(-.2-.05*(z-.44)/.4,.195,z),.011,'steelD',5)
+def ocanopy(P_,z,h,m):   # square cloth, a little higher in the middle, seen from both sides
+    vs=[(*p,z) for p in P_]+[(*p,z-.16) for p in P_]+[(0,0,z+h)]; n=len(P_); fs=[(i,(i+1)%n,2*n) for i in range(n)]+[(n+i,n+(i+1)%n,(i+1)%n,i) for i in range(n)]; add(vs,fs,m); add(vs,[q[::-1] for q in fs],m)
+def oarm(): prism([(1.42,-.32),(2.02,-.32),(2.02,.32),(1.42,.32)],0,.07,'o_conc'); tube([(1.72,0,.05),(1.76,0,1.4),(1.62,0,2.35),(1.1,0,2.86),(0,0,2.95)],.035,.03,'o_boot',8)
+@tpl('o_sun',None)
+def _(): oarm(); ocanopy([(-1.35,-1.35),(1.35,-1.35),(1.35,1.35),(-1.35,1.35)],2.42,.46,'o_canvas'); [rod((0,0,2.86),(a*1.33,b_*1.33,2.41),.011,'steelD',4) for a in(-1,1) for b_ in(-1,1)]
+@tpl('o_sunc',None)
+def _(): oarm(); lathe(0,0,[(.10,1.12),(.17,1.3),(.13,1.75),(.15,1.8),(.10,2.5),(.03,2.92)],'o_canvas',10)
+ORN=OKEEP
 for _k,(_w,_d,_h,_c) in enumerate(((11,9,6.6,'o_cream'),(9,12,9.8,'o_sand'),(14,10,7.4,'o_cream2'))):
     @tpl(f'o_house{_k}')
     def _(w=_w,d=_d,h=_h,c=_c):
@@ -144,7 +214,7 @@ def othin(P_,e=.8):   # drop road points that hardly bend
 def odisc(c,r,n=24): return [(c[0]+r*math.cos(2*math.pi*k/n),c[1]+r*math.sin(2*math.pi*k/n)) for k in range(n)]
 OPN,OPS=osp(og.POOLN),osp(og.POOLS); OBARS=[osp(og.WEST),osp(og.EAST)]
 ONEAR,OMID=[(-75,-100),(75,-100),(75,22),(-75,22)],[(-160,-195),(112,-195),(112,116),(-160,116)]
-OBEDS=[[(x-w/2,y-1.3),(x+w/2,y-1.9),(x+w/2,y+1.3),(x-w/2,y+1.9)] for (x,y),w in[(p,7.5) for p in og.BEDL]+[(p,8.5) for p in og.BEDR]]
+OBEDS=[[(x-w/2,y-1.3*w/8),(x+w/2,y-1.9*w/8),(x+w/2,y+1.3*w/8),(x-w/2,y+1.9*w/8)] for (x,y),w in[(p,7.5) for p in og.BEDL]+[(p,8.5) for p in og.BEDR]+[(p,5) for p in og.BEDP]]; OKIND=og.KINDL+og.KINDR+'p'*len(og.BEDP)
 def oground():
     G1=[('o_soil',odisc((20,-6),590,40))]; A=lambda m,P_,site=True:G1.append((m,osp(P_) if site else P_))
     A('o_turf',[(-137,55),(-90,44),(-68,-42),(-117,-53)])
@@ -162,10 +232,14 @@ def oground():
     A('o_slab',og.PLAZA); A('o_slab',ooff(osp(og.DECK),2.4),False); A('o_slab',[(-1.5,-1.9),(42.6,-1.4),(42.6,-15.4),(-1.5,-15.4)],False)
     for b_ in OBARS: A('o_slab',ooff(b_,2.6),False)
     A('o_turf',[(72.5,3),(86,0),(106,-4),(88,-8.5),(72,-12)])
+    for P_,n in((OG0,'EDGE'),(OG1,'LOW')): A('o_band',ooff(P_,.07),False); A('o_slab',P_,False); A(n,P_,False)   # a dark line marks the edge of each step
+    for P_ in OBEDS: A('o_band',ooff(osp(P_),.10),False); A('o_turf',P_)
     for p,q in zip(og.ZIG,og.ZIG[1:]): A('o_band',oband(p,q,2.2))
-    for P_ in OBEDS: A('o_band',osp(P_) and ooff(osp(P_),.18),False); A('o_turf',P_)
+    for p in og.ZIG[1:-1]: A('o_band',odisc(p,1.1,10))
+    A('o_kerb',oband(*og.SLOT,.12)); A('HOLE',oband(*og.DRAIN,.62))
+    A('o_kerb',ooff(og.GRAVEL,.14),False); A('o_gravel',og.GRAVEL,False)
     for P_ in(OPN,OPS): A('o_band',ooff(P_,1.75),False); A('o_slab',ooff(P_,1.45),False)
-    for P_ in(OPN,OPS): A('HOLE',ooff(P_,.2),False)
+    for P_ in(OPN,OPS): A('HOLE',ooff(P_,.48),False)
     A('HOLE',[(FL[0]+.2,FL[1]+.2),(FR[0]-.2,FR[1]+.2),(BR[0]-.3,BR[1]-.3),(BL[0]+.3,BL[1]-.3)],False)
     A('CUT',ONEAR,False); A('CUT',OMID,False)
     vs=[];fs=[]
@@ -173,23 +247,40 @@ def oground():
         a=sum(p[0]*q[1]-q[0]*p[1] for p,q in zip(P_,P_[1:]+P_[:1])); k=len(vs); vs+=[OV(p) for p in P_]; f=list(range(k,k+len(P_))); fs.append(f if a>0 else f[::-1])
     V,_,F,_,_,W=ogeo.delaunay_2d_cdt(vs,[],fs,1,1e-3); by={}
     for f,w in zip(F,W):
-        w=[i for i in w if G1[i][0]!='CUT']
+        k={G1[i][0] for i in w}; z=OZ2 if 'LOW' in k else OZ1 if 'EDGE' in k else -.02
+        w=[i for i in w if G1[i][0] not in('CUT','EDGE','LOW')]
         if not w: continue
         m=G1[max(w)][0]
-        if m!='HOLE': by.setdefault(m,[]).append(tuple(f))
-    for m,L_ in by.items():
-        ids=sorted({i for f in L_ for i in f}); q={j:k for k,j in enumerate(ids)}; add([(V[i][0],V[i][1],-.02) for i in ids],[tuple(q[i] for i in f) for f in L_],m)
-    addc([(-600,-600,-.02),(600,-600,-.02),(600,600,-.02),(-600,600,-.02)],[(0,1,2,3)])
+        if m!='HOLE': by.setdefault((m,z),[]).append(tuple(f))
+    for (m,z),L_ in by.items():
+        ids=sorted({i for f in L_ for i in f}); q={j:k for k,j in enumerate(ids)}; add([(V[i][0],V[i][1],z) for i in ids],[tuple(q[i] for i in f) for f in L_],m)
+    p,q=og.DRAIN; n=round(math.dist(p,q)/2)
+    for k in range(n): a=osp(oband(lerp2(p,q,k/n),lerp2(p,q,(k+1)/n),.62)); ouv([(*c,-.022) for c in a],[(0,1,2,3)],[(0,0),(2,0),(2,1),(0,1)],'o_drain',0)
+    # what you walk on: flat ground with a hole for the garden, a ramp in place of the two steps, and the garden floor
+    ccw=lambda P_:P_ if sum(a[0]*b_[1]-b_[0]*a[1] for a,b_ in zip(P_,P_[1:]+P_[:1]))>0 else P_[::-1]; a=[(-600,-600),(600,-600),(600,600),(-600,600)]; V,_,F,_,_,W=ogeo.delaunay_2d_cdt([OV(p) for p in a+OG0],[],[list(range(4)),list(range(4,8))],1,1e-3)
+    for f,w in zip(F,W):
+        if 1 not in w: addc([(*p,-.02) for p in ccw([tuple(V[i]) for i in f])],[tuple(range(len(f)))])
+    addc([(*p,OZ2) for p in ccw(OG1)],[(0,1,2,3)])
+    for i in range(4): zz={OG0[i]:-.02,OG0[(i+1)%4]:-.02,OG1[i]:OZ2,OG1[(i+1)%4]:OZ2}; addc([(*p,zz[p]) for p in ccw([OG0[i],OG0[(i+1)%4],OG1[(i+1)%4],OG1[i]])],[(0,1,2,3)])
+lerp2=op.lerp
 LV='0 Around'; oground()
 
 # ---------------------------------------------------------------- pools and fountains
 LV='0 Outside'
-OWZ=.05   # height of the water
+OWZ=-.10   # height of the water, a little under the paving
 def opool(P_):
     A,B_=ooff(P_,0),ooff(P_,.48); n=len(A); add([(x,y,OWZ) for x,y in A],[tuple(range(n))],'water')
     for i in range(n):
-        j=(i+1)%n; q=[A[i],B_[i],B_[j],A[j]]; prism(q,-.5,.15,'o_edge',False); prism(q,-.5,.7,None)   # the invisible part keeps people out of the water
+        j=(i+1)%n; q=[A[i],B_[i],B_[j],A[j]]; prism(q,-.5,-.02,'o_edge',False); prism(q,-.5,.7,None)   # the invisible part keeps people out of the water
 for P_ in(OPN,OPS): opool(P_)
+def orisers():   # the upright faces of the two steps round the garden
+    for P_,z0,z1 in((OG0,OZ1,-.02),(OG1,OZ2,OZ1)):
+        for i in range(4):
+            a,b_=P_[i],P_[(i+1)%4]; n=math.ceil(math.dist(a,b_)/9); c=(sum(p[0] for p in P_)/4,sum(p[1] for p in P_)/4)
+            for k in range(n):
+                p,q=op.lerp(a,b_,k/n),op.lerp(a,b_,(k+1)/n); left=(q[0]-p[0])*(c[1]-p[1])-(q[1]-p[1])*(c[0]-p[0])>0; p,q=(q,p) if left else (p,q)
+                add([(*p,z0),(*q,z0),(*q,z1),(*p,z1)],[(0,1,2,3)],'o_edge')
+orisers()
 for p in og.JETS: q=os_(p); put('jet',q[0],q[1],OWZ)
 
 # ---------------------------------------------------------------- planting, from the satellite positions
@@ -198,23 +289,48 @@ def oplant():
         q=os_(p); oput('palm',q,s=ORN.uniform(.86,1.18))
         if i%3!=1: [oput('o_shrub',(q[0]+.75*math.cos(k*2.1+i),q[1]+.75*math.sin(k*2.1+i)),s=ORN.uniform(.6,1.05)) for k in range(3)]
     for p in op.ORANGE: q=os_(p); oput('tree',(q[0]+ORN.uniform(-.15,.15),q[1]+ORN.uniform(-.15,.15)),s=ORN.uniform(.9,1.15))
+    [ORN.random() for _ in range(56)]   # 14 trees became garden palms. this keeps every tree below where it was
     for x,y,r in op.SHADE:
         q=os_((x,y)); d=math.hypot(q[0]-10,q[1]+30)
         if r<1.5 and d>150: continue
         oput('o_weep' if ORN.random()<.22 else 'o_tree',q,s=max(.5,min(1.6,r/2.15)))
     for p in op.OR: oput('o_orch',os_(p),s=ORN.uniform(.8,1.15))
-    for P_ in OBEDS:   # hedges round the beds, shrubs inside
-        Q=osp(P_); a=math.degrees(math.atan2(Q[1][1]-Q[0][1],Q[1][0]-Q[0][0])); L=math.dist(Q[0],Q[1]); n=max(1,round(L/2))
-        for k in range(n): t=(k+.5)/n; c=[lerp(lerp(Q[0][i],Q[1][i],t),lerp(Q[3][i],Q[2][i],t),.5) for i in(0,1)]; oput('o_hedge',c,rot=a) if k%4!=3 else oput('o_shrub',c,s=1.3)
     for a,b_,n in(((72,-10.5),(88,-8),6),((73,2),(86,-.5),6),((22,-30.5),(60,-21.5),14),((62,-20.5),(104,-10.5),12),((30,24.8),(110,6),18),((-22,-43.2),(-55,-50.5),9)):
         for k in range(n): t=(k+ORN.random())/n; oput('o_shrub',os_((lerp(a[0],b_[0],t),lerp(a[1],b_[1],t)+ORN.uniform(-1,1))),s=ORN.uniform(.6,1.25))
 oplant()
+def ogarden():
+    zig=lambda p:min(math.dist(p,op.lerp(a,b_,k/12)) for a,b_ in zip(og.ZIG,og.ZIG[1:]) for k in range(13))   # distance to the path that cuts through the beds
+    far=lambda p,L_,d:all(math.dist(p,q)>d for q in L_)
+    for P_,k in zip(OBEDS,OKIND):
+        at=lambda u,v:op.lerp(op.lerp(P_[0],P_[1],u),op.lerp(P_[3],P_[2],u),v); L=math.dist(P_[0],P_[1])
+        if k in 'gp':   # grass with a palm, small round plants near the edge
+            for u,v in((.10,.35),(.17,.72),(.36,.2),(.62,.82),(.78,.25),(.92,.6)) if k=='g' else ((.12,.4),(.88,.6),(.3,.85),(.72,.15)):
+                p=at(u+ORN.uniform(-.03,.03),v+ORN.uniform(-.06,.06))
+                if zig(p)>1.5 and far(p,op.GPALM,.9): oput('o_thuja',os_(p),s=ORN.uniform(.75,1.25))
+            if k=='p': [oput('o_shrub',os_(at(.5+ORN.uniform(-.2,.2),.5+ORN.uniform(-.25,.25))),s=ORN.uniform(.5,.8)) for _ in range(3)]
+        else:
+            n,m=(6,3) if k=='s' else (5,2)
+            for i in range(n):
+                for j in range(m):
+                    p=at((i+.5)/n+ORN.uniform(-.03,.03),(j+.5)/m+ORN.uniform(-.06,.06))
+                    if zig(p)>1.75: oput('o_bushg' if k=='h' else ('o_bush','o_bushf','o_bush')[(i+2*j)%3],os_(p),s=ORN.uniform(.85,1.12) if k=='h' else ORN.uniform(.8,1.15))
+            p=at(.45,.5)
+            if k=='s' and zig(p)>1.6: oput('palm',os_(p),s=ORN.uniform(.36,.46))
+    for p in op.GPALM: oput('palm',os_(p),s=ORN.uniform(.72,1.0))
+    for p in op.COLUMN: oput('o_column',os_(p))
+    for p in op.GLAMP: oput('o_lamp',os_(p),s=1.15)
+def oterrace():   # round tables on the gravel in front of 1337, between the trees
+    for i,x in enumerate((5.7,11.1,16.5,27.3,32.7,38.1)):
+        y=-9.1+(.5 if i%2 else -.4); oput('o_table',(x,y),rot=0); r=ORN.uniform(0,90)
+        for k in range(4): a=math.radians(r+90*k+ORN.uniform(-14,14)); d=ORN.uniform(.72,.88); oput('o_seat',(x+d*math.cos(a),y+d*math.sin(a)),rot=math.degrees(a)+180+ORN.uniform(-12,12))
+        oput('o_sun' if i in(1,3,4) else 'o_sunc',(x,y),rot=(0 if i%2 else 180)+ORN.uniform(-8,8))
+OKEEP,ORN=ORN,random.Random(31); ogarden(); oterrace(); ORN=OKEEP
 for p in((20,-27),(34,-24.6),(48,-21),(62,-17.8),(76,-14.6),(92,-11),(31,18.6),(46,14.8),(62,10.8),(78,7),(94,3),(18,-52),(16,-70),(13,-90),(10,-110),(8,-130),(66,-42),(60,-62),(54,-82),(48,-102),(42,-122),(-30,-39),(-50,-44),(0,26.5),(-24,33)): oput('o_lamp',os_(p))
 for k in range(13): t=k/12; oput('o_street',os_((lerp(-30,172,t),lerp(-158.6,-116.6,t))),rot=-90)
 for k in range(9): t=k/8; oput('o_street',os_((lerp(-82,140,t),lerp(63.5,8.5,t))),rot=90)
 for k in range(44): t=k/43; oput('bollard',os_((lerp(-36,172,t),lerp(-165,-121.6,t)-(k%2)*1.6)),rot=6)
 for k in range(12): t=k/11; oput('bollard',os_((lerp(-63,-37,t),lerp(-49,-43.5,t)+(k%2)*1.8)),rot=6)
-for x,r in((6.4,14),(12.1,-20),(17.4,8),(27.4,-12)): oput('o_loop',(x,-1.55),z=-.02,rot=90+r)
+for x,r in((7.05,10),(12.1,-14),(17.25,8),(27.35,-12)): oput('o_chair',(x,.12),z=0,rot=r)
 for x,n in((18.9,'o_binw'),(19.5,'o_bin'),(25.7,'o_bin')): oput(n,(x,-.95),rot=0)
 for p,q in zip(OEDGE,OEDGE[1:]+OEDGE[:1]): seg(p,q,0,math.dist(p,q),.3,-.5,4,None)
 
