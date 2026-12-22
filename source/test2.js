@@ -1,0 +1,48 @@
+const {chromium}=require('playwright');
+const VIEWS={cab:[22.35,16.9,1.65,180,-4],letters:[36,11.6,13.3,-100,-4],roof:[-22,-34,20,-42,-12],front:[14,-46,7,-10,2],arcade:[13,-6,1.7,-20,8],hall:[22.3,2,1.7,0,8],hall2:[20.5,9.8,1.7,90,6],hall3:[21,6,1.7,-75,4],lounge:[19.2,6.2,1.65,60,6],cantine:[13.6,6,1.65,66,8],cantine2:[1.5,8.6,1.65,-70,8],deckunder:[3.8,13.0,1.65,40,2],deckup:[4.2,14.4,4.4,75,-2],nurse:[36,6.2,1.65,-28,2],prayer:[42.5,13.5,4.35,50,-6],kitchen:[13.4,14.8,1.65,60,0],lobby:[22.35,11.6,1.65,10,2],mid:[24.4,14.2,4.25,160,2],
+f1land:[22.35,11,6.95,180,0],f1a:[18.8,11.2,6.95,108,-4],f1b:[3.2,12,6.95,-100,-2],f1c:[5.6,11.6,6.95,75,-2],f1p:[31,8.2,6.95,-90,-2],f1p2:[37.5,11,6.95,75,0],f1m:[29.7,2.2,6.95,40,8],f2land:[22.35,11,10.2,180,0],f2a:[4,11.8,10.2,-105,-2],f2p:[31,8.6,10.2,-90,-6],f2q:[36,3.6,10.2,65,0],stair:[24.45,13.6,10.2,0,-14],f3land:[22.35,11,13.45,180,0],f3b:[18.8,14.2,13.45,70,-3],f3c:[2,14.4,13.45,-80,-2],f3l:[12.3,6.4,13.45,68,-6],f3e:[31,12.4,13.45,-118,-3],f3g:[39,5,13.45,62,-3],f3cor:[12.6,3.2,13.45,85,-2],wc:[20.3,2.4,6.95,170,-10]};
+// walking routes in plan metres, each ends with the expected floor height
+const W={
+ 'main door to hall':[[22.35,-3],[22.35,5.9],[21.65,6.4],[21.6,8.6],[22.3,10],0],
+ 'hall to core door':[[22.35,9.4],[22.35,12.8],0],
+ 'stairs ground to floor 1':[[22.35,12.8],[20.2,13.4],[20.2,18.6],[24.5,18.6],[24.5,13.6],[20.2,13.4],[20.2,18.6],[24.5,18.6],[24.5,13.6],[22.4,13.4],5.3],
+ 'stairs floor 1 to 2':[['z',5.3],[22.4,13.4],[20.2,13.4],[20.2,18.6],[24.5,18.6],[24.5,13.6],[22.4,13.4],8.55],
+ 'stairs floor 2 to 3':[['z',8.55],[22.4,13.4],[20.2,13.4],[20.2,18.6],[24.5,18.6],[24.5,13.6],[22.4,13.4],11.8],
+ 'back down 1 to ground':[['z',5.3],[22.4,13.4],[24.5,13.4],[24.5,18.6],[20.2,18.6],[20.2,13.4],[24.5,13.4],[24.5,18.6],[20.2,18.6],[20.2,13.4],[22.35,12.8],0],
+ 'floor 1 landing to both sides':[['z',5.3],[22.4,13.4],[22.35,8],[18.2,7.7],[22.3,7.7],[28,7.7],[32,9.3],[36,9.3],5.3],
+ 'floor 1 server room':[['z',5.3],[18.5,11.6],[2.9,11.6],[2.9,13.1],[1.05,13.0],[1.05,11.2],5.3],
+ 'floor 2 both sides':[['z',8.55],[22.4,13.4],[22.35,8],[18.2,7.7],[22.3,7.7],[28,7.7],[32,9.3],[36,9.3],8.55],
+ 'floor 2 blue window box':[['z',8.55],[11.4,5.3],[11.05,4.6],[11.05,-1],[11.4,-2.4],8.55],
+ 'floor 3 both sides':[['z',11.8],[22.4,13.4],[22.35,8],[28,7.7],[32,9.3],[36,9.3],11.8],
+ 'floor 3 into the open office':[['z',11.8],[22.35,8],[18,7.7],[16.7,11],[16.7,12.9],11.8],
+ 'floor 3 bocal':[['z',11.8],[18.5,7.7],[16.7,8.9],[13.4,8.9],[13.4,6.8],[10,7],11.8],
+ 'floor 3 front corridor':[['z',11.8],[18.5,7.7],[18.3,3.6],[13.2,2.75],[10,2.75],[1.9,2.75],[1.9,8],11.8],
+ 'hall to cantine sliding door':[[18.8,6],[12,6],0],
+ 'outside to cantine':[[7.1,1.5],[7.1,7],0],
+ 'under the deck':[[3.3,9],[3.3,12.6],[2.05,13.6],[2.05,17],0],
+ 'spiral stairs up':[[2.9,10.4],[-1.2,10.9],[-1.9,11.0],[-2.25,10.85],[-2.7,10.75],[-3.15,11.0],[-3.33,11.5],[-3.15,12.0],[-2.7,12.25],[-2.6,13.5],[2.05,13.7],[2.05,16.6],2.75],
+ 'spiral stairs down':[['z',2.75],[2.05,16.6],[2.05,13.7],[-2.6,13.5],[-2.7,12.25],[-3.15,12.0],[-3.33,11.5],[-3.15,11.0],[-2.7,10.75],[-2.25,10.85],[-1.9,11.0],[-1.2,10.9],[2.9,10.4],0],
+ 'ground toilets':[[18.6,7],[18.1,10.4],[17.6,13],0],
+ 'kitchen':[[13.2,12],[13.2,15.4],0],
+ 'floor 1 toilet':[['z',5.3],[22.35,6],[20.35,4.2],[20.35,1],5.3],
+ 'floor 1 meeting room':[['z',5.3],[31.3,7.7],[31.3,2.85],[29.4,2.85],5.3],
+ 'floor 2 rear meeting room':[['z',8.55],[31.4,8],[31.4,14.05],[29.4,14.05],8.55],
+ 'floor 3 glass room':[['z',11.8],[31.3,7.7],[31.3,2.85],[29.4,2.85],11.8],
+ 'passage front to back':[[32.4,1],[32.4,19],[32.4,24],0],
+ 'nurse room':[[38.85,1.5],[38.85,7],[38.6,12],[37.5,15],0],
+ 'prayer room stairs':[[46.5,6.5],[42.5,6.6],[42.6,7.7],[43.35,13.3],[40,16],2.75],
+};
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}); const p=await b.newPage({viewport:{width:960,height:600}}); const er=[]; p.on('pageerror',e=>er.push(e.message)); p.on('console',m=>m.type()=='error'&&er.push(m.text()));
+await p.goto('file://'+__dirname+'/out/walk2.html'); await p.waitForFunction('window.T&&T.ready',null,{timeout:120000}); await p.evaluate(()=>{T.pause=true});
+const only=(process.argv[2]||'').split(',').filter(Boolean);
+if(process.argv[3]!=='nowalk'){const res=await p.evaluate(W=>{const o=[];for(const [n,r] of Object.entries(W)){let q=r.slice(),z=0; const want=q.pop(); if(q[0][0]==='z')z=q.shift()[1]; const s=q.shift(); T.put([s[0],s[1],z,0]); let fail=''; for(const t of q){let i=0,ok=false; for(;i<4000;i++){const c=T.pos(); if(Math.hypot(c[0]-t[0],c[1]-t[1])<.14){ok=true;break} T.aim(t[0],t[1]); T.step(.01,0,.7,false)} if(!ok){fail=`stuck going to ${t} at ${T.pos().map(x=>x.toFixed(2))}`;break}} for(let i=0;i<60&&!fail;i++)T.step(.01,0,0,false); const c=T.pos(); if(!fail&&Math.abs(c[2]-want)>.12)fail=`height ${c[2].toFixed(2)} wanted ${want}`; o.push((fail?'FAIL ':'ok   ')+n+' '+fail)} 
+ // elevator: call it, ride to every floor and back, walk out each time
+ const run=(n,f=()=>{})=>{for(let i=0;i<n;i++){f();T.step(.01,0,0,false)}}, to=(x,y,n=900)=>{for(let i=0;i<n;i++){const c=T.pos();if(Math.hypot(c[0]-x,c[1]-y)<.12)return true;T.aim(x,y);T.step(.01,0,.7,false)}return false};
+ T.put([22.35,13.6,0,0]); run(60); let bad=''; {T.aim(22.35,16);for(let i=0;i<150;i++)T.step(.01,0,1,false); if(T.pos()[1]>14.5)bad+='walked through closed doors;'} to(22.35,13.6);
+ let cur=0; T.call(0); run(130); for(const f of [2,1,3,0]){ if(!to(22.35,15.9))bad+=`cannot enter at ${cur};`; T.call(f); let n=0; const H=[0,5.3,8.55,11.8]; while((Math.abs(T.L.z-H[f])>.001||T.L.door<1)&&n++<3000)T.step(.01,0,0,false); if(Math.abs(T.pos()[2]-H[f])>.08)bad+=`floor ${f} height ${T.pos()[2].toFixed(2)};`; if(!to(22.35,13.4))bad+=`cannot leave at ${f};`; run(520); cur=f; T.call(f); run(130)}
+ o.push((bad?'FAIL ':'ok   ')+'elevator to floors 2, 1, 3 and ground '+bad); T.put([22.35,13.4,11.8,0]); run(30); T.call(3); let n=0; while(T.L.z<11.79&&n++<3000)T.step(.01,0,0,false); o.push((n<3000?'ok   ':'FAIL ')+`call from floor 3 arrives after ${(n/100).toFixed(1)} s`);
+ T.put([32.4,18,0,0]); T.aim(28,18); for(let i=0;i<400;i++)T.step(.01,0,1,false); o.push((T.pos()[0]>30?'ok   ':'FAIL ')+'dark room door stays closed'); return o},W); console.log(res.join('\n'))}
+await p.addStyleTag({content:'#in,#bar,#x{display:none!important}'});
+await p.evaluate(()=>{const l=T.draw});
+for(const [n,v] of Object.entries(VIEWS)){if(only.length&&!only.includes(n))continue; await p.evaluate(v=>{T.pause=true;window.__v=v;const f=T.view;f(...v);if(!window.__h){window.__h=1;const raf=()=>{T.view(...window.__v);requestAnimationFrame(raf)};raf()}},v); await p.waitForTimeout(350); await p.screenshot({path:`out/f_${n}.png`})}
+console.log('page errors',er); await b.close()})()
