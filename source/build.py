@@ -64,27 +64,10 @@ def rail(p,q,z,h=1.0,mat='black'):
 def cyl(x,y,r,z0,z1,mat,n=20): prism([(x+r*math.cos(2*math.pi*i/n),y+r*math.sin(2*math.pi*i/n)) for i in range(n)],z0,z1,mat)
 def pillar(x,y,z0,z1,mat='pillar',r=.375): box(x-r,y-r,x+r,y+r,z0,z1,mat)
 
-# ---------------------------------------------------------------- outside and pool
-LV='0 Outside'
-box(-30,-62,72,30,-.5,-.02,'plaza'); [box(*a,-.5,-.02,'plaza') for a in((-170,-190,-30,170),(72,-190,210,170),(-30,-190,72,-62),(-30,30,72,170))]
-px0,px1,py0,py1=3,39,-52,-17   # fountain pool, position and size estimated from photo K01
-for a in((px0-.5,py0-.5,px1+.5,py0),(px0-.5,py1,px1+.5,py1+.5),(px0-.5,py0,px0,py1),(px1,py0,px1+.5,py1)): box(*a,-.02,.4,'stone')
-box(px0,py0,px1,py1,-.02,.28,'water')
+# ---------------------------------------------------------------- arcade under the front of the building. everything further out is in outside.py
+LV='0 Arcade'
 prism([FL,FR,CR,(P[8],G),(P[0],G),CL],-.02,0,'tile')
 for x in P: pillar(x,0,0,5.0); pillar(x,4.1,0,5.0)
-# chimney, louvres
-box(21.0,ff(22)-2.35,23.25,ff(22)-.08,5.9,19,'brick'); box(21.0,ff(22)-2.35,23.25,ff(22)-.08,19,25,'rusth')
-skip=lambda z:[(20.9,23.35)]+([(9.2,13.5)] if z>8.3 else [])+([(29.7,33.9)] if z<11.9 else [])
-z=5.55
-while z<16.95:
-    x=FL[0]-.6
-    for a,b in sorted(skip(z))+[(FR[0]+.6,0)]:
-        if a>x: seg(FL,FR,x-FL[0],a-FL[0],.1,z,z+.055,'louver',False,-.62)
-        x=b
-    for p,q in((FL,BL),(FR,BR)): seg(p,q,-.6,3.5,.1,z,z+.055,'louver',False,-.55 if p is FR else .55)
-    z+=.36
-for x in (-1,1.8,4.57,7,14.7,17.2,19.76,24.93,27.3,34.9,37.4,40.05,42.4): seg(FL,FR,x-FL[0]-.04,x-FL[0]+.04,.06,5.4,16.95,'louver',False,-.55)
-
 # ---------------------------------------------------------------- ground floor
 LV='0 Ground'; TOP=Z[1]-T
 prism([CL,(P[0],G),(P[3],G),(P[3],rf(P[3])),BL],-.02,0,'floor'); box(P[3],G,pa,rf(P[3]),-.02,0,'floorB'); prism([(P[3],rf(P[3])),(pa,rf(P[3])),(pa,rf(pa))],-.02,0,'floorB'); prism([(pa,G),(pb,G),(pb,rf(pb)),(pa,rf(pa))],-.02,0,'tile'); prism([(pb,G),(P[8],G),CR,BR,(pb,rf(pb))],-.02,0,'floor')

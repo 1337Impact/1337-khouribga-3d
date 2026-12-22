@@ -36,6 +36,9 @@ The murals come from photos of other artists' work. Get their permission, or the
 | `model` | The Blender file with all textures packed |
 | `plan` | The confirmed 2D plan, draft 10 |
 | `source` | The scripts that build the model and the page |
+| `docs` | The guide for the outside, with reference pictures |
+
+Two agents work on this repository. `CLAUDE.md` says who owns which files.
 
 ## Rebuild it
 
@@ -55,18 +58,19 @@ bash pack2.sh --bake
 cp out/walk2.html ../site/index.html && cp out/full.blend ../model/1337_khouribga.blend
 ```
 
-Use `bash pack2.sh` after you change furniture or colors. It keeps the last baked light. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. Use `bash pack2.sh --page` after you change only `app2.js` or `page2.html`.
+Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade` and `site`. Use `bash pack2.sh --page` after you change only `app2.js` or `page2.html`.
 
-1. `build.py` holds the walls, floors, stairs and windows.
+1. `build.py` holds the main building's walls, floors, stairs and windows.
 2. `mk.py` patches it and joins all the parts into `full.py`.
 3. `furn.py` holds the furniture, murals, lights and elevator.
-4. `mats.py` holds the colors, textures and surface relief.
-5. `export.py` turns it all into a Blender file and a web model.
-6. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise.
-7. `app2.js` and `page2.html` are the walkthrough itself. `page.py` packs everything into one file.
-8. `assets.py` made `lib/lib.blend` from the downloaded models. You only need it to change them.
-9. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository.
-10. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls at computer and phone size. `shot.js` takes pictures. All three need Playwright.
+4. `outside.py` holds everything outside the main building. See `docs/OUTSIDE.md`.
+5. `mats.py` holds the colors, textures and surface relief.
+6. `export.py` turns it all into a Blender file and a web model.
+7. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise and saves the result in `light`.
+8. `app2.js` and `page2.html` are the walkthrough itself. `page.py` packs everything into one file.
+9. `assets.py` made `lib/lib.blend` from the downloaded models. You only need it to change them.
+10. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository.
+11. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls at computer and phone size. `shot.js` takes pictures. All three need Playwright.
 
 ## What is guessed
 

@@ -80,4 +80,4 @@ r("box(C0,11.3,C1,Y0,mid-.2,mid,'floor')","box(C0,11.3,C1,Y0,mid-.2,mid,'tile')"
 r("LV='4 Roof'; z=Z[4]; prism([FL,FR,BR,BL],z-T,z,'slab')","LV='4 Roof'; z=Z[4]; prism([FL,FR,BR,BL],z-T,z,'slab'); prism([FL,(C0,ff(C0)),(C0,rf(C0)),BL],z-T-.012,z-T,'dark',False)")
 i=t.index("P=[0.0,"); t=t[:i]+open('mats.py').read()+t[i:]
 a=t.index("MATS={'stone'"); b=t.index("M={}; UV={}"); t=t[:a]+t[b:]
-open('full.py','w').write(t+open('furn.py').read()+open('export.py').read())
+open('full.py','w').write(t+open('furn.py').read()+open('outside.py').read()+open('export.py').read())

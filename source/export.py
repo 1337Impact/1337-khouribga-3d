@@ -101,19 +101,19 @@ def charts(me):   # flat faces one by one. the sides of round things roll out in
                 x0=at[k[0]][0]; side=1 if sum(x for x,_ in c)/len(c)<x0 else -1; o=V[k[0]].co; l=[(x0+side*((V[i].co-o)-ax*(V[i].co-o).dot(ax)).length,V[i].co.dot(ax)) for i in q.vertices]; seen.add(q.index); out.append((q,l)); todo.append((q,l))
         yield out
 def inside(x,y): return (y-ff(x))>-.05 and (rf(x)-y)>-.05 and x-eL(y)>-.05 and eR(y)-x>-.05
-NOLM={'glass','frost','water','lamp','glow','led','scr'}; ATL={}; SIZE=2048
+NOLM={'glass','frost','water','lamp','glow','led','scr'}; ATL={}; HX={}; SIZE=2048
 for lv,n,o in STAT:
     if n in NOLM or n.startswith('img:') and float(n.split(':')[2])>0: continue
-    a='out' if lv in('0 Outside','4 Roof') else lv[0]; me=o.data; me.uv_layers.new(name='Light'); o['atlas']=a
+    a='site' if lv=='0 Outside' else 'arcade' if lv in('0 Arcade','4 Roof') else lv[0]; me=o.data; me.uv_layers.new(name='Light'); o['atlas']=a
     for grp in charts(me):
         ps=[q for q,_ in grp]; A_=sum(q.area for q in ps)
         if A_<1e-9: continue
         u=[c[0] for _,l in grp for c in l]; w=[c[1] for _,l in grp for c in l]; p=max(ps,key=lambda q:q.area); N_=p.normal; c=p.center+N_*.12; m=1
-        if a=='out': m=.12 if n=='louver' else .6 if n!='plaza' or -30<p.center.x<72 and -62<p.center.y<30 else .01
+        if a in('site','arcade'): m=.12 if n=='louver' else .6 if n!='plaza' or -30<p.center.x<72 and -62<p.center.y<30 else .01
         elif not inside(c.x,c.y): m=.45
         elif abs(N_.z)<.1 and A_<.02: m=.6
-        if n=='plaza' and N_.z<.9 or a!='out' and lv[2:]=='Floor' and N_.z<-.5 and n not in('slab','dark'): m=.02
-        ATL.setdefault(a,[]).append((max(u)-min(u),max(w)-min(w),m,me,[i for q in ps for i in q.loop_indices],[(x-min(u),y-min(w)) for x,y in zip(u,w)]))
+        if n=='plaza' and N_.z<.9 or lv[2:]=='Floor' and N_.z<-.5 and n not in('slab','dark'): m=.02
+        HX.setdefault(a,[]).append((n,round(c.x,2),round(c.y,2),round(c.z,2))); ATL.setdefault(a,[]).append((max(u)-min(u),max(w)-min(w),m,me,[i for q in ps for i in q.loop_indices],[(x-min(u),y-min(w)) for x,y in zip(u,w)]))
 def pack(L,d,W):
     it=sorted(((min(W-4,math.ceil(w*d*m))+3,math.ceil(h*d*m)+3,i) for i,(w,h,m,*_) in enumerate(L)),key=lambda q:-q[1]); x=y=H=0; P={}
     for w,h,i in it:
@@ -122,13 +122,14 @@ def pack(L,d,W):
         if y+h>W: return None
         P[i]=(x,y,w,h); x+=w
     return P
+import hashlib; LAY={}
 for a,L in ATL.items():
     lo,hi,best=1,400,None
     for _ in range(14):
         d=(lo+hi)/2; P_=pack(L,d,SIZE)
         if P_: lo,best=d,(d,P_)
         else: hi=d
-    d,P_=best; print('light picture',a,'faces',len(L),'texels per metre',round(d,1))
+    d,P_=best; LAY[a]=hashlib.md5(repr((sorted((i,*P_[i]) for i in P_),HX[a])).encode()).hexdigest()[:12]; print('light picture',a,'faces',len(L),'texels per metre',round(d,1))
     for i,(w,h,m,me,li_,uv) in enumerate(L):
         x,y,pw,ph=P_[i]; k=d*m; sx_=min(k,(pw-3)/max(w,1e-9)); l=me.uv_layers['Light'].data
         for li,(u,v) in zip(li_,uv): l[li].uv=((x+1.5+u*sx_)/SIZE,(y+1.5+v*k)/SIZE)
@@ -145,6 +146,7 @@ for o in tm:
     bpy.ops.object.bake(type='AO',target='VERTEX_COLORS'); o.hide_render=True
     q=[0.0]*(4*len(ca.data)); ca.data.foreach_get('color',q); q=[1.0 if i%4==3 else .28+.72*min(1,c*1.05) for i,c in enumerate(q)]; ca.data.foreach_set('color',q)
 bpy.data.objects.remove(gp); [setattr(o,'hide_render',False) for o in main]
+json.dump(LAY,open(OUT+'_layout.json','w'))   # says which light pictures still fit
 print('triangles building',sum(tri(p) for l,p in G_.items() if l[0]!='T'),'pieces',sum(T_[i[0]][1] for i in INST),'collider',sum(len(q)-2 for q in COL[1]))
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in main]
 bpy.ops.export_scene.gltf(filepath=OUT+'.glb',export_format='GLB',use_selection=True,export_yup=True,export_animations=False,export_extras=True,export_image_format='WEBP',export_image_quality=82,export_vertex_color='ACTIVE',export_active_vertex_color_when_no_material=True)
