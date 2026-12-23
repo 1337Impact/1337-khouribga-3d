@@ -9,7 +9,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 1. Edit only the files you own.
 2. Make only small changes to shared files. Pull main before you touch them.
 3. Work on your own branch and merge into main often.
-4. Only the main building agent commits `site/index.html` and `model/1337_khouribga.blend`. The outside agent builds its own previews in `source/out`, which stays out of git.
+4. Only the main building agent commits `site` and `model/1337_khouribga.blend`. The outside agent builds its own previews in `source/out`, which stays out of git.
 5. Nobody changes the origin, the axes or the scale.
 
 ## Who owns what
@@ -19,7 +19,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/build.py`, `source/furn.py`, `source/mk.py`
 * `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`
 * `source/light`, except the `light_site`, `light_around` and `light_town` files
-* `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`
+* `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`
 * `source/audio.py`, `source/audio`
 * `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`
 
@@ -34,7 +34,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 **Shared.** Small changes only, after you pull main.
 
 * `source/mats.py`, `source/export.py`, `source/app2.js`, `source/page2.html`
-* `source/bake.py`, `source/light.py`, `source/page.py`, `source/pack2.sh`
+* `source/bake.py`, `source/light.py`, `source/page.py`, `source/pack2.sh`, `source/pics.py`, `source/squeeze.mjs`, `source/files.js`
 * `source/requirements.txt`, `source/package.json`, `source/package-lock.json`
 * `CREDITS.md`, `CLAUDE.md`, `.gitignore`
 
@@ -47,7 +47,9 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * Keep `LV` at `0 Outside`, `0 Around` or `0 Town` in `outside.py` and `LV='0 Arcade'` for the arcade. The name decides which light picture a shape uses.
 * `nature.js` holds the wind twice, once for the graphics card and once in JavaScript. Change both, or the sound no longer fits the trees.
 * The loading drawing in `page2.html` copies positions from the model and the lens from `app2.js`. If you move the start, the front or the pools, change it there too.
-* The page must stay under 25 MiB. `pack2.sh` prints what is left.
+* No file in `site` may pass 25 MiB. `pack2.sh` prints what is left. It also prints how much a visitor needs before walking. Keep that near 1.3 MiB.
+* `squeeze.mjs` sorts models into the first pack or the furniture by name. Outside models start with `o_`, `palm`, `tree` or `jet`. Anything else arrives later.
+* The tests open `out/walk2.html`. `T.ready` means you can walk, `T.full` means every picture is there.
 
 * `sound.js` finds the fountains, trees and palms by their template names `jet`, `tree`, `palm`, `o_tree` and `o_weep`. If you rename one, it goes silent.
 

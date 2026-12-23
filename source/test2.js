@@ -61,5 +61,6 @@ if(process.argv[3]!=='nowalk'){const res=await p.evaluate(([W,first])=>{const o=
  T.put([32.4,18,0,0]); T.aim(28,18); for(let i=0;i<400;i++)T.step(.01,0,1,false); o.push((T.pos()[0]>30?'ok   ':'FAIL ')+'dark room door stays closed'); return o},[Object.fromEntries(Object.entries(W).filter((_,i)=>i%PN===PA)),PA===0]); console.log(res.join('\n'))}
 await p.addStyleTag({content:'#in,#load,#map,#x{display:none!important}'});
 await p.evaluate(()=>{const l=T.draw});
+if(!only.length||only.some(n=>VIEWS[n]))await p.waitForFunction('T.full',null,{timeout:120000});   // the pictures arrive after the start
 for(const [n,v] of Object.entries(VIEWS)){if(only.length&&!only.includes(n))continue; await p.evaluate(v=>{T.pause=true;window.__v=v;const f=T.view;f(...v);if(!window.__h){window.__h=1;const raf=()=>{T.view(...window.__v);requestAnimationFrame(raf)};raf()}},v); await p.waitForTimeout(350); await p.screenshot({path:`out/f_${n}.png`})}
 console.log('page errors',er); await b.close()})()

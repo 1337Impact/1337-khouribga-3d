@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>1337 Khouribga walkthrough</title><meta name="claude:search" content="A first person 3D walkthrough of a coding school building with four levels, a fountain pool you can jump into, computer clusters, a cantine, playgrounds, stairs and a working elevator. The visitor walks with the keyboard, mouse, a game controller or a touch stick, and a small map shows where they are. Also a virtual tour or 3D building model.">
-<meta name="theme-color" content="#06231b">
+<meta name="theme-color" content="#06231b">@@PRELOAD@@
 <style>/* the green theme. the exact green of 1337.ma is not confirmed. the loading sky below has its own greens */
 :root{--green:#00c389;--deep:#00734f;--deeper:#005c3f;--night:#06231b;--mist:#e8f5ef;--edge:#c3dfd2}
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:var(--night);font:16px/1.45 system-ui,sans-serif;color:#1c1c1a}[hidden]{display:none!important}#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
@@ -43,8 +43,8 @@ function picture(t){g.clearRect(0,0,w,h); const p=Math.min(1,now/.82); g.lineJoi
   for(const l of L){const k=Math.min(1,(p-l.when)/.16); if(k<=0)continue; const Q=l.P.map(pr); let len=0; const S=[]; for(let i=1;i<Q.length;i++){const s=Q[i]&&Q[i-1]?Math.hypot(Q[i][0]-Q[i-1][0],Q[i][1]-Q[i-1][1]):0; S.push(s);len+=s} let left=len*(1-(1-k)**3); g.beginPath(); for(let i=0;i<S.length&&left>0;i++){if(!S[i])continue; const q=Math.min(1,left/S[i]),a=Q[i],b=Q[i+1]; g.moveTo(...a); g.lineTo(a[0]+(b[0]-a[0])*q,a[1]+(b[1]-a[1])*q); left-=S[i]} g.strokeStyle=l.color; g.lineWidth=l.width; g.globalAlpha=.88; g.stroke()}
   // the fountains start as soon as their pool is drawn
   g.fillStyle='#fff'; J.forEach(([x,y,H],i)=>{const on=Math.min(1,(p-.12-i*.02)/.1); if(on<=0)return; const v=Math.sqrt(19.62*H)*Math.sqrt(on), T=2*v/9.81; for(let k=0;k<26;k++){const u=((calm?0:t/1000)/T+k*.0385+i*.3)%1*T, a=k*2.4, r=(.03+.05*(k%5)/4)*u*2, q=pr([x+Math.cos(a)*r*2,y+Math.sin(a)*r*2,v*u-4.905*u*u]); if(!q)continue; const s=Math.max(.7,f*.028/(y+59)); g.globalAlpha=.85; g.beginPath(); g.arc(q[0],q[1],Math.min(s,5),0,7); g.fill()}}); g.globalAlpha=1}
-function count(){if(real>=.6)return; const n=document.querySelectorAll('.glb,.light').length; goal=Math.max(goal,.6*n/N)}
+function count(){if(real>=.6||!N)return; const n=document.querySelectorAll('.pack').length; goal=Math.max(goal,.6*n/N)}
 let was=0; function show(t){if(dead)return; requestAnimationFrame(show); const dt=Math.min(.1,(t-was)/1000||0); was=t; count(); now+=(goal-now)*(1-Math.exp(-dt*5)); if(now<goal+.012)now+=dt*.002; $('#line i').style.transform=`scaleX(${Math.min(1,now)})`; const n=Math.min(100,Math.floor(now*100)); if($('#pct').textContent!==String(n)){$('#pct').textContent=n; box.setAttribute('aria-valuenow',n)} box.style.setProperty('--day',(now*.55).toFixed(3)); picture(t)} requestAnimationFrame(show);
 return {get seen(){return now}, set(p,s){real=p;goal=Math.max(goal,p);$('#say').textContent=s}, fail(s){$('#say').textContent=s;box.classList.add('fail')}, done(){goal=now=1;$('#pct').textContent=100;$('#line i').style.transform='none';picture(was);document.body.classList.add('loaded');box.classList.add('done');setTimeout(()=>{dead=true;box.remove()},2200)}}})();
 </script>
-@@GLB@@<script type="application/json" id="data">@@DATA@@</script>@@LIGHTS@@<script>@@JS@@</script></body></html>
+@@PACKS@@@@APP@@</body></html>
