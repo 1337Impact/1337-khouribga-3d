@@ -10,6 +10,8 @@ These models come from BlendSwap. They were made lighter for the browser and giv
 | [Yucca](https://blendswap.com/blend/9925) | YellowPanda, betomo16 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | |
 | [Office chair](https://blendswap.com/blend/26539) | bloknayrb | CC BY | |
 
+The recordings in `source/audio` were generated with [ElevenLabs](https://elevenlabs.io) sound effects.
+
 Do not use this walkthrough commercially while it contains the iMac, the keyboard and the mouse.
 
 The murals come from photos of other artists' work. They belong to those artists. The Apple and 1337 names and logos belong to their owners.
