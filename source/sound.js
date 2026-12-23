@@ -1,6 +1,8 @@
-// Every sound of the walkthrough. All of it is made with maths when the page starts, so there are no sound files and no licences.
+// Every sound of the walkthrough. The water is recorded, see audio.py. Everything else is made with maths when the page starts.
 // app2.js calls setup() once and update() every frame. This file only watches the doors, the elevator and the player, it never changes them.
 // Positions are plan metres: x to the right, y to the back, z up.
+import fountain from './audio/fountain.mp3';
+import fountains from './audio/fountains.mp3';
 const RATE=32000, TAU=Math.PI*2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 let ctx=null, master, out, inn, wet, muted=false, raw=null, bufs={}, N={}, A={jets:[],trees:[],hums:[],racks:[],macs:[]}, doors=[], btn=null, last=null, acc=0, foot=1, nextBird=0, gust=.5, gustTo=.5, gustT=0, lift={door:0,dir:0,go:null,want:[],hold:0}, tick=0;
 try{muted=localStorage.getItem('muted')==='1'}catch{}
@@ -12,15 +14,12 @@ function low(a,f){const k=1-Math.exp(-TAU*f/RATE); let y=0; for(let i=0;i<a.leng
 function high(a,f){const k=1-Math.exp(-TAU*f/RATE); let y=0; for(let i=0;i<a.length;i++){y+=k*(a[i]-y);a[i]-=y} return a}
 function level(a,rms){let s=0; for(const v of a)s+=v*v; const k=rms/Math.sqrt(s/a.length||1); for(let i=0;i<a.length;i++)a[i]*=k; return a}
 // blend the tail into the start, so a loop has no click
-function loop(a,sec=.5){const m=Math.floor(sec*RATE), n=a.length-m, o=a.slice(0,n); for(let i=0;i<m;i++){const t=i/m; o[i]=a[i]*Math.sqrt(t)+a[n+i]*Math.sqrt(1-t)} return o}
-// a falling drop rings like a tiny bell whose pitch climbs
-function drops(a,perSec,f0,f1,amp){for(let k=0,c=perSec*a.length/RATE;k<c;k++){const s=Math.floor(rnd(a.length)), f=f0*Math.pow(f1/f0,Math.random()), d=rnd(.004,.022)*Math.pow(1200/f,.4), g=amp*Math.pow(Math.random(),2.2), up=rnd(.05,.5)/d; let p=0; for(let i=s,e=Math.min(a.length,s+Math.floor(d*6*RATE));i<e;i++){const t=(i-s)/RATE; p+=TAU*f*(1+up*t*.35)/RATE; a[i]+=g*Math.sin(p)*Math.exp(-t/d)*Math.min(1,t*1500)}} return a}
+function loop(a,sec=.5,rate=RATE){const m=Math.floor(sec*rate), n=a.length-m, o=a.slice(0,n); for(let i=0;i<m;i++){const t=i/m; o[i]=a[i]*Math.sqrt(t)+a[n+i]*Math.sqrt(1-t)} return o}
 // thousands of short ticks, that is what leaves do in the wind
 function ticks(a,perSec,amp){const n=a.length, q=new Float32Array(n); for(let k=0,c=perSec*n/RATE;k<c;k++){const s=Math.floor(rnd(n)), l=Math.floor(rnd(.002,.014)*RATE), g=amp*Math.pow(Math.random(),3); for(let i=0;i<l&&s+i<n;i++)q[s+i]+=g*(Math.random()*2-1)*(1-i/l)} for(let i=0;i<n;i++)a[i]+=q[i]; return a}
 const mix=(a,b,k)=>{for(let i=0;i<a.length;i++)a[i]+=b[i]*k; return a};
 function build(){const L=s=>Math.floor((s+.5)*RATE), two=f=>[loop(f()),loop(f())];
-  return {water:two(()=>{const a=level(low(high(white(L(7)),500),5200),.1), b=level(low(high(white(L(7)),90),420),.05); return level(drops(mix(a,b,1),420,500,3600,.32),.14)}),
-    leaves:two(()=>level(high(low(ticks(level(high(white(L(6)),2500),.03),2600,.5),6500),1300),.12)),
+  return {leaves:two(()=>level(high(low(ticks(level(high(white(L(6)),2500),.03),2600,.5),6500),1300),.12)),
     wind:two(()=>level(low(low(high(white(L(8)),60),420),700),.14)),
     air:two(()=>level(mix(level(low(low(white(L(6)),160),260),.1),level(low(high(white(L(6)),300),1500),.025),1),.1)),
     fan:two(()=>{const a=level(low(high(white(L(5)),350),1900),.1); for(let i=0;i<a.length;i++)a[i]+=.018*Math.sin(TAU*236*i/RATE)+.01*Math.sin(TAU*472*i/RATE); return a}),
@@ -33,13 +32,15 @@ const filt=(type,f,q,to)=>{const b=ctx.createBiquadFilter(); b.type=type; b.freq
 const ease=(p,v,t=.12)=>p.setTargetAtTime(v,ctx.currentTime,t);
 // a stereo bed whose left and right follow where the sources stand
 function bed(name,to,f=18000){const s=ctx.createBufferSource(); s.buffer=bufs[name]; s.loop=true; const sp=ctx.createChannelSplitter(2), m=ctx.createChannelMerger(2), l=gain(0), r=gain(0), q=filt('lowpass',f,.3,to); s.connect(sp); sp.connect(l,0); sp.connect(r,1); l.connect(m,0,0); r.connect(m,0,1); m.connect(q); s.start(0,rnd(4)); return {l:l.gain,r:r.gain,f:q.frequency,set(a,b=a,t=.12){ease(this.l,a,t);ease(this.r,b,t)}}}
+// a recording from audio/. it joins in as soon as the browser has unpacked it
+function recording(name,bytes){const c=ctx; return new Promise((ok,no)=>{const p=c.decodeAudioData(bytes.slice().buffer,ok,no); p?.catch?.(()=>{})}).then(b=>{const ch=[0,1].map(i=>loop(b.getChannelData(Math.min(i,b.numberOfChannels-1)).slice(Math.floor(.06*b.sampleRate),-Math.floor(.06*b.sampleRate)),1.5,b.sampleRate)), o=bufs[name]=c.createBuffer(2,ch[0].length,b.sampleRate); ch.forEach((a,i)=>o.copyToChannel(a,i)); N[name]=bed(name,out,9000)}).catch(e=>console.warn('no '+name,e))}
 function start(){
   const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return; ctx=new AC({latencyHint:'interactive'}); load();
   const lim=ctx.createDynamicsCompressor(); lim.threshold.value=-10; lim.ratio.value=8; lim.attack.value=.004; lim.release.value=.2; lim.connect(ctx.destination);
   master=gain(muted?0:.9,lim); N.outGain=gain(1,master); out=filt('lowpass',18000,.3,N.outGain); inn=gain(1,master);
   // the echo of a hard room
   const sr=ctx.sampleRate, ir=ctx.createBuffer(2,Math.floor(1.5*sr),sr); for(let c=0;c<2;c++){const a=low(white(ir.length),3800); for(let i=0;i<a.length;i++)a[i]*=Math.exp(-i/sr*4.6)*Math.min(1,i/200); ir.copyToChannel(level(a,.05),c)} const cv=ctx.createConvolver(); cv.buffer=ir; wet=gain(0); wet.connect(cv); cv.connect(master);
-  N.water=bed('water',out); N.leaves=bed('leaves',out); N.wind=bed('wind',out); N.air=bed('air',inn); N.fan=bed('fan',inn);
+  recording('fountain',fountain); recording('fountains',fountains); N.leaves=bed('leaves',out); N.wind=bed('wind',out); N.air=bed('air',inn); N.fan=bed('fan',inn);
   // elevator: a motor, its gear and the rush of air in the shaft
   const lf=N.lf=filt('lowpass',900,.4,inn), g=N.lg=gain(0,lf); N.osc=[[1,'sawtooth',.10],[2.01,'triangle',.16],[5.03,'sine',.035]].map(([k,t,v])=>{const o=ctx.createOscillator(); o.type=t; o.connect(gain(v,g)); o.start(); return [o,k]}); const ns=ctx.createBufferSource(); ns.buffer=bufs.air; ns.loop=true; ns.connect(gain(1.1,g)); ns.start();
   // compressors of fridges and vending machines: mains hum
@@ -47,6 +48,7 @@ function start(){
   nextBird=ctx.currentTime+1.5}
 
 // ---------------------------------------------------------------- where the ear is
+const NEAR=.8, FAR=.62; // how loud the water is
 const ear={x:0,y:0,z:0,rx:1,ry:0};
 // how loud something at a place is in the left and the right ear. ref is the distance where it starts to fade
 function at(x,y,z,ref){const dx=x-ear.x,dy=y-ear.y,dz=z-ear.z,d=Math.hypot(dx,dy,dz), g=1/(1+(d/ref)**2)**.75, p=d<.05?0:clamp((dx*ear.rx+dy*ear.ry)/d,-1,1)*Math.min(1,d/1.5)*.85; return [g,p,d]}
@@ -109,7 +111,9 @@ export function update(dt,s){
   ease(N.outGain.gain,open,.18); ease(out.frequency,cut,.18); ease(wet.gain,q.wet,.2);
   // wind comes and goes
   gustT-=dt; if(gustT<0){gustT=rnd(2.5,7); gustTo=Math.pow(Math.random(),1.4)} gust+=(gustTo-gust)*(1-Math.exp(-dt/1.8));
-  const w=field(A.jets,5.5,1.6); N.water.set(w[0]*.95,w[1]*.95); ease(N.water.f,clamp(15000-w[2]*260,2500,15000));
+  // water: single splashes beside a fountain, a soft wash of all of them from further away
+  if(N.fountain){const w=field(A.jets,2.6,1.1); N.fountain.set(w[0]*NEAR,w[1]*NEAR); ease(N.fountain.f,clamp(14000-w[2]*600,3000,14000))}
+  if(N.fountains){const w=field(A.jets,7,1.2); N.fountains.set(w[0]*FAR,w[1]*FAR,.2); ease(N.fountains.f,clamp(7000-w[2]*90,2200,7000))}
   const l=field(A.trees,3.4,1.5), g=.22+.95*gust; N.leaves.set(l[0]*g*.5,l[1]*g*.5,.25);
   const high=clamp(ear.z/16,0,1), wv=(.10+.34*gust)*(.55+1.1*high); N.wind.set(wv,wv*(.8+.4*gust),.4); ease(N.wind.f,350+900*gust+500*high,.5);
   if(ctx.currentTime>nextBird){nextBird=ctx.currentTime+(Math.random()<.35?rnd(.4,1.4):rnd(2.5,8)); if(open>.1)bird()}
