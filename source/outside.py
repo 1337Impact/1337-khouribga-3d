@@ -244,9 +244,8 @@ def oroot(step=.03):
         w=q[f,k]; an=onp.arctan2(w@e2[k],w@e1[k]); an=an[0]+(an-an[0]+onp.pi)%(2*onp.pi)-onp.pi; h=t[f,k]*onp.linalg.norm(G_[k,:3])+l[k]; an=an/(2*onp.pi)*max(1,round(OROOT[S[k][2]][0][3]*11))+.03*onp.sin(9*h+S[k][2])
         OUT_.append([(float(a),float(b_)) for a,b_ in zip(tone[f],an)])
     return [tuple(map(float,p)) for p in V],F_,[c for o in OUT_ for c in o]   # the last list has one picture place per face corner, so ouv does not fit here
-@tpl('o_drum',(.44,.44,.34))
-def _(): lathe(0,0,[(.212,0),(.215,.01),(.215,.335),(.207,.338)],'o_boot',28); lathe(0,0,[(.207,.338),(.10,.343),(.004,.344)],'o_conc',28)
-@tpl('o_root',(1.5,1.1,2.05))
+OROOTS=1.2   # how much bigger than drawn
+@tpl('o_root',(1.5*OROOTS,1.1*OROOTS,2.05*OROOTS))
 def _():   # stands on three drums, with a little iron cap on top. the middle of its feet is the middle of the piece
     V,F_,uv=oroot(); m='img:o_root:0:0'; UV.setdefault((LV,m),[]).extend(uv); add([(x-.22,y-.2,z) for x,y,z in V],F_,m)
     for x,y in((.50,-.18),(-.49,-.22),(-.12,.36)): lathe(x,y,[(.212,0),(.215,.01),(.215,.335),(.207,.338)],'o_boot',28); lathe(x,y,[(.207,.338),(.10,.343),(.004,.344)],'o_conc',28)
@@ -354,7 +353,7 @@ orisers()
 for p in og.JETS: q=os_(p); put('jet',q[0],q[1],OWZ)
 
 # ---------------------------------------------------------------- planting, from the satellite positions
-OROOTP=(19.4,-12.0)   # from the owner's photo: the main door shows just right of it
+OROOTP=(19.4,-10.0)   # the owner's photo, then 2 m closer to the main building as the owner asked
 def oplant():
     for i,p in enumerate(op.PALM):
         q=os_(p); oput('palm',q,s=ORN.uniform(.86,1.18))
@@ -362,7 +361,7 @@ def oplant():
     for p in op.ORANGE:
         q=os_(p); q,s=(q[0]+ORN.uniform(-.15,.15),q[1]+ORN.uniform(-.15,.15)),ORN.uniform(.9,1.15); r=ORN.uniform(0,360)
         if math.dist(q,OROOTP)>1.5: oput('tree',q,rot=r,s=s)   # the root stands where the satellite plan had a tree
-    oput('o_root',OROOTP,rot=0); oput('o_drum',(OROOTP[0]-.22,OROOTP[1]-1.0),rot=0)
+    oput('o_root',OROOTP,rot=0,s=OROOTS)
     [ORN.random() for _ in range(56)]   # 14 trees became garden palms. this keeps every tree below where it was
     for x,y,r in op.SHADE:
         q=os_((x,y)); d=math.hypot(q[0]-10,q[1]+30)
