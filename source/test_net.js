@@ -24,7 +24,10 @@ try{for(let i=0;i<90;i++){if(await fetch(AT).then(r=>r.ok,()=>false))break; awai
  {const a=await A.evaluate(()=>T.pos()), q=await B.evaluate(()=>{const n=[...T.crowd.people()][0].now;return [n.x,n.y,n.z]}); say(a[0]>27.4&&Math.hypot(...a.map((v,i)=>v-q[i]))<.08,'B sees A walk to the right place',a.map((v,i)=>(v-q[i]).toFixed(3)).join())}
  // a lost line, a new name, goodbye
  const look=looks[0][0]; await A.evaluate(()=>T.crowd.debug.ws.close()); await nap(300); await wait(A,'A comes back after a lost line, as the same character',k=>T.crowd.live()&&T.crowd.debug.me.look===k,look);
- await A.keyboard.press('Escape'); await A.fill('#name','Amina'); await A.click('#go'); await wait(B,'a new name arrives',()=>[...T.crowd.people()].some(p=>p.name==='Amina')); await A.close(); await wait(B,'A leaves',()=>[...T.crowd.people()].length===0);},
+ await A.keyboard.press('Escape'); await A.fill('#name','Amina'); await A.click('#go'); await wait(B,'a new name arrives',()=>[...T.crowd.people()].some(p=>p.name==='Amina')); const anon=()=>B.evaluate(()=>[...T.crowd.people()][0]?.name);
+ await A.keyboard.press('Escape'); await A.fill('#name',''); await A.click('#go'); await wait(B,'without a login A is user_ and four letters',()=>[...T.crowd.people()].some(p=>/^user_[a-z]{4}$/.test(p.name)&&p.body.name===p.name)); const id=await anon(); await A.evaluate(()=>T.crowd.debug.ws.close()); await nap(300); await wait(A,'A is back',()=>T.crowd.live()); await wait(B,'and keeps those letters after a lost line',n=>[...T.crowd.people()].some(p=>p.name===n),id);
+ {const c=await visit(''); await c.click('#go'); await wait(c,'a new visitor without a login gets one too',()=>T.crowd.live()&&/^user_[a-z]{4}$/.test(T.crowd.debug.me.name)); say(await c.evaluate(()=>T.crowd.debug.me.name)!==id,'and it is a different one'); await c.context().close()}
+ await A.close(); await wait(B,'A leaves',()=>[...T.crowd.people()].length===0);},
  voice:async(A,B)=>{
  // voice
  await A.evaluate(()=>T.put([27,-13,0,0])); await stand(B,[27,-9.6,0,180],[27,1.3,13]); await nap(400); say(await B.evaluate(()=>T.crowd.debug.voice.S.links.size)===0,'no line between the browsers while both microphones are off');

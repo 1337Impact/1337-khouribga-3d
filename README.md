@@ -29,7 +29,7 @@ The round map shows where you are and turns with you.
 
 Every visitor gets a random character out of 20. They differ in height (1.52 to 1.95 m), skin, hair and clothes, and they walk and run with the recorded steps of real people. Everybody else sees the same character. You see your own in the elevator mirror. Characters nobody uses yet go first, so two people look alike only when more than 20 are here.
 
-You can type a name in the menu. The page keeps it in your browser. The menu also lists who is here, with a mute button for each person. The small map shows the others as coloured dots. Doors and the elevator are shared.
+Type your login in the first menu and everybody sees it above your head. Nothing checks it, so anybody can type any login. Without one you are `user_` and four random letters, such as `user_kdmt`. The page keeps your login in your browser. The menu also lists who is here, with a mute button for each person. The small map shows the others as coloured dots. Doors and the elevator are shared.
 
 One campus holds 32 people. The next visitor starts a second one. For a meeting of your own, add a room to the link, such as `?room=friday`. Only people with the same link meet there. Anybody who guesses the word gets in.
 

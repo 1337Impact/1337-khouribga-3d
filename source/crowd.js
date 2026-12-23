@@ -27,9 +27,9 @@ const warm=g=>h.warm(g).catch(()=>{});   // the graphics card meets a character 
 const away=p=>{const m=h.me(); return Math.hypot(p.now.x-m.x,p.now.y-m.y,(p.now.z-m.z)*2.2)};
 
 // ---------------------------------------------------------------- the line to the server
-export function enter(){if(!able)return; const n=$('#name').value.trim(); if(n!==name||state==='off'){name=n; try{localStorage.setItem('name',n)}catch{} if(state==='on'&&n)send({t:'name',name:n})} if(state==='off')join()}
+export function enter(){if(!able)return; const n=$('#name').value.trim(); if(n!==name||state==='off'){name=n; try{localStorage.setItem('name',n)}catch{} if(state==='on')send({t:'name',name:n})} if(state==='off')join()}
 function join(){clearTimeout(retry); state='wait'; const r=(room||'campus')+(part>1?'-'+part:''), s=ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/ws?room='+r); s.binaryType='arraybuffer'; heard=performance.now();
-  s.onopen=()=>send({t:'hello',name,look:me?.look}); s.onmessage=e=>{if(s!==ws)return; heard=performance.now(); if(typeof e.data!=='string')moves(e.data); else if(e.data!=='pong')got(JSON.parse(e.data))};
+  s.onopen=()=>send({t:'hello',name:name||me?.name,look:me?.look}); s.onmessage=e=>{if(s!==ws)return; heard=performance.now(); if(typeof e.data!=='string')moves(e.data); else if(e.data!=='pong')got(JSON.parse(e.data))};
   s.onclose=e=>{if(s!==ws)return; ws=null; const was=state; state='wait'; for(const id of [...all.keys()])leave(id); voice.reset(); if(was==='on')h.change(); if(e.code===4001&&part<20){part++; return join()} if(tries>3)part=1; retry=setTimeout(join,Math.min(30e3,1000*2**tries++)*(.7+Math.random()*.6)); show()}}
 setInterval(()=>{if(ws?.readyState===1){if(performance.now()-heard>150e3)ws.close(); else ws.send('ping')}},25e3);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hidden=voice.S.on; if(hidden)talk(false)} else{if(hidden)talk(true); hidden=false; if(state==='wait'&&!ws){tries=0; join()}}}); let hidden=false;   // nobody hears you while you read another tab

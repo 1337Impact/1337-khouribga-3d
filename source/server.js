@@ -6,6 +6,7 @@ import {DurableObject} from 'cloudflare:workers';
 import {newLift,liftCall,liftMove,between,busy} from './lift.js';
 import {LOOKS} from './looks.js';
 const MAX=32, TICK=80, POS=16, GONE=150e3, STUN=[{urls:'stun:stun.cloudflare.com:3478'}];
+const ANON=/^user_[a-z]{4}$/, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words
 const clean=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,18).trim();
 
 // nobody reaches this Worker from outside. only functions/ws.js of the website does
@@ -24,6 +25,8 @@ export class Campus extends DurableObject{
   tell(o,but){const s=typeof o==='object'&&!(o instanceof ArrayBuffer)?JSON.stringify(o):o; for(const ws of this.all.keys())if(ws!==but)try{ws.send(s)}catch{}}
   keep(ws,p){this.all.set(ws,p); ws.serializeAttachment(p)}
   find(id){for(const [ws,p] of this.all)if(p.id===id)return ws; return null}
+  // whoever has no login is user_ and four random letters, different for everybody in the room
+  anon(){let n; do n='user_'+Array.from({length:4},()=>LETTERS[Math.floor(Math.random()*LETTERS.length)]).join(''); while([...this.all.values()].some(p=>p.name===n)); return n}
   // a visitor may send 40 messages a second, with some room for a start
   allow(ws){const now=Date.now(), b=this.budget.get(ws)??{n:300,t:now}; b.n=Math.min(300,b.n+(now-b.t)*.04)-1; b.t=now; this.budget.set(ws,b); return b.n>0}
   async webSocketMessage(ws,m){
@@ -32,7 +35,7 @@ export class Campus extends DurableObject{
     if(typeof m!=='string'){if(p&&m.byteLength===POS)this.move(ws,p,m); return}
     if(m.length>16e3)return; let o; try{o=JSON.parse(m)}catch{return} if(!o||typeof o!=='object')return;
     if(o.t==='hello')return p||this.hello(ws,o); if(!p)return;
-    if(o.t==='name'){const n=clean(o.name); if(n&&n!==p.name){p.name=n; this.keep(ws,p); this.tell({t:'name',id:p.id,name:n})}}
+    if(o.t==='name'){const n=clean(o.name)||(ANON.test(p.name)?p.name:this.anon()); if(n!==p.name){p.name=n; this.keep(ws,p); this.tell({t:'name',id:p.id,name:n})}}
     else if(o.t==='mic'){p.mic=o.on===true; this.keep(ws,p); this.tell({t:'mic',id:p.id,on:p.mic},ws)}
     else if(o.t==='door'){if(Number.isInteger(o.i)&&o.i>=0&&o.i<1000)this.tell({t:'door',i:o.i,on:o.on===true},ws)}
     else if(o.t==='lift'){if([0,1,2,3].includes(o.k)){liftCall(this.lift,o.k); this.sayLift(); this.wake()}}
@@ -42,7 +45,7 @@ export class Campus extends DurableObject{
     // a random character, and nobody gets a twin while other characters are free. after a lost connection you keep yours
     const count=Array(LOOKS).fill(0); for(const p of used)count[p.look]++; const least=Math.min(...count), free=count.flatMap((n,i)=>n===least?[i]:[]);
     const look=Number.isInteger(o.look)&&o.look>=0&&o.look<LOOKS?o.look:free[Math.floor(Math.random()*free.length)];
-    const p={id,look,name:clean(o.name)||'Guest '+(100+Math.floor(Math.random()*900)),mic:false,at:null};
+    const p={id,look,name:clean(o.name)||this.anon(),mic:false,at:null};
     ws.send(JSON.stringify({t:'welcome',id,look,name:p.name,people:used,lift:this.news()})); this.keep(ws,p); this.tell({t:'join',p},ws)}
   move(ws,p,b){const d=new DataView(b), at=[d.getFloat32(0,true),d.getFloat32(4,true),d.getFloat32(8,true),d.getInt16(12,true),d.getInt8(14),d.getUint8(15)]; if(!at.slice(0,3).every(v=>Math.abs(v)<2000))return; p.at=at; this.moved.add(ws); this.wake()}
   wake(){if(this.timer===null){this.last=Date.now(); this.timer=setTimeout(()=>this.tick(),TICK)}}
