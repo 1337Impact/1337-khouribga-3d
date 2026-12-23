@@ -38,7 +38,7 @@ def ground(s):
     s.poly([(72.5,3),(86,0),(106,-4),(88,-8.5),(72,-12)],'#b9c39a','#8a5a2b',1.2,'5 4')
     for P in(POOLN,POOLS): s.poly(P,WATER,'#23607a',2)
 def plaza(s):
-    s.poly(GARDEN,'#e6cf9f','#8a6a3c',1.6); s.line(DRAIN,'#6f6a63',.62); s.poly([M(*p) for p in GRAVEL],'#c9bda3','#8d8268',1)
+    s.poly(GARDEN,'#e6cf9f','#8a6a3c',1.6); s.line(DRAIN,'#6f6a63',.62); [s.poly([M(*p) for p in P],'#c9bda3','#8d8268',1) for P in GRAVEL]
     for (x,y),w in[(p,7.5) for p in BEDL]+[(p,8.5) for p in BEDR]+[(p,5) for p in BEDP]: s.poly([(x-w/2,y-1.3*w/8),(x+w/2,y-1.9*w/8),(x+w/2,y+1.3*w/8),(x-w/2,y+1.9*w/8)],'#8fae6b','#5c7a3f',.8)
     s.line(ZIG,'#b9ab94',ZIGW)
     for P in RILLS: s.poly(P,WATER,'#23607a',.6)
@@ -134,7 +134,7 @@ k=4; X=lambda x:(x+160)*k; Y=lambda y:(45-y)*k; o=[]
 def pg(P,f,site=True,st='#333'): o.append('<polygon points="%s" fill="%s" stroke="%s"/>'%(' '.join('%.1f,%.1f'%(X(a),Y(b)) for a,b in(map(I,P) if site else P)),f,st))
 def tx(x,y,t,z=15): o.append('<text x="%.0f" y="%.0f" text-anchor="middle" font-size="%d" font-family="sans-serif">%s</text>'%(X(x),Y(y),z,t))
 for P in(PROM_N,PROM_S,CROSS): pg(P,'#dcae97')
-pg(PLAZA,'#efe0c0'); pg(GARDEN,'#e3cc9c'); pg(DECK,'#efe0c0'); pg(GRAVEL,'#cfc4ab',False); pg(WEST,'#fff'); pg(EAST,'#fff'); pg([(-1.01,-2.01),(42.03,-1.49),(45.17,20.07),(-6.55,19.73)],'#f3c9b8',False,'#c8441b'); pg(POOLN,'#7fb4d6'); pg(POOLS,'#7fb4d6')
+pg(PLAZA,'#efe0c0'); pg(GARDEN,'#e3cc9c'); pg(DECK,'#efe0c0'); [pg(P,'#cfc4ab',False) for P in GRAVEL]; pg(WEST,'#fff'); pg(EAST,'#fff'); pg([(-1.01,-2.01),(42.03,-1.49),(45.17,20.07),(-6.55,19.73)],'#f3c9b8',False,'#c8441b'); pg(POOLN,'#7fb4d6'); pg(POOLS,'#7fb4d6')
 for x,y in map(I,JETS): o.append('<circle cx="%.1f" cy="%.1f" r="3" fill="#fff" stroke="#174a60"/>'%(X(x),Y(y)))
 for P in RILLS: pg(P,'#7fb4d6',st='#3f7fa6')
 for x,y in map(I,PALM+GPALM): o.append('<circle cx="%.1f" cy="%.1f" r="6" fill="#4f8f55"/>'%(X(x),Y(y)))

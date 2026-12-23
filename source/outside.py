@@ -238,9 +238,9 @@ def oground():
     for P_ in OBEDS: A('o_band',ooff(osp(P_),.10),False); A('o_turf',P_)
     for p,q in zip(og.ZIG,og.ZIG[1:]): A('o_band',oband(p,q,og.ZIGW))
     for p in og.ZIG[1:-1]: A('o_band',odisc(p,1.1,10))
-    for P_ in og.RILLS: A('HOLE',ooff(osp(P_),.12),False)
+    for P_ in og.RILLS: A('HOLE',ooff(osp(P_),og.RILLE),False)
     A('HOLE',oband(*og.DRAIN,.62))
-    A('o_kerb',ooff(og.GRAVEL,.14),False); A('o_gravel',og.GRAVEL,False)
+    for P_ in og.GRAVEL: A('o_kerb',ooff(P_,.14),False); A('o_gravel',P_,False)
     for P_ in(OPN,OPS): A('o_band',ooff(P_,1.75),False); A('o_slab',ooff(P_,1.45),False)
     for P_ in(OPN,OPS): A('HOLE',ooff(P_,.48),False)
     A('HOLE',[(FL[0]+.2,FL[1]+.2),(FR[0]-.2,FR[1]+.2),(BR[0]-.3,BR[1]-.3),(BL[0]+.3,BL[1]-.3)],False)
@@ -276,10 +276,10 @@ def opool(P_):
     for i in range(n):
         j=(i+1)%n; q=[A[i],B_[i],B_[j],A[j]]; prism(q,-.5,-.02,'o_edge',False); prism(q,-.5,.7,None)   # the invisible part keeps people out of the water
 for P_ in(OPN,OPS): opool(P_)
-def orill():   # the water channel in the garden. its edge is flat with the garden floor and you can step over it
+def orill():   # the water channel in the garden. its edge is flat with the garden floor. the zigzag path is the bridge
     for P_ in og.RILLS:
-        A,B_=ooff(osp(P_),0),ooff(osp(P_),.12); add([(x,y,ORZ) for x,y in A],[(0,1,2,3)],'o_water')
-        for i in range(4): j=(i+1)%4; prism([A[i],B_[i],B_[j],A[j]],-.6,OZ2,'o_edge',False)
+        A,B_=ooff(osp(P_),0),ooff(osp(P_),og.RILLE); add([(x,y,ORZ) for x,y in A],[(0,1,2,3)],'o_water')
+        for i in range(4): j=(i+1)%4; q=[A[i],B_[i],B_[j],A[j]]; prism(q,-.6,OZ2,'o_edge',False); prism(q,-.6,OZ2+.72,None)   # the invisible part keeps people out of the water
     for p in og.RILLJ: q=os_(p); put('o_jet',q[0],q[1],ORZ)
 ORZ=OZ2-.06; orill()
 def orisers():   # the upright faces of the two steps round the garden
