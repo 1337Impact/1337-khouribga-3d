@@ -58,6 +58,7 @@ The arcade floor, its pillars, the ping pong table and the ceiling spots stay wi
 | --- | --- | --- |
 | Pools | Two tapered pools with a stone path between them. The edge is flat with the paving at z −0.02 and the water sits at −0.10. An invisible wall keeps people out | Mapped, seen. The owner asked for the flat edge |
 | Gravel beside the long buildings | The strips under the rows of trees between the garden and each building, `GRAVEL` in `geo.py` | The owner asked for it. The outlines are a guess |
+| Tree root | The big root on rusty steel drums, on the gravel in front of the main door. `OROOT` in `outside.py` lists its limbs and `OROOTP` is its place | Place and front from the owner's photo. The back and the third drum are a guess |
 | Terrace | Fine gravel under two rows of trees in front of 1337, with six round tables, chairs and parasols | Gravel and tables from the owner, trees mapped. Exact places of the tables are a guess |
 | Fountains | 20 jets at the places the satellite shows. Heights from 1 to 2.8 m | Places mapped, heights a guess |
 | Paving | Brick in a herringbone pattern, pale slabs, a dark band round the pools | Seen |
