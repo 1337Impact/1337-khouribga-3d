@@ -23,7 +23,7 @@ import stepscab from './audio/stepscab.mp3';
 const LOOPS={fountain,leaves,wind,air,ride}, CLIPS={bulbul,dooropen,doorshut,cubicleopen,cubicleshut,slideopen,slideshut,liftopen,liftshut,stepsin,stepsout,stepsrun,stepsgrass,stepscab};
 const SLOT={bulbul:4,stepsin:.5,stepsout:.5,stepsrun:.5,stepsgrass:.5,stepscab:.5}; // these files hold several pieces, one every so many seconds. audio.py must say the same
 const RATE=32000, TAU=Math.PI*2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
-let ctx=null, master, out, inn, wet, muted=false, raw=null, bufs={}, N={}, A={jets:[],trees:[],hums:[],racks:[],macs:[]}, doors=[], btn=null, last=null, acc=0, foot=1, nextBird=0, lastBit={}, moving=new WeakMap(), gust=.5, gustTo=.5, gustT=0, lift={door:0,dir:0,go:null,want:[],hold:0}, tick=0;
+let ctx=null, master, out, inn, wet, muted=false, raw=null, bufs={}, N={}, A={jets:[],trees:[],hums:[],racks:[],macs:[]}, doors=[], btn=null, last=null, acc=0, foot=1, nextBird=0, lastBit={}, moving=new WeakMap(), gust=.5, lift={door:0,dir:0,go:null,want:[],hold:0}, tick=0;
 try{muted=localStorage.getItem('muted')==='1'}catch{}
 
 // ---------------------------------------------------------------- raw material
@@ -95,6 +95,16 @@ function ding(z){const to=spot(CX,14.4,z+2.2,.85,4,false,.9); if(!to)return; con
 function beep(z,near){const to=near?spot(ear.x+ear.rx*.3,ear.y+ear.ry*.3,ear.z,.4):spot(CX+.85,14.4,z+1.1,.5); if(!to)return; const t=ctx.currentTime; count('button'); puff(to,t,.018,{f:3200,q:2,v:.5}); tone(to,t+.012,.11,{f:988,v:.3,hold:.05})}
 function step(kind,run,z){const t0=ctx.currentTime, side=foot*.12, v=(run?1:.68)*rnd(.8,1.12), to=spot(ear.x+ear.rx*side,ear.y+ear.ry*side,z+.9,v*(kind==='stone'||kind==='grass'?.42:.75),3,kind==='stone'||kind==='grass',.75); foot=-foot; if(!to)return; count('step');
   const n=kind==='grass'?'stepsgrass':kind==='metal'?'stepscab':kind==='tile'?'stepsin':run?'stepsrun':'stepsout'; play(to,n,{v:{stepsin:1,stepsout:1.1,stepsrun:.85,stepsgrass:.6,stepscab:.8}[n],rate:rnd(.94,1.06)*(run&&n!=='stepsrun'?1.12:1)})}
+// water, made with maths: a deep thump, a rush of spray, and bubbles that ring higher while they shrink. force goes from 0 to 1
+function bubbles(to,t,n,sec,v){for(let i=0;i<n;i++){const f=rnd(380,1500), d=rnd(.03,.11), s=t+.04+sec*Math.pow(Math.random(),1.5); tone(to,s,d,{f,f1:f*rnd(1.15,1.6),v:v*rnd(.3,1)*(600/(f+300)),att:.004})}}
+export function splash(force){const to=spot(ear.x,ear.y,ear.z-1.4,1,3,true); if(!to)return; const t=ctx.currentTime, k=.35+.65*force; count('splash');
+  tone(to,t,.28,{f:120,f1:55,v:.55*force}); puff(to,t,.38*k+.1,{type:'lowpass',f:1500,f1:260,q:.5,v:.95*k,att:.008}); puff(to,t+.02,.75*k+.15,{f:3400,f1:1300,q:.6,v:.50*k,att:.03}); puff(to,t+.16,.55*k+.1,{f:2300,f1:900,q:.7,v:.32*k,att:.09}); bubbles(to,t+.05,Math.round(8+22*force),.9*k,.20); puff(to,t+.42,.8*k,{type:'highpass',f:4200,f1:2600,q:.5,v:.10*k,att:.12})}
+// one step through knee deep water
+export function slosh(force){const side=foot*.15, to=spot(ear.x+ear.rx*side,ear.y+ear.ry*side,ear.z-1.4,1,3,true); foot=-foot; if(!to)return; const t=ctx.currentTime, k=(.3+.7*force)*rnd(.8,1.15); count('slosh'); puff(to,t,.30,{type:'lowpass',f:rnd(700,1000),f1:320,q:.6,v:.42*k,att:.05}); puff(to,t+.05,.34,{f:rnd(1700,2500),f1:1100,q:.8,v:.17*k,att:.08}); bubbles(to,t+.06,3+Math.round(5*force),.3,.12*k)}
+// push off and come down again
+let place='out'; const floor=()=>place==='out'?'stepsout':place==='cab'?'stepscab':'stepsin';
+export function hop(wet){if(wet)return slosh(.8); const to=spot(ear.x,ear.y,ear.z-1.4,.4,3,place==='out',.5); if(!to)return; count('jump'); play(to,floor(),{v:.55,rate:1.15})}
+export function land(force){const to=spot(ear.x,ear.y,ear.z-1.5,.75,3,place==='out',.8); if(!to)return; const t=ctx.currentTime; count('land'); tone(to,t,.13,{f:105,f1:48,v:.5*force}); play(to,floor(),{v:.9+.5*force,rate:.88}); play(to,floor(),{v:.6,rate:.95,t:t+.035})}
 // a bulbul, common in Khouribga
 function bird(){const p=A.trees.length?A.trees[Math.floor(rnd(A.trees.length))]:null; if(!p)return; const to=spot(p[0],p[1],p[2],.5,13,true); if(to&&play(to,'bulbul',{v:.3,rate:rnd(.95,1.04)}))count('bird')}
 
@@ -102,6 +112,7 @@ function bird(){const p=A.trees.length?A.trees[Math.floor(rnd(A.trees.length))]:
 // how much of the outside you hear, and how much the room rings. zones come from app2.js
 function room(zone){const k=zone[0], o=zone==='out'||zone==='roof'; if(o)return {open:1,cut:18000,wet:0,air:0}; if(zone==='cab')return {open:.03,cut:350,wet:.12,air:.5}; if(zone==='hall')return {open:.32,cut:1500,wet:.5,air:.3}; if(zone==='cantine'||zone==='nurse')return {open:.26,cut:1200,wet:.32,air:.35}; if(k==='s'||zone==='lobby')return {open:.07,cut:600,wet:.8,air:.16}; if(k==='w')return {open:.05,cut:500,wet:.65,air:.3}; if(zone==='deck')return {open:.12,cut:900,wet:.35,air:.35}; return {open:.14,cut:900,wet:.3,air:.4}}
 export function update(dt,s){
+  place=s.zone==='out'||s.zone==='roof'?'out':s.cab?'cab':'in';
   const c=s.cam.position, e=s.cam.matrixWorld.elements; ear.x=c.x; ear.y=-c.z; ear.z=c.y; {const n=Math.hypot(e[0],e[2])||1; ear.rx=e[0]/n; ear.ry=-e[2]/n}
   // doors: did one start to open, start to close or fall shut since the last frame
   const ready=live();
@@ -110,13 +121,13 @@ export function update(dt,s){
   const L=s.L, d=Math.sign(L.door-lift.door), want=L.go===null?[...L.q]:[L.go,...L.q]; if(ready){if(d>0&&lift.dir<=0)liftDoor(L.z,'open'); else if(d<0&&lift.dir>=0)liftDoor(L.z,'close'); if(L.door===0&&lift.door>0)liftDoor(L.z,'shut'); if(L.go===null&&lift.go!==null)ding(L.z); if(want.some(k=>!lift.want.includes(k))||L.go===null&&lift.go===null&&L.hold>lift.hold+.01)beep(s.pos[2],s.cab||Math.hypot(ear.x-CX,ear.y-14)<3)}
   lift.dir=L.door===0||L.door===1?0:d||lift.dir; lift.door=L.door; lift.go=L.go; lift.want=want; lift.hold=L.hold;
   // steps: one for every stride on the ground. a jump to another room is not a walk
-  const p=s.pos; if(last){const m=Math.hypot(p[0]-last[0],p[1]-last[1]), out_=s.zone==='out'||s.zone==='roof'; if(m<1.2&&s.ground){acc+=m; if(m<.0005*dt*60)acc=.6; const run=m/Math.max(dt,.001)>4.4; if(acc>(run?1.6:.95)){acc=0; if(ready)step(s.cab?'metal':out_?(s.zone==='out'&&p[2]>.07&&p[2]<.16?'grass':'stone'):'tile',run,p[2])}} else if(m>=1.2)acc=0} last=[...p];
+  const p=s.pos; if(last){const m=Math.hypot(p[0]-last[0],p[1]-last[1]), out_=s.zone==='out'||s.zone==='roof'; if(s.wet)acc=0; else if(m<1.2&&s.ground){acc+=m; if(m<.0005*dt*60)acc=.6; const run=m/Math.max(dt,.001)>4.4; if(acc>(run?1.6:.95)){acc=0; if(ready)step(s.cab?'metal':out_?(s.zone==='out'&&p[2]>.07&&p[2]<.16?'grass':'stone'):'tile',run,p[2])}} else if(m>=1.2)acc=0} last=[...p];
   tick+=dt; if(!ready||tick<.045)return; dt=tick; tick=0; // the slow part runs about 20 times a second
   const q=room(s.zone); let open=q.open, cut=q.cut; // an open front door lets the fountains in
   if(open<1&&p[2]<2)for(const m of doors)if(m.t>0&&Math.abs(m.d.c[1]-4.33)<.4&&m.d.c[2]<1){const k=m.t/(1+(Math.hypot(ear.x-m.d.c[0],ear.y-m.d.c[1])/2.5)**2); open=Math.max(open,q.open+(.85-q.open)*k); cut=Math.max(cut,q.cut+9000*k)}
   ease(N.outGain.gain,open,.18); ease(out.frequency,cut,.18); ease(wet.gain,q.wet,.2);
-  // wind comes and goes
-  gustT-=dt; if(gustT<0){gustT=rnd(2.5,7); gustTo=Math.pow(Math.random(),1.4)} gust+=(gustTo-gust)*(1-Math.exp(-dt/1.8));
+  // wind comes and goes, with the same gusts that bend the trees
+  gust+=(s.gust-gust)*(1-Math.exp(-dt/.5));
   // water: one recording for all fountains, clear beside one and soft from further away
   if(N.fountain){const w=field(A.jets,2.6,1.1), f=field(A.jets,7,1.2); N.fountain.set(w[0]*NEAR+f[0]*FAR,w[1]*NEAR+f[1]*FAR,.15); ease(N.fountain.f,clamp(14000-w[2]*450,2500,14000))}
   const l=field(A.trees,3.4,1.5), g=.22+.95*gust; N.leaves?.set(l[0]*g*.35,l[1]*g*.35,.25);

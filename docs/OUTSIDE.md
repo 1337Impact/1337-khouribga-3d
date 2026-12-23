@@ -56,7 +56,7 @@ The arcade floor, its pillars, the ping pong table and the ceiling spots stay wi
 
 | Part | What it is | Status |
 | --- | --- | --- |
-| Pools | Two tapered pools with a stone path between them. The edge is flat with the paving at z −0.02 and the water sits at −0.10. An invisible wall keeps people out | Mapped, seen. The owner asked for the flat edge |
+| Pools | Two tapered pools with a stone path between them. The edge is flat with the paving at z −0.02 and the water sits at −0.10. You can jump in. The floor you stand on is at −0.50 | Mapped, seen. The owner asked for the flat edge and for getting in. The depth is a guess |
 | Gravel beside the long buildings | The strips under the rows of trees between the garden and each building, `GRAVEL` in `geo.py` | The owner asked for it. The outlines are a guess |
 | Tree root | The big root on rusty steel drums, on the gravel in front of the main door. `OROOT` in `outside.py` lists its limbs and `OROOTP` is its place and `OROOTS` its size | Front from the owner's photo, place and size from the owner. The back and the third drum are a guess |
 | Terrace | Fine gravel under two rows of trees in front of 1337, with six round tables, chairs and parasols | Gravel and tables from the owner, trees mapped. Exact places of the tables are a guess |
@@ -69,13 +69,16 @@ The arcade floor, its pillars, the ping pong table and the ceiling spots stay wi
 | Small things | Lamps, street lamps, bollards, bins, and four white arch chairs between the front pillars | Seen. Exact places are a guess |
 | Far away | Library, open air theatre, drying ovens with chimneys, two tanks, square tower, sheds, mosque with minaret, houses, roads | Mapped. Heights are guesses, and the houses are filler |
 
-You can walk inside the line `OEDGE`. An invisible wall stops you there and at the pool edges.
+You can walk inside the line `OEDGE`. An invisible wall stops you there. `obasin` makes the floor and the sides you touch in the water. Walk against the edge and you climb out.
 
 ## How it looks real
 
-* **Water.** `waterMat` in `app2.js`. Five layers of small waves, rings and foam from every jet, a mirror picture of the surroundings and a tiled floor that shows when you look down.
-* **Fountains.** `fountains()` in `app2.js`. 900 drops per jet, 420 on a phone. The graphics card moves them. It reads the places from the template `jet`.
-* **Leaves.** `o_tex.py` models real leaves in Blender and photographs them. `leafy()` in `app2.js` makes them sway and lets light shine through.
+* **Wind.** `gustAt` in `nature.js`. Gusts travel over the campus at about 6 m/s. The trees, the spray, the small waves and the sound of the leaves all read the same wind.
+* **Water.** `materials` in `nature.js`. In a square of 24 m around you the graphics card solves the wave equation 60 times a second, so rings travel, cross and bounce off the edges. Further away a formula takes over. A mirror picture of the surroundings and a tiled floor lie on top.
+* **Fountains.** `FLIGHT` in `nature.js`. 1300 drops per jet, 450 on a phone. Each one feels gravity, drag and wind, bounces off you, and makes a ring and smaller drops where it lands. It reads the places from the template `jet`.
+* **Splashes.** `splash` and `wade` in `nature.js`. How fast you fall decides how high the water goes.
+* **Trees.** `sway` in `nature.js`. The trunk bends and swings back at its own speed, branches follow, and each twig shakes on its own. Palm leaves bend like springs and weeping branches swing. `PLANTS` holds the numbers for each kind.
+* **Leaves.** `o_tex.py` models real leaves in Blender and photographs them. `leafy()` in `app2.js` lets light shine through.
 * **Near and far trees.** A template named `x~lo` is the light version of `x`. `TREES` in `app2.js` sets the distance where one takes over.
 * **Light.** The outside is baked with a stronger sun and a weaker sky than the inside, so trees throw clear shadows. See `OUTD` in `bake.py`.
 
@@ -85,7 +88,7 @@ You can walk inside the line `OEDGE`. An invisible wall stops you there and at t
 
 `BEDL`, `BEDR` and `BEDP` hold the beds, and `KINDL` and `KINDR` say what grows in them. The satellite picture fits the plan when you match the 20 jets.
 
-A water channel 4 m wide runs down the middle, with small fountains about every 4 m. `RILL` and `RILLW` in `geo.py` set its middle line and its width. The owner gave the width. The zigzag path covers it at four places, and `RILLS` holds the five pieces of water in between. The dark line on the satellite picture is its east edge. The owner said it holds water and has small fountains. Their number, height and spacing are a guess. An invisible wall keeps people out of the water, so you cross it on the zigzag path.
+A water channel 4 m wide runs down the middle, with small fountains about every 4 m. `RILL` and `RILLW` in `geo.py` set its middle line and its width. The owner gave the width. The zigzag path covers it at four places, and `RILLS` holds the five pieces of water in between. The dark line on the satellite picture is its east edge. The owner said it holds water and has small fountains. Their number, height and spacing are a guess. You can wade through it, or cross on the zigzag path.
 
 Garden and terrace pieces take their random numbers from their own generators. Do the same when you add more, or every tree after them changes.
 
@@ -121,7 +124,7 @@ Rules that keep both sides working.
 * Put new materials in `mats.py`. It is a shared file, so keep the change small. Prefix new names with `o_`.
 * Put new pictures in `source/tex` and prefix them with `o_`.
 
-The sky, fog, sun and water shader live in `app2.js`, which is shared. Search for `SphereGeometry(640`, `THREE.Fog`, `const sun=` and `waterMat`. The sky dome has a radius of 640 m, fog starts at 150 m and ends at 560 m, and the camera sees 720 m. The page finds the water by its material name and the fountains by the template name `jet`, so keep both names. The point where the page captures the sky light is the `out` entry in `ZONES`. Keep it in the open. Inside a tree it turns every shaded thing black. `bake.py` holds the sun and sky for the baked light. If you move the sun in one file, move it in both and tell the main agent, because every floor then needs a new bake.
+The sky, fog and sun live in `app2.js`, which is shared. Search for `SphereGeometry(640`, `THREE.Fog` and `const sun=`. The water shader lives in `nature.js`. The sky dome has a radius of 640 m, fog starts at 150 m and ends at 560 m, and the camera sees 720 m. The page finds the water by its material name and the fountains by the template name `jet`, so keep both names. The point where the page captures the sky light is the `out` entry in `ZONES`. Keep it in the open. Inside a tree it turns every shaded thing black. `bake.py` holds the sun and sky for the baked light. If you move the sun in one file, move it in both and tell the main agent, because every floor then needs a new bake.
 
 ## Build and test
 
@@ -153,7 +156,7 @@ Run the walking tests. All routes must say ok.
 node test2.js none
 ```
 
-Walk round the outside, and try to get into the pools, the neighbours and off the site.
+Walk round the outside, jump, get into the water and out again, and try to get into the neighbours and off the site.
 
 ```bash
 node test_out.js
