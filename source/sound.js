@@ -119,7 +119,7 @@ export function update(dt,s){
   gustT-=dt; if(gustT<0){gustT=rnd(2.5,7); gustTo=Math.pow(Math.random(),1.4)} gust+=(gustTo-gust)*(1-Math.exp(-dt/1.8));
   // water: one recording for all fountains, clear beside one and soft from further away
   if(N.fountain){const w=field(A.jets,2.6,1.1), f=field(A.jets,7,1.2); N.fountain.set(w[0]*NEAR+f[0]*FAR,w[1]*NEAR+f[1]*FAR,.15); ease(N.fountain.f,clamp(14000-w[2]*450,2500,14000))}
-  const l=field(A.trees,3.4,1.5), g=.22+.95*gust; N.leaves?.set(l[0]*g*.9,l[1]*g*.9,.25);
+  const l=field(A.trees,3.4,1.5), g=.22+.95*gust; N.leaves?.set(l[0]*g*.35,l[1]*g*.35,.25);
   const high=clamp(ear.z/16,0,1), wv=(.10+.34*gust)*(.55+1.1*high); if(N.wind){N.wind.set(wv*1.6,wv*1.6*(.8+.4*gust),.4); ease(N.wind.f,700+2500*gust+800*high,.5)}
   if(ctx.currentTime>nextBird){nextBird=ctx.currentTime+rnd(7,20); if(open>.1)bird()}
   // machines on the same floor
