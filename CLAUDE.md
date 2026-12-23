@@ -19,7 +19,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/build.py`, `source/furn.py`, `source/mk.py`
 * `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`
 * `source/light`, except the `light_site`, `light_around` and `light_town` files
-* `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`
+* `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/load.js`, `source/collide.js`
 * `source/audio.py`, `source/audio`
 * `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`
 
@@ -46,7 +46,8 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * Furniture uses the random generator `RN`. The outside uses `ORN`. Never mix them, or furniture moves.
 * Keep `LV` at `0 Outside`, `0 Around` or `0 Town` in `outside.py` and `LV='0 Arcade'` for the arcade. The name decides which light picture a shape uses.
 * `nature.js` holds the wind twice, once for the graphics card and once in JavaScript. Change both, or the sound no longer fits the trees.
-* The loading drawing in `page2.html` copies positions from the model and the lens from `app2.js`. If you move the start, the front or the pools, change it there too.
+* The loading scene in `load.js` copies positions from the model, and `#load` in `page2.html` copies the lens from `app2.js`. If you move the start, the front or the pools, change it there too.
+* Only animate `transform` and `opacity` in `load.js`. The browser moves those by itself. Anything else stops while the page unpacks the model.
 * The page must stay under 25 MiB. `pack2.sh` prints what is left.
 
 * `sound.js` finds the fountains, trees and palms by their template names `jet`, `tree`, `palm`, `o_tree` and `o_weep`. If you rename one, it goes silent.

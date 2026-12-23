@@ -13,4 +13,5 @@ if [ "$1" = "--bake" ]; then
   $PY -I light.py out ${ATLAS:-0 1 2 3 arcade site around town} 2>&1 | grep -a "range\|Error"
 fi
 npx esbuild app2.js --bundle --minify --format=iife --loader:.mp3=binary --outfile=out/app2.min.js --log-level=error
+npx esbuild load.js --minify --outfile=out/load.min.js --log-level=error
 $PY -I page.py
