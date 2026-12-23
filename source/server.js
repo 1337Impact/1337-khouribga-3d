@@ -1,4 +1,5 @@
-// The server of the walkthrough. Cloudflare sends /ws here and answers everything else from site.
+// The rooms where visitors meet. rooms/wrangler.jsonc puts this file online as a Worker of its own, because a Pages site cannot hold rooms itself.
+// The website sends whoever opens /ws here, see functions/ws.js.
 // One Campus object is one room. It hands every visitor a character, passes positions on about 12 times a second, runs the elevator and introduces browsers to each other for voice.
 // Voices never pass through this file: they go from browser to browser, see voice.js.
 import {DurableObject} from 'cloudflare:workers';
@@ -7,12 +8,8 @@ import {LOOKS} from './looks.js';
 const MAX=32, TICK=80, POS=16, GONE=150e3, STUN=[{urls:'stun:stun.cloudflare.com:3478'}];
 const clean=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,18).trim();
 
-export default {async fetch(req,env){const u=new URL(req.url);
-  if(u.pathname!=='/ws')return new Response('Not found',{status:404});
-  if(req.headers.get('Upgrade')!=='websocket')return new Response('This address is for the walkthrough',{status:426});
-  try{if(new URL(req.headers.get('Origin')).host!==u.host)throw 0}catch{return new Response('Wrong origin',{status:403})}   // other websites cannot use this server
-  const room=u.searchParams.get('room')||'campus'; if(!/^[a-z0-9-]{1,40}$/.test(room))return new Response('Bad room',{status:400});
-  return env.CAMPUS.get(env.CAMPUS.idFromName(room)).fetch(req)}};
+// nobody reaches this Worker from outside. only functions/ws.js of the website does
+export default {fetch:()=>new Response('Not found',{status:404})};
 
 export class Campus extends DurableObject{
   constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.moved=new Set(); this.budget=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase='';

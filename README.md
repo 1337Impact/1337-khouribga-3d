@@ -9,7 +9,7 @@ You are not alone. Everybody who opens the link walks on the same campus. You se
 Run this from the repository root and open the address it prints. A double click on `site/index.html` does not work, because the page loads its parts from a server.
 
 ```bash
-npx wrangler dev
+npx wrangler pages dev -c wrangler.jsonc -c rooms/wrangler.jsonc
 ```
 
 ## Controls
@@ -40,16 +40,16 @@ The microphone is off until you turn it on. Voices go straight from browser to b
 Some school, office and phone networks block direct calls. People there still see each other but hear nothing. A Cloudflare TURN key fixes that. Make one in the Cloudflare dashboard under Realtime, then store its two parts. Run each command from the repository root and paste the value when it asks.
 
 ```bash
-npx wrangler secret put TURN_KEY_ID
+npx wrangler secret put TURN_KEY_ID -c rooms/wrangler.jsonc
 ```
 
 ```bash
-npx wrangler secret put TURN_KEY_TOKEN
+npx wrangler secret put TURN_KEY_TOKEN -c rooms/wrangler.jsonc
 ```
 
 ### The server
 
-`source/server.js` is a small Cloudflare Worker that goes online with the site. It passes on positions, doors and the elevator, and introduces the browsers to each other for voice. It stores only the floor of the elevator. The free Cloudflare plan runs it, up to a daily limit. See the [current limits](https://developers.cloudflare.com/durable-objects/platform/pricing). Without a connection the walkthrough still works and you walk alone.
+`source/server.js` is a small Cloudflare Worker of its own, named `1337-campus-rooms` in `rooms/wrangler.jsonc`. A Pages site cannot hold rooms itself, so `functions/ws.js` passes visitors on to it. It passes on positions, doors and the elevator, and introduces the browsers to each other for voice. It stores only the floor of the elevator. The free Cloudflare plan runs it, up to a daily limit. See the [current limits](https://developers.cloudflare.com/durable-objects/platform/pricing). Without a connection the walkthrough still works and you walk alone.
 
 ## Deploy to Cloudflare
 
@@ -59,11 +59,21 @@ Sign in once.
 npx wrangler login
 ```
 
-Then deploy. Wrangler prints the link at the end.
+Deploy the rooms where visitors meet. Do this before the first deploy of the site, and again after a change in `source/server.js`, `source/lift.js` or `source/looks.js`.
 
 ```bash
-npx wrangler deploy
+npx wrangler deploy -c rooms/wrangler.jsonc
 ```
+
+Then deploy the site from the repository root. This updates https://1337-campus.benkhattab.com.
+
+```bash
+npx wrangler pages deploy --branch main
+```
+
+`wrangler.jsonc` names the Cloudflare Pages project, `1337-campus`. The DNS of `benkhattab.com` is on Namecheap, with a CNAME from `1337-campus` to `1337-campus.pages.dev`.
+
+The old link, https://khouribga-3d.mouser1269.workers.dev, only redirects to the new one. The Worker in `redirect` does that, and you do not need to deploy it again. Never deploy the site to it.
 
 The link is open to anyone who has it. `site/_headers` asks search engines to stay away, but it is not a lock. Put Cloudflare Access in front of the site if only some people should open it.
 
@@ -96,6 +106,9 @@ PostHog adds page views, time on the page, clicks on the menu and crashes by its
 | `model` | The Blender file with all textures packed |
 | `plan` | The confirmed 2D plan, draft 10 |
 | `source` | The scripts that build the model and the page |
+| `functions` | The door between the site and the rooms |
+| `rooms` | The settings of the Worker that holds the rooms |
+| `redirect` | The Worker that sends the old link to the new one |
 | `docs` | The guide for the outside, with reference pictures |
 
 Two agents work on this repository. `CLAUDE.md` says who owns which files.
