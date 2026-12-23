@@ -1,26 +1,9 @@
 // Every sound of the walkthrough. Most of it is recorded, see audio.py. The buttons, the chime, the gates in the hall and the machines are made with maths.
 // app2.js calls setup() once and update() every frame. This file only watches the doors, the elevator and the player, it never changes them.
 // Positions are plan metres: x to the right, y to the back, z up.
-import fountain from './audio/fountain.mp3';
-import leaves from './audio/leaves.mp3';
-import wind from './audio/wind.mp3';
-import air from './audio/air.mp3';
-import ride from './audio/ride.mp3';
-import bulbul from './audio/bulbul.mp3';
-import dooropen from './audio/dooropen.mp3';
-import doorshut from './audio/doorshut.mp3';
-import cubicleopen from './audio/cubicleopen.mp3';
-import cubicleshut from './audio/cubicleshut.mp3';
-import slideopen from './audio/slideopen.mp3';
-import slideshut from './audio/slideshut.mp3';
-import liftopen from './audio/liftopen.mp3';
-import liftshut from './audio/liftshut.mp3';
-import stepsin from './audio/stepsin.mp3';
-import stepsout from './audio/stepsout.mp3';
-import stepsrun from './audio/stepsrun.mp3';
-import stepsgrass from './audio/stepsgrass.mp3';
-import stepscab from './audio/stepscab.mp3';
-const LOOPS={fountain,leaves,wind,air,ride}, CLIPS={bulbul,dooropen,doorshut,cubicleopen,cubicleshut,slideopen,slideshut,liftopen,liftshut,stepsin,stepsout,stepsrun,stepsgrass,stepscab};
+import {get} from './files.js';
+// the recordings in audio/. they come over the network after the first click
+const CLIPS=['stepsout','stepsrun','stepsgrass','stepsin','stepscab','dooropen','doorshut','slideopen','slideshut','cubicleopen','cubicleshut','liftopen','liftshut','bulbul'], LOOPS=['fountain','leaves','wind','air','ride'];
 const SLOT={bulbul:4,stepsin:.5,stepsout:.5,stepsrun:.5,stepsgrass:.5,stepscab:.5}; // these files hold several pieces, one every so many seconds. audio.py must say the same
 const RATE=32000, TAU=Math.PI*2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 let ctx=null, master, out, inn, wet, muted=false, raw=null, bufs={}, N={}, A={jets:[],trees:[],hums:[],racks:[],macs:[]}, doors=[], btn=null, last=null, acc=0, foot=1, nextBird=0, lastBit={}, moving=new WeakMap(), gust=.5, lift={door:0,dir:0,go:null,want:[],hold:0}, tick=0;
@@ -45,9 +28,9 @@ const ease=(p,v,t=.12)=>p.setTargetAtTime(v,ctx.currentTime,t);
 // a stereo bed whose left and right follow where the sources stand
 function bed(name,to,f=18000){const s=ctx.createBufferSource(); s.buffer=bufs[name]; s.loop=true; const sp=ctx.createChannelSplitter(2), m=ctx.createChannelMerger(2), l=gain(0), r=gain(0), q=filt('lowpass',f,.3,to); s.connect(sp); sp.connect(l,0); sp.connect(r,1); l.connect(m,0,0); r.connect(m,0,1); m.connect(q); s.start(0,rnd(4)); return {speed:s.playbackRate,l:l.gain,r:r.gain,f:q.frequency,set(a,b=a,t=.12){ease(this.l,a,t);ease(this.r,b,t)}}}
 // the recordings from audio/ join in as soon as the browser has unpacked them
-const unpack=(name,bytes)=>new Promise((ok,no)=>{const p=ctx.decodeAudioData(bytes.slice().buffer,ok,no); p?.catch?.(()=>{})}).catch(e=>console.warn('no '+name,e));
-async function recordings(){for(const k in CLIPS)unpack(k,CLIPS[k]).then(b=>{if(b)bufs[k]=b});
-  for(const k in LOOPS){const b=await unpack(k,LOOPS[k]); if(!b)continue; const e=Math.floor(.06*b.sampleRate), ch=[0,1].map(i=>loop(b.getChannelData(Math.min(i,b.numberOfChannels-1)).slice(e,-e),1.5,b.sampleRate)), o=bufs[k]=ctx.createBuffer(2,ch[0].length,b.sampleRate); ch.forEach((a,i)=>o.copyToChannel(a,i)); N[k]=bed(k,k==='air'||k==='ride'?inn:out)}}
+const unpack=(name,bytes=get('audio/'+name))=>Promise.resolve(bytes).then(b=>new Promise((ok,no)=>{const p=ctx.decodeAudioData(b.slice().buffer,ok,no); p?.catch?.(()=>{})})).catch(e=>console.warn('no '+name,e));
+async function recordings(){for(const k of CLIPS)unpack(k).then(b=>{if(b)bufs[k]=b});
+  for(const k of LOOPS){const b=await unpack(k); if(!b)continue; const e=Math.floor(.06*b.sampleRate), ch=[0,1].map(i=>loop(b.getChannelData(Math.min(i,b.numberOfChannels-1)).slice(e,-e),1.5,b.sampleRate)), o=bufs[k]=ctx.createBuffer(2,ch[0].length,b.sampleRate); ch.forEach((a,i)=>o.copyToChannel(a,i)); N[k]=bed(k,k==='air'||k==='ride'?inn:out)}}
 function start(){
   const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return; ctx=new AC({latencyHint:'interactive'}); load();
   const lim=ctx.createDynamicsCompressor(); lim.threshold.value=-10; lim.ratio.value=8; lim.attack.value=.004; lim.release.value=.2; lim.connect(ctx.destination);
@@ -155,4 +138,4 @@ export function setup(data,dyn,button){
   // M sits somewhere else on a French keyboard, so ask for the letter. other alphabets fall back to the place of the key
   addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==='SELECT')return; if(e.key.toLowerCase()==='m'||e.code==='KeyM'&&e.key.charCodeAt(0)>127)toggle()});
   setTimeout(()=>{if(!ctx)raw??=build()},400)} // ready before the first click, so the click does not stutter
-export const S={log:{},get muted(){return muted},get ctx(){return ctx},get master(){return master},get beds(){return N},get pieces(){return Object.keys(CLIPS).filter(k=>bufs[k]).length}};
+export const S={log:{},get muted(){return muted},get ctx(){return ctx},get master(){return master},get beds(){return N},get pieces(){return CLIPS.filter(k=>bufs[k]).length}};

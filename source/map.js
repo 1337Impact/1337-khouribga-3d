@@ -11,11 +11,11 @@ const floorOf=z=>{let k=0; CUT.forEach((h,i)=>{if(z>h-1.2)k=i}); return k};
 function shoot(key,x0,y0,x1,y1,top,near,far,cap){
   const {R,sc}=o, buf=R.getDrawingBufferSize(new THREE.Vector2()), ratio=R.getPixelRatio(), k=Math.min((x1-x0)/(y1-y0)*PX*(cap?1.1:1),buf.x), w=Math.floor(Math.min(k,buf.y*(x1-x0)/(y1-y0))), h=Math.floor(w*(y1-y0)/(x1-x0));
   Object.assign(camera,{left:-(x1-x0)/2,right:(x1-x0)/2,top:(y1-y0)/2,bottom:-(y1-y0)/2,near,far}); camera.position.set((x0+x1)/2,top,-(y0+y1)/2); camera.rotation.set(-Math.PI/2,0,0); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  const fog=sc.fog, expo=R.toneMappingExposure, on=o.U.on.value, auto=R.autoClear, clear=R.getClearColor(new THREE.Color()), sky=o.sky; sc.fog=null; o.U.on.value=0; sky.visible=false; R.toneMappingExposure=cap?1.25:.8; R.setClearColor(INK); o.lod(false,camera);
+  const {near:fog0,far:fog1}=sc.fog, expo=R.toneMappingExposure, on=o.U.on.value, auto=R.autoClear, clear=R.getClearColor(new THREE.Color()), sky=o.sky; sc.fog.near=1e7; sc.fog.far=2e7; o.U.on.value=0; sky.visible=false; R.toneMappingExposure=cap?1.25:.8; R.setClearColor(INK); o.lod(false,camera);
   R.setViewport(0,0,w/ratio,h/ratio); R.setScissor(0,0,w/ratio,h/ratio); R.setScissorTest(true); R.clear(); R.autoClear=false; R.render(sc,camera);
   if(cap){sc.overrideMaterial=capMat; R.render(sc,camera); sc.overrideMaterial=null}   // you look into the walls where they are cut, so fill them with ink
   const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(R.domElement,0,R.domElement.height-h,w,h,0,0,w,h);
-  R.setScissorTest(false); R.setViewport(0,0,buf.x/ratio,buf.y/ratio); R.autoClear=auto; R.setClearColor(clear); R.toneMappingExposure=expo; sky.visible=true; o.U.on.value=on; sc.fog=fog;
+  R.setScissorTest(false); R.setViewport(0,0,buf.x/ratio,buf.y/ratio); R.autoClear=auto; R.setClearColor(clear); R.toneMappingExposure=expo; sky.visible=true; o.U.on.value=on; sc.fog.near=fog0; sc.fog.far=fog1;
   tiles.set(key,{c,x0,y0,x1,y1})}
 // before a frame: is a picture missing near you?
 export function paint(){if(!o)return; const [x,y,z]=at, out=o.outside(); wait--;
@@ -33,4 +33,6 @@ export function show(x,y,z,yaw){at=[x,y,z]; const now=performance.now(); if(!o||
   const g=c.createRadialGradient(0,0,0,0,0,34*u); g.addColorStop(0,'rgba(255,255,255,.75)'); g.addColorStop(1,'rgba(255,255,255,0)'); c.fillStyle=g; c.beginPath(); c.moveTo(0,0); c.arc(0,0,34*u,-Math.PI/2-.62,-Math.PI/2+.62); c.fill();
   c.beginPath(); c.arc(0,0,5.2*u,0,7); c.fillStyle='#e5482d'; c.fill(); c.lineWidth=2*u; c.strokeStyle='#fff'; c.stroke();
   const s='Map. You are '+(out&&z<2?'outside':'on: '+o.level(z)); if(s!==said){said=s; cv.setAttribute('aria-label',s)}}
+// the pictures got sharper, so take them again
+export function again(){tiles.clear()}
 export const debug={tiles};

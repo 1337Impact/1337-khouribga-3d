@@ -12,5 +12,6 @@ if [ "$1" = "--bake" ]; then
   for a in ${ATLAS:-0 1 2 3 arcade site around town}; do $PY -I bake.py out/full.blend $a ${2:-64} ${3:-2048} > out/bake_$a.txt 2>&1 || { tail -5 out/bake_$a.txt; exit 1; }; grep -a "^baked\|^mean" out/bake_$a.txt; done
   $PY -I light.py out ${ATLAS:-0 1 2 3 arcade site around town} 2>&1 | grep -a "range\|Error"
 fi
-npx esbuild app2.js --bundle --minify --format=iife --loader:.mp3=binary --outfile=out/app2.min.js --log-level=error
+[ "$1" = "--page" ] && [ -f out/shell.glb ] || { $PY -I pics.py; node squeeze.mjs; }
+npx esbuild app2.js --bundle --minify --format=iife --outfile=out/app2.min.js --log-level=error
 $PY -I page.py

@@ -4,7 +4,7 @@ A first person walkthrough of the 1337 Khouribga campus. It has four levels, fur
 
 ## Open it
 
-Open `site/index.html` in Chrome. To use a local server instead, run this from the repository root and open the address it prints.
+Run this from the repository root and open the address it prints. A double click on `site/index.html` does not work, because the page loads its parts from a server.
 
 ```bash
 npx wrangler dev
@@ -40,11 +40,29 @@ The link is open to anyone who has it. `site/_headers` asks search engines to st
 
 The murals come from photos of other artists' work. Get their permission, or the school's, before you share the link widely.
 
+## Visits and crashes
+
+`source/posthog.js` sends visits, crashes and a few events to PostHog. It sets no cookies and stores nothing on the visitor's computer, so a returning visitor counts as new.
+
+To turn it on, put the project token (it starts with `phc_`) in `KEY` at the top of that file, set `HOST` to the region of your project and build the page again. The token is public, because every visitor's browser needs it. It can only send events. Without a token, and on `file://` or localhost, nothing is sent.
+
+| Event | When | Details |
+| --- | --- | --- |
+| `campus_loaded` | The loading screen is done | Seconds, touch screen, graphics card |
+| `walk_started` | First click on Start walking | Touch screen |
+| `level_reached` | First time on each level | Level |
+| `elevator_ridden` | First ride | |
+| `pool_entered` | First time in the water | |
+| `frame_rate` | After 30 seconds of walking | Frames per second, sharpness, reflections |
+| `graphics_lost` | The browser drops the 3D picture | |
+
+PostHog adds page views, time on the page, clicks on the menu and crashes by itself. Session replay is off, because it cannot see the 3D picture.
+
 ## What is where
 
 | Folder | Contents |
 | --- | --- |
-| `site` | The finished walkthrough, one self contained page |
+| `site` | The finished walkthrough: a small page, and in `site/a` everything it loads |
 | `model` | The Blender file with all textures packed |
 | `plan` | The confirmed 2D plan, draft 10 |
 | `source` | The scripts that build the model and the page |
@@ -67,10 +85,10 @@ bash pack2.sh --bake
 ```
 
 ```bash
-cp out/walk2.html ../site/index.html && cp out/full.blend ../model/1337_khouribga.blend
+rm -rf ../site/a && cp -r out/site/. ../site/ && cp out/full.blend ../model/1337_khouribga.blend
 ```
 
-Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade` and `site`. Use `bash pack2.sh --page` after you change only `app2.js`, `nature.js`, `map.js`, `sound.js` or `page2.html`.
+Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade` and `site`. Use `bash pack2.sh --page` after you change only `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `posthog.js` or `page2.html`.
 
 1. `build.py` holds the main building's walls, floors, stairs and windows.
 2. `mk.py` patches it and joins all the parts into `full.py`.
@@ -79,10 +97,22 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 5. `mats.py` holds the colors, textures and surface relief.
 6. `export.py` turns it all into a Blender file and a web model.
 7. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise and saves the result in `light`.
-8. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen, which counts the pieces of the model as they arrive. `page.py` cuts the model into those pieces and packs everything into one file. `sound.js` plays the sounds. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
+8. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `sound.js` plays the sounds. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
 9. `assets.py` made `lib/lib.blend` from the downloaded models. You only need it to change them.
-10. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural.
-11. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `shot.js` takes pictures. All three need Playwright.
+10. `pics.py`, `squeeze.mjs`, `page.py` and `files.js` keep the site small and quick. See below.
+11. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural.
+12. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `shot.js` takes pictures. All three need Playwright.
+
+## How it loads
+
+You can walk after about 1.3 MB. The rest follows while you look around.
+
+1. The page, the program and the first pack arrive. The pack holds the buildings, the garden, the collision shape and a tiny stand in for every picture.
+2. The furniture arrives.
+3. The full pictures replace the stand ins, first the ones you see from the start.
+4. The sounds arrive after the first click.
+
+`pics.py` makes the web pictures from `tex` and `light`. `squeeze.mjs` packs the shapes and makes a very light model of each piece of furniture for far away. `page.py` writes `out/site`, which goes online, and `out/walk2.html`, the same walkthrough in one file for the tests. The name of every file in `site/a` changes with its contents, so browsers keep them for a year.
 
 ## What is guessed
 
