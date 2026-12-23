@@ -164,7 +164,7 @@ hrail(Z[3],Z[4]); rail((C0+.1,Y0),(S0-.08,Y0),Z[4])   # the last flight reaches 
 
 # ---------------------------------------------------------------- upper floors
 W={1:[(.25,19.2),(25.4,29.7),(34.8,40.8)],2:[(.4,9.2),(14.0,19.2),(25.4,29.6),(34.8,40.7)],3:[(.4,9.2),(14.0,19.2),(25.4,40.6)]}
-WX=(27.1,28.6); WZ=(.28,2.44); FW=12.525   # meeting room windows: from x to x, from height to height. FW is where the screen wall on floor 1 ends
+WX=(27.1,28.6); WZ=(.28,2.44); FW=12.525   # meeting room windows: from x to x, from height to height. FW is where the screen wall ends
 BX={1:[(31.81,'green')],2:[(11.37,'blue'),(31.81,'green')],3:[(11.37,'blue')]}
 for k in(1,2,3):
     LV=f'{k} Floor'; z=Z[k]; top=Z[k+1]-T; fl={1:'floor',2:'floor',3:'floor'}[k]
@@ -178,7 +178,7 @@ for k in(1,2,3):
         for p,q in((tri[0],tri[2]),(tri[2],tri[1])): wall(p,q,z-T,top+T,m,[(1.0,1.9,z+.7,z+2.5,'glass')],t=.12)
     wall(FL,FR,z-T,top,'stone',ops,t=.3)
     L=math.dist(FL,BL); wall(FL,BL,z-T,top,'stone',[(.5,2.9,z+.6,z+2.7,'glass')],t=.3)
-    L=math.dist(FR,BR); wall(FR,BR,z-T,top,'stone',[(.5,2.9,z+.6,z+2.7,'glass')],t=.3)
+    L=math.dist(FR,BR); ww=[(.5,2.9,z+.6,z+2.7,'glass')]+([(L-2.25,L-.45,z+.6,z+2.7,'glass')] if k==2 else []); wall(FR,BR,z-T,top,'stone',ww,t=.3)   # floor 2 has a second window, in the rear corner of the playground
     rw=[]
     for a,b in((BL[0]+.6,C0),(C1,BR[0]-.3)):
         n=int((b-a)/2.45)
@@ -207,9 +207,8 @@ for k in(1,2,3):
         if b>8: wall((C1,b),(30.4,b),z,top); wall((30.4,b),(30.4,rf(30.4)-.1),z,top,'wall',[(.5,1.4,z,z+2.1,'bdoor')])   # the last meeting room, against the rear wall
     if k<3:
         w0=1.0; ws=11.7; wall((eL(4.7)+.1,4.7),(w0,4.7),z,top); wall((w0,4.7),(w0,ws),z,top); x0=eL(ws)+.1; wall((x0,ws),(w0,ws),z,top,'wall',[(-.55-x0,.45-x0,z,z+2.1,'steel','manual')])
-        if k==1:   # the wall with the screens closes off a room behind it. its door stays locked
-            box(40.4,5.2,40.7,FW,z,top,'wall'); wall((40.7,5.275),(eR(5.275)-.1,5.275),z,top); y=FW-.075; wall((40.7,y),(eR(y)-.1,y),z,top,'wall',[(1.1,2.1,z,z+2.1,'steel','locked')])
-        else: box(40.4,5.2,40.7,10.8,z,top,'wall')
+        # the wall with the screens closes off a room behind it. its door stays locked
+        box(40.4,5.2,40.7,FW,z,top,'wall'); wall((40.7,5.275),(eR(5.275)-.1,5.275),z,top); y=FW-.075; wall((40.7,y),(eR(y)-.1,y),z,top,'wall',[(1.1,2.1,z,z+2.1,'steel','locked')])
     else:
         x1=C0-5.6; wall((3.6,5.2),(x1,5.2),z,top); wall((3.6,12.4),(x1,12.4),z,top); wall((3.6,5.2),(3.6,12.4),z,top)
         wall((x1,5.2),(x1,12.4),z,top,'wall',[(3.2,4.2,z,z+2.1,'bdoor')]); wall((x1-1,5.2),(x1-1,12.4),z,top,'wall',[(1.1,2.1,z,z+2.1,'door')])

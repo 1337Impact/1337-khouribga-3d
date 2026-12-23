@@ -75,7 +75,7 @@ r("wall(CL,BL,0,TOP,'stone',t=.3)","wall(CL,BL,0,TOP,'stone',t=.3); liner(CL,BL,
 r("wall(CR,BR,0,TOP,'stone',[(sy(5.6),sy(7.4),0,2.3,'door','double')],t=.3)","wall(CR,BR,0,TOP,'stone',[(sy(5.6),sy(7.4),0,2.3,'door','double')],t=.3); liner(CR,BR,0,TOP,[(sy(5.6),sy(7.4),0,2.3)],1)")
 r("    wall(FL,FR,z-T,top,'stone',ops,t=.3)","    wall(FL,FR,z-T,top,'stone',ops,t=.3); liner(FL,FR,z,top,[(o[0],o[1],max(o[2],z),*o[3:]) for o in ops],1)")
 r("wall(FL,BL,z-T,top,'stone',[(.5,2.9,z+.6,z+2.7,'glass')],t=.3)","wall(FL,BL,z-T,top,'stone',[(.5,2.9,z+.6,z+2.7,'glass')],t=.3); liner(FL,BL,z,top,[(.5,2.9,z+.6,z+2.7)],-1)")
-r("wall(FR,BR,z-T,top,'stone',[(.5,2.9,z+.6,z+2.7,'glass')],t=.3)","wall(FR,BR,z-T,top,'stone',[(.5,2.9,z+.6,z+2.7,'glass')],t=.3); liner(FR,BR,z,top,[(.5,2.9,z+.6,z+2.7)],1)")
+r("wall(FR,BR,z-T,top,'stone',ww,t=.3)","wall(FR,BR,z-T,top,'stone',ww,t=.3); liner(FR,BR,z,top,[o[:4] for o in ww],1)")
 
 r("box(C0,11.3,C1,Y0,mid-.2,mid,'floor')","box(C0,11.3,C1,Y0,mid-.2,mid,'tile')"); r("m-.2,m,'floor')","m-.2,m,'tile')")
 i=t.index("P=[0.0,"); t=t[:i]+open('mats.py').read()+t[i:]

@@ -436,7 +436,7 @@ for k in(1,2,3):
     put('coffee',22.95 if k==1 else 21.8,TW+.48,z,90)
     if k==1: put('snack',21.88,TW+.5,z,90)
     else: put('water',22.75,TW+.32,z,90)
-    if k==1: put('yucca',C0+.45,11.55,z,0); put('yucca',C1-.45,11.55,z,140)
+    put('yucca',C0+.45,11.55,z,0); put('yucca',C1-.45,11.55,z,140)
     put('bin',23.65,TW+.35,z); [put('spot',x,y,z+2.93) for x in(20.8,22.35,23.9) for y in(5.6,7.9,10.2,13.3)]
     # six cubicles in each toilet room, split by thin white boards. on floor 3 one is a toilet and five are showers
     for s in(-1,1):
@@ -493,18 +493,18 @@ for k in(1,2):
     # feature wall with screens
     if k==1: pic((40.4,10.8),(40.4,10.8-5.6),z,z+.01,'game',.0) if 0 else None
     pic((40.4,9.2),(40.4,6.8),z+.05,z+2.9,'robot' if k==1 else 'vader',.012)
-    for y in(5.95,10.05): put('tvgame' if k==1 else 'tvoff',40.38,y,z+1.62,180); [put(n,x,y+d,z+.52,r) for n,x,d,r in(('ps5',40.2,.34,180),('pad',40.08,-.02,165),('pad',40.1,-.28,200))] if k==1 else None; box(39.95,y-.7,40.38,y+.7,z+.45,z+.52,'white')
+    for y in(5.95,10.05): put('tvgame',40.38,y,z+1.62,180); [put(n,x,y+d,z+.52,r) for n,x,d,r in(('ps5',40.2,.34,180),('pad',40.08,-.02,165),('pad',40.1,-.28,200))]; box(39.95,y-.7,40.38,y+.7,z+.45,z+.52,'white')
     for x,y,c in((38.3,6.4,'pink'),(38.6,7.6,'pink'),(38.3,9.4,'pink'),(37.7,10.3,'teal'),(32.0,12.0,'pink'),(33.3,3.4,'pink'),(41.6,4.2,'yel')) if k==1 else ((36.4,4.6,'pink'),(37.2,4.9,'teal'),(38.9,10.4,'pink'),(37.9,10.7,'yel'),(32.0,12.0,'pink')): put('cube'+c,x,y,z,RN.uniform(0,40))
     put('beanred',38.9,8.5 if k==1 else 4.7,z); put('beanlime',37.8 if k==1 else 36.2,5.6 if k==1 else 10.4,z,20)
     for x,y in((32.6,12.6),(36.0,12.4),(33.4,2.2),(36.2,16.6),(33.0,17.2)):
         put('smalltable',x,y,z); [put('chairw',x+c,y+s,z,r) for c,s,r in((-.65,0,0),(.65,0,180))]
     for x,y in((42.2,3),(42.4,7),(42.6,11),(42.9,15)):
-        if k==1 and 5<y<FW: continue   # the locked room
+        if 5<y<FW: continue   # the locked room
         put('table4',x,y,z); [put(c,x+s*.62,y,z,180 if s>0 else 0) for s,c in((-1,'chairy'),(1,'chairg'))]
     for a in range(8):
         for e in range(12):
             x,y=31.4+a*1.75,-.9+e*1.75
-            if y>19 or k==1 and x>40.7 and 5<y<FW: continue
+            if y>19 or x>40.7 and 5<y<FW: continue
             if (a*3+e*5)%7<4: put('boxbaf',x,y,z+2.55+((a+e)%3)*.06,90*((a+e)%2))
             elif (a+e)%3==0: put('sqlamp',x,y,z+2.8)
     for a in range(3): put('sqlamp',26.6+a*1.7,7.7,z+2.8); put('boxbaf',27.4+a*1.7,8.8,z+2.6,90); put('boxbaf',27.4+a*1.7,6.5,z+2.6,90)
