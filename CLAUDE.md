@@ -21,7 +21,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/light`, except the `light_site`, `light_around` and `light_town` files
 * `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`
 * `source/audio.py`, `source/audio`
-* `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`
+* `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`, `redirect`
 
 **Outside agent.** The ground, pool, fountains, trees, sky, louvres, tower and all other buildings.
 
