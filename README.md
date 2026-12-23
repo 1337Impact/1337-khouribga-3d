@@ -7,7 +7,7 @@ A first person walkthrough of the 1337 Khouribga campus. It has four levels, fur
 Run this from the repository root and open the address it prints. A double click on `site/index.html` does not work, because the page loads its parts from a server.
 
 ```bash
-npx wrangler dev
+npx wrangler pages dev
 ```
 
 ## Controls
@@ -30,11 +30,15 @@ Sign in once.
 npx wrangler login
 ```
 
-Then deploy. Wrangler prints the link at the end.
+Then deploy from the repository root. This updates https://1337-campus.benkhattab.com.
 
 ```bash
-npx wrangler deploy
+npx wrangler pages deploy --branch main
 ```
+
+`wrangler.jsonc` names the Cloudflare Pages project, `1337-campus`. The DNS of `benkhattab.com` is on Namecheap, with a CNAME from `1337-campus` to `1337-campus.pages.dev`.
+
+The old link, https://khouribga-3d.mouser1269.workers.dev, only redirects to the new one. The Worker in `redirect` does that, and you do not need to deploy it again. Never deploy the site to it.
 
 The link is open to anyone who has it. `site/_headers` asks search engines to stay away, but it is not a lock. Put Cloudflare Access in front of the site if only some people should open it.
 
@@ -66,6 +70,7 @@ PostHog adds page views, time on the page, clicks on the menu and crashes by its
 | `model` | The Blender file with all textures packed |
 | `plan` | The confirmed 2D plan, draft 10 |
 | `source` | The scripts that build the model and the page |
+| `redirect` | The Worker that sends the old link to the new one |
 | `docs` | The guide for the outside, with reference pictures |
 
 Two agents work on this repository. `CLAUDE.md` says who owns which files.
