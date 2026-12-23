@@ -17,7 +17,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 **Main building agent.** The main building's walls, windows, doors and everything inside.
 
 * `source/build.py`, `source/furn.py`, `source/mk.py`
-* `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`
+* `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`
 * `source/light`, except the `light_site`, `light_around` and `light_town` files
 * `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`
 * `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`

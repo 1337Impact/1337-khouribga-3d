@@ -33,6 +33,9 @@ const W={
  'floor 1 toilet':[['z',5.3],[22.35,6],[20.35,4.2],[20.35,1],5.3],
  'floor 1 meeting room':[['z',5.3],[31.3,7.7],[31.3,2.85],[29.4,2.85],5.3],
  'floor 2 rear meeting room':[['z',8.55],[31.4,8],[31.4,14.05],[29.4,14.05],8.55],
+ 'floor 1 last meeting room':[['z',5.3],[31.4,8],[31.4,16.55],[29.4,16.55],5.3],
+ 'floor 2 last meeting room':[['z',8.55],[31.4,8],[31.4,16.55],[29.4,16.55],8.55],
+ 'behind the reception desk':[[22.3,9.9],[26.8,9.3],[26.8,6],0],
  'floor 3 events area is open, no glass rooms':[['z',11.8],[27,7.7],[27,2],[29,3],[29,12],[27,14],11.8],
  'floor 1 toilets, into a cubicle':[['z',5.3],[20.35,7],[20.35,3.7],[20.48,1.66],'door',[21.35,1.66],5.3],
  'floor 2 toilets, other side':[['z',8.55],[24.35,7],[24.35,3.7],[24.22,-.2],'door',[23.35,-.2],8.55],
@@ -49,7 +52,7 @@ const only=(process.argv[2]||'').split(',').filter(Boolean);
 if(process.argv[3]!=='nowalk'){const res=await p.evaluate(([W,first])=>{const o=[];for(const [n,r] of Object.entries(W)){let q=r.slice(),z=0; const want=q.pop(); if(q[0][0]==='z')z=q.shift()[1]; const s=q.shift(); T.put([s[0],s[1],z,0]); let fail=''; for(const t of q){ if(t==='door'){T.act();for(let i=0;i<120;i++)T.step(.01,0,0,false);continue}let i=0,ok=false; for(;i<4000;i++){const c=T.pos(); if(Math.hypot(c[0]-t[0],c[1]-t[1])<.14){ok=true;break} T.aim(t[0],t[1]); T.step(.01,0,.7,false)} if(!ok){fail=`stuck going to ${t} at ${T.pos().map(x=>x.toFixed(2))}`;break}} for(let i=0;i<60&&!fail;i++)T.step(.01,0,0,false); const c=T.pos(); if(!fail&&Math.abs(c[2]-want)>.12)fail=`height ${c[2].toFixed(2)} wanted ${want}`; o.push((fail?'FAIL ':'ok   ')+n+' '+fail)} 
  if(!first)return o;
  const blocked=(n,s,to,bad)=>{T.put([...s,0]);T.aim(...to);for(let i=0;i<700;i++)T.step(.01,0,1,false);const c=T.pos();o.push((bad(c)?'FAIL ':'ok   ')+n+' '+c.map(x=>x.toFixed(2)))};
- blocked('server room door stays shut until opened',[-.05,12.6,5.3],[-.05,9],c=>c[1]<11.7); blocked('dark room door on the deck stays shut',[5.6,13.3,2.75],[5.6,17],c=>c[1]>14); for(const x of [24.9,25.6,27,28.6])blocked('no way around the gates at '+x,[x,4.75,0],[x+.4,10],c=>c[1]>7.2); blocked('wall right of the elevator',[24.4,13.6,0],[24.4,18],c=>c[1]>14.6);
+ blocked('server room door stays shut until opened',[-.05,12.6,5.3],[-.05,9],c=>c[1]<11.7); blocked('dark room door on the deck stays shut',[5.6,13.3,2.75],[5.6,17],c=>c[1]>14); for(const y of [4.8,5.6,6.3])blocked('no way through the reception desk at '+y,[24.1,y,0],[29,y],c=>c[0]>24.75); {T.put([42.3,13.6,5.3,0]);T.aim(42.3,10);T.act();blocked('locked room on floor 1 stays shut, even after pressing E',[42.3,13.6,5.3],[42.3,10],c=>c[1]<12.5)} blocked('locked room on floor 1, no way in from the front',[41.5,4.6,5.3],[41.5,9],c=>c[1]>5.2); blocked('wall right of the elevator',[24.4,13.6,0],[24.4,18],c=>c[1]>14.6);
  // elevator: call it, ride to every floor and back, walk out each time
  const run=(n,f=()=>{})=>{for(let i=0;i<n;i++){f();T.step(.01,0,0,false)}}, to=(x,y,n=900)=>{for(let i=0;i<n;i++){const c=T.pos();if(Math.hypot(c[0]-x,c[1]-y)<.12)return true;T.aim(x,y);T.step(.01,0,.7,false)}return false};
  T.put([22.35,13.6,0,0]); run(60); let bad=''; {T.aim(22.35,16);for(let i=0;i<150;i++)T.step(.01,0,1,false); if(T.pos()[1]>14.5)bad+='walked through closed doors;'} to(22.35,13.6);

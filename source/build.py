@@ -164,6 +164,7 @@ hrail(Z[3],Z[4]); rail((C0+.1,Y0),(S0-.08,Y0),Z[4])   # the last flight reaches 
 
 # ---------------------------------------------------------------- upper floors
 W={1:[(.25,19.2),(25.4,29.7),(34.8,40.8)],2:[(.4,9.2),(14.0,19.2),(25.4,29.6),(34.8,40.7)],3:[(.4,9.2),(14.0,19.2),(25.4,40.6)]}
+WX=(27.1,28.6); WZ=(.28,2.44); FW=12.525   # meeting room windows: from x to x, from height to height. FW is where the screen wall on floor 1 ends
 BX={1:[(31.81,'green')],2:[(11.37,'blue'),(31.81,'green')],3:[(11.37,'blue')]}
 for k in(1,2,3):
     LV=f'{k} Floor'; z=Z[k]; top=Z[k+1]-T; fl={1:'floor',2:'floor',3:'floor'}[k]
@@ -202,11 +203,13 @@ for k in(1,2,3):
         ds=[(m+.6,m+1.5),(a+.5 if b>8 else a+.6,a+1.4 if b>8 else a+1.5)] if k<3 else [(m+.6,m+1.5)]
         if k<3:
             wall((30.4,a),(30.4,b),z,top,'wall',[(d0-a,d1-a,z,z+2.1,'bdoor') for d0,d1 in ds]+([(3.0-.0,3.5,z+.9,z+2.1,'glass')] if 0 else [])); wall((C1,m),(30.4,m),z,top)
-            wall((C1,b if b<8 else a),(30.4,b if b<8 else a),z,top)
-        if b>8: wall((C1,b),(30.4,b),z,top)
+            wall((C1,b if b<8 else a),(30.4,b if b<8 else a),z,top,'wall',[(WX[0]-C1,WX[1]-C1,z+WZ[0],z+WZ[1],'glass')])   # a window from the passage into the meeting room
+        if b>8: wall((C1,b),(30.4,b),z,top); wall((30.4,b),(30.4,rf(30.4)-.1),z,top,'wall',[(.5,1.4,z,z+2.1,'bdoor')])   # the last meeting room, against the rear wall
     if k<3:
         w0=1.0; ws=11.7; wall((eL(4.7)+.1,4.7),(w0,4.7),z,top); wall((w0,4.7),(w0,ws),z,top); x0=eL(ws)+.1; wall((x0,ws),(w0,ws),z,top,'wall',[(-.55-x0,.45-x0,z,z+2.1,'steel','manual')])
-        box(40.4,5.2,40.7,10.8,z,top,'wall')
+        if k==1:   # the wall with the screens closes off a room behind it. its door stays locked
+            box(40.4,5.2,40.7,FW,z,top,'wall'); wall((40.7,5.275),(eR(5.275)-.1,5.275),z,top); y=FW-.075; wall((40.7,y),(eR(y)-.1,y),z,top,'wall',[(1.1,2.1,z,z+2.1,'steel','locked')])
+        else: box(40.4,5.2,40.7,10.8,z,top,'wall')
     else:
         x1=C0-5.6; wall((3.6,5.2),(x1,5.2),z,top); wall((3.6,12.4),(x1,12.4),z,top); wall((3.6,5.2),(3.6,12.4),z,top)
         wall((x1,5.2),(x1,12.4),z,top,'wall',[(3.2,4.2,z,z+2.1,'bdoor')]); wall((x1-1,5.2),(x1-1,12.4),z,top,'wall',[(1.1,2.1,z,z+2.1,'door')])

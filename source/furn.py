@@ -185,7 +185,73 @@ def _(): b(-.4,-.8,.4,.8,.71,.75,'white'); [b(x-.025,y-.025,x+.025,y+.025,0,.71,
 def _(): b(-.5,-1.0,.5,1.0,.71,.75,'white'); [b(x-.03,y-.03,x+.03,y+.03,0,.71,'steel') for x in(-.4,.4) for y in(-.85,.85)]
 @tpl('board')
 def _(): b(-.02,-.9,.0,.9,-.55,.55,'steel'); b(0,-.87,.008,.87,-.52,.52,'white')
-for n,im in(('tvgame','game'),('tvdash','dash'),('tvmap','map'),('tvoff','')): tpl(n)(lambda im=im:(b(-.05,-.62,0,.62,-.36,.36,'black'),pic((0,-.6),(0,.6),-.34,.34,im,.004,.9) if im else None))
+for n,im in(('tvdash','dash'),('tvmap','map'),('tvoff','')): tpl(n)(lambda im=im:(b(-.05,-.62,0,.62,-.36,.36,'black'),pic((0,-.6),(0,.6),-.34,.34,im,.004,.9) if im else None))
+@tpl('tvgame')   # 65 inch screen on a wall mount. the wall is at x=-.02
+def _():
+    b(-.02,-.2,.012,.2,-.16,.16,'steelD'); b(.0,-.45,.022,.45,-.3,.2,'plastic'); b(.02,-.725,.05,.725,-.415,.408,'gloss'); pic((.05,-.713),(.05,.713),-.394,.398,'fc',.0015,1.15)
+    b(.049,-.725,.0525,.725,-.415,-.398,'steelD'); b(.052,-.012,.0535,.012,-.41,-.404,'led'); [rod(u,v,.004,'plastic',6) for u,v in(((.0,-.3,-.3),(-.012,-.3,-.7)),((-.012,-.3,-.7),(-.012,-.3,-1.09)))]
+def moved(fn,x,y,z,rot=0,tilt=0,roll=0,soft=0,k=1):   # draw something, then lean it, turn it and carry it to its place. soft makes cloth sag
+    n0={m:len(v[0]) for (l,m),v in M.items() if l==LV}; fn(); r=math.radians; R3=lambda a,b_,t:(a*math.cos(t)-b_*math.sin(t),a*math.sin(t)+b_*math.cos(t))
+    for (l,m),v in M.items():
+        if l!=LV: continue
+        for i in range(n0.get(m,0),len(v[0])):
+            a,c,d=(k*w for w in v[0][i])
+            if soft: q=1+soft*max(0,.3-d); a,c=a*q+.012*math.sin(17*c+9*d+x*40),c*q+.012*math.sin(15*a+13*d+y*30); d+=.010*math.sin(14*c+y*20)*min(1,d*8)
+            c,d=R3(c,d,r(roll)); d,a=R3(d,a,r(tilt)); a,c=R3(a,c,r(rot)); v[0][i]=(a+x,c+y,d+z)
+def path(pts,r,mat,n=8): [rod(u,v,r,mat,n) for u,v in zip(pts,pts[1:])]
+@tpl('ps5')   # stands upright, front at +x
+def _():
+    lathe(0,0,[(.07,0),(.078,.004),(.078,.012),(.05,.016)],'plastic',28); b(-.118,-.029,.108,.029,.014,.372,'gloss'); [b(.104,s*.031-.0015,.1115,s*.031+.0015,.03,.365,'led') for s in(-1,1)]
+    b(.108,-.006,.1095,.006,.205,.209,'steel'); b(.108,-.009,.1095,.009,.17,.176,'plastic'); b(.108,-.009,.1095,.009,.15,.158,'steelD')
+    nu,nv=10,14
+    for s in(-1,1):   # the two white shells. they flare out towards the top and the front
+        def pt(i,j,o):
+            u,w=i/nu,j/nv; x=-.13+.26*u; zz=.012+.385*w; cr=.03; e=min(u,1-u)*.26; f=min(w,1-w)*.385
+            if e<cr and f<cr: k=cr-math.sqrt(max(0,cr*cr-(cr-e)**2)); zz+=k*(1 if w<.5 else -1)*.8
+            return (x,s*(.033+.006*math.sin(math.pi*u)+.017*(w**2.2)*(.55+.45*u)+.005*(1-w)**3+o),zz)
+        vs=[pt(i,j,o) for o in(0,.007) for i in range(nu+1) for j in range(nv+1)]; N=(nu+1)*(nv+1); I=lambda i,j,o=0:o*N+i*(nv+1)+j
+        fs=[(I(i,j,1),I(i+1,j,1),I(i+1,j+1,1),I(i,j+1,1)) for i in range(nu) for j in range(nv)]+[(I(i,j),I(i,j+1),I(i+1,j+1),I(i+1,j)) for i in range(nu) for j in range(nv)]
+        fs+=[(I(i,0),I(i+1,0),I(i+1,0,1),I(i,0,1)) for i in range(nu)]+[(I(i+1,nv),I(i,nv),I(i,nv,1),I(i+1,nv,1)) for i in range(nu)]+[(I(0,j+1),I(0,j),I(0,j,1),I(0,j+1,1)) for j in range(nv)]+[(I(nu,j),I(nu,j+1),I(nu,j+1,1),I(nu,j,1)) for j in range(nv)]
+        add(vs,fs if s<0 else [tuple(reversed(q)) for q in fs],'white')
+    b(.10,.034,.124,.052,.06,.2,'white'); b(.1235,.0415,.125,.0445,.07,.19,'black')   # disc drive with its slot
+@tpl('pad')   # the controller, lying on its back
+def _():
+    sq(.0,0,.03,.042,.07,.019,'white',.7,.6,18,8); [moved(lambda:sq(0,0,0,.055,.021,.018,'white',.9,.9,14,8),-.035,s*.062,.022,s*14) for s in(-1,1)]
+    sq(.018,0,.046,.022,.034,.005,'lgrey',.4,.3,14,6); sq(-.02,0,.042,.024,.044,.008,'plastic',.7,.5,14,6)
+    for s in(-1,1): lathe(-.014,s*.026,[(.008,.046),(.007,.055),(.0105,.057),(.0105,.061)],'plastic',14); [lathe(.016+dx,s*.053+dy,[(.0042,.044),(.0042,.0495)],'lgrey',8) for dx,dy in((.01,0),(-.01,0),(0,.01),(0,-.01))]
+# steel shelving with everybody's bags
+def pack_(c,c2,trim='plastic'):   # a backpack that stands up, front at +x
+    def f():
+        sq(0,0,.235,.105,.155,.235,c,.42,.5,20,12); sq(.09,0,.15,.05,.125,.125,c2,.4,.45,16,8); sq(.08,0,.345,.045,.12,.06,c2,.5,.5,16,8); [sq(-.005,s*.15,.11,.065,.035,.1,'chairmesh',.5,.6,12,8) for s in(-1,1)]
+        path([(.125,-.1,.235),(.14,-.05,.262),(.143,0,.268),(.14,.05,.262),(.125,.1,.235)],.004,trim); path([(.112,-.095,.38),(.118,0,.405),(.112,.095,.38)],.004,trim); b(.141,-.03,.146,.03,.13,.16,trim)
+        path([(-.05,-.045,.455),(-.05,-.035,.495),(-.05,.035,.495),(-.05,.045,.455)],.009,'plastic'); [path([(-.09,s*.07,.44),(-.135,s*.08,.36),(-.14,s*.095,.2),(-.1,s*.12,.05)],.016,'plastic') for s in(-1,1)]
+    f.k=.8; return f
+def duffel(c,c2):
+    def f():
+        sq(0,0,.13,.135,.27,.13,c,.7,.4,20,10); [sq(0,s*.17,.13,.139,.014,.134,c2,.7,.4,20,8) for s in(-1,1)]; [path([(e*.07,-.17,.24),(e*.09,-.1,.31),(e*.09,.1,.31),(e*.07,.17,.24)],.009,c2) for e in(-1,1)]; path([(-.04,-.24,.245),(0,0,.262),(-.04,.24,.245)],.004,'steel')
+    return f
+def sack(c,n=.14,h=.17): return lambda:(sq(0,0,h*.8,n,n*1.15,h*.8,c,.8,.8,18,10),cone((0,0,h*1.45),(.02,.0,h*1.95),n*.35,n*.62,c,12),path([(n*.3,.03,h*1.5),(n*.9,.06,h*.9),(n*1.05,.1,.02)],.005,'plastic'))
+def cloth(c):   # an empty tote bag, dropped in a heap
+    def f():
+        for cx,cy,cz,a,b_,h,s in((0,0,.045,.15,.19,.045,0),(.02,.05,.085,.115,.12,.05,2),(-.03,-.08,.085,.1,.1,.05,4)):
+            k=len(M.get((LV,c),([],))[0]); sq(cx,cy,cz,a,b_,h,c,.8,.75,30,12); v=M[(LV,c)][0]
+            for i in range(k,len(v)): x,y,z=v[i]; t=math.atan2(y-cy,x-cx); w=1+.10*math.sin(5*t+s)+.06*math.sin(9*t+2*s); v[i]=(cx+(x-cx)*w,cy+(y-cy)*w,max(.001,z+.012*math.sin(38*x+s)*math.sin(31*y+2*s)+.007*math.sin(70*x-45*y)))
+        path([(.1,-.07,.06),(.17,-.05,.05),(.2,.02,.02),(.17,.08,.05),(.1,.09,.07)],.008,c)
+    return f
+SHZ=(.18,.63,1.05,1.48,1.93)
+def rack_(bags):   # 1.25 m wide, 45 cm deep, front at +x. bags: (drawing, level, y, x, turn, lean, roll)
+    def f():
+        for sx_ in(-1,1):
+            for sy_ in(-1,1):
+                X_,Y_=sx_*.222,sy_*.62; b(min(X_,X_-sx_*.04),min(Y_,Y_-sy_*.003),max(X_,X_-sx_*.04),max(Y_,Y_-sy_*.003),0,1.95,'steelD'); b(min(X_,X_-sx_*.003),min(Y_,Y_-sy_*.04),max(X_,X_-sx_*.003),max(Y_,Y_-sy_*.04),0,1.95,'steelD'); b(X_-sx_*.022-.024,Y_-sy_*.022-.024,X_-sx_*.022+.024,Y_-sy_*.022+.024,0,.012,'plastic')
+                if sx_>0:   # the row of bolt holes you see from the front
+                    for j in range(38): h=.05+j*.05; y=Y_-sy_*.02; add([(X_+.0008,y-.005,h-.009),(X_+.0008,y+.005,h-.009),(X_+.0008,y+.005,h+.009),(X_+.0008,y-.005,h+.009)],[(0,1,2,3)],'black')
+        for h in SHZ: b(-.218,-.616,.218,.616,h-.004,h,'steelD'); [b(*q,h-.035,h,'steelD') for q in((-.219,-.616,-.216,.616),(.216,-.616,.219,.616),(-.218,-.617,.218,-.614),(-.218,.614,.218,.617))]
+        for s in(-1,1): path([(-.2,s*.614,1.47),(.2,s*.614,1.1)],.007,'steelD'); path([(-.219,s*.6,1.9),(-.219,s*.25,1.5)],.007,'steelD'); path([(-.219,s*.6,.2),(-.219,s*.25,.6)],.007,'steelD')
+        for fn,l,y,x,r_,t_,w_ in bags: moved(fn,x,y,SHZ[l]+(.10 if t_>60 else .13 if abs(w_)>60 else .003),r_,t_,w_,.25,getattr(fn,'k',1))
+    return f
+tpl('bagsa',(.45,1.25,1.95))(rack_([(duffel('plastic','steelD'),3,.27,0,8,0,0),(cloth('grey'),3,-.33,.02,-12,0,0),(pack_('chairmesh','plastic','steel'),2,.2,.0,20,0,82),(cloth('cream'),2,-.38,.03,25,0,0),(pack_('plastic','chairmesh','steel'),1,.3,-.02,10,-8,0),(pack_('navy','plastic','steel'),1,-.06,-.02,-14,-8,0),(cloth('cream'),1,-.42,.04,60,0,0),(duffel('sofab','plastic'),0,.2,0,-4,0,0),(sack('grey',.12,.13),0,-.35,.02,30,0,0)]))
+tpl('bagsb',(.45,1.25,1.95))(rack_([(pack_('plastic','chairmesh','steel'),3,-.08,-.02,-10,-8,0),(cloth('grey'),3,.38,0,15,0,0),(duffel('navy','plastic'),2,.3,0,-6,0,0),(sack('orange',.11,.14),2,-.12,.03,-20,0,0),(cloth('navy'),2,-.42,.0,10,0,0),(cloth('cream'),1,.47,.02,80,0,0),(pack_('navy','orange','steel'),1,.12,-.02,8,-8,0),(cloth('orange'),1,-.36,.03,-20,0,0),(duffel('chairmesh','red'),0,-.2,0,5,0,0),(pack_('grey','plastic'),0,.36,.0,0,80,0)]))
 @tpl('booth',(.85,1.6,1.3))
 def _(): sq(0,0,.24,.4,.72,.2,'sofab',.3,.3); b(-.42,-.8,-.3,.8,0,1.3,'sofab'); [b(-.42,s*.76-.05,.4,s*.76+.05,0,1.3,'sofab') for s in(-1,1)]
 @tpl('rack',(1.0,.6,2.0))
@@ -257,17 +323,17 @@ for i in range(5): put('gate',XM-2.45+i*1.15,7.4,0,90)
 for i in range(4):
     x0=XM-2.45+i*1.15+.16; x1=x0+.83; m=(x0+x1)/2
     for a,e,g in((x0,m-.03,-1),(m+.03,x1,1)): dyn('slide',lambda a=a,e=e:box(a,7.385,e,7.415,.25,1.0,'frost'),(m,7.4,0),1.35,(a,7.37,0,e,7.43,1.0),d=(g*.36,0,0))
-# reception desk: from the last gate to the pillar in the window, so nobody walks around the gates
-da,db=(25.3,7.02),(29.42,4.72); DL=math.dist(da,db); du=((db[0]-da[0])/DL,(db[1]-da[1])/DL); dn=(-du[1],du[0])   # dn points to the staff side
+# reception desk: square to the window wall, from the pillar in the window along the last gate, so nobody walks around the gates
+da,db=(24.7,8.2),(24.7,4.5); DL=math.dist(da,db); du=((db[0]-da[0])/DL,(db[1]-da[1])/DL); dn=(-du[1],du[0])   # dn points to the staff side
 dp=lambda s,o:(da[0]+du[0]*s+dn[0]*o,da[1]+du[1]*s+dn[1]*o)
 def dk(s0,s1,o0,o1,z0,z1,mat,col=False): prism([dp(s0,o0),dp(s1,o0),dp(s1,o1),dp(s0,o1)],z0,z1,mat,col)
 dk(0,DL,.02,.8,0,1.1,None,True); dk(.1,DL,.14,.2,.06,.74,'white'); dk(.1,DL,.18,.24,0,.06,'black'); dk(.02,1.05,0,.8,.74,.8,'white'); dk(1.55,DL,0,.5,1.09,1.15,'white'); dk(1.5,DL,.1,.16,.74,1.09,'white'); dk(1.3,DL,.35,.95,.72,.76,'white')
 for i in range(8):   # the swoosh that joins the low top to the high one
     s0,s1=1.05+i*.0625,1.05+(i+1)*.0625; f=lambda s:.74+.35*(lambda t:t*t*(3-2*t))((s-1.05)/.5); p=[dp(s0,0),dp(s1,0),dp(s1,.6),dp(s0,.6)]; z=[f(s0)+.06,f(s1)+.06,f(s1)+.06,f(s0)+.06]; prism(p,0,.06,'white',False,z); prism([dp(s0,.1),dp(s1,.1),dp(s1,.16),dp(s0,.16)],0,.5,'white',False,[f(s0)+.03,f(s1)+.03,f(s1)+.03,f(s0)+.03])
-dk(.12,DL,.128,.14,.08,.1,'led'); hd_=math.degrees(math.atan2(dn[1],dn[0]))
-for s in(.55,2.2,3.5): p=dp(s,.55); put('imac',*p,.8 if s<1 else .76,hd_,False)
-for s in(1.9,3.3): p=dp(s,1.45); put('office',*p,0,hd_+180+RN.uniform(-20,20))
-box(24.72,6.98,25.28,7.06,.35,1.95,'teal'); box(24.70,6.99,25.30,7.05,.33,1.97,'steel',False); box(24.72,6.93,25.28,7.11,.06,.36,'black'); [box(x-.03,y-.03,x+.03,y+.03,0,.06,'plastic',False) for x in(24.8,25.2) for y in(6.92,7.12)]; box(24.88,6.972,25.12,6.98,1.2,1.62,'black',False); box(24.93,6.968,25.07,6.972,1.3,1.44,'white',False)
+dk(.12,DL,.128,.14,.08,.1,'led'); dk(.1,.16,.2,.78,0,.74,'white'); hd_=math.degrees(math.atan2(dn[1],dn[0]))
+for s in(.55,1.95,3.05): p=dp(s,.55); put('imac',*p,.8 if s<1 else .76,hd_,False)
+for s in(1.95,3.05): p=dp(s,1.45); put('office',*p,0,hd_+180+RN.uniform(-20,20))
+e=1.4; box(24.72,e+6.98,25.28,e+7.06,.35,1.95,'teal'); box(24.70,e+6.99,25.30,e+7.05,.33,1.97,'steel',False); box(24.72,e+6.93,25.28,e+7.11,.06,.36,'black'); [box(x-.03,e+y-.03,x+.03,e+y+.03,0,.06,'plastic',False) for x in(24.8,25.2) for y in(6.92,7.12)]; box(24.88,e+6.972,25.12,e+6.98,1.2,1.62,'black',False); box(24.93,e+6.968,25.07,e+6.972,1.3,1.44,'white',False)   # the stand at the end of the desk
 # left side: glass gate for wheelchairs between the first turnstile and the window. it opens by itself
 gx=XM-2.45; g0,g1=4.52,6.58
 for y in(g0+.03,5.06,6.28,g1-.03): box(gx-.03,y-.03,gx+.03,y+.03,0,1.1,'steel')
@@ -407,35 +473,38 @@ for k in(1,2):
     o=[(9-9+7.0,9-6.4+7.0,z,z+2.36)]; yN=16.0
     paint((C0,yN),(C0,2.35),z,z+2.95,'bluebrick' if k==1 else 'night',[(yN-9,yN-6.4,z,z+2.37)])
     if k==1: pic((C0,14.0),(C0,9.45),z+.05,z+2.9,'ctrl',.095); pic((C0,2.3),(C0,-1.8),z+.04,z+2.9,'mario',.095)
-    else: pic((C0,15.0),(C0,9.4),z+.45,z+2.65,'invader',.095); pic((C0,2.3),(C0,-1.8),z+.6,z+2.35,'zelda',.095); paint((C0,2.34),(C0,-1.85),z,z+.6,'leaf'); paint((C0,2.34),(C0,-1.85),z+2.35,z+2.95,'leaf')
+    else: pic((C0,15.0),(C0,9.4),z+.45,z+2.65,'invader2',.095); put('bagsa',C0-.33,14.27,z,180); put('bagsb',C0-.33,10.15,z,180); pic((C0,2.3),(C0,-1.8),z+.6,z+2.35,'zelda',.095); paint((C0,2.34),(C0,-1.85),z,z+.6,'leaf'); paint((C0,2.34),(C0,-1.85),z+2.35,z+2.95,'leaf')
     if k==1: pic((w0,5.8),(w0,9.2),z+.45,z+2.7,'hood',.085); pic((w0,9.6),(w0,11.5),z+.75,z+2.55,'curious',.085)
     for j in range(5): put('rack',-.6-j*.02,5.5+j*.75,z,0)
     put('tube',.35,8,z+2.6); put('ext',19.2,5.9,z)
 # ---------------------------------------------------------------- playgrounds
 for k in(1,2):
     z=Z[k]; LV=f'{k} Stuff'; m1='doodle' if k==1 else 'sea'; F=ff(28)
-    paint((30.4,5.0),(C1,5.0),z,z+2.95,m1); paint((C1,10.4),(30.4,10.4),z,z+2.95,m1)
-    paint((30.4,F),(30.4,5.0),z,z+2.95,m1,[(.8-F,1.65-F,z,z+2.12),(2.4-F,3.3-F,z,z+2.12)]); paint((30.4,10.4),(30.4,15.6),z,z+2.95,m1,[(.5,1.4,z,z+2.12),(3.2,4.1,z,z+2.12)]); paint((30.4,15.6),(C1,15.6),z,z+2.95,m1); paint((C1,yf-.8),(C1,9),z,z+2.95,m1); paint((C1,6.4),(C1,5.0),z,z+2.95,m1)
-    if k==2: pic((30.4,F+.05),(30.4,.72),z+.02,z+2.6,'octopus',.095); pic((30.4,11.9),(30.4,13.5),z+.02,z+2.6,'mermaid',.095); pic((29.6,5.0),(27.3,5.0),z+.02,z+2.87,'dolphin',.095)
+    paint((30.4,5.0),(C1,5.0),z,z+2.95,m1,[(30.4-WX[1],30.4-WX[0],z+WZ[0],z+WZ[1])]); paint((C1,10.4),(30.4,10.4),z,z+2.95,m1,[(WX[0]-C1,WX[1]-C1,z+WZ[0],z+WZ[1])])
+    paint((30.4,F),(30.4,5.0),z,z+2.95,m1,[(.8-F,1.65-F,z,z+2.12),(2.4-F,3.3-F,z,z+2.12)]); paint((30.4,10.4),(30.4,rf(30.4)-.17),z,z+2.95,m1,[(.5,1.4,z,z+2.12),(3.2,4.1,z,z+2.12),(5.7,6.6,z,z+2.12)]); paint((C1,yf-.8),(C1,9),z,z+2.95,m1); paint((C1,6.4),(C1,5.0),z,z+2.95,m1)
+    if k==2: pic((30.4,F+.05),(30.4,.72),z+.02,z+2.6,'octopus',.095); pic((30.4,11.9),(30.4,13.5),z+.02,z+2.6,'mermaid',.095); pic((30.35,5.0),(28.7,5.0),z+.36,z+2.4,'dolphin',.095)
     # meeting rooms
-    for a,e in((F,1.8),(1.8,5.0),(10.4,13.0),(13.0,15.6)):
-        y=(a+e)/2; put('meet',27.6,y,z,90); [put('chairskin',27.6+s*.5,y+t*.72,z,-90 if t>0 else 90) for s in(-1,1) for t in(-1,1)]; put('tvoff',C1+.14,y,z+1.55); put('board',28.6,e-.09,z+1.5,-90)
+    for a,e in((F,1.8),(1.8,5.0),(10.4,13.0),(13.0,15.6),(15.6,rf(28)-.07)):
+        y=(a+e)/2; big=a==15.6; put('meet',27.6,y,z,90); [put('chairskin',27.6+s,y+t*.72,z,-90 if t>0 else 90) for s in((-.66,0,.66) if big else(-.5,.5)) for t in(-1,1)]; put('tvoff',C1+.14,y,z+1.55)
+        put('board',28.6,a+.09,z+1.5,90) if e==5.0 or big else put('board',28.6,e-.09,z+1.5,-90)   # not on the wall with the window
         c=(27.8,y); quad([(c[0]-1.15,c[1]+1.15,z+2.93),(c[0]+1.15,c[1]+1.15,z+2.93),(c[0]+1.15,c[1]-1.15,z+2.93),(c[0]-1.15,c[1]-1.15,z+2.93)],'circ',0,True); put('sqlamp',c[0],c[1],z+2.89); box(C1+.1,a+.1,30.3,e-.1,z+2.932,z+2.937,'white',False)
         box(C1+.1,a+.1,30.3,e-.1,z,z+.003,'lgrey',False)
     put('billiard',34.7,7.6,z,90); put('foosball',38.0,2.4,z,90); put('foosball',38.0,14.6,z,90)
     # feature wall with screens
     if k==1: pic((40.4,10.8),(40.4,10.8-5.6),z,z+.01,'game',.0) if 0 else None
     pic((40.4,9.2),(40.4,6.8),z+.05,z+2.9,'robot' if k==1 else 'vader',.012)
-    for y in(5.95,10.05): put('tvgame' if k==1 else 'tvoff',40.38,y,z+1.6,180); box(39.95,y-.7,40.38,y+.7,z+.45,z+.52,'white')
+    for y in(5.95,10.05): put('tvgame' if k==1 else 'tvoff',40.38,y,z+1.62,180); [put(n,x,y+d,z+.52,r) for n,x,d,r in(('ps5',40.2,.34,180),('pad',40.08,-.02,165),('pad',40.1,-.28,200))] if k==1 else None; box(39.95,y-.7,40.38,y+.7,z+.45,z+.52,'white')
     for x,y,c in((38.3,6.4,'pink'),(38.6,7.6,'pink'),(38.3,9.4,'pink'),(37.7,10.3,'teal'),(32.0,12.0,'pink'),(33.3,3.4,'pink'),(41.6,4.2,'yel')) if k==1 else ((36.4,4.6,'pink'),(37.2,4.9,'teal'),(38.9,10.4,'pink'),(37.9,10.7,'yel'),(32.0,12.0,'pink')): put('cube'+c,x,y,z,RN.uniform(0,40))
     put('beanred',38.9,8.5 if k==1 else 4.7,z); put('beanlime',37.8 if k==1 else 36.2,5.6 if k==1 else 10.4,z,20)
     for x,y in((32.6,12.6),(36.0,12.4),(33.4,2.2),(36.2,16.6),(33.0,17.2)):
         put('smalltable',x,y,z); [put('chairw',x+c,y+s,z,r) for c,s,r in((-.65,0,0),(.65,0,180))]
-    for x,y in((42.2,3),(42.4,7),(42.6,11),(42.9,15)): put('table4',x,y,z); [put(c,x+s*.62,y,z,180 if s>0 else 0) for s,c in((-1,'chairy'),(1,'chairg'))]
+    for x,y in((42.2,3),(42.4,7),(42.6,11),(42.9,15)):
+        if k==1 and 5<y<FW: continue   # the locked room
+        put('table4',x,y,z); [put(c,x+s*.62,y,z,180 if s>0 else 0) for s,c in((-1,'chairy'),(1,'chairg'))]
     for a in range(8):
         for e in range(12):
             x,y=31.4+a*1.75,-.9+e*1.75
-            if y>19: continue
+            if y>19 or k==1 and x>40.7 and 5<y<FW: continue
             if (a*3+e*5)%7<4: put('boxbaf',x,y,z+2.55+((a+e)%3)*.06,90*((a+e)%2))
             elif (a+e)%3==0: put('sqlamp',x,y,z+2.8)
     for a in range(3): put('sqlamp',26.6+a*1.7,7.7,z+2.8); put('boxbaf',27.4+a*1.7,8.8,z+2.6,90); put('boxbaf',27.4+a*1.7,6.5,z+2.6,90)

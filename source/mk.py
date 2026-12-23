@@ -39,6 +39,7 @@ r("            seg(p,q,a,b,t+.06,zt-.06,zt,c,False)\n","""            seg(p,q,a,
             elif how=='double': m=(a+b)/2; leaf(p,q,a+.06,m-.004,zb,zt-.06,lm,0,rad=1.8); leaf(p,q,m+.004,b-.06,zb,zt-.06,lm,1,rad=1.8)
             elif how=='open': m=(a+b)/2; leaf(p,q,a+.06,m-.004,zb,zt-.06,lm,0,rad=1.8,hold=1); leaf(p,q,m+.004,b-.06,zb,zt-.06,lm,1,rad=1.8,hold=1)
             elif how=='manual': leaf(p,q,a+.06,b-.06,zb,zt-.06,'doorgrey',man=1)
+            elif how=='locked': leaf(p,q,a+.06,b-.06,zb,zt-.06,'doorgrey',man=1,lock=1)
             elif how=='slide': slide(p,q,a+.05,b-.05,zb,zt-.06,'frost')
             elif how=='slideopen': slide(p,q,a+.05,b-.05,zb,zt-.06,'frost',hold=1)
 """)

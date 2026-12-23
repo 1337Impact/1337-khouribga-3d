@@ -69,12 +69,12 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 7. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise and saves the result in `light`.
 8. `app2.js` and `page2.html` are the walkthrough itself. `page.py` packs everything into one file. `sound.js` makes every sound with code, so there are no sound files.
 9. `assets.py` made `lib/lib.blend` from the downloaded models. You only need it to change them.
-10. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository.
+10. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural.
 11. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `shot.js` takes pictures. All three need Playwright.
 
 ## What is guessed
 
-Room sizes and the pool's size are estimates. The kitchen, the ground floor toilets, the order of the cubicles and showers, the room over the stairs on the roof, and the furniture in the nurse room and prayer room are made up. The dark room is empty. The size of the second room on the cantine deck and its furniture are guesses too. Some mural positions need checking.
+Room sizes and the pool's size are estimates. The kitchen, the ground floor toilets, the order of the cubicles and showers, the room over the stairs on the roof, and the furniture in the nurse room and prayer room are made up. The dark room is empty. The size of the second room on the cantine deck and its furniture are guesses too. The room behind the screens on floor 1 is empty and stays locked. The furniture in the last meeting room on floors 1 and 2 is a guess. Some mural positions need checking.
 
 ## Credits
 
