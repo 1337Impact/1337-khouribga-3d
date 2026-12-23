@@ -83,8 +83,14 @@ function loop(){requestAnimationFrame(loop); const n=performance.now(); const ra
   if(paused()){gamepad(dt); if(stale){stale=false; draw()} return}   // a pause stops the walk, the elevator, the water and the picture
   if(!window.T.pause){const pad=gamepad(dt); let fx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+mv.x+pad.x, fy=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+mv.y+pad.y; const m=Math.hypot(fx,fy); if(m>1){fx/=m;fy/=m}
     const k=Math.max(1,Math.ceil(dt/.012)); for(let i=0;i<k;i++)step(dt/k,fx,fy,keys.ShiftLeft||keys.ShiftRight||pad.run); hint(); glow(); sound.update(dt,{cam,L,zone,pos:window.T.pos(),ground,cab:inCab(),wet:WET!==null,gust:nature.gust(cam.position.x,cam.position.z)});
-    if(raw<.5){slow+=raw;if(++cnt===50){if(slow/50>.036&&(ratio>.7||Q.refl)){if(Q.refl)Q.refl=false; else{ratio=Math.max(.65,ratio*.82);fit()}} slow=0;cnt=0}}}
+    if(raw<.5){slow+=raw;if(++cnt===50){if(slow/50>.036&&(ratio>.7||Q.refl)){if(Q.refl)Q.refl=false; else{ratio=Math.max(.65,ratio*.82);fit()}} slow=0;cnt=0}} if(begun)report(raw)}
   draw()}
+// what PostHog hears about the walk, see posthog.js. each thing counts once per visit
+const {watch,watchError}=window, told=new Set(), once=(name,about,id=name)=>{if(!told.has(id)){told.add(id);watch(name,about)}}; let secs=0, frames=0;
+const gpu=()=>{try{const g=R.getContext(), x=g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(x?x.UNMASKED_RENDERER_WEBGL:g.RENDERER)}catch{return 'unknown'}};
+function report(raw){const ride=L.go!==null&&inCab(); if(ride)once('elevator_ridden'); else{const l=level(foot()); once('level_reached',{level:l},l)} if(WET!==null)once('pool_entered');
+  if(raw<.5&&secs<30){secs+=raw; frames++; if(secs>=30)watch('frame_rate',{fps:Math.round(frames/secs),sharpness:ratio,reflections:Q.refl})}}
+R.domElement.addEventListener('webglcontextlost',()=>watch('graphics_lost'));
 // quality switches. reflections are the first thing to go on a slow machine
 const Q={refl:true}; let aimed=null;
 // one light picture and one set of surroundings per area
@@ -151,7 +157,7 @@ function render(){cam.updateMatrixWorld(); sc.userData.sky.position.copy(cam.pos
 function draw(){const y=me.end.y+r-.1; eye=eye===null||Math.abs(eye-y)>.6||L.go!==null&&inCab()?y:eye+(y-eye)*.35; cam.position.set(me.start.x,eye+Math.max(-.22,Math.min(.05,dip)),me.start.z); cam.rotation.set(pitch,yaw,0); render()}
 // the menu. it is the start, and later the pause. begun is true after the first start
 let begun=false, stale=false, held=false; const paused=()=>begun&&!$('#in').hidden;
-const go=()=>{if(ready&&!$('#in').hidden){$('#in').hidden=true; begun=true; document.body.classList.add('walking'); document.activeElement?.blur?.(); sound.rest(false)}};
+const go=()=>{if(ready&&!$('#in').hidden){$('#in').hidden=true; once('walk_started',{touch}); begun=true; document.body.classList.add('walking'); document.activeElement?.blur?.(); sound.rest(false)}};
 const stop=()=>{if(!begun||paused())return; for(const k in keys)keys[k]=false; for(const k in pts)delete pts[k]; sid=null; mv.x=mv.y=0; nb.style.transform=''; document.body.classList.remove('walking'); $('#go').textContent='Keep walking'; $('#in').hidden=false; $('#in').scrollTop=0; $('#go').focus({preventScroll:true}); sound.rest(true); if(document.pointerLockElement)document.exitPointerLock()};
 addEventListener('resize',()=>stale=true);
 const look=(dx,dy,k)=>{yaw-=dx*k; pitch=Math.max(-1.45,Math.min(1.45,pitch-dy*k))};
@@ -174,7 +180,7 @@ document.addEventListener('pointerlockchange',()=>{const on=document.pointerLock
 $('#go').onclick=()=>{go(); if(relock)try{cv.requestPointerLock()?.catch?.(()=>{})}catch{}}; $('#pause').onclick=stop;
 // loading. LOAD is the drawing in page2.html. every stage lets the browser breathe, so the drawing keeps moving
 const LOAD=window.LOAD, breathe=()=>new Promise(ok=>{let d=0; const f=()=>{if(!d++)ok()}; requestAnimationFrame(()=>setTimeout(f,0)); setTimeout(f,60)}), stage=async(p,s)=>{LOAD.set(p,s); await breathe()};
-const oops=e=>{LOAD.fail('The campus did not load. Reload the page, or update your browser.'); console.error(e)};
+const oops=e=>{LOAD.fail('The campus did not load. Reload the page, or update your browser.'); watchError(e); console.error(e)};
 const model=b=>new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
 const parts=(o,f)=>o.traverse(m=>m.isMesh&&f(m)), aniso=Math.min(8,R.capabilities.getMaxAnisotropy()), dressed=new Set();
 // give the materials of a model their pictures and their manners
@@ -204,8 +210,8 @@ async function boot(){
   sound.setup(data,dyn,$('#snd'));
   for(let k=0;k<4;k++){const r=new THREE.Mesh(new THREE.RingGeometry(.082,.094,40),new THREE.MeshBasicMaterial({color:'#ffb020',side:THREE.DoubleSide,toneMapped:false})); r.position.set(CX+.86,0,-14.822); r.rotation.y=Math.PI; r.visible=false; sc.add(r); rings.push(r)}
   await stage(.93,'Filling the pools'); sc.add(g.scene); sc.updateMatrixWorld(true); still(g.scene); nature.start(); await stage(.95,'Drawing the first picture');
-  await warm(sc); lod('all'); R.shadowMap.needsUpdate=true; put(START); cull(0,-30,0); map.init({R,sc,lod,U,level,sky:sc.userData.sky,canvas:$('#map'),outside:()=>zone==='out'||zone==='roof'||!zone}); ready=true; draw(); await stage(.99,'Drawing the first picture'); draw(); await breathe(); LOAD.done(); $('#go').disabled=false; window.T.ready=true;
-  rest(data,head.order).catch(e=>console.error(e))}
+  await warm(sc); lod('all'); R.shadowMap.needsUpdate=true; put(START); cull(0,-30,0); map.init({R,sc,lod,U,level,sky:sc.userData.sky,canvas:$('#map'),outside:()=>zone==='out'||zone==='roof'||!zone}); ready=true; draw(); await stage(.99,'Drawing the first picture'); draw(); await breathe(); LOAD.done(); $('#go').disabled=false; window.T.ready=true; watch('campus_loaded',{seconds:Math.round(performance.now()/100)/10,touch,gpu:gpu()});
+  rest(data,head.order).catch(e=>{watchError(e); console.error(e)})}
 // things that never move do not need a new position in every frame
 const still=root=>{const go=new Set([...dyn,...cabDoors,...liftDoors.flat()].map(d=>d.o).concat(cabParts)); root.traverse(o=>{if(!go.has(o)&&o!==root)o.matrixAutoUpdate=false})};
 // the graphics card prepares all shaders at the same time, before anything needs them: for the surroundings, the screen and the mirror in the floor

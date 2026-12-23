@@ -40,6 +40,24 @@ The link is open to anyone who has it. `site/_headers` asks search engines to st
 
 The murals come from photos of other artists' work. Get their permission, or the school's, before you share the link widely.
 
+## Visits and crashes
+
+`source/posthog.js` sends visits, crashes and a few events to PostHog. It sets no cookies and stores nothing on the visitor's computer, so a returning visitor counts as new.
+
+To turn it on, put the project token (it starts with `phc_`) in `KEY` at the top of that file, set `HOST` to the region of your project and build the page again. The token is public, because every visitor's browser needs it. It can only send events. Without a token, and on `file://` or localhost, nothing is sent.
+
+| Event | When | Details |
+| --- | --- | --- |
+| `campus_loaded` | The loading screen is done | Seconds, touch screen, graphics card |
+| `walk_started` | First click on Start walking | Touch screen |
+| `level_reached` | First time on each level | Level |
+| `elevator_ridden` | First ride | |
+| `pool_entered` | First time in the water | |
+| `frame_rate` | After 30 seconds of walking | Frames per second, sharpness, reflections |
+| `graphics_lost` | The browser drops the 3D picture | |
+
+PostHog adds page views, time on the page, clicks on the menu and crashes by itself. Session replay is off, because it cannot see the 3D picture.
+
 ## What is where
 
 | Folder | Contents |
@@ -70,7 +88,7 @@ bash pack2.sh --bake
 rm -rf ../site/a && cp -r out/site/. ../site/ && cp out/full.blend ../model/1337_khouribga.blend
 ```
 
-Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade` and `site`. Use `bash pack2.sh --page` after you change only `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js` or `page2.html`.
+Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade` and `site`. Use `bash pack2.sh --page` after you change only `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `posthog.js` or `page2.html`.
 
 1. `build.py` holds the main building's walls, floors, stairs and windows.
 2. `mk.py` patches it and joins all the parts into `full.py`.
