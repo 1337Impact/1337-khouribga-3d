@@ -19,13 +19,13 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/build.py`, `source/furn.py`, `source/mk.py`
 * `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`
 * `source/light`, except the `light_site`, `light_around` and `light_town` files
-* `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`
+* `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`
 * `source/audio.py`, `source/audio`
 * `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`
 
 **Outside agent.** The ground, pool, fountains, trees, sky, louvres, tower and all other buildings.
 
-* `source/outside.py`
+* `source/outside.py`, `source/nature.js`
 * `source/o_tex.py`, `source/site_plan`, `source/test_out.js`
 * The `light_site`, `light_around` and `light_town` files in `source/light`
 * `docs/OUTSIDE.md`, `docs/site_plan.html`, `docs/outside_map.svg`, `docs/reference/outside`
@@ -38,13 +38,15 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/requirements.txt`, `source/package.json`, `source/package-lock.json`
 * `CREDITS.md`, `CLAUDE.md`, `.gitignore`
 
-The sky, fog, sun and water sit in `app2.js`. The outside agent decides how they look, but still follows the shared file rule. To change a file the other agent owns, ask for it instead of editing it.
+The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and moving trees sit in `nature.js`. The outside agent decides how they look, but still follows the shared file rule. To change a file the other agent owns, ask for it instead of editing it.
 
 ## Things that break easily
 
 * The baked light must match the shapes. `bash pack2.sh` prints a warning with the name of every part that needs a new bake. Never merge into main with that warning.
 * Furniture uses the random generator `RN`. The outside uses `ORN`. Never mix them, or furniture moves.
 * Keep `LV` at `0 Outside`, `0 Around` or `0 Town` in `outside.py` and `LV='0 Arcade'` for the arcade. The name decides which light picture a shape uses.
+* `nature.js` holds the wind twice, once for the graphics card and once in JavaScript. Change both, or the sound no longer fits the trees.
+* The loading drawing in `page2.html` copies positions from the model and the lens from `app2.js`. If you move the start, the front or the pools, change it there too.
 * The page must stay under 25 MiB. `pack2.sh` prints what is left.
 
 * `sound.js` finds the fountains, trees and palms by their template names `jet`, `tree`, `palm`, `o_tree` and `o_weep`. If you rename one, it goes silent.

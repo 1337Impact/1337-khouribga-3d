@@ -259,11 +259,12 @@ def oground():
         ids=sorted({i for f in L_ for i in f}); q={j:k for k,j in enumerate(ids)}; add([(V[i][0],V[i][1],z) for i in ids],[tuple(q[i] for i in f) for f in L_],m)
     p,q=og.DRAIN; n=round(math.dist(p,q)/2)
     for k in range(n): a=osp(oband(lerp2(p,q,k/n),lerp2(p,q,(k+1)/n),.62)); ouv([(*c,-.022) for c in a],[(0,1,2,3)],[(0,0),(2,0),(2,1),(0,1)],'o_drain',0)
-    # what you walk on: flat ground with a hole for the garden, a ramp in place of the two steps, and the garden floor
-    ccw=lambda P_:P_ if sum(a[0]*b_[1]-b_[0]*a[1] for a,b_ in zip(P_,P_[1:]+P_[:1]))>0 else P_[::-1]; a=[(-600,-600),(600,-600),(600,600),(-600,600)]; V,_,F,_,_,W=ogeo.delaunay_2d_cdt([OV(p) for p in a+ccw(OG0)],[],[list(range(4)),list(range(4,8))],1,1e-3)
-    for f,w in zip(F,W):
-        if 1 not in w: addc([(*p,-.02) for p in ccw([tuple(V[i]) for i in f])],[tuple(range(len(f)))])
-    addc([(*p,OZ2) for p in ccw(OG1)],[(0,1,2,3)])
+    # what you walk on: flat ground with holes for the garden and the pools, a ramp in place of the two steps, and the garden floor with holes for the channel
+    ccw=lambda P_:P_ if sum(a[0]*b_[1]-b_[0]*a[1] for a,b_ in zip(P_,P_[1:]+P_[:1]))>0 else P_[::-1]
+    for z,L_ in((-.02,[[(-600,-600),(600,-600),(600,600),(-600,600)],OG0,OPN,OPS]),(OZ2,[OG1]+[ooff(osp(P_),0) for P_ in og.RILLS])):   # the first shape is ground, the others are holes
+        L_=[ccw(P_) for P_ in L_]; V,_,F,_,_,W=ogeo.delaunay_2d_cdt([OV(p) for P_ in L_ for p in P_],[],[list(range(4*i,4*i+4)) for i in range(len(L_))],1,1e-3)
+        for f,w in zip(F,W):
+            if set(w)=={0}: addc([(*p,z) for p in ccw([tuple(V[i]) for i in f])],[tuple(range(len(f)))])
     for i in range(4): zz={OG0[i]:-.02,OG0[(i+1)%4]:-.02,OG1[i]:OZ2,OG1[(i+1)%4]:OZ2}; addc([(*p,zz[p]) for p in ccw([OG0[i],OG0[(i+1)%4],OG1[(i+1)%4],OG1[i]])],[(0,1,2,3)])
 lerp2=op.lerp
 LV='0 Around'; oground()
@@ -271,15 +272,20 @@ LV='0 Around'; oground()
 # ---------------------------------------------------------------- pools and fountains
 LV='0 Outside'
 OWZ=-.10   # height of the water, a little under the paving
+def obasin(P_,z0,z1):   # what you stand on in the water: a floor, and sides that face inward
+    P_=P_ if sum(a[0]*b_[1]-b_[0]*a[1] for a,b_ in zip(P_,P_[1:]+P_[:1]))>0 else P_[::-1]; addc([(*p,z0) for p in P_],[tuple(range(len(P_)))])
+    for p,q in zip(P_,P_[1:]+P_[:1]): addc([(*q,z0),(*p,z0),(*p,z1),(*q,z1)],[(0,1,2,3)])
 def opool(P_):
     A,B_=ooff(P_,0),ooff(P_,.48); n=len(A); add([(x,y,OWZ) for x,y in A],[tuple(range(n))],'water')
     for i in range(n):
-        j=(i+1)%n; q=[A[i],B_[i],B_[j],A[j]]; prism(q,-.5,-.02,'o_edge',False); prism(q,-.5,.7,None)   # the invisible part keeps people out of the water
+        j=(i+1)%n; q=[A[i],B_[i],B_[j],A[j]]; prism(q,-.5,-.02,'o_edge',False)
+    obasin(A,OWZ-.40,-.02)   # knee deep. nature.js makes the splash
 for P_ in(OPN,OPS): opool(P_)
 def orill():   # the water channel in the garden. its edge is flat with the garden floor. the zigzag path is the bridge
     for P_ in og.RILLS:
         A,B_=ooff(osp(P_),0),ooff(osp(P_),og.RILLE); add([(x,y,ORZ) for x,y in A],[(0,1,2,3)],'o_water')
-        for i in range(4): j=(i+1)%4; q=[A[i],B_[i],B_[j],A[j]]; prism(q,-.6,OZ2,'o_edge',False); prism(q,-.6,OZ2+.72,None)   # the invisible part keeps people out of the water
+        for i in range(4): j=(i+1)%4; q=[A[i],B_[i],B_[j],A[j]]; prism(q,-.6,OZ2,'o_edge',False)
+        obasin(A,ORZ-.36,OZ2)
     for p in og.RILLJ: q=os_(p); put('o_jet',q[0],q[1],ORZ)
 ORZ=OZ2-.06; orill()
 def orisers():   # the upright faces of the two steps round the garden
