@@ -140,10 +140,12 @@ export function update(dt,s){
 
 // ---------------------------------------------------------------- on, off and start
 function show(){if(!btn)return; btn.setAttribute('aria-pressed',String(!muted)); btn.setAttribute('aria-label',muted?'Turn the sound on':'Turn the sound off'); btn.title=(muted?'Turn the sound on':'Turn the sound off')+' (M)'; btn.classList.toggle('off',muted)}
-let sleep=0; function apply(){if(!ctx)return; clearTimeout(sleep); if(muted||document.hidden){ease(master.gain,0,.04); sleep=setTimeout(()=>{if(muted||document.hidden)ctx.suspend().catch(()=>{})},300)} else {ctx.resume().catch(()=>{}); ease(master.gain,.9,.08)}}
+let sleep=0, resting=false; const quiet=()=>muted||resting||document.hidden;
+function apply(){if(!ctx)return; clearTimeout(sleep); if(quiet()){ease(master.gain,0,.04); sleep=setTimeout(()=>{if(quiet())ctx.suspend().catch(()=>{})},300)} else {ctx.resume().catch(()=>{}); ease(master.gain,.9,.08)}}
 export function toggle(){muted=!muted; try{localStorage.setItem('muted',muted?'1':'0')}catch{} if(!ctx&&!muted)wake(); apply(); show()}
 // browsers only allow sound after a click, a key or a tap
-function wake(){if(muted)return; if(!ctx){try{start()}catch(e){console.warn('no sound',e); ctx=null; return}} if(ctx&&ctx.state!=='running'&&!document.hidden)ctx.resume().catch(()=>{})}
+export function rest(on){if(resting===on)return; resting=on; if(!on)wake(); apply()}   // the pause menu
+function wake(){if(muted||resting)return; if(!ctx){try{start()}catch(e){console.warn('no sound',e); ctx=null; return}} if(ctx&&ctx.state!=='running'&&!document.hidden)ctx.resume().catch(()=>{})}
 export function setup(data,dyn,button){
   const of=(re,z)=>data.inst.filter(i=>re.test(i[0])).map(i=>[i[2],i[3],i[4]+z]);
   A={jets:of(/^jet$/,.8),trees:[...of(/^(tree|o_tree|o_weep)$/,2.6),...of(/^palm$/,5)],hums:of(/^(fridge|snack|water)$/,1),racks:of(/^rack$/,1),macs:of(/^imac$/,1)};

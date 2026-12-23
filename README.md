@@ -18,6 +18,7 @@ npx wrangler dev
 | Look | Mouse | Right stick | Drag |
 | Jump | Space | A | Arrow button |
 | Doors and elevator | E or click | X or B | Tap |
+| Pause and menu | Esc | Start | Two bars button |
 
 The round map shows where you are and turns with you.
 
