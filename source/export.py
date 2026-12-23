@@ -101,7 +101,7 @@ def charts(me):   # flat faces one by one. the sides of round things roll out in
                 x0=at[k[0]][0]; side=1 if sum(x for x,_ in c)/len(c)<x0 else -1; o=V[k[0]].co; l=[(x0+side*((V[i].co-o)-ax*(V[i].co-o).dot(ax)).length,V[i].co.dot(ax)) for i in q.vertices]; seen.add(q.index); out.append((q,l)); todo.append((q,l))
         yield out
 def inside(x,y): return (y-ff(x))>-.05 and (rf(x)-y)>-.05 and x-eL(y)>-.05 and eR(y)-x>-.05
-NOLM={'glass','frost','water','lamp','glow','led','scr'}; ATL={}; HX={}; SIZE=2048; GRD=[[],[],[]]
+NOLM={'glass','frost','water','o_water','lamp','glow','led','scr'}; ATL={}; HX={}; SIZE=2048; GRD=[[],[],[]]
 for lv,n,o in STAT:
     if n in NOLM or n.startswith('img:') and float(n.split(':')[2])>0: continue
     a={'0 Outside':'site','0 Around':'around','0 Town':'town'}[lv] if lv in('0 Outside','0 Around','0 Town') else 'arcade' if lv in('0 Arcade','4 Roof') else lv[0]; me=o.data; me.uv_layers.new(name='Light'); o['atlas']=a

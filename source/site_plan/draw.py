@@ -38,13 +38,17 @@ def ground(s):
     s.poly([(72.5,3),(86,0),(106,-4),(88,-8.5),(72,-12)],'#b9c39a','#8a5a2b',1.2,'5 4')
     for P in(POOLN,POOLS): s.poly(P,WATER,'#23607a',2)
 def plaza(s):
-    s.line(ZIG,'#b9ab94',2.6)
-    for (x,y),w in[(p,7.5) for p in BEDL]+[(p,8.5) for p in BEDR]: s.poly([(x-w/2,y-1.3),(x+w/2,y-1.9),(x+w/2,y+1.3),(x-w/2,y+1.9)],'#8fae6b','#5c7a3f',.8)
+    s.poly(GARDEN,'#e6cf9f','#8a6a3c',1.6); s.line(DRAIN,'#6f6a63',.62); [s.poly([M(*p) for p in P],'#c9bda3','#8d8268',1) for P in GRAVEL]
+    for (x,y),w in[(p,7.5) for p in BEDL]+[(p,8.5) for p in BEDR]+[(p,5) for p in BEDP]: s.poly([(x-w/2,y-1.3*w/8),(x+w/2,y-1.9*w/8),(x+w/2,y+1.3*w/8),(x-w/2,y+1.9*w/8)],'#8fae6b','#5c7a3f',.8)
+    s.line(ZIG,'#b9ab94',ZIGW)
+    for P in RILLS: s.poly(P,WATER,'#23607a',.6)
+    for p in RILLJ: s.circ(p,.3,'#fff','#174a60',.6)
+    for p in COLUMN: s.circ(p,.35,'#7b7166')
 def trees(s,label=True):
     for x,y in OR: s.circ((x,y),1.5,'#8a9a5b','none',1,.8)
     for x,y,r in SHADE: s.circ((x,y),max(r,1.6),'#5f8f55','#3b6636',.7,.8)
     for p in ORANGE: s.circ(p,1.9,'#3f8f4a','#235c2c',.8,.95)
-    for x,y in PALM:
+    for x,y in PALM+GPALM:
         a=s.q((x,y)); r=2.6*s.k
         s.o.append('<g stroke="#1f5d3a" stroke-width="%.1f" stroke-linecap="round">'%max(1.2,.35*s.k)+''.join('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"/>'%(*a,a[0]+r*math.cos(k*math.pi/4),a[1]+r*math.sin(k*math.pi/4)) for k in range(8))+'</g>')
 def bars(s,full=True):
@@ -106,14 +110,14 @@ hw={'teal':(5.6,9.6),'green':(8.6,6.4),'orange':(5.6,5.6),'blue':(5.6,4.4),'red'
 F1=front('West building, seen from the garden',114,[(-155.5-t)/-113.1*114*1 for t in TW],[((y+155.5)/113.1*114,cn,*hw[cn]) for y,cn in BW],'South end, at the avenue','North end, at 1337')
 F2=front('East building, seen from the garden',124,[(-25.9-t)/120.1*124 for t in TE],[((-25.9-y)/120.1*124,cn,*hw[cn]) for y,cn in BE],'North end, at the pools','South end, at the avenue')
 css='@page{size:A3 landscape;margin:10mm}*{box-sizing:border-box}body{margin:0 auto;max-width:1240px;padding:24px 16px;font:16px/1.45 system-ui,sans-serif;background:#fff;color:#1c1c1a}h1{font-size:28px;margin:0 0 6px}h2{font-size:21px;margin:0}h3{font-size:16px;margin:16px 0 6px}p{margin:4px 0 10px;max-width:75ch}section{margin:28px 0;break-inside:avoid}.w{overflow-x:auto}svg{width:100%;min-width:820px;height:auto;display:block}text{text-anchor:middle;fill:#1c1c1a;paint-order:stroke;stroke:rgba(255,255,255,.75);stroke-width:3px;stroke-linejoin:round}text[style*="fill:#fff"]{stroke:none}.b{font-weight:700}.q{fill:#8a3b12;font-style:italic}.key{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 12px;font-size:15px}.key i{display:inline-block;width:16px;height:12px;margin-right:6px;border:1px solid #0003}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 12px 8px 0;border-top:1px solid #ccc;vertical-align:top}li{margin:4px 0;max-width:75ch}.src{font-size:14px;color:#555}'
-key='<div class="key">'+''.join('<span><i style="background:%s"></i>%s</span>'%(c,t) for c,t in((WATER,'Water'),(STONE,'Pale stone paving'),(BRICK,'Red brick paving'),('#8fae6b','Planting beds'),('#3f8f4a','Small round trees'),('#1f5d3a','Palms'),('#5f8f55','Large trees'),('#8a9a5b','Orchard trees'),(C['rust'],'Rusted towers')))+'</div>'
+key='<div class="key">'+''.join('<span><i style="background:%s"></i>%s</span>'%(c,t) for c,t in((WATER,'Water'),(STONE,'Pale stone paving'),(BRICK,'Red brick paving'),('#c9bda3','Fine gravel'),('#e6cf9f','Garden, two steps lower'),('#8fae6b','Planting beds'),('#3f8f4a','Small round trees'),('#1f5d3a','Palms'),('#5f8f55','Large trees'),('#8a9a5b','Orchard trees'),(C['rust'],'Rusted towers')))+'</div>'
 html=f'''<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>1337 Khouribga site plan, draft 1</title><style>{css}</style></head><body>
 <h1>1337 Khouribga site plan, draft 1</h1>
 <p>I traced the buildings, pools and paths from a satellite picture and OpenStreetMap, then checked them against your exterior photos. Positions should be good to about 2 metres. Rust coloured italic text marks what I could not see. North is up, so the front of 1337 faces right.</p>
 {key}
 <section><h2>The whole area</h2><p>The dashed red line is the part you will be able to walk in. Everything beyond it is scenery.</p>{a.out('Plan of the whole area')}</section>
 <section><h2>The part you can walk in</h2><p>1337 and the two long buildings share one style. Each long building is roughly three copies of the 1337 front in a row, with three towers. They face each other across a garden that narrows toward the avenue.</p>{b.out('Plan of the walkable part')}</section>
-<section><h2>Pools and fountains</h2><p>There are two pools, split by a stone walkway, and together they narrow to a point. The satellite picture shows all 20 jets. The orange arrows show roughly where photos 1, 4 and 6 were taken. The 3D model still has one rectangular pool, so I will replace it with these.</p>{c.out('Plan of the pools')}</section>
+<section><h2>Pools and fountains</h2><p>There are two pools, split by a stone walkway, and together they narrow to a point. The satellite picture shows all 20 jets. The orange arrows show roughly where photos 1, 4 and 6 were taken.</p>{c.out('Plan of the pools')}</section>
 <section><h2>Fronts of the two long buildings</h2><p>The order of towers and coloured boxes comes from photos 4, 5 and 6. Their exact spacing and heights are my estimates.</p>{F1}{F2}</section>
 <section><h2>How much detail each part gets</h2><table><tr><th>Part</th><th>Detail</th></tr>
 <tr><td>Pools, jets, trees and paving near 1337</td><td>Highest. Moving water with reflections, real spray, and full palms and orange trees up close.</td></tr>
@@ -130,11 +134,12 @@ k=4; X=lambda x:(x+160)*k; Y=lambda y:(45-y)*k; o=[]
 def pg(P,f,site=True,st='#333'): o.append('<polygon points="%s" fill="%s" stroke="%s"/>'%(' '.join('%.1f,%.1f'%(X(a),Y(b)) for a,b in(map(I,P) if site else P)),f,st))
 def tx(x,y,t,z=15): o.append('<text x="%.0f" y="%.0f" text-anchor="middle" font-size="%d" font-family="sans-serif">%s</text>'%(X(x),Y(y),z,t))
 for P in(PROM_N,PROM_S,CROSS): pg(P,'#dcae97')
-pg(PLAZA,'#efe0c0'); pg(DECK,'#efe0c0'); pg(WEST,'#fff'); pg(EAST,'#fff'); pg([(-1.01,-2.01),(42.03,-1.49),(45.17,20.07),(-6.55,19.73)],'#f3c9b8',False,'#c8441b'); pg(POOLN,'#7fb4d6'); pg(POOLS,'#7fb4d6')
+pg(PLAZA,'#efe0c0'); pg(GARDEN,'#e3cc9c'); pg(DECK,'#efe0c0'); [pg(P,'#cfc4ab',False) for P in GRAVEL]; pg(WEST,'#fff'); pg(EAST,'#fff'); pg([(-1.01,-2.01),(42.03,-1.49),(45.17,20.07),(-6.55,19.73)],'#f3c9b8',False,'#c8441b'); pg(POOLN,'#7fb4d6'); pg(POOLS,'#7fb4d6')
 for x,y in map(I,JETS): o.append('<circle cx="%.1f" cy="%.1f" r="3" fill="#fff" stroke="#174a60"/>'%(X(x),Y(y)))
-for x,y in map(I,PALM): o.append('<circle cx="%.1f" cy="%.1f" r="6" fill="#4f8f55"/>'%(X(x),Y(y)))
+for P in RILLS: pg(P,'#7fb4d6',st='#3f7fa6')
+for x,y in map(I,PALM+GPALM): o.append('<circle cx="%.1f" cy="%.1f" r="6" fill="#4f8f55"/>'%(X(x),Y(y)))
 for x,y in map(I,ORANGE): o.append('<circle cx="%.1f" cy="%.1f" r="4" fill="#7fae6b"/>'%(X(x),Y(y)))
-tx(20,9,'1337'); tx(-79,6,'Long building, west'); tx(-52,-73,'Long building, east'); tx(-60,-28,'Garden'); tx(16,-32,'South pool'); tx(47,-35,'North pool',13)
+tx(20,9,'1337'); tx(-79,6,'Long building, west'); tx(-52,-73,'Long building, east'); tx(-60,-24,'Garden'); tx(16,-32,'South pool'); tx(47,-35,'North pool',13)
 for x in range(-150,81,25): o.append('<path d="M%.0f %.0fv8" stroke="#333"/>'%(X(x),Y(-125))); tx(x,-131,'x %d'%x,12)
 for y in range(-100,41,20): tx(-155,y,'y %d'%y,12)
 open(H+'/../../docs/outside_map.svg','w').write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 720"><rect width="100%%" height="100%%" fill="#e9e1d3"/>%s</svg>'%''.join(o))
