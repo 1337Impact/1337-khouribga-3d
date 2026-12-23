@@ -57,7 +57,7 @@ The arcade floor, its pillars, the ping pong table and the ceiling spots stay wi
 | Part | What it is | Status |
 | --- | --- | --- |
 | Pools | Two tapered pools with a stone path between them. The edge is flat with the paving at z −0.02 and the water sits at −0.10. An invisible wall keeps people out | Mapped, seen. The owner asked for the flat edge |
-| Gravel beside the west building | The strip under the two rows of trees between the building and the garden, `GRAVEL` in `geo.py` | The owner asked for it. The outline is a guess |
+| Gravel beside the long buildings | The strips under the rows of trees between the garden and each building, `GRAVEL` in `geo.py` | The owner asked for it. The outlines are a guess |
 | Terrace | Fine gravel under two rows of trees in front of 1337, with six round tables, chairs and parasols | Gravel and tables from the owner, trees mapped. Exact places of the tables are a guess |
 | Fountains | 20 jets at the places the satellite shows. Heights from 1 to 2.8 m | Places mapped, heights a guess |
 | Paving | Brick in a herringbone pattern, pale slabs, a dark band round the pools | Seen |
@@ -84,7 +84,7 @@ You can walk inside the line `OEDGE`. An invisible wall stops you there and at t
 
 `BEDL`, `BEDR` and `BEDP` hold the beds, and `KINDL` and `KINDR` say what grows in them. The satellite picture fits the plan when you match the 20 jets.
 
-A water channel 2.5 m wide runs down the middle, with small fountains about every 4 m. `RILL` and `RILLW` in `geo.py` set its middle line and its width. The owner gave the width. The zigzag path covers it at four places, and `RILLS` holds the five pieces of water in between. The dark line on the satellite picture is its east edge. The owner said it holds water and has small fountains. Their number, height and spacing are a guess. An invisible wall keeps people out of the water, so you cross it on the zigzag path.
+A water channel 4 m wide runs down the middle, with small fountains about every 4 m. `RILL` and `RILLW` in `geo.py` set its middle line and its width. The owner gave the width. The zigzag path covers it at four places, and `RILLS` holds the five pieces of water in between. The dark line on the satellite picture is its east edge. The owner said it holds water and has small fountains. Their number, height and spacing are a guess. An invisible wall keeps people out of the water, so you cross it on the zigzag path.
 
 Garden and terrace pieces take their random numbers from their own generators. Do the same when you add more, or every tree after them changes.
 
