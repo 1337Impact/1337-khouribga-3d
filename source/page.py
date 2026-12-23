@@ -1,5 +1,5 @@
 # Puts the website together. out/site is what goes online: a small page and one file for each thing it loads. out/walk2.html is the same walkthrough in one file, for the tests.
-import base64,json,gzip,struct,hashlib,os,shutil
+import base64,json,gzip,struct,hashlib,os,re,shutil
 rd=lambda f:open(f,'rb').read()
 LAY=json.load(open('out/full_layout.json')); PICS=json.load(open('out/pics.json')); ORDER=json.load(open('out/order.json'))
 for k in LAY:
@@ -11,6 +11,9 @@ def add(name,b,ext):   # the name changes with the contents, so a browser can ke
 add('furn',gzip.compress(rd('out/furn.glb'),9,mtime=0),'bin')
 for n,p in PICS.items(): add(n,rd(p['full']),'avif')
 for f in sorted(os.listdir('audio')): add('audio/'+f[:-4],rd('audio/'+f),'mp3')
+# the other visitors. people.js asks for one when somebody with that character is here
+add('people:moves',gzip.compress(rd('people/moves.json'),9,mtime=0),'bin'); LOOKS=int(re.search(r'LOOKS=(\d+)',open('looks.js').read())[1])
+for i in range(LOOKS): add(f'people:{i}',rd(f'people/{i}.bin'),'bin'); add(f'people:{i}:skin',rd(f'people/{i}.avif'),'avif')
 # the first pack: a list in front, then the buildings and the stand-ins
 parts=[]; at=0
 def blob(b):
@@ -20,6 +23,6 @@ head={'shell':blob(rd('out/shell.glb')),'data':json.load(open('out/full.json')),
 h=json.dumps(head,separators=(',',':')).encode(); core=add('core',gzip.compress(struct.pack('<I',len(h))+h+b''.join(parts),9,mtime=0),'bin')
 js=rd('out/app2.min.js'); app=add('app',js,'js'); t=open('page2.html').read().replace('@@POSTHOG@@',open('posthog.js').read()); fill=lambda v:__import__('functools').reduce(lambda s,q:s.replace(f'@@{q[0]}@@',q[1]),v,t)
 web=fill([('N','0'),('PRELOAD',f'<link rel="preload" href="{core}" as="fetch" crossorigin><link rel="preload" href="{app}" as="script">'),('PACKS',f'<script>window.FILES={json.dumps({"core":FILES["core"]})}</script>'),('APP',f'<script src="{app}"></script>')]); open(S+'/index.html','w').write(web)
-P=[k for k in RAW if k!='app']; P.sort(key=lambda k:k!='core'); one=fill([('N',str(len(P))),('PRELOAD',''),('PACKS',''.join(f'<script type="text/plain" class="pack" data-n="{k}">{base64.b64encode(RAW[k]).decode()}</script>' for k in P)),('APP','<script>'+js.decode().replace('</script','<\\/script')+'</script>')]); open('out/walk2.html','w').write(one)
+P=[k for k in RAW if k!='app' and not k.startswith('people:')]; P.sort(key=lambda k:k!='core'); one=fill([('N',str(len(P))),('PRELOAD',''),('PACKS',''.join(f'<script type="text/plain" class="pack" data-n="{k}">{base64.b64encode(RAW[k]).decode()}</script>' for k in P)),('APP','<script>'+js.decode().replace('</script','<\\/script')+'</script>')]); open('out/walk2.html','w').write(one)
 M=2**20; z=lambda b:len(gzip.compress(b,6)); first=z(web.encode())+z(js)+len(RAW['core']); total=first+sum(len(RAW[k]) for k in P if k!='core'); big=max(os.path.getsize(f'{S}/{f}') for f in ['index.html']+['a/'+f for f in os.listdir(S+'/a')])
-print(f'to start walking {first/M:.2f} MiB: page {z(web.encode())/1024:.0f} KiB, program {z(js)/1024:.0f} KiB, first pack {len(RAW["core"])/1024:.0f} KiB'); print(f'everything {total/M:.1f} MiB in {len(P)+2} files'); print(f'page {len(one)/M:.1f} MiB in one file, {25-big/M:.1f} MiB left under the Cloudflare limit for the largest file')
+print(f'to start walking {first/M:.2f} MiB: page {z(web.encode())/1024:.0f} KiB, program {z(js)/1024:.0f} KiB, first pack {len(RAW["core"])/1024:.0f} KiB'); print(f'everything {total/M:.1f} MiB in {len(P)+2} files'); men=[len(b) for k,b in RAW.items() if k.startswith('people:')]; print(f'and {sum(men)/M:.1f} MiB for {LOOKS} characters, about {sum(men)/LOOKS/1024:.0f} KiB for each one you meet'); print(f'page {len(one)/M:.1f} MiB in one file, {25-big/M:.1f} MiB left under the Cloudflare limit for the largest file')

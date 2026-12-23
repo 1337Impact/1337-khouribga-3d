@@ -1,0 +1,70 @@
+// The server of the walkthrough. Cloudflare sends /ws here and answers everything else from site.
+// One Campus object is one room. It hands every visitor a character, passes positions on about 12 times a second, runs the elevator and introduces browsers to each other for voice.
+// Voices never pass through this file: they go from browser to browser, see voice.js.
+import {DurableObject} from 'cloudflare:workers';
+import {newLift,liftCall,liftMove,between,busy} from './lift.js';
+import {LOOKS} from './looks.js';
+const MAX=32, TICK=80, POS=16, GONE=150e3, STUN=[{urls:'stun:stun.cloudflare.com:3478'}];
+const clean=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,18).trim();
+
+export default {async fetch(req,env){const u=new URL(req.url);
+  if(u.pathname!=='/ws')return new Response('Not found',{status:404});
+  if(req.headers.get('Upgrade')!=='websocket')return new Response('This address is for the walkthrough',{status:426});
+  try{if(new URL(req.headers.get('Origin')).host!==u.host)throw 0}catch{return new Response('Wrong origin',{status:403})}   // other websites cannot use this server
+  const room=u.searchParams.get('room')||'campus'; if(!/^[a-z0-9-]{1,40}$/.test(room))return new Response('Bad room',{status:400});
+  return env.CAMPUS.get(env.CAMPUS.idFromName(room)).fetch(req)}};
+
+export class Campus extends DurableObject{
+  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.moved=new Set(); this.budget=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase='';
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
+    // the object sleeps while nobody moves. each socket carries its visitor, so nothing is lost
+    this.all=new Map(); for(const ws of ctx.getWebSockets()){const p=ws.deserializeAttachment(); if(p)this.all.set(ws,p)}
+    ctx.blockConcurrencyWhile(async()=>{this.lift=newLift(await ctx.storage.get('at')??0)})}
+  async fetch(){const {0:mine,1:ws}=new WebSocketPair(); this.sweep();
+    if(this.ctx.getWebSockets().filter(w=>w.readyState===1).length>=MAX){ws.accept(); ws.close(4001,'full')} else this.ctx.acceptWebSocket(ws);
+    return new Response(null,{status:101,webSocket:mine})}
+  // everybody except one
+  tell(o,but){const s=typeof o==='object'&&!(o instanceof ArrayBuffer)?JSON.stringify(o):o; for(const ws of this.all.keys())if(ws!==but)try{ws.send(s)}catch{}}
+  keep(ws,p){this.all.set(ws,p); ws.serializeAttachment(p)}
+  find(id){for(const [ws,p] of this.all)if(p.id===id)return ws; return null}
+  // a visitor may send 40 messages a second, with some room for a start
+  allow(ws){const now=Date.now(), b=this.budget.get(ws)??{n:300,t:now}; b.n=Math.min(300,b.n+(now-b.t)*.04)-1; b.t=now; this.budget.set(ws,b); return b.n>0}
+  async webSocketMessage(ws,m){
+    if(!this.allow(ws))return this.drop(ws,4002,'too fast');
+    const p=this.all.get(ws);
+    if(typeof m!=='string'){if(p&&m.byteLength===POS)this.move(ws,p,m); return}
+    if(m.length>16e3)return; let o; try{o=JSON.parse(m)}catch{return} if(!o||typeof o!=='object')return;
+    if(o.t==='hello')return p||this.hello(ws,o); if(!p)return;
+    if(o.t==='name'){const n=clean(o.name); if(n&&n!==p.name){p.name=n; this.keep(ws,p); this.tell({t:'name',id:p.id,name:n})}}
+    else if(o.t==='mic'){p.mic=o.on===true; this.keep(ws,p); this.tell({t:'mic',id:p.id,on:p.mic},ws)}
+    else if(o.t==='door'){if(Number.isInteger(o.i)&&o.i>=0&&o.i<1000)this.tell({t:'door',i:o.i,on:o.on===true},ws)}
+    else if(o.t==='lift'){if([0,1,2,3].includes(o.k)){liftCall(this.lift,o.k); this.sayLift(); this.wake()}}
+    else if(o.t==='rtc'){const to=this.find(o.to); if(to)try{to.send(JSON.stringify({t:'rtc',from:p.id,n:o.n,kind:o.kind,data:o.data}))}catch{}}
+    else if(o.t==='ice')ws.send(JSON.stringify({t:'ice',servers:await this.servers()}))}
+  hello(ws,o){const used=[...this.all.values()]; let id; do id=1+Math.floor(Math.random()*65535); while(used.some(p=>p.id===id));
+    // a random character, and nobody gets a twin while other characters are free. after a lost connection you keep yours
+    const count=Array(LOOKS).fill(0); for(const p of used)count[p.look]++; const least=Math.min(...count), free=count.flatMap((n,i)=>n===least?[i]:[]);
+    const look=Number.isInteger(o.look)&&o.look>=0&&o.look<LOOKS?o.look:free[Math.floor(Math.random()*free.length)];
+    const p={id,look,name:clean(o.name)||'Guest '+(100+Math.floor(Math.random()*900)),mic:false,at:null};
+    ws.send(JSON.stringify({t:'welcome',id,look,name:p.name,people:used,lift:this.news()})); this.keep(ws,p); this.tell({t:'join',p},ws)}
+  move(ws,p,b){const d=new DataView(b), at=[d.getFloat32(0,true),d.getFloat32(4,true),d.getFloat32(8,true),d.getInt16(12,true),d.getInt8(14),d.getUint8(15)]; if(!at.slice(0,3).every(v=>Math.abs(v)<2000))return; p.at=at; this.moved.add(ws); this.wake()}
+  wake(){if(this.timer===null){this.last=Date.now(); this.timer=setTimeout(()=>this.tick(),TICK)}}
+  tick(){const now=Date.now(), L=this.lift; let dt=Math.min(1,(now-this.last)/1000); this.last=now;
+    const who=[...this.moved].filter(ws=>this.all.has(ws)); this.moved.clear();
+    if(who.length){const b=new ArrayBuffer(4+who.length*18), d=new DataView(b); d.setUint32(0,now%2**32,true); who.forEach((ws,i)=>{const p=this.all.get(ws), o=4+i*18, a=p.at; ws.serializeAttachment(p); d.setUint16(o,p.id,true); for(let k=0;k<3;k++)d.setFloat32(o+2+k*4,a[k],true); d.setInt16(o+14,a[3],true); d.setInt8(o+16,a[4]); d.setUint8(o+17,a[5])}); this.tell(b)}
+    if(busy(L)){const held=()=>[...this.all.values()].some(p=>p.at&&between(L,p.at[0],p.at[1],p.at[5]&4?L.z+p.at[2]:p.at[2])); while(dt>0){liftMove(L,Math.min(dt,.02),held); dt-=.02}
+      const f=[L.go,L.at,L.hold>0,L.q].join('|'); if(f!==this.phase||now-this.told>400){this.phase=f; this.sayLift(now)} if(!busy(L))this.ctx.storage.put('at',L.at)}
+    this.timer=null; if(this.moved.size||who.length||busy(L))this.timer=setTimeout(()=>this.tick(),TICK); if(now-(this.swept??0)>30e3)this.sweep()}
+  news(){return {...this.lift,t:Date.now()%2**32}}
+  sayLift(now=Date.now()){this.told=now; this.tell({t:'lift',s:this.news()})}
+  // a laptop that went to sleep never says goodbye. every page sends a ping, so silence means it is gone
+  sweep(){const now=this.swept=Date.now(); for(const ws of this.ctx.getWebSockets()){const a=this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime()??0, b=this.budget.get(ws)?.t??0, t=Math.max(a,b); if(t&&now-t>GONE)this.drop(ws,4003,'silent')}}
+  drop(ws,code,why){this.left(ws); try{ws.close(code,why)}catch{}}
+  left(ws){const p=this.all.get(ws); this.all.delete(ws); this.moved.delete(ws); this.budget.delete(ws); if(p)this.tell({t:'leave',id:p.id})}
+  webSocketClose(ws,code){this.left(ws); try{ws.close(code===1005||code===1006?1000:code)}catch{}}
+  webSocketError(ws){this.left(ws)}
+  // some networks, like a school or a phone provider, block voices between browsers. a TURN key from Cloudflare helps there. without one, most people still hear each other
+  async servers(){const {TURN_KEY_ID:id,TURN_KEY_TOKEN:key}=this.env; if(!id||!key)return STUN; if(this.ice&&Date.now()-this.ice.t<6*36e5)return this.ice.list;
+    try{const r=await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${id}/credentials/generate-ice-servers`,{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:'{"ttl":86400}'}); if(!r.ok)throw new Error('TURN '+r.status);
+      const list=[(await r.json()).iceServers].flat().map(s=>({...s,urls:[s.urls].flat().filter(u=>!/:53(\?|$)/.test(u))})); this.ice={t:Date.now(),list}; return list}catch(e){console.error(e.message); return STUN}}
+}

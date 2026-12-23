@@ -1,5 +1,8 @@
 {
   "name": "khouribga-3d",
+  "main": "./source/server.js",
   "compatibility_date": "2026-01-01",
-  "assets": { "directory": "./site" }
+  "assets": { "directory": "./site" },
+  "durable_objects": { "bindings": [{ "name": "CAMPUS", "class_name": "Campus" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Campus"] }]
 }

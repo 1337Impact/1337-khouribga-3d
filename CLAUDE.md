@@ -21,6 +21,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/light`, except the `light_site`, `light_around` and `light_town` files
 * `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`
 * `source/audio.py`, `source/audio`
+* The other visitors: `source/crowd.js`, `source/people.js`, `source/voice.js`, `source/lift.js`, `source/looks.js`, `source/server.js`, `source/humans.py`, `source/humans.mjs`, `source/cast.py`, `source/people`, `source/test_net.js`
 * `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`
 
 **Outside agent.** The ground, pool, fountains, trees, sky, louvres, tower and all other buildings.
@@ -51,14 +52,17 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * `squeeze.mjs` sorts models into the first pack or the furniture by name. Outside models start with `o_`, `palm`, `tree` or `jet`. Anything else arrives later.
 * The tests open `out/walk2.html`. `T.ready` means you can walk, `T.full` means every picture is there.
 
+* `lift.js` runs in the page and on the server. Test both after a change.
+* The number of characters in `looks.js` must match the files in `people`. Characters sit on layer 2, your own on layer 3, so the small map and the reflections never catch one.
+* Other people find a door by its number in `dyn`. Everybody online needs the same version of the page, so ask people to reload after a deploy that adds or removes doors.
 * `sound.js` finds the fountains, trees and palms by their template names `jet`, `tree`, `palm`, `o_tree` and `o_weep`. If you rename one, it goes silent.
 
 ## Before you merge
 
-Run these inside `source`. Every route must say ok, and `ui2.js` must show no errors.
+Run these inside `source`. Every route must say ok, and `ui2.js` must show no errors. `test_net.js` must end with all ok.
 
 ```bash
-bash pack2.sh && node test2.js none && node test_out.js && node ui2.js
+bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_net.js
 ```
 
 Do not commit the videos, `source/out`, keys or tokens.
