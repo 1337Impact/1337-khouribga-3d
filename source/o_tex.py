@@ -50,6 +50,23 @@ def bark():
 def palm():   # rings left by old leaves, with cracks and loose fibre
     n=512; y,x=np.mgrid[0:n,0:n]; g=noise(n,.8,6); wob=noise(n,1.6,1,8); t=(y/n*11+.22*wob+.10*np.sin(x/n*2*np.pi*3))%1; ring=np.clip(np.minimum(t,1-t)*9,0,1); f=np.fft.fft2(N.normal(size=(n,n))); ky,kx=np.meshgrid(np.fft.fftfreq(n)*n,np.fft.fftfreq(n)*n,indexing='ij'); cr=np.fft.ifft2(f*np.exp(-(ky/9)**2-((abs(kx)-34)/18)**2)).real; cr/=cr.std()
     a=C('75675a')*(.68+.20*ring+.13*(t-.5)+.07*g+.07*cr)[...,None]; m=np.clip(-cr-1.3,0,1)[...,None]*.7; save('o_palm',a*(1-m)+C('35291f')*m,84)
+def gravel():   # fine crushed stone, about 1.5 cm a piece
+    n=1024; c=8; g=n//c; y,x=np.mgrid[0:n,0:n]; P_=N.random((g,g,2)); size=.8+.45*N.random((g,g)); f1=np.full((n,n),9.); f2=f1.copy(); wi=np.zeros((n,n),int)
+    for dy in(-1,0,1):
+        for dx in(-1,0,1):
+            i,j=y//c+dy,x//c+dx; k=(i%g)*g+j%g; q=P_[i%g,j%g]; d=np.hypot((i+q[...,0])-y/c,(j+q[...,1])-x/c)/size[i%g,j%g]; m=d<f1; f2=np.where(m,f1,np.minimum(f2,d)); wi=np.where(m,k,wi); f1=np.where(m,d,f1)
+    col=np.array([C(h) for h in('c3b394','ae9d80','d6cab0','948672','bda27c','a39c90','cbb691')])[N.integers(0,7,g*g)]*(.86+.26*N.random((g*g,1))); e=np.clip((f2-f1)/.42,0,1); h=e*(1-.35*np.clip(f1,0,1)**2)
+    a=col[wi]*(.42+.58*e**.6)[...,None]*(1+.035*noise(n,.6,20)+.03*noise(n,1.3,2,30))[...,None]; save('o_gravel',a,84); relief('o_graveln',h*.9+.25*N.random(g*g)[wi],1.5)
+def drain():   # one metre of the steel grate, two rows of slots
+    w,h=512,320; y,x=np.mgrid[0:h,0:w]; s=(x%32)/32; r=np.minimum(y%160,159-y%160); f=np.clip(np.minimum(np.minimum(s-.34,1-s)*22,(r-13)/3),0,1); a=C('8a7d6f')*(.86+.10*noise(512,1)[:h,:w])[...,None]; a[np.minimum(y,h-1-y)<6]*=.7; save('o_drain',a*(1-f[...,None])+C('1c1815')*f[...,None],86)
+def flora():   # the mixed shrubs: the shade leaf in olive and brown, with small white flowers
+    im=Image.open(T+'o_shade.png').resize((384,384),Image.LANCZOS); a=np.asarray(im).astype('f4')/255; al=a[...,3]; l=a[...,:3].mean(2,keepdims=True); b=noise(384,1.4,1,9)[...,None]; t=np.clip(.45+.35*b,0,1); c=l*(C('8fa35a')*(1-t)+C('9a7f52')*t)*1.65
+    y,x=np.mgrid[0:384,0:384]; R.seed(12); k=0
+    while k<46:
+        p,q=R.randrange(20,364),R.randrange(20,364)
+        if al[p,q]<.9: continue
+        d=np.hypot(y-p,x-q); an=np.arctan2(y-p,x-q); m=np.clip((5.2+1.6*np.cos(an*5)-d)/1.2,0,1)[...,None]; c=c*(1-m)+C('f1eee4')*m; m=np.clip((1.7-d),0,1)[...,None]; c=c*(1-m)+C('d8b64a')*m; k+=1
+    Image.fromarray((np.dstack([c,al])*255+.5).clip(0,255).astype('uint8'),'RGBA').save(T+'o_flora.png',optimize=True)
 # ---------------------------------------------------------------- leaves
 def shoot(n,V,F,cols,w,size,dark=.55):   # straight down photo of a flat spray of leaves, clear background
     bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; me=bpy.data.meshes.new('l'); me.from_pydata(V,[],F); ca=me.color_attributes.new('c','FLOAT_COLOR','CORNER'); ca.data.foreach_set('color',[c for f,q in zip(F,cols) for _ in f for c in(*q,1)]); o=bpy.data.objects.new('l',me); sc.collection.objects.link(o)
@@ -110,5 +127,5 @@ def weep():    # hanging strands of a pepper tree
             for sd in(-1,1): s.leaf(q,a+sd*R.uniform(.45,.85),R.uniform(.07,.12),.0085,tuple(c*R.uniform(.75,1.25) for c in lin(cl)),R.uniform(0,.06),R.uniform(-.5,.5),.1)
             p=q
     shoot('o_weep',s.V,s.F,s.C,2,384)
-ALL=dict(brick=brick,slab=slab,soil=soil,turf=turf,grille=grille,rust=rust,win=win,bark=bark,palm=palm,frond=frond,weep=weep,leaf=lambda:cluster('o_leaf',['4d6a35','3f5b2c','587740'],.25,.062,17,4,512,4),shade=lambda:cluster('o_shade',['5d7040','6a7a48','4f6338'],.17,.036,20,6,512,7))
+ALL=dict(brick=brick,slab=slab,soil=soil,turf=turf,grille=grille,rust=rust,win=win,bark=bark,palm=palm,gravel=gravel,drain=drain,flora=flora,frond=frond,weep=weep,leaf=lambda:cluster('o_leaf',['4d6a35','3f5b2c','587740'],.25,.062,17,4,512,4),shade=lambda:cluster('o_shade',['5d7040','6a7a48','4f6338'],.17,.036,20,6,512,7))
 for k in want or ALL: ALL[k]()
