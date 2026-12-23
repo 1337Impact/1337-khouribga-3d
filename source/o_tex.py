@@ -67,6 +67,18 @@ def flora():   # the mixed shrubs: the shade leaf in olive and brown, with small
         if al[p,q]<.9: continue
         d=np.hypot(y-p,x-q); an=np.arctan2(y-p,x-q); m=np.clip((5.2+1.6*np.cos(an*5)-d)/1.2,0,1)[...,None]; c=c*(1-m)+C('f1eee4')*m; m=np.clip((1.7-d),0,1)[...,None]; c=c*(1-m)+C('d8b64a')*m; k+=1
     Image.fromarray((np.dstack([c,al])*255+.5).clip(0,255).astype('uint8'),'RGBA').save(T+'o_flora.png',optimize=True)
+def root():   # old wood for the tree root. dark hollows on the left, pale edges on the right, long cracks along the grain
+    r=np.random.default_rng(5); W,H=256,1024
+    def ring(n,b):   # smooth noise that repeats along the height
+        a=np.fft.rfft(r.normal(size=(H,)),axis=0); f=np.fft.rfftfreq(H)*H; a*=np.exp(-((f-n)/b)**2); v=np.fft.irfft(a,H); return v/np.abs(v).max()
+    g=.5*ring(14,10)+.6*ring(45,25)+.5*ring(120,60); x=np.linspace(0,1,W)
+    stops=np.array([[0,20,13,8],[.2,44,29,18],[.42,82,57,36],[.65,122,93,66],[.85,156,128,97],[1,178,155,125]])
+    wob=np.cumsum(r.normal(size=(H,W)),1)*.004
+    t=np.clip(x[None]+.13*g[:,None]+wob*.7,0,1); im=np.stack([np.interp(t,stops[:,0],stops[:,i]) for i in(1,2,3)],-1)
+    fine=np.asarray(Image.fromarray((r.random((H,W))*255).astype('u1')).filter(ImageFilter.GaussianBlur(1.1)),float)/255-.5; im*=(1+.9*fine)[...,None]
+    for y in r.integers(0,H,34):   # long cracks along the grain, each one starts and ends somewhere
+        a,b=np.sort(r.random(2)); m=np.clip(np.minimum((x-a)/.05,(b+.12-x)/.05),0,1); w=r.uniform(1.2,3.2); yy=y+np.cumsum(r.normal(size=W))*.5; d=np.abs((np.arange(H)[:,None]-yy[None]+H/2)%H-H/2); im*=(1-.72*m[None]*np.exp(-(d/w)**2))[...,None]
+    Image.fromarray(np.clip(im,0,255).astype('u1')).save(T+'o_root.jpg',quality=86)
 # ---------------------------------------------------------------- leaves
 def shoot(n,V,F,cols,w,size,dark=.55):   # straight down photo of a flat spray of leaves, clear background
     bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; me=bpy.data.meshes.new('l'); me.from_pydata(V,[],F); ca=me.color_attributes.new('c','FLOAT_COLOR','CORNER'); ca.data.foreach_set('color',[c for f,q in zip(F,cols) for _ in f for c in(*q,1)]); o=bpy.data.objects.new('l',me); sc.collection.objects.link(o)
@@ -127,5 +139,5 @@ def weep():    # hanging strands of a pepper tree
             for sd in(-1,1): s.leaf(q,a+sd*R.uniform(.45,.85),R.uniform(.07,.12),.0085,tuple(c*R.uniform(.75,1.25) for c in lin(cl)),R.uniform(0,.06),R.uniform(-.5,.5),.1)
             p=q
     shoot('o_weep',s.V,s.F,s.C,2,384)
-ALL=dict(brick=brick,slab=slab,soil=soil,turf=turf,grille=grille,rust=rust,win=win,bark=bark,palm=palm,gravel=gravel,drain=drain,flora=flora,frond=frond,weep=weep,leaf=lambda:cluster('o_leaf',['4d6a35','3f5b2c','587740'],.25,.062,17,4,512,4),shade=lambda:cluster('o_shade',['5d7040','6a7a48','4f6338'],.17,.036,20,6,512,7))
+ALL=dict(brick=brick,slab=slab,soil=soil,turf=turf,grille=grille,rust=rust,win=win,bark=bark,palm=palm,gravel=gravel,drain=drain,flora=flora,root=root,frond=frond,weep=weep,leaf=lambda:cluster('o_leaf',['4d6a35','3f5b2c','587740'],.25,.062,17,4,512,4),shade=lambda:cluster('o_shade',['5d7040','6a7a48','4f6338'],.17,.036,20,6,512,7))
 for k in want or ALL: ALL[k]()

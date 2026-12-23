@@ -190,6 +190,67 @@ def _(): oarm(); ocanopy([(-1.35,-1.35),(1.35,-1.35),(1.35,1.35),(-1.35,1.35)],2
 @tpl('o_sunc',None)
 def _(): oarm(); lathe(0,0,[(.10,1.12),(.17,1.3),(.13,1.75),(.15,1.8),(.10,2.5),(.03,2.92)],'o_canvas',10)
 ORN=OKEEP
+# ---------------------------------------------------------------- the big tree root on steel drums in front of the main door (owner's photo)
+import numpy as onp
+OROOT=[   # limbs seen from the plaza: x to the right, y away from you, z up, radius
+ [(.72,.02,.30,.105),(.63,.0,.50,.11),(.55,.0,.74,.12),(.42,.02,.95,.14)],   # right leg
+ [(-.27,-.02,.30,.10),(-.36,.0,.55,.105),(-.38,.0,.80,.12),(-.31,.02,1.05,.13)],   # left leg
+ [(.10,.55,.30,.10),(.12,.45,.55,.11),(.12,.30,.80,.14),(.12,.15,1.02,.18)],   # leg at the back
+ [(-.28,.04,1.05,.17),(-.05,.05,1.02,.21),(.20,.04,1.05,.24),(.42,.05,1.12,.17)],[(-.02,.12,1.15,.19),(.25,.12,1.26,.17)],   # body
+ [(-.16,-.05,.80,.09),(.05,-.08,.72,.10),(.30,-.02,.80,.12)],[(-.20,-.14,.98,.05),(-.10,-.19,.84,.05),(.04,-.18,.72,.045)],[(.02,-.22,1.02,.045),(.12,-.21,.90,.06),(.20,-.17,.76,.05)],   # its belly
+ [(.36,-.17,.72,.085),(.33,-.19,.86,.115),(.38,-.14,1.0,.09)],[(.55,-.09,.78,.085),(.51,-.11,.93,.10),(.44,-.08,1.05,.09)],   # two lumps over the right leg
+ [(.30,.0,1.22,.13),(.46,-.03,1.30,.115),(.46,-.05,1.42,.085),(.36,-.06,1.44,.06)],[(.52,-.02,1.13,.085),(.54,.0,1.27,.08)],   # the knot at the right shoulder
+ [(-.24,-.02,1.05,.12),(-.40,-.12,1.12,.085),(-.49,-.18,1.18,.08)],   # stub at the left that points at you
+ [(-.27,.0,1.12,.12),(-.38,-.02,1.32,.085),(-.51,-.02,1.47,.075),(-.49,.0,1.62,.062),(-.51,.02,1.75,.06)],   # left limb
+ [(-.50,.02,1.74,.055),(-.38,.03,1.62,.055),(-.29,.05,1.70,.055),(-.17,.07,1.79,.045)],[(-.29,.05,1.70,.04),(-.27,.06,1.86,.03)],
+ [(-.46,-.02,1.50,.038),(-.28,-.06,1.50,.03),(-.08,-.06,1.49,.035)],[(-.60,-.02,1.60,.018),(-.50,-.07,1.605,.02),(-.41,-.04,1.63,.018)],
+ [(-.21,-.16,1.61,.058),(-.08,-.15,1.60,.07),(.02,-.12,1.52,.085),(.10,-.10,1.38,.10),(.22,-.10,1.28,.10),(.33,-.08,1.28,.08)],   # the thick limb that swings across the middle
+ [(-.06,-.20,1.27,.062),(.04,-.14,1.24,.07),(.16,-.05,1.18,.09)],[(-.06,-.10,1.40,.045),(.05,-.13,1.36,.06)],
+ [(.19,-.09,1.70,.05),(.11,-.08,1.62,.065),(.15,-.06,1.50,.08),(.27,-.03,1.38,.075),(.33,.0,1.28,.08)],   # right limb
+ [(.12,-.04,1.58,.07),(.06,.0,1.72,.055),(-.05,.02,1.84,.05),(-.10,.03,1.98,.042)],   # the limb with the iron cap
+ [(-.05,.02,1.84,.03),(.08,.02,1.90,.022),(.19,.0,1.915,.014)],[(-.18,-.04,1.90,.036),(-.12,-.03,1.79,.04),(-.03,-.02,1.68,.045),(.08,.0,1.58,.06)],
+ [(-.26,-.09,1.10,.07),(-.10,-.15,1.15,.06),(.06,-.16,1.12,.06),(.22,-.20,1.08,.05),(.42,-.15,1.10,.05)],[(-.16,-.13,.98,.07),(-.02,-.17,.93,.06),(.10,-.17,1.0,.05)],   # ridges across the front
+ [(-.12,.18,1.10,.12),(-.22,.28,1.30,.08),(-.18,.34,1.48,.06),(-.28,.38,1.60,.045)],[(.20,.18,1.20,.12),(.26,.30,1.38,.08),(.18,.36,1.55,.055),(.22,.32,1.70,.035)],[(.05,.25,1.0,.12),(-.12,.36,.98,.09),(-.24,.42,1.05,.07)],   # the back, a guess
+ [(-.10,.10,1.15,.10),(-.13,.12,1.35,.07),(-.20,.08,1.55,.05)]]
+def oroot(step=.03):
+    S=[(a,b_,i) for i,L_ in enumerate(ospline(L_,3) for L_ in OROOT) for a,b_ in zip(L_,L_[1:])]; A=onp.array([s[0] for s in S]); B_=onp.array([s[1] for s in S]); G_=B_-A; K_=.011
+    def near(p): t=onp.clip(((p[:,None,:]-A[None,:,:3])*G_[None,:,:3]).sum(2)/(G_[:,:3]**2).sum(1),0,1); q=p[:,None,:]-(A[None,:,:3]+t[...,None]*G_[None,:,:3]); return onp.sqrt((q**2).sum(2))-(A[:,3]+t*G_[:,3]),t,q
+    def field(p):   # distance to the wood. limbs melt together where they meet, waves make knots and hollows
+        o=[]
+        for c in onp.array_split(p,max(1,len(p)//20000)): d=near(c)[0]; m=d.min(1); o.append(m-K_*onp.log(onp.exp(-(d-m[:,None])/K_).sum(1)))
+        x,y,z=p.T; w=onp.sin(9*x+4*z)+onp.sin(8*z-5*y+2)+onp.sin(10*y+3*x+1); return onp.concatenate(o)+.016*onp.sin(13*x+5*z+1+w)*onp.sin(11*y-7*z)*onp.sin(9*z+4*x+2)+.011*(onp.abs(onp.sin(17*x+6*z+w))**.5-.7)*onp.sin(6*z+7*y+w)+.006*onp.sin(31*x+9*y+w)*onp.sin(27*z-8*x+1)*onp.sin(29*y+3)
+    lo=onp.array([-.72,-.42,.24]); n=onp.ceil((onp.array([.95,.78,2.10])-lo)/step).astype(int); I_=onp.stack(onp.meshgrid(*[onp.arange(k) for k in n],indexing='ij'),-1); J=lo+I_*step
+    c=near(J[::4,::4,::4].reshape(-1,3))[0].min(1).reshape([(k+3)//4 for k in n]); D=onp.repeat(onp.repeat(onp.repeat(c,4,0),4,1),4,2)[:n[0],:n[1],:n[2]]+.0; h=D<9*step; D[h]=field(J[h])   # only work out the exact shape close to the wood
+    # one point in every cell the surface runs through, then a face across every grid edge it cuts
+    C_=[(i,j,k) for i in(0,1) for j in(0,1) for k in(0,1)]; m=n-1; at=lambda c:D[c[0]:c[0]+m[0],c[1]:c[1]+m[1],c[2]:c[2]+m[2]]; P_=onp.zeros((*m,3)); N_=onp.zeros(m)
+    for a in C_:
+        for ax in range(3):
+            if a[ax]: continue
+            b_=tuple(v+(i==ax) for i,v in enumerate(a)); u,w=at(a),at(b_); h=(u<0)!=(w<0); t=onp.where(h,u/onp.where(h,u-w,1),0); N_+=h
+            for q in range(3): P_[...,q]+=h*(a[q]+(t if q==ax else 0))
+    on_=N_>0; ID=onp.full(m,-1); ID[on_]=onp.arange(on_.sum()); V=lo+(onp.argwhere(on_)+P_[on_]/N_[on_][:,None])*step; F_=[]
+    for ax in range(3):
+        u_,v_=[(1,2),(2,0),(0,1)][ax]; s=[slice(None)]*3; s2=list(s); s[ax]=slice(0,-1); s2[ax]=slice(1,None); a,b_=D[tuple(s)]<0,D[tuple(s2)]<0
+        for c in onp.argwhere(a!=b_):
+            if c[u_]<1 or c[v_]<1 or c[u_]>=m[u_] or c[v_]>=m[v_]: continue
+            e=[]
+            for du,dv in((1,1),(0,1),(0,0),(1,0)): q=c.copy(); q[u_]-=du; q[v_]-=dv; e.append(int(ID[tuple(q)]))
+            F_.append(tuple(e) if a[tuple(c)] else tuple(e[::-1]))
+    e=.004; g=onp.stack([field(V+onp.eye(3)[i]*e)-field(V-onp.eye(3)[i]*e) for i in range(3)],1); g/=onp.linalg.norm(g,axis=1)[:,None]+1e-9
+    tone=onp.clip(.5*field(V+g*.05)/.05+.5*field(V+g*.16)/.16,0,1); x,y,z=V.T; tone=onp.clip(.02+.80*tone**1.6+.13*onp.sin(6*x+4*z)*onp.sin(5*y-3*z+1)+.10*onp.clip((z-1.3)/.6,0,1),.02,.98)   # hollows are dark, edges are pale
+    d,t,q=near(V); l=onp.array([0]+list(onp.cumsum(onp.linalg.norm(G_[:,:3],axis=1))[:-1])); FI=onp.array(F_); own=d[FI].sum(1).argmin(1); ax=G_[:,:3]/onp.linalg.norm(G_[:,:3],axis=1)[:,None]
+    e1=onp.cross(ax,onp.where(onp.abs(ax[:,1:2])<.8,[[0,1.,0]],[[1.,0,0]])); e1/=onp.linalg.norm(e1,axis=1)[:,None]; e2=onp.cross(ax,e1); OUT_=[]
+    for f,k in zip(FI,own):   # the grain runs along the nearest limb. across the picture goes from hollow to edge, up the picture goes round the limb
+        w=q[f,k]; an=onp.arctan2(w@e2[k],w@e1[k]); an=an[0]+(an-an[0]+onp.pi)%(2*onp.pi)-onp.pi; h=t[f,k]*onp.linalg.norm(G_[k,:3])+l[k]; an=an/(2*onp.pi)*max(1,round(OROOT[S[k][2]][0][3]*11))+.03*onp.sin(9*h+S[k][2])
+        OUT_.append([(float(a),float(b_)) for a,b_ in zip(tone[f],an)])
+    return [tuple(map(float,p)) for p in V],F_,[c for o in OUT_ for c in o]   # the last list has one picture place per face corner, so ouv does not fit here
+@tpl('o_drum',(.44,.44,.34))
+def _(): lathe(0,0,[(.212,0),(.215,.01),(.215,.335),(.207,.338)],'o_boot',28); lathe(0,0,[(.207,.338),(.10,.343),(.004,.344)],'o_conc',28)
+@tpl('o_root',(1.5,1.1,2.05))
+def _():   # stands on three drums, with a little iron cap on top. the middle of its feet is the middle of the piece
+    V,F_,uv=oroot(); m='img:o_root:0:0'; UV.setdefault((LV,m),[]).extend(uv); add([(x-.22,y-.2,z) for x,y,z in V],F_,m)
+    for x,y in((.50,-.18),(-.49,-.22),(-.12,.36)): lathe(x,y,[(.212,0),(.215,.01),(.215,.335),(.207,.338)],'o_boot',28); lathe(x,y,[(.207,.338),(.10,.343),(.004,.344)],'o_conc',28)
+    x,y=-.32,-.17; box(x-.036,y-.036,x+.036,y+.036,1.96,2.09,'o_rust'); lathe(x,y,[(.0,2.088),(.085,2.088),(.088,2.095),(.085,2.106),(.03,2.112),(.022,2.15),(.0,2.152)],'o_rust',20)
 for _k,(_w,_d,_h,_c) in enumerate(((11,9,6.6,'o_cream'),(9,12,9.8,'o_sand'),(14,10,7.4,'o_cream2'))):
     @tpl(f'o_house{_k}')
     def _(w=_w,d=_d,h=_h,c=_c):
@@ -293,11 +354,15 @@ orisers()
 for p in og.JETS: q=os_(p); put('jet',q[0],q[1],OWZ)
 
 # ---------------------------------------------------------------- planting, from the satellite positions
+OROOTP=(19.4,-12.0)   # from the owner's photo: the main door shows just right of it
 def oplant():
     for i,p in enumerate(op.PALM):
         q=os_(p); oput('palm',q,s=ORN.uniform(.86,1.18))
         if i%3!=1: [oput('o_shrub',(q[0]+.75*math.cos(k*2.1+i),q[1]+.75*math.sin(k*2.1+i)),s=ORN.uniform(.6,1.05)) for k in range(3)]
-    for p in op.ORANGE: q=os_(p); oput('tree',(q[0]+ORN.uniform(-.15,.15),q[1]+ORN.uniform(-.15,.15)),s=ORN.uniform(.9,1.15))
+    for p in op.ORANGE:
+        q=os_(p); q,s=(q[0]+ORN.uniform(-.15,.15),q[1]+ORN.uniform(-.15,.15)),ORN.uniform(.9,1.15); r=ORN.uniform(0,360)
+        if math.dist(q,OROOTP)>1.5: oput('tree',q,rot=r,s=s)   # the root stands where the satellite plan had a tree
+    oput('o_root',OROOTP,rot=0); oput('o_drum',(OROOTP[0]-.22,OROOTP[1]-1.0),rot=0)
     [ORN.random() for _ in range(56)]   # 14 trees became garden palms. this keeps every tree below where it was
     for x,y,r in op.SHADE:
         q=os_((x,y)); d=math.hypot(q[0]-10,q[1]+30)
