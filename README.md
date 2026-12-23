@@ -67,7 +67,7 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 5. `mats.py` holds the colors, textures and surface relief.
 6. `export.py` turns it all into a Blender file and a web model.
 7. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise and saves the result in `light`.
-8. `app2.js` and `page2.html` are the walkthrough itself. `page.py` packs everything into one file. `sound.js` makes every sound with code, except the water. `audio.py` made the water recordings in `audio` with ElevenLabs. You only need it to change them.
+8. `app2.js` and `page2.html` are the walkthrough itself. `page.py` packs everything into one file. `sound.js` plays the sounds. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the buttons, the chime, the gates in the hall and the machines.
 9. `assets.py` made `lib/lib.blend` from the downloaded models. You only need it to change them.
 10. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository.
 11. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `shot.js` takes pictures. All three need Playwright.
