@@ -9,7 +9,9 @@ const once=(k,f)=>{if(!bag.has(k))bag.set(k,f().catch(e=>{bag.delete(k); throw e
 // one file: a header, then arrays with the same byte of every number side by side
 const read=name=>once(name,async()=>{const b=await files.unzip(await files.get('people:'+name)), n=new DataView(b.buffer,b.byteOffset).getUint32(0,true), h=JSON.parse(new TextDecoder().decode(b.subarray(4,4+n))), o={h}; let at=4+n;
   for(const [k,t,w,count] of h.arrays){const T=TYPES[t], q=w*T.BYTES_PER_ELEMENT, d=new Uint8Array(count*q); for(let j=0;j<q;j++)for(let i=0;i<count;i++)d[i*q+j]=b[at+j*count+i]; at+=count*q; o[k]=new T(d.buffer)} return o});
-const picture=name=>once('pic:'+name,async()=>{const t=new THREE.Texture(await files.image('people:'+name+':pic')); t.colorSpace=THREE.SRGBColorSpace; t.flipY=false; t.anisotropy=4; t.needsUpdate=true; return t});
+// Keep the small compressed pictures. Only decode them when fitting an outfit.
+const bytes=name=>once('avif:'+name,()=>files.get('people:'+name+':pic'));
+const picture=name=>once('pic:'+name,async()=>{const t=new THREE.Texture(await files.decode(await bytes(name))); t.colorSpace=THREE.SRGBColorSpace; t.flipY=false; t.anisotropy=4; t.needsUpdate=true; return t}).catch(e=>{bag.delete('avif:'+name);throw e});
 // pictures are what fills a phone. somebody who tries on everything keeps only the last ones that nobody wears any more
 const worn=new Map(), idle=new Set(), hold=n=>{worn.set(n,(worn.get(n)??0)+1); idle.delete(n)}, letgo=n=>{const c=worn.get(n)-1; worn.set(n,c); if(c)return; idle.add(n); while(idle.size>12){const [old]=idle; idle.delete(old); bag.get('pic:'+old)?.then(t=>{t.dispose(); t.image?.close?.()},()=>{}); bag.delete('pic:'+old)}};
 const sum=(a,w)=>{for(let i=w;i<a.length;i++)a[i]+=a[i-w]; return a};   // the files hold only the step from one corner to the next
@@ -55,11 +57,43 @@ export const shape=(look,style)=>{const s=full(look,style), whole=find('top',s.t
 
 // ---------------------------------------------------------------- one dressed person, as one mesh with three grades of detail
 const OFF=new Set([5,9,17,12,13,20,21]);   // the head, the hands and the feet never touch a top
-export async function dress(look,style){const s=full(look,style), whole=find('top',s.top).whole;
-  const want=[['skin','base','body_'+look],['eyes','eyes','eyes'],['top','tops_'+s.top],...(whole?[]:[['legs','legs_'+s.legs]]),['shoes','shoes_'+s.shoes],...(s.hair==='bald'?[]:[['hair','hair_'+s.hair]]),...(s.glasses?[['glasses','glasses']]:[])], pics=want.map(([,f,p=f])=>p); pics.forEach(hold);
-  try{return await sew(look,s,style,whole,want,()=>pics.forEach(letgo))}catch(e){pics.forEach(letgo); throw e}}
-async function sew(look,s,style,whole,want,done){
+function outfit(look,s,whole){return [['skin','base','body_'+look],['eyes','eyes','eyes'],['top','tops_'+s.top],...(whole?[]:[['legs','legs_'+s.legs]]),['shoes','shoes_'+s.shoes],...(s.hair==='bald'?[]:[['hair','hair_'+s.hair]]),...(s.glasses?[['glasses','glasses']]:[])]}
+// All requests share the same cache, including a click during a background load.
+export function preload(name){return Promise.all([read(name),bytes(name)])}
+export function preloadLook(look,style){
+  const s=full(look,style);
+  return Promise.all(outfit(look,s,find('top',s.top).whole).map(([k,f,p=f])=>
+    k==='skin'?Promise.all([body(look),bytes(p)]):preload(f)))
+}
+// Each prepared outfit has a single owner. A preview takes it or we release it.
+const prepared=new Map();
+export function trim(keys){
+  for(const [key,job] of prepared)if(!keys.has(key)){
+    prepared.delete(key); job.then(d=>d?.free(),()=>{})
+  }
+}
+export function prepare(look,style){
+  const key=shape(look,style);
+  if(!prepared.has(key)){
+    const job=sewOutfit(look,style);
+    prepared.set(key,job);
+    job.catch(()=>{if(prepared.get(key)===job)prepared.delete(key)})
+  }
+  return prepared.get(key)
+}
+export async function dress(look,style,stale){
+  const key=shape(look,style), job=prepared.get(key);
+  if(!job)return sewOutfit(look,style,stale);
+  prepared.delete(key);
+  const d=await job; paint(d,look,style); return d
+}
+async function sewOutfit(look,style,stale){
+  const s=full(look,style), whole=find('top',s.top).whole, want=outfit(look,s,whole);
+  const pics=want.map(([,f,p=f])=>p); pics.forEach(hold);
+  try{return await sew(look,s,style,whole,want,()=>pics.forEach(letgo),stale)}catch(e){pics.forEach(letgo); throw e}}
+async function sew(look,s,style,whole,want,done,stale){
   const [b,...got]=await Promise.all([body(look),...want.map(async([k,f,p=f])=>{const [g,map]=await Promise.all([k==='skin'?base():read(f),picture(p)]); return {k,g,map}})]), P=b.P, skin=got[0].g.h.skin;
+  if(stale?.()){done(); return null}
   // nobody sees the skin under the clothes, so it is not there and cannot poke through
   const hide=new Uint8Array(skin), scalp=new Uint8Array(skin); for(const {g} of got){if(g.hide)for(let i=0;i<skin;i++)hide[i]|=g.hide[i]; if(g.scalp)for(let i=0;i<skin;i++)scalp[i]=Math.max(scalp[i],g.scalp[i])}
   let count=0; for(const q of got){q.X=q.k==='skin'?P:fit(q.g,P); q.at=count; count+=q.g.src.length} {const on=k=>got.find(q=>q.k===k), top=on('top'), legs=on('legs'), s=got[0], N=q=>normals(q.X,q.g.idx.subarray(0,q.g.h.lod[0]),q.g.src);

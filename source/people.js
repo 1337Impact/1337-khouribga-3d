@@ -1,4 +1,4 @@
-// The other visitors: realistic humans from people/, made by humans.py and dressed by wear.js. Bodies and clothes arrive only when somebody here wears them.
+// The other visitors: realistic humans from people/, made by humans.py and dressed by wear.js. The closet also prepares likely choices in the background.
 // They walk and run with the recorded steps of real people. crowd.js adds and removes them and says where everybody is. The model looks along +z, so it stands turned around in here.
 import * as THREE from 'three';
 import * as files from './files.js';
@@ -10,6 +10,8 @@ const mix=(a,b,k)=>a+(b-a)*k, around=a=>a-Math.PI*2*Math.round(a/(Math.PI*2)), c
 
 // ---------------------------------------------------------------- the files
 let moving=null; const moves=()=>moving??=files.get('people:moves').then(files.unzip).then(b=>JSON.parse(new TextDecoder().decode(b))).catch(e=>{moving=null; throw e});
+// Start motion alongside the model instead of adding a second network round trip.
+export const primeMoves=()=>moves().catch(()=>{});
 // the way somebody moves depends on their bones, and those belong to the character. what they wear does not matter
 const walks=new Map(), walk=async(look,h)=>{const M=await moves(); if(!walks.has(look))walks.set(look,gait(h,M)); return walks.get(look)};
 
@@ -51,7 +53,10 @@ export class Person{
   layer(o){o.traverse(x=>x.layers.set(this.self?SELF:LAYER))}
   // change the character, the clothes or the colours. the old ones stay until the new ones are here, and only the last wish counts
   wear(look,style){this.look=look; this.style=style; const key=wear.shape(look,style), now=this.wish; if(now?.key===key){now.style=style; if(this.b?.key===key)wear.paint(this.b,look,style); return this.ready} const wish=this.wish={key,style};
-    return this.ready=wear.dress(look,style).then(async d=>{
+    primeMoves();
+    return this.ready=wear.dress(look,style,()=>this.gone||this.wish!==wish).then(async d=>{
+      if(!d)return;
+      if(this.gone||this.wish!==wish){d.free(); return}
       let motion; try{motion=await walk(look,d.h)}catch(e){d.free(); throw e}
       return this.dress({...d,...motion,key},look,wish)}).catch(e=>{if(this.wish===wish)this.wish=null; console.warn('no character '+look,e)})}
   async dress(b,look,wish){const bones=b.rest.map(p=>{const o=new THREE.Bone(); o.position.copy(p); return o}); bones.forEach((o,i)=>{if(b.up[i]>=0)bones[b.up[i]].add(o)}); const m=new THREE.SkinnedMesh(b.lod[0],b.materials); m.boundingSphere=b.lod[0].boundingSphere.clone(); m.receiveShadow=true; m.add(bones[0]); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(bones)); m.rotation.y=Math.PI; this.layer(m); const old=()=>this.gone||this.wish!==wish, drop=()=>{m.skeleton.dispose(); b.free()};

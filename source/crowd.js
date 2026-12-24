@@ -37,7 +37,10 @@ function note(){const n=$('#name').value.trim(), who=n||me?.name, e=$('#iam'); $
 let asked=null, typing=0; function rename(){clearTimeout(typing); const n=$('#name').value.trim(); if(n!==name){name=n; try{localStorage.setItem('name',n)}catch{}} if(state==='on'&&asked!==name){asked=name; send({t:'name',name})} note()}
 // who you are. mine is what you chose in the closet, and this browser keeps it. whoever never chose gets a character from the server
 let mine=null, said=null, telling=0; try{const c=JSON.parse(localStorage.getItem('character')); if(Number.isInteger(c?.look)&&c.look>=0&&c.look<LOOKS)mine={look:c.look,style:tidy(c.style)}}catch{}
-export const self=()=>{const {look,style}=mine??me??(mine={look:Math.floor(Math.random()*LOOKS),style:null}); return {look,style:style??null}};   // before the start you already are somebody, and stay that one
+// Preparing the menu must not reserve a random character for people who skip it.
+const initial={look:Math.floor(Math.random()*LOOKS),style:null};
+export const preview=()=>mine??me??initial;
+export const self=()=>{const {look,style}=mine??me??(mine=initial); return {look,style:style??null}};   // before the start you already are somebody, and stay that one
 export function wear(look,style){mine={look,style:tidy(style)}; try{localStorage.setItem('character',JSON.stringify(mine))}catch{} clearTimeout(telling); telling=setTimeout(share,500)}   // half a second of rest, so trying on ten shirts is one message
 function share(){clearTimeout(telling); if(state!=='on')return; Object.assign(me,mine); body?.wear(me.look,me.style); const s=JSON.stringify(mine); if(s!==said){said=s; send({t:'look',...mine})}}
 export function enter(){if(!able)return; rename(); if(state==='off')join()}
