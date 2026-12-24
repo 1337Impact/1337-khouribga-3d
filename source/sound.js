@@ -147,13 +147,16 @@ let sleep=0, resting=false; const quiet=()=>muted||resting||document.hidden;
 function apply(){if(!ctx)return; clearTimeout(sleep); if(quiet()){ease(master.gain,0,.04); sleep=setTimeout(()=>{if(quiet())ctx.suspend().catch(()=>{})},300)} else {ctx.resume().catch(()=>{}); ease(master.gain,.9,.08)}}
 export function toggle(){muted=!muted; try{localStorage.setItem('muted',muted?'1':'0')}catch{} if(!ctx&&!muted)wake(); apply(); show()}
 // browsers only allow sound after a click, a key or a tap
-export function rest(on){if(resting===on)return; resting=on; if(!on)wake(); apply()}   // the pause menu
+export function rest(on){if(resting===on&&(ctx||on))return; resting=on; if(!on)wake(); apply()}   // the pause menu
 function wake(){if(muted||resting)return; if(!ctx){try{start()}catch(e){console.warn('no sound',e); ctx=null; return}} if(ctx&&ctx.state!=='running'&&!document.hidden)ctx.resume().catch(()=>{})}
 export function setup(data,dyn,button){
   const of=(re,z)=>data.inst.filter(i=>re.test(i[0])).map(i=>[i[2],i[3],i[4]+z]);
   A={jets:of(/^jet$/,.8),trees:[...of(/^(tree|o_tree|o_weep)$/,2.6),...of(/^palm$/,5)],hums:of(/^(fridge|snackc?|coffee(art)?|water)$/,1),racks:of(/^rack$/,1),macs:of(/^imac$/,1)};
   doors=dyn.map(d=>({d,t:d.t,dir:0})); btn=button; show(); btn.onclick=e=>{toggle(); if(e.detail)btn.blur()};
-  for(const n of ['pointerdown','pointerup','touchend','click','keydown'])addEventListener(n,e=>{if(!e.composedPath().includes(btn))wake()},{capture:true,passive:true});
+  for(const n of ['pointerdown','pointerup','touchend','click','keydown'])addEventListener(n,e=>{
+    // Opening the closet as the first action shouldn't synchronously start campus audio.
+    if(!ctx&&(e.target.closest?.('[data-t=look],#look,.dressing #in')||e.code==='KeyC'))return;
+    if(!e.composedPath().includes(btn))wake()},{capture:true,passive:true});
   document.addEventListener('visibilitychange',apply);
   // M sits somewhere else on a French keyboard, so ask for the letter. other alphabets fall back to the place of the key
   addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||/^(SELECT|INPUT)$/.test(e.target.tagName))return; if(e.key.toLowerCase()==='m'||e.code==='KeyM'&&e.key.charCodeAt(0)>127)toggle()});

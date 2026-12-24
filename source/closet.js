@@ -3,12 +3,58 @@
 import * as THREE from 'three';
 import * as files from './files.js';
 import * as crowd from './crowd.js';
-import {Person,SELF} from './people.js';
+import * as wear from './wear.js';
+import {Person,SELF,primeMoves} from './people.js';
 import {WEAR,SHEET,cell,cells,find,full,tidy} from './looks.js';
 const $=s=>document.querySelector(s), el=(tag,cls,text)=>{const e=document.createElement(tag); if(cls)e.className=cls; if(text!==undefined)e.textContent=text; if(tag==='button')e.type='button'; return e};
 const TABS=[['cast','Person'],['skin','Skin'],['hair','Hair'],['wear','Clothes']], kept=new Map();   // kept: what you changed on each character, so you can look at another one and come back
 let look=0, style=null, tab='cast', me=null, open=false, syncs=null;
 export const on=()=>open;
+
+// Prepare the initial preview after the campus is interactive. Do not join a room
+// or change the character the server would assign if the menu is skipped.
+const idle=f=>window.requestIdleCallback?requestIdleCallback(f,{timeout:250}):setTimeout(f,30);
+const saveData=()=>navigator.connection?.saveData;
+export function prime(){
+  if(!document.body.classList.contains('online')||saveData())return;
+  idle(()=>{
+    if(open||document.body.classList.contains('begun'))return;
+    const {look,style}=crowd.preview();
+    primeMoves();
+    wear.prepare(look,style).then(()=>{if(!document.body.classList.contains('begun'))pictures()},()=>{});
+  })
+}
+
+// Only work ahead on the open tab. Keep three fitted choices, and fetch
+// the remaining meshes and compressed images without allocating GPU textures.
+let generation=0;
+export function clear(){generation++; wear.trim(new Set())}
+function ahead(first){
+  const token=++generation;
+  const jobs=[], keys=new Set();
+  if(open&&!saveData()){
+    if(tab==='cast'){
+      const order=WEAR.cast.map((_,i)=>(look+i+1)%WEAR.cast.length).slice(0,-1);
+      if(first!==undefined&&first!==look)order.unshift(...order.splice(order.indexOf(first),1));
+      for(const i of order){
+        const s=kept.get(i)??null;
+        if(keys.size<3){keys.add(wear.shape(i,s)); jobs.push(()=>wear.prepare(i,s))}
+        else jobs.push(()=>wear.preloadLook(i,s))
+      }
+    }else{
+      for(const part of tab==='wear'?['tops','legs','shoes']:tab==='hair'?['hair']:[])
+        for(const x of WEAR[part])if(x.id!=='bald')jobs.push(()=>wear.preload(part+'_'+x.id))
+    }
+  }
+  wear.trim(keys);
+  if(!jobs.length)return;
+  const next=()=>idle(async()=>{
+    if(token!==generation||!jobs.length||document.hidden)return;
+    try{await jobs.shift()()}catch{} // selecting the item will retry
+    if(token===generation&&jobs.length)next()
+  });
+  me.ready.then(()=>{if(token===generation&&me?.mesh){next(); next()}})
+}
 
 // ---------------------------------------------------------------- the studio
 export function studio(){const sc=new THREE.Scene(), key=new THREE.DirectionalLight('#fff4e6',1.9), rim=new THREE.DirectionalLight('#cfe6ff',1.3), side=new THREE.DirectionalLight('#dff0ff',.5); key.position.set(-1.4,2,2.4); rim.position.set(1.6,1.8,-2.4); side.position.set(2.5,.4,1.5); sc.add(new THREE.HemisphereLight('#f2f6ff','#7d8a80',1.75),key,rim,side); for(const l of sc.children)l.layers.enable(SELF); return sc}
@@ -31,16 +77,24 @@ function done(){crowd.wear(look,style); show(); for(const f of syncs)f()}
 function show(){const p=me; if(!p)return; p.wear(look,style).then(()=>{if(me===p)$('#look .oops').hidden=!!p.wish})}
 // Turn the shortest way, even after the visitor spun the preview several times.
 function face(back=false){const d=(back?2.55:.38)-set.turn; set.goal=set.turn+Math.atan2(Math.sin(d),Math.cos(d))}
-function pick(n){face(); kept.set(look,style); look=n; style=kept.get(n)??null; done()}
+function pick(n){face(); kept.set(look,style); look=n; style=kept.get(n)??null; done(); ahead()}
 const press=(b,yes)=>b.setAttribute('aria-pressed',String(yes));
-function grid(page,part,chosen,choose){const box=el('div','cards'); WEAR[part].forEach((x,i)=>{const b=el('button','card'), pic=el('i'), [c,r]=cell(part,i), name=x.name??`Person ${i+1}`; pic.style.backgroundSize=`${SHEET.wide*100}% ${Math.ceil(cells/SHEET.wide)*100}%`; pic.style.backgroundPosition=`${c/(SHEET.wide-1)*100}% ${r/(Math.ceil(cells/SHEET.wide)-1)*100}%`; b.append(pic); b.title=name; b.setAttribute('aria-label',name); b.onclick=()=>choose(x,i); syncs.push(()=>press(b,chosen(x,i))); box.append(b)}); page.append(box); return box}
+function grid(page,part,chosen,choose){const box=el('div','cards'); WEAR[part].forEach((x,i)=>{const b=el('button','card'), pic=el('i'), [c,r]=cell(part,i), name=x.name??`Person ${i+1}`; pic.style.backgroundSize=`${SHEET.wide*100}% ${Math.ceil(cells/SHEET.wide)*100}%`; pic.style.backgroundPosition=`${c/(SHEET.wide-1)*100}% ${r/(Math.ceil(cells/SHEET.wide)-1)*100}%`; b.append(pic); b.title=name; b.setAttribute('aria-label',name); b.onclick=()=>choose(x,i);
+    if(part==='cast'){
+      // A short hover or keyboard focus predicts a jump outside the next row.
+      let timer;
+      b.onpointerenter=e=>{if(e.pointerType==='mouse')timer=setTimeout(()=>{if(open&&tab==='cast'&&look!==i)ahead(i)},70)};
+      b.onpointerleave=()=>clearTimeout(timer);
+      b.onfocus=()=>{if(b.matches(':focus-visible')&&look!==i)ahead(i)}
+    }
+    syncs.push(()=>press(b,chosen(x,i))); box.append(b)}); page.append(box); return box}
 // a row of colours. the first one gives the garment its own colour back, the last one takes any colour
 function colours(page,text,key,list,{plain='Original',when=()=>true}={}){const box=el('div','paint'), h=el('h3','',text), row=el('div','dots'); box.append(h,row); const dot=(name,c,cls='')=>{const b=el('button','dot '+cls); b.title=name; b.setAttribute('aria-label',name); if(c)b.style.background=c; row.append(b); return b};
   const first=plain&&dot(plain,'','own'); if(first)first.onclick=()=>change({[key]:undefined}); const all=list.map(c=>[c,dot(c,c)]); for(const [c,b] of all)b.onclick=()=>change({[key]:c});
   const any=el('label','dot any'), i=el('input'); i.type='color'; any.title='Any colour'; i.setAttribute('aria-label','Any colour'); any.append(i); row.append(any); page.append(box); i.oninput=()=>change({[key]:i.value});
   syncs.push(()=>{const s=now(), c=s[key]; box.hidden=!when(s); if(first)press(first,!c); let hit=false; for(const [q,b] of all){press(b,q===c); hit||=q===c} const own=!!c&&!hit; any.classList.toggle('set',own); any.style.background=own?c:''; if(c&&document.activeElement!==i)i.value=c})}
 function fill(){syncs=[]; const box=$('#look'), tabs=el('div','tabs'), pages={}; tabs.setAttribute('role','tablist'); box.append(el('h2','','Your character'),tabs);
-  for(const [id,name] of TABS){const b=el('button','',name), p=pages[id]=el('div','page'); b.id='tab-'+id; p.id='page-'+id; b.setAttribute('role','tab'); b.setAttribute('aria-controls',p.id); p.setAttribute('role','tabpanel'); p.setAttribute('aria-labelledby',b.id); b.onclick=()=>{if(tab!==id)face(); tab=id; for(const f of syncs)f()}; syncs.push(()=>{const yes=tab===id; b.setAttribute('aria-selected',String(yes)); b.tabIndex=yes?0:-1; p.hidden=!yes}); tabs.append(b); box.append(p)}
+  for(const [id,name] of TABS){const b=el('button','',name), p=pages[id]=el('div','page'); b.id='tab-'+id; p.id='page-'+id; b.setAttribute('role','tab'); b.setAttribute('aria-controls',p.id); p.setAttribute('role','tabpanel'); p.setAttribute('aria-labelledby',b.id); b.onclick=()=>{if(tab!==id){face(); tab=id; ahead()} for(const f of syncs)f()}; syncs.push(()=>{const yes=tab===id; b.setAttribute('aria-selected',String(yes)); b.tabIndex=yes?0:-1; p.hidden=!yes}); tabs.append(b); box.append(p)}
   const C=WEAR.colours, slot=(page,id,part,tint)=>grid(pages[page],part,x=>now()[id]===x.id,x=>{face(x.back); change({[id]:x.id,...(id==='hair'||now()[id]===x.id?{}:{[tint]:undefined})})});   // a new garment starts in its own colours, the way its picture shows it
   grid(pages.cast,'cast',(x,i)=>look===i,(x,i)=>pick(i)); colours(pages.skin,'Skin colour','skin',C.skin,{plain:'Own skin colour'});
   slot('hair','hair','hair'); colours(pages.hair,'Hair colour','hairc',C.hair,{plain:'',when:s=>s.hair!=='bald'});
@@ -60,7 +114,7 @@ function pictures(){thumbs??=files.get('people:thumbs:pic').then(b=>{
 }).catch(()=>{thumbs=null; for(const pic of document.querySelectorAll('#look .card i'))pic.textContent=pic.parentNode.title})}
 
 // yes: the panel opens. app2.js says so
-export function panel(yes){if(yes===open)return; open=yes; document.body.classList.toggle('dressing',yes); if(!yes){me.root.removeFromParent(); me.free(); me=null; return} ({look,style}=crowd.self()); if(!syncs)fill(); pictures(); const S=build(); S.y=null; S.turn=S.goal=.38; me=new Person(look,'',true,null,style); S.spin.add(me.root); show(); for(const f of syncs)f();
+export function panel(yes){if(yes===open)return; open=yes; document.body.classList.toggle('dressing',yes); if(!yes){clear(); me.root.removeFromParent(); me.free(); me=null; return} ({look,style}=crowd.self()); if(!syncs)fill(); pictures(); const S=build(); S.y=null; S.turn=S.goal=.38; me=new Person(look,'',true,null,style); S.spin.add(me.root); show(); ahead(); for(const f of syncs)f();
   // The first arrow key should move between tabs, even when C opened the panel.
   $('#tab-'+tab).focus({preventScroll:true})}
 let shut=()=>{}; export function init(close){shut=close; const pad=$('#in'); let from=null; pad.addEventListener('pointerdown',e=>{if(!open)return; from=e.clientX; pad.setPointerCapture(e.pointerId)}); pad.addEventListener('pointermove',e=>{if(from===null||!set)return; set.goal+=(e.clientX-from)*.011; from=e.clientX}); for(const n of ['pointerup','pointercancel'])pad.addEventListener(n,()=>from=null)}

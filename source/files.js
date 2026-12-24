@@ -18,7 +18,7 @@ export async function get(name,tell){
 export const unzip=async b=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 
 // ---------------------------------------------------------------- pictures
-async function decode(b){const blob=new Blob([b],{type:'image/avif'}); if(bitmap)try{return await bitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'})}catch{}
+export async function decode(b){const blob=new Blob([b],{type:'image/avif'}); if(bitmap)try{return await bitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'})}catch{}
   const i=new Image(); i.src=URL.createObjectURL(blob); try{await i.decode()}finally{URL.revokeObjectURL(i.src)} return i}
 export const image=async name=>decode(await get(name));
 const bag=new Map(); let flat=null;
