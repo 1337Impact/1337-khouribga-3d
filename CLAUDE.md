@@ -11,6 +11,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 3. Work on your own branch and merge into main often.
 4. Only the main building agent commits `site` and `model/1337_khouribga.blend`. The outside agent builds its own previews in `source/out`, which stays out of git.
 5. Nobody changes the origin, the axes or the scale.
+6. A merge into main goes live by itself. Every pull request gets a test link first, so test there before you merge.
 
 ## Who owns what
 
@@ -21,7 +22,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/light`, except the `light_site`, `light_around` and `light_town` files
 * `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`
 * `source/audio.py`, `source/audio`
-* `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`, `redirect`
+* `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`, `redirect`, `.github`
 
 **Outside agent.** The ground, pool, fountains, trees, sky, louvres, tower and all other buildings.
 

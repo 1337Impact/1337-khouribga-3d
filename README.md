@@ -24,13 +24,24 @@ The round map shows where you are and turns with you.
 
 ## Deploy to Cloudflare
 
-Sign in once.
+GitHub does this for you. `.github/workflows/deploy.yml` uploads the `site` folder with Wrangler.
 
-```bash
-npx wrangler login
-```
+* Every pull request gets its own test link, such as `https://pr-4.1337-campus.pages.dev`. A comment on the pull request shows it. New commits update the same link.
+* Every merge into main goes live at https://1337-campus.benkhattab.com. There is no second approval.
+* Pull requests from forks get no link, because they cannot read the secrets.
 
-Then deploy from the repository root. This updates https://1337-campus.benkhattab.com.
+It uploads `site` as it is in the branch. It does not build the model or the page, so commit a new `site` first or the link shows the old one.
+
+The workflow needs two repository secrets, under Settings, Secrets and variables, Actions.
+
+| Secret | What to put in it |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | A Cloudflare API token for this account with the permission Cloudflare Pages, Edit |
+| `CLOUDFLARE_ACCOUNT_ID` | The account ID from the Cloudflare dashboard |
+
+To go back to an earlier version, open the project `1337-campus` in Cloudflare, find the deployment and choose Rollback.
+
+To deploy by hand, sign in once with `npx wrangler login`, then run this from the repository root. It changes the live site.
 
 ```bash
 npx wrangler pages deploy --branch main
