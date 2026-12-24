@@ -23,7 +23,7 @@ sun.castShadow=true; sun.shadow.mapSize.set(4096,4096); Object.assign(sun.shadow
 let ratio=Math.min(devicePixelRatio,2); const fit=()=>{const w=innerWidth,h=innerHeight;R.setPixelRatio(ratio);R.setSize(w,h,false);cam.aspect=w/h;if(!seat.busy())cam.fov=w<h?84:72;cam.updateProjectionMatrix()}; addEventListener('resize',fit); fit();
 const tree=new Solid(), H=1.7, r=.28, me=new Capsule(new THREE.Vector3(),new THREE.Vector3(),r), v=new THREE.Vector3(); let yaw=0,pitch=0,ground=false,ready=false;
 // plan metres: x to the right, y to the back, z up, heading 0 looks to the back of the building
-// /residence opens the same page at the student residence. page2.html looks at the address and sets AWAY
+// /dormitory opens the same page at the student residence. page2.html looks at the address and sets AWAY
 const AWAY=window.AWAY, START=AWAY?[169.9,-321.9,0,-179,4]:[21.5,-59,0,1,4];
 function put([x,y,z,h,p=0]){me.start.set(x,z+r+.02,-y);me.end.set(x,z+H-r+.02,-y);v.set(0,0,0);yaw=h*D2R;pitch=p*D2R}
 const keys={}, mv={x:0,y:0}, X=()=>me.start.x, Y=()=>-me.start.z, foot=()=>me.start.y-r, lift_=dz=>{me.start.y+=dz;me.end.y+=dz};
