@@ -101,10 +101,13 @@ def charts(me):   # flat faces one by one. the sides of round things roll out in
                 x0=at[k[0]][0]; side=1 if sum(x for x,_ in c)/len(c)<x0 else -1; o=V[k[0]].co; l=[(x0+side*((V[i].co-o)-ax*(V[i].co-o).dot(ax)).length,V[i].co.dot(ax)) for i in q.vertices]; seen.add(q.index); out.append((q,l)); todo.append((q,l))
         yield out
 def inside(x,y): return (y-ff(x))>-.05 and (rf(x)-y)>-.05 and x-eL(y)>-.05 and eR(y)-x>-.05
-NOLM={'glass','frost','water','o_water','lamp','glow','led','scr'}; ATL={}; HX={}; SIZE=2048; GRD=[[],[],[]]
+NOLM={'glass','frost','water','o_water','lamp','glow','led','scr','o_hnet','o_spoil'}; ATL={}; HX={}; SIZE=2048; GRD=[[],[],[],[],[]]
 for lv,n,o in STAT:
     if n in NOLM or n.startswith('img:') and float(n.split(':')[2])>0: continue
-    a={'0 Outside':'site','0 Around':'around','0 Town':'town'}[lv] if lv in('0 Outside','0 Around','0 Town') else 'arcade' if lv in('0 Arcade','4 Roof') else lv[0]; me=o.data; me.uv_layers.new(name='Light'); o['atlas']=a
+    a={'0 Outside':'site','0 Around':'around','0 Town':'town','0 Home':'home','0 Yard':'yard'}[lv] if lv in('0 Outside','0 Around','0 Town','0 Home','0 Yard') else 'arcade' if lv in('0 Arcade','4 Roof') else lv[0]; me=o.data; me.uv_layers.new(name='Light'); o['atlas']=a
+    if a=='yard':   # the ground of the student residence, and the land beyond everything
+        for p in me.polygons: GRD[4 if p.area>9e3 else 3].extend((me,i,*me.vertices[me.loops[i].vertex_index].co[:2]) for i in p.loop_indices)
+        continue
     if a=='around':   # the ground is one flat picture from above, in three steps of detail
         for p in me.polygons: k=0 if -75<p.center.x<75 and -100<p.center.y<22 else 1 if -160<p.center.x<112 and -195<p.center.y<116 else 2; GRD[k].extend((me,i,*me.vertices[me.loops[i].vertex_index].co[:2]) for i in p.loop_indices)
         continue
@@ -113,13 +116,14 @@ for lv,n,o in STAT:
         if A_<1e-9: continue
         u=[c[0] for _,l in grp for c in l]; w=[c[1] for _,l in grp for c in l]; p=max(ps,key=lambda q:q.area); N_=p.normal; c=p.center+N_*.12; m=1
         if a=='town': m=.12 if n.startswith('o_lou') else .3 if n in('o_soffit','o_grille','o_sand','o_cream2','o_rust') or not(-142<p.center.x<20 and -100<p.center.y<22) else 1
+        elif a=='home': m=.15 if n in('o_slat','o_hbox','o_lou3','steel','steelD','alu','grey','o_hgrey','o_hblue') else .4 if n in('o_hroof','o_conc','o_pane') or N_.z<-.5 or c.z>14.6 else .1 if hfarp(p.center) else 1
         elif a in('site','arcade'): m=.12 if n.startswith('o_lou') else .6 if n!='plaza' or -30<p.center.x<72 and -62<p.center.y<30 else .01
         elif not inside(c.x,c.y): m=.45
         elif abs(N_.z)<.1 and A_<.02: m=.6
         if n=='plaza' and N_.z<.9 or lv[2:]=='Floor' and N_.z<-.5 and n not in('slab','dark'): m=.02
         HX.setdefault(a,[]).append((n,round(c.x,2),round(c.y,2),round(c.z,2))); ATL.setdefault(a,[]).append((max(u)-min(u),max(w)-min(w),m,me,[i for q in ps for i in q.loop_indices],[(x-min(u),y-min(w)) for x,y in zip(u,w)]))
 for k,L in enumerate(GRD):
-    if L: xs,ys=[q[2] for q in L],[q[3] for q in L]; x0_,y0_=min(xs),min(ys); HX.setdefault('around',[]).append((k,len(L),round(sum(xs),1),round(sum(ys),1))); ATL.setdefault('around',[]).append((max(xs)-x0_,max(ys)-y0_,(1,.5,.04)[k],None,[(q[0].name,q[1]) for q in L],[(q[2]-x0_,q[3]-y0_) for q in L]))
+    if L: xs,ys=[q[2] for q in L],[q[3] for q in L]; x0_,y0_=min(xs),min(ys); a='around' if k<3 else 'yard'; HX.setdefault(a,[]).append((k,len(L),round(sum(xs),1),round(sum(ys),1))); ATL.setdefault(a,[]).append((max(xs)-x0_,max(ys)-y0_,(1,.5,.04,1,.02)[k],None,[(q[0].name,q[1]) for q in L],[(q[2]-x0_,q[3]-y0_) for q in L]))
 def pack(L,d,W):
     it=sorted(((min(W-4,math.ceil(w*d*m))+3,math.ceil(h*d*m)+3,i) for i,(w,h,m,*_) in enumerate(L)),key=lambda q:-q[1]); x=y=H=0; P={}
     for w,h,i in it:

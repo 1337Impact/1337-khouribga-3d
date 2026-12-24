@@ -19,7 +19,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 
 * `source/build.py`, `source/furn.py`, `source/mk.py`
 * `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`, `source/tex5.py`
-* `source/light`, except the `light_site`, `light_around` and `light_town` files
+* `source/light`, except the `light_site`, `light_around`, `light_town`, `light_home` and `light_yard` files
 * `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`, `source/vend.js`, `source/items.json`, `source/test_vend.js`, `source/wallet.js`, `source/test_wallet.js`
 * `source/menu.js`, `source/font`
 * `source/sit.js`, `source/mac.js`, `source/mac.css`, `source/test_mac.js`
@@ -29,10 +29,10 @@ Two agents work on this repository. One owns the main building. The other owns t
 
 **Outside agent.** The ground, pool, fountains, trees, sky, louvres, tower and all other buildings.
 
-* `source/outside.py`, `source/nature.js`
+* `source/outside.py`, `source/residence.py`, `source/nature.js`, `source/way.js`
 * `source/o_tex.py`, `source/site_plan`, `source/test_out.js`
-* The `light_site`, `light_around` and `light_town` files in `source/light`
-* `docs/OUTSIDE.md`, `docs/site_plan.html`, `docs/outside_map.svg`, `docs/reference/outside`
+* The `light_site`, `light_around`, `light_town`, `light_home` and `light_yard` files in `source/light`
+* `docs/OUTSIDE.md`, `docs/site_plan.html`, `docs/outside_map.svg`, `docs/residence_map.svg`, `docs/reference/outside`
 * New pictures in `source/tex` whose names start with `o_`
 
 **Shared.** Small changes only, after you pull main.
@@ -48,12 +48,12 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 
 * The baked light must match the shapes. `bash pack2.sh` prints a warning with the name of every part that needs a new bake. Never merge into main with that warning.
 * Furniture uses the random generator `RN`. The outside uses `ORN`. Never mix them, or furniture moves.
-* Keep `LV` at `0 Outside`, `0 Around` or `0 Town` in `outside.py` and `LV='0 Arcade'` for the arcade. The name decides which light picture a shape uses.
+* Keep `LV` at `0 Outside`, `0 Around` or `0 Town` in `outside.py`, at `0 Home` or `0 Yard` in `residence.py` and `LV='0 Arcade'` for the arcade. The name decides which light picture a shape uses.
 * `nature.js` holds the wind twice, once for the graphics card and once in JavaScript. Change both, or the sound no longer fits the trees.
-* The loading drawing in `page2.html` copies positions from the model and the lens from `app2.js`. If you move the start, the front or the pools, change it there too.
+* The loading drawing in `page2.html` copies positions from the model and the lens from `app2.js`. If you move the start, the front or the pools, change it there too. `/dormitory` has its own start and its own drawing in the same two files.
 * On a slow computer `app2.js` first turns off the reflections, then the glass (class `plain` on the body), then the sharpness.
 * No file in `site` may pass 25 MiB. `pack2.sh` prints what is left. It also prints how much a visitor needs before walking. Keep that near 1.3 MiB.
-* `squeeze.mjs` sorts models into the first pack or the furniture by name. Outside models start with `o_`, `palm`, `tree` or `jet`. Anything else arrives later.
+* `squeeze.mjs` sorts models into the first pack or the furniture by name. Outside models start with `o_`, `palm`, `tree` or `jet`. Anything else arrives later, and so do the parts `0 Home` and `0 Yard`.
 * The tests open `out/walk2.html`. `T.ready` means you can walk, `T.full` means every picture is there.
 
 * `lift.js` runs in the page and on the server. Test both after a change.
