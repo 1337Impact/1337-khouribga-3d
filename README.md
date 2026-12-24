@@ -170,7 +170,7 @@ To turn it on, put the project token (it starts with `phc_`) in `KEY` at the top
 
 | Event | When | Details |
 | --- | --- | --- |
-| `campus_loaded` | The loading screen is done | Seconds, touch screen, graphics card |
+| `campus_loaded` | The loading screen is done | Seconds, touch screen, graphics card, the seconds of each part (`download`, `model`, `shaders`, `picture`), `saved` when the browser still had the files, and how many shader programs were ready |
 | `walk_started` | First click on Start walking | Touch screen |
 | `level_reached` | First time on each level | Level |
 | `elevator_ridden` | First ride | |

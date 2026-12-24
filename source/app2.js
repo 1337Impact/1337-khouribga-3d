@@ -94,8 +94,8 @@ const padWas={}; function gamepad(dt){const o={x:0,y:0,run:false}; let g=null; t
   if(vend.shown){const k=[0,1,3,12,13,14,15].map(tap); if(k[1]||k[2])vend.close(); else if(k[0])vend.pressed(); else if(k[3]||k[5])vend.move(-1); else if(k[4]||k[6])vend.move(1); return {x:0,y:0,run:false}} const rx=dz(g.axes[2]), ry=dz(g.axes[3]); if(rx||ry)look(rx*Math.abs(rx)*dt*2.9,ry*Math.abs(ry)*dt*2.1,1); o.run=on(6)||on(7)||on(10);
   const a=tap(0), b=tap(1), x=tap(2), y=tap(3), s=tap(9); if(!$('#in').hidden){if(a||s)go()} else {if(s){stop(); return o} if(a)jump(); if(y)return vend.open(),o; if(b||x){if(!click(0,0))act()}} if(o.x||o.y)go(); return o}
 const catchUp=(raw,dt)=>{if(crowd.live()){let d=Math.min(20,raw)-dt+(L.debt??0); L.debt=0; for(;d>0;d-=.05)liftStep(Math.min(d,.05))}};   // the elevator of a slow page keeps up with the others
-// a slow machine first loses the reflections, then the glass, then some sharpness
-function pace(raw){if(raw<.5){slow+=raw;if(++cnt===50){if(slow/50>.036&&(ratio>.7||Q.refl)){const B=document.body.classList; if(Q.refl)Q.refl=false; else if(!B.contains('plain'))B.add('plain'); else{ratio=Math.max(.65,ratio*.82);fit()}} slow=0;cnt=0}}}
+// a slow machine first loses the reflections, then the glass, then some sharpness. while shaders are being made every machine is slow, so that does not count
+function pace(raw){if(early||building){slow=cnt=0; return} if(raw<.5){slow+=raw;if(++cnt===50){if(slow/50>.036&&(ratio>.7||Q.refl)){const B=document.body.classList; if(Q.refl)Q.refl=false; else if(!B.contains('plain'))B.add('plain'); else{ratio=Math.max(.65,ratio*.82);fit()}} slow=0;cnt=0}}}
 function loop(at){requestAnimationFrame(loop); const n=at??performance.now(), raw=Math.max(0,n-clk.t)/1000, dt=Math.min(.1,raw); clk.t=n;   // at: when the screen shows this frame. the clock itself is a few milliseconds off, and that shakes at speed
   if(!ready)return; if(!seat.moving())chores(dt);
   if(paused()&&!crowd.live()){gamepad(dt); crowd.update(dt); if(stale){stale=false; draw()} return}   // a pause stops the walk, the elevator, the water and the picture. with other people around, only you stop
@@ -133,17 +133,19 @@ const fill=new THREE.HemisphereLight('#fff','#bdb6aa',1.3); fill.visible=false; 
 function capture(q){const k=q[0], f=sc.fog, near=f.near, far=f.far, was=sc.environment, sk=sc.userData.sky.material.color, op=k==='out'||k==='roof'; f.near=1e7; f.far=2e7; sc.environment=null; fill.visible=true; fill.intensity=op?0:k[0]==='w'?2.3:1.3; if(op)sk.setRGB(1,.82,.63); mirror&&(mirror.visible=false); U.on.value=0;
   furn.forEach((A,i)=>{for(const o of A)o.visible=op||i===lev(q[3]-1.6)}); lod(R.shadowMap.needsUpdate?'all':'far');
   envs[k]=PM.fromScene(sc,0,.1,800,{size:256,position:new THREE.Vector3(q[1],q[3]+(k==='cab'?L.z:0),-q[2])}).texture; fill.visible=false; sk.set('#fff'); f.near=near; f.far=far; sc.environment=was; shown='x'}
+// until the programs for the real surroundings are ready, shiny things mirror only the sky and the water has no mirror. that lasts a few seconds behind the menu. null once it is over
+let early=null; function skyOnly(){const s=new THREE.Scene(), k=sc.userData.sky.clone(); k.position.set(0,0,0); k.material=k.material.clone(); k.material.color.setRGB(1,.82,.63); s.add(k); const t=PM.fromScene(s,0,.1,800,{size:256}).texture; k.material.dispose(); return t}
 function env(){const x=cam.position.x,y=-cam.position.z,z=cam.position.y, q=ZONES.find(a=>a[4](x,y,z)); const e=EXPO[q[0]]??(q[0]==='roof'?.85:/^s\d/.test(q[0])?2.5:1.5); expo+=(e-expo)*(T.pause?1:.05); R.toneMappingExposure=expo;
-  if(q[0]===zone)return; zone=q[0]; if(!envs[zone])capture(q);
+  if(q[0]===zone)return; zone=q[0]; if(!early&&!envs[zone])capture(q);
   sun.intensity=zone==='out'||zone==='roof'||zone==='tunnel'?8:5.5; // outside pictures are baked with the same strong sun
-  sc.environment=envs[zone]}
+  sc.environment=early??envs[zone]}
 // polished floors mirror the room
 const U={on:{value:0},tex:{value:null},mat:{value:new THREE.Matrix4()},y:{value:0}}, rt=new THREE.WebGLRenderTarget(512,512,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter}); U.tex.value=rt.texture; const blank=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1); blank.needsUpdate=true;
 const rc=new THREE.PerspectiveCamera(), pl=new THREE.Plane(), cp=new THREE.Vector4(), qv=new THREE.Vector4(), v3=new THREE.Vector3();
 const FLOORS=[CELLAR,0,2.75,5.3,8.55,11.8];
 // from outside the pools show the building, not the chairs behind its windows
 let inside_=null; const indoors=()=>inside_?.n===furn.flat().length?inside_.A:(inside_={A:[...furn.flat(),...dyn.map(d=>d.o),...liftDoors.flat().map(d=>d.o),...cabDoors.map(d=>d.o),...cabParts],n:furn.flat().length}).A;
-const waters=[]; function reflect(){U.on.value=0; const out=zone==='out'||zone==='roof'; if(!Q.refl||zone[0]==='s'||!ready)return; let h=-9; if(out){aimAt(cam); let near=1e9; for(const w of waters){const d=w.b.distanceToPoint(cam.position); if(d<near&&cam.position.y>w.y+.1&&fr.intersectsBox(w.b)){near=d;h=w.y-.004}} if(near===1e9)return} else for(const f of FLOORS)if(cam.position.y>f+.4)h=f; if(h<-8)return;
+const waters=[]; function reflect(){U.on.value=0; const out=zone==='out'||zone==='roof'; if(!Q.refl||early||zone[0]==='s'||!ready)return; let h=-9; if(out){aimAt(cam); let near=1e9; for(const w of waters){const d=w.b.distanceToPoint(cam.position); if(d<near&&cam.position.y>w.y+.1&&fr.intersectsBox(w.b)){near=d;h=w.y-.004}} if(near===1e9)return} else for(const f of FLOORS)if(cam.position.y>f+.4)h=f; if(h<-8)return;
   const w=Math.min(1024,R.domElement.width>>1), k=Math.min(1024,R.domElement.height>>1); if(rt.width!==w||rt.height!==k)rt.setSize(w,k); h+=.004;
   rc.copy(cam); rc.matrixAutoUpdate=false; const S=new THREE.Matrix4().set(1,0,0,0, 0,-1,0,2*h, 0,0,1,0, 0,0,0,1); cam.updateMatrixWorld(); const F=new THREE.Matrix4().makeScale(1,-1,1); rc.matrixWorld.multiplyMatrices(S,cam.matrixWorld).multiply(F); rc.matrixWorldInverse.copy(rc.matrixWorld).invert(); rc.matrixWorld.decompose(rc.position,rc.quaternion,rc.scale); rc.matrix.copy(rc.matrixWorld); rc.matrixWorldAutoUpdate=false; rc.projectionMatrix.copy(cam.projectionMatrix);
   U.mat.value.set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.5, 0,0,0,1).multiply(cam.projectionMatrix).multiply(new THREE.Matrix4().copy(rc.matrixWorldInverse));
@@ -166,9 +168,9 @@ function baked(m,t,r,shiny){m=m.clone(); m.lightMap=t; m.lightMapIntensity=r*Mat
     let f=THREE.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );',''); f+=`
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
   radiance*=smoothstep(0.,.55,dot(lightMapTexel.rgb,vec3(.33))*lightMapIntensity);
-  ${shiny?`if(uOn>.5&&abs(vW.y-uY)<.03){vec4 q=uM*vec4(vW,1.); vec2 u=q.xy/q.w+(normal.xy-nonPerturbedNormal.xy)*.05; float d=length(vW-cameraPosition), l=1.2+${shiny.toFixed(2)}*3.; vec3 c=textureLod(uR,u,l).rgb*.4; float e=.0035*(1.+${shiny.toFixed(2)}*6.); c+=.15*(textureLod(uR,u+vec2(e,0.),l).rgb+textureLod(uR,u-vec2(e,0.),l).rgb+textureLod(uR,u+vec2(0.,e*1.6),l).rgb+textureLod(uR,u-vec2(0.,e*1.6),l).rgb); radiance=min(c,vec3(6.));}`:''}
+  ${shiny?`if(uOn>.5&&abs(vW.y-uY)<.03){vec4 q=uM*vec4(vW,1.); vec2 u=q.xy/q.w+(normal.xy-nonPerturbedNormal.xy)*.05; float d=length(vW-cameraPosition), l=1.2+uShine*3.; vec3 c=textureLod(uR,u,l).rgb*.4; float e=.0035*(1.+uShine*6.); c+=.15*(textureLod(uR,u+vec2(e,0.),l).rgb+textureLod(uR,u-vec2(e,0.),l).rgb+textureLod(uR,u+vec2(0.,e*1.6),l).rgb+textureLod(uR,u-vec2(0.,e*1.6),l).rgb); radiance=min(c,vec3(6.));}`:''}
 #endif`;
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW; uniform float uOn,uY; uniform mat4 uM; uniform sampler2D uR;').replace('#include <lights_fragment_begin>',NOSUN).replace('#include <lights_fragment_maps>',f); s.uniforms.uOn=U.on; s.uniforms.uY=U.y; s.uniforms.uM=U.mat; s.uniforms.uR=U.tex}; m.customProgramCacheKey=()=>'b'+(shiny||0); return m}
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW; uniform float uOn,uY; uniform mat4 uM; uniform sampler2D uR; uniform float uShine;').replace('#include <lights_fragment_begin>',NOSUN).replace('#include <lights_fragment_maps>',f); s.uniforms.uOn=U.on; s.uniforms.uY=U.y; s.uniforms.uM=U.mat; s.uniforms.uR=U.tex; s.uniforms.uShine={value:shiny||0}}; m.customProgramCacheKey=()=>shiny?'b1':'b0'; return m}   // the shine is a number the program reads, so all shiny floors share one program
 const SHINY={p_floor:.34,floor:.25,floorB:.3,tile:.45,terrazzo:.22,tealfl:.25,yline:.25,navyline:.25,yellow:0,black:0};
 // near pieces get the detailed model, far ones a light one, and pieces out of view are skipped
 const TREES={palm:[4.5,48,24,6],tree:[2,34,40,2.4],o_tree:[3.6,42,34,6],o_weep:[3.6,42,20,6],hbush:[.4,16,120,1.4],hrose:[.3,16,80,1.2],hgrass:[.4,14,120,1.4]}; // height of the middle, metres where the light model takes over, most detailed ones at once, size
@@ -185,7 +187,7 @@ function lod(all,cam_=cam){aimAt(cam_); const c=cam_.position, soft=all==='mirro
     for(let k=0;k<3;k++){const T=g.tier[k]; if(!T)continue; const from=g.dirty[k], to=n[k]; for(const o of T){o.visible=to>0; o.count=to}   // only pieces that changed go to the graphics card
       if(from<to){for(const o of T)for(const [A,src,w] of [[o.instanceMatrix,g.m,16],[o.instanceColor,g.c,3]])if(A){for(let j=from;j<to;j++)src[g.want[k][j]].toArray(A.array,j*w); A.addUpdateRange(from*w,(to-from)*w); A.needsUpdate=true}} g.dirty[k]=1e9}}}
 let mirror=null;
-function render(){cam.updateMatrixWorld(); sc.userData.sky.position.copy(cam.position); stalls(cam.position.x,-cam.position.z,cam.position.y); if(ready)env(); cull(cam.position.x,-cam.position.z,cam.position.y-1.6); if(ready){map.paint(); nature.tick(performance.now()/1000,me.start.x,foot(),me.start.z); if(mirror)mirror.visible=Math.abs(cam.position.x-CX)<4&&cam.position.z>-17.1&&cam.position.z<-9&&Math.abs(cam.position.y-L.z-1.6)<1.4&&L.door>0||camCab(); reflect(); lod()} sign(); R.render(sc,cam); if(ready){map.show(X(),Y(),foot(),yaw); way.show(X(),Y(),yaw)}}
+function render(){cam.updateMatrixWorld(); sc.userData.sky.position.copy(cam.position); stalls(cam.position.x,-cam.position.z,cam.position.y); if(ready)env(); cull(cam.position.x,-cam.position.z,cam.position.y-1.6); if(ready){if(window.T.ready)map.paint(); nature.tick(performance.now()/1000,me.start.x,foot(),me.start.z); if(mirror)mirror.visible=Math.abs(cam.position.x-CX)<4&&cam.position.z>-17.1&&cam.position.z<-9&&Math.abs(cam.position.y-L.z-1.6)<1.4&&L.door>0||camCab(); reflect(); lod()} sign(); R.render(sc,cam); if(ready){map.show(X(),Y(),foot(),yaw); way.show(X(),Y(),yaw)}}
 function draw(){const y=me.end.y+r-.1; eye=eye===null||Math.abs(eye-y)>.6||L.go!==null&&inCab()?y:eye+(y-eye)*.35; cam.position.set(me.start.x,eye+Math.max(-.22,Math.min(.05,dip)),me.start.z); cam.rotation.set(pitch,yaw,0); cam.updateMatrixWorld(); vend.follow(); render()}
 // the menu. it is the start, and later the pause. begun is true after the first start
 let begun=false, stale=false, held=false; const paused=()=>begun&&!$('#in').hidden;
@@ -238,9 +240,11 @@ function raise(n,o,light){parts(o,m=>{const t=m.material.transparent; m.castShad
     lit(o,light)}
 // the parking is not in the first pack, because nobody starts there. you already bump into its walls before you see them
 async function basement(head){const [g]=await Promise.all([files.get('park').then(files.unzip).then(model),...head.park.map(async n=>files.standIn(n,await files.get(n)))]); dress(g.scene); for(const o of g.scene.children)raise(o.name,o,head.light); g.scene.updateMatrixWorld(true); still(g.scene); await warm(g.scene); sc.add(g.scene); cull(cam.position.x,-cam.position.z,cam.position.y-1.6); fresh(['park','tunnel'])}
+// how long each part of the loading took, in seconds, for PostHog. saved says that the browser still had the files from an earlier visit
+let lapped=0; const took={}, lap=n=>{const t=performance.now(); took[n]=Math.round((t-lapped)/100)/10; lapped=t}, saved=()=>performance.getEntriesByType('resource').find(r=>/\/core\.\w+\.bin$/.test(r.name))?.transferSize===0;
 async function boot(){
   if(window.FILES&&location.protocol==='file:')return LOAD.fail('This page needs a server. Run npx wrangler dev and open the address it prints.');
-  const pack=await files.get('core',x=>LOAD.set(.6*x,'Bringing in the campus')); await stage(.62,'Opening the model'); const bin=await files.unzip(pack), size=new DataView(bin.buffer).getUint32(0,true), head=JSON.parse(new TextDecoder().decode(bin.subarray(4,4+size))), piece=([at,n])=>bin.subarray(4+size+at,4+size+at+n), data=head.data; files.more(head.files);
+  const pack=await files.get('core',x=>LOAD.set(.6*x,'Bringing in the campus')); lap('download'); await stage(.62,'Opening the model'); const bin=await files.unzip(pack), size=new DataView(bin.buffer).getUint32(0,true), head=JSON.parse(new TextDecoder().decode(bin.subarray(4,4+size))), piece=([at,n])=>bin.subarray(4+size+at,4+size+at+n), data=head.data; files.more(head.files);
   await stage(.69,'Reading the walls and rooms'); const [g]=await Promise.all([model(piece(head.shell)),...Object.entries(head.small).map(([n,q])=>files.standIn(n,piece(q)))]); await stage(.79,'Raising the building');
   const by={}; for(const o of g.scene.children)by[o.name]=o; dress(g.scene);
   const col=by.COLLIDER; col.removeFromParent(); const cg=new THREE.Group(); cg.add(col); tree.fromGraphNode(cg); await stage(.84,'Letting the daylight in');
@@ -258,15 +262,23 @@ async function boot(){
   for(let k=0;k<5;k++){const r=new THREE.Mesh(new THREE.RingGeometry(.073,.084,40),new THREE.MeshBasicMaterial({color:'#ffb020',side:THREE.DoubleSide,toneMapped:false})); r.position.set(CX+.86,0,-14.822); r.rotation.y=Math.PI; r.visible=false; sc.add(r); rings.push(r)}
   await stage(.93,'Filling the pools'); sc.add(g.scene); sc.updateMatrixWorld(true); still(g.scene); nature.start(); await stage(.95,'Drawing the first picture');
   if(AWAY)try{await arrive(data,head,x=>LOAD.set(.95+.03*x,'Walking over to the student residence'))}catch(e){watchError(e); console.error(e)}   // here you start in front of it, so it has to stand first
-  await warm(sc); lod('all'); R.shadowMap.needsUpdate=true; put(START); cull(0,-30,0); crowd.init({sc,cam,L,dyn,warm,me:()=>({x:X(),y:Y(),z:foot(),yaw,pitch,ground,wet:WET!==null,cab:inCab(),open:zone==='out'||zone==='roof'}),place,last:()=>clk.t,change:()=>{if(paused())sound.rest(!crowd.live())}}); map.init({R,sc,dots:crowd.dots,lod,U,level,sky:sc.userData.sky,canvas:$('#map'),outside:()=>zone==='out'||zone==='roof'||!zone}); way.init($('#way'),{people:()=>crowd.live()?[...crowd.people()].filter(p=>p.now):[],reach:map.reach}); ready=true; draw(); await stage(.99,'Drawing the first picture'); draw(); await breathe(); LOAD.done(); $('#go').disabled=false; window.T.ready=true; watch('campus_loaded',{seconds:Math.round(performance.now()/100)/10,touch,gpu:gpu()});
-  rest(data,head).catch(e=>{watchError(e); console.error(e)})}
+  early=skyOnly(); lap('model'); await warm(sc); lap('shaders'); lod('all'); R.shadowMap.needsUpdate=true; put(START); cull(0,-30,0); crowd.init({sc,cam,L,dyn,warm,me:()=>({x:X(),y:Y(),z:foot(),yaw,pitch,ground,wet:WET!==null,cab:inCab(),open:zone==='out'||zone==='roof'}),place,last:()=>clk.t,change:()=>{if(paused())sound.rest(!crowd.live())}}); map.init({R,sc,dots:crowd.dots,lod,U,level,sky:sc.userData.sky,canvas:$('#map'),outside:()=>zone==='out'||zone==='roof'||!zone}); way.init($('#way'),{people:()=>crowd.live()?[...crowd.people()].filter(p=>p.now):[],reach:map.reach}); ready=true; draw(); await stage(.99,'Drawing the first picture'); draw(); await breathe(); LOAD.done(); $('#go').disabled=false; window.T.ready=true; lap('picture'); watch('campus_loaded',{seconds:Math.round(performance.now()/100)/10,touch,gpu:gpu(),...took,saved:saved(),programs:R.info.programs.length});
+  const rich=enrich(); rest(data,head,rich).catch(e=>{watchError(e); console.error(e)})}
 // everybody starts at the same spot. if somebody stands there, step aside
 function place(taken){const x=X(), y=Y(); if(Math.hypot(x-START[0],y-START[1])>1)return; for(let k=0;k<33;k++){const i=k%11, w=(i+1>>1)*(i%2?1:-1)*1.2, b=Math.floor(k/11)*1.2; if(taken(START[0]+w,START[1]-b))continue; if(k){me.start.x+=START[0]+w-x; me.end.x=me.start.x; me.start.z=me.end.z=b-START[1]} return}}
 // things that never move do not need a new position in every frame
 const still=root=>{const go=new Set([...dyn,...cabDoors,...liftDoors.flat()].map(d=>d.o).concat(cabParts)); root.traverse(o=>{if(!go.has(o)&&o!==root)o.matrixAutoUpdate=false})};
-// the graphics card prepares all shaders at the same time, before anything needs them: for the surroundings, the screen and the mirror in the floor
-const blankEnv=PM.fromScene(new THREE.Scene(),0,.1,10,{size:256}).texture;
-async function warm(o){const e=sc.environment, tone=R.toneMapping; sc.environment=null; fill.visible=true; R.toneMapping=THREE.NoToneMapping; R.setRenderTarget(rt); R.compile(o,cam,sc); sc.environment=e??blankEnv; fill.visible=false; R.toneMapping=tone; R.compile(o,cam,sc); R.setRenderTarget(null); const done=R.compileAsync(o,cam,sc); sc.environment=e; await Promise.race([done,new Promise(ok=>setTimeout(ok,8000))])}
+// the graphics card prepares shaders before anything needs them. a material has three: for the screen, for the mirror in floors and water, and for the surroundings.
+// before the start only the ones for the screen are made, all at once. the others follow in small steps behind the menu, because Safari stops the page while it makes one
+const blankEnv=PM.fromScene(new THREE.Scene(),0,.1,10,{size:256}).texture, SCREEN=0, MIRROR=1, AROUND=2, later=[]; let line=Promise.resolve(), building=0;
+function prepare(o,k){const e=sc.environment, tone=R.toneMapping; if(k===AROUND){sc.environment=null; fill.visible=true; R.toneMapping=THREE.NoToneMapping} else sc.environment=e??blankEnv; if(k!==SCREEN)R.setRenderTarget(rt); try{R.compile(o,cam,sc)}finally{R.setRenderTarget(null); sc.environment=e; fill.visible=false; R.toneMapping=tone}}
+// wait for the programs that are new since was. the page breathes in between
+async function made(was){let t=performance.now(); const end=t+8000; for(const p of R.info.programs.filter(p=>!was.has(p))){while(!p.isReady()&&performance.now()<end)await new Promise(ok=>setTimeout(ok,10)); if(performance.now()-t>12){await breathe(); t=performance.now()}}}
+async function bit(o,k){const seen=new Set(), all=[]; o.traverse(m=>{for(const x of [].concat(m.material??[])){const key=[x.uuid,m.isInstancedMesh,!!m.instanceColor,m.isSkinnedMesh,Object.keys(m.geometry.attributes)].join(); if(!seen.has(key)){seen.add(key); all.push(m)}}});
+  let was=new Set(R.info.programs), t=performance.now(); for(const m of all){prepare(m,k); if(R.info.programs.length<was.size+2&&performance.now()-t<6)continue; await made(was); await breathe(); was=new Set(R.info.programs); t=performance.now()} await made(was)}
+// one thing after the other, so two arrivals at once do not add up to a late frame
+function warm(o,looks){const start=!window.T.ready&&!looks; if(start)later.push(o); const job=line.then(async()=>{building++; try{if(start){const was=new Set(R.info.programs); prepare(o,SCREEN); await made(was)} else for(const k of looks??[SCREEN,MIRROR,AROUND])await bit(o,k)}finally{building--}}); line=job.catch(()=>{}); return job}
+async function enrich(){try{while(later.length)await warm(later.shift(),[MIRROR,AROUND])}catch(e){watchError(e); console.error(e)} jobs.push(()=>{const sky=early; early=null; sky.dispose(); zone=''; stale=true})}
 // one group for every kind of furniture or plant. by holds the models. floors says which floors are shown, piece by piece
 const floors=[0,1,2,3].map(k=>{const f={visible:true}; furn[k].push(f); return f}), always={visible:true};
 function plant(by,inst){const all=new THREE.Group(), gr={}; for(const i of inst)if(by['T|'+i[0]])(gr[i[0]]??=[]).push(i); const q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),one=new THREE.Vector3(1,1,1),box=new THREE.Box3(),ball=new THREE.Sphere();
@@ -288,11 +300,11 @@ async function arrive(data,head,tell){
   home.updateMatrixWorld(true); still(home); await warm(home); sc.add(home);
   const all=plant(by,data.inst); for(const g of lods)for(const T of g.tier)if(T)for(const o of T)o.visible=false; await warm(all); sc.add(all); vend.models(by); shown='x'; fresh();
   seat.setup({cam,lods,inst:data.inst,model:by['T|imac'],solid:tree,popup:$('#sit'),touch,calm,still:matchMedia('(prefers-reduced-motion: reduce)').matches,lock:()=>{if(relock)grab()}}); window.T.furnished=true}
-async function rest(data,head){
+async function rest(data,head,rich){
   const deep=basement(head).catch(e=>{watchError(e); console.error(e)});
   if(!window.T.furnished)await arrive(data,head);
   deep.then(vehicles).catch(e=>{watchError(e); console.error(e)}).finally(()=>window.T.garage=true);
-  const near=['light:yard','light:home']; await files.stream(R,AWAY?[...near,...head.order.filter(n=>!near.includes(n))]:head.order); jobs.push(()=>{map.again(); fresh()},()=>{window.T.full=true})}
+  const near=['light:yard','light:home']; await files.stream(R,AWAY?[...near,...head.order.filter(n=>!near.includes(n))]:head.order); await rich; jobs.push(()=>{map.again(); fresh()},()=>{window.T.full=true})}
 function fresh(only){for(const k in envs)if(!only||only.includes(k)){envs[k].dispose(); delete envs[k]} if(!only||only.includes(zone))zone=''; if(!only)R.shadowMap.needsUpdate=true}   // only: names of the areas that changed
 // work that would make a frame late waits until you stand still or look at the menu, but never longer than some seconds
 const jobs=[]; let since=0, last=[0,0,0,0]; function chores(dt){const at=[X(),Y(),yaw,pitch], moved=!paused()&&at.some((a,i)=>Math.abs(a-last[i])>.002); last=at; since=moved?Math.min(since,0)-dt:Math.max(since,0)+dt; if(jobs.length){if(since>.4||since<-6){since=0; jobs.shift()()} return}
