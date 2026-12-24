@@ -20,10 +20,9 @@
   "cappuccino": {"name": "Cappuccino", "price": 1, "kind": "coffee", "top": "#f1e2cb", "fill": 0.92, "sec": 3.6},
   "americano":  {"name": "Americano", "price": 1, "kind": "coffee", "top": "#4a2614", "fill": 0.88, "sec": 3.4},
   "latte":      {"name": "Caffè latte", "price": 1, "kind": "coffee", "top": "#e2c299", "fill": 0.92, "sec": 3.6},
-  "mocha":      {"name": "Mocha", "price": 1, "kind": "coffee", "top": "#7d4a2c", "fill": 0.9, "sec": 3.4},
-  "nousnous":   {"name": "Nous nous", "price": 1, "kind": "coffee", "top": "#c99a68", "fill": 0.88, "sec": 3.4}
+  "mocha":      {"name": "Mocha", "price": 1, "kind": "coffee", "top": "#7d4a2c", "fill": 0.9, "sec": 3.4}
  },
- "coffees": [["espresso", "double", "macchiato", "cappuccino"], ["americano", "latte", "mocha", "nousnous"]],
+ "coffees": [["espresso", "double", "macchiato", "cappuccino"], ["americano", "latte", "mocha"]],
  "machines": {
   "coffee":    {"kind": "coffee", "x": 0.344, "cols": [-0.195, 0.025], "rows": [1.375, 1.303, 1.231, 1.159], "w": 0.2, "h": 0.056, "niche": [-0.15, 0.09, 0.8, 1.04]},
   "coffeeart": {"kind": "coffee", "x": 0.344, "cols": [-0.225, 0.005], "rows": [1.425, 1.351, 1.277, 1.203], "w": 0.215, "h": 0.052, "niche": [-0.23, 0.01, 0.82, 1.06]},
