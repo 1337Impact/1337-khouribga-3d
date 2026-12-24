@@ -5,10 +5,9 @@ import {Ride,World,bounce,plan,meet,SPEC} from './ride.js';
 import {readRides,rideSkin} from './rides.js';
 import css from './drive.css';
 import {Voice,Far} from './engine.js';
-import {Fleet,LAMPS,BRAKE} from './fleet.js';
+import {Fleet,PARKED,LAMPS,BRAKE} from './fleet.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), D2R=Math.PI/180, H=1/240, near=(a,to)=>to+Math.round((a-to)/(2*Math.PI))*2*Math.PI;
 // what stands where: kind, colour, plan x and y, the way it looks (0 is the back of the building), number on the plate
-const PARKED=[['m4',0x123a86,24.05,1.6,0,42],['golf',0xc4c9ce,19.05,1.7,0,13],['getz',0x74131a,31.55,1.6,180,37],['m4',0x1b1d21,36.55,1.6,0,99],['golf',0x1d3d33,9.05,1.7,180,404],['getz',0x9aa3aa,4.05,1.7,0,21],['golf',0x20242b,3.35,17.1,0,64],['getz',0x20507a,8.35,17.1,180,7],['m4',0xb9bcc0,34.75,17.0,180,80],['moto',0x9d0b0f,27.35,16.6,180,33],['bike',0x12356e,26.2,17.3,180,0]];
 let app, X, G, world, all=[], me=null, view=0, t=0, box=null, ui={}, voice, marks, smoke, fleet, flash=0;
 const V=(x=0,y=0,z=0)=>new X.Vector3(x,y,z);
 

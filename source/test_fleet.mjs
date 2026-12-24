@@ -1,12 +1,36 @@
 // node test_fleet.mjs   several pages share the vehicles over a slow and uneven line, without a browser and without waiting. it uses the real rules of fleet.js and the real driving of ride.js
 import {createRequire} from 'module'; import {readFileSync,writeFileSync,mkdirSync} from 'fs';
 const need=createRequire(import.meta.url); mkdirSync(new URL('out',import.meta.url),{recursive:true}); const load=async n=>{const o=need('esbuild').transformSync(readFileSync(new URL(n,import.meta.url),'utf8'),{format:'esm'}); const f=new URL('out/t_'+n.replace('.js','.mjs'),import.meta.url); writeFileSync(f,o.code); return import(f)};
-const {Ride,World,bounce,plan,meet}=await load('ride.js'), {Fleet,Garage,ROW}=await load('fleet.js');
+const {Ride,World,bounce,plan,meet}=await load('ride.js'), {Fleet,Garage,ROW,PARKED}=await load('fleet.js');
 const SAME=.025;   // a car on its brakes creeps a few millimetres a second, and the page tells it every 2 cm
 let bad=0; const say=(ok,s)=>{if(!ok)bad++; console.log((ok?'ok   ':'FAIL ')+s)}, H=1/240, P=(x,y,z)=>({x,y,z}), far=300;
+// A driver can sit still indefinitely. Only a continuous vacancy counts.
+{
+  const g=new Garage(), seat=(id,on,t)=>{g.seat(id,{i:0,on},t); return g.nextReturn(t)};
+  say(seat(1,true,0)===Infinity&&seat(1,false,500000)===620000,'a stopped driver has no timer and leaving starts two minutes');
+  say(!g.expired(619999).length&&seat(2,true,619999)===Infinity&&!g.expired(700000).length,'another driver cancels the return');
+  g.left(2,700000); g.nextReturn(700000);
+  const restored=new Garage(structuredClone(g.c)); restored.wake(new Set());
+  say(restored.nextReturn(810000)===820000&&restored.expired(820000)[0]===0&&!restored.list().length,'disconnect starts a full countdown that survives sleep and clears the car for newcomers')
+}
 let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const floor=[{a:P(-far,0,-far),b:P(-far,0,far),c:P(far,0,far)},{a:P(-far,0,-far),b:P(far,0,far),c:P(far,0,-far)}], solid={getCapsuleTriangles:(c,T)=>T.push(...floor)};
 const SHAPE={front:1.35,rear:-1.4,track:.755,r:.33}, HOME=[['m4',0,0],['golf',6,0],['getz',12,0]];
+for(const kind of ['moto','bike']){
+  const i=PARKED.findIndex(([k])=>k===kind), g=new Garage();
+  const all=PARKED.map(([k,,x,z,yaw])=>({r:new Ride(k,SHAPE),home:[x,0,-z,yaw*Math.PI/180]}));
+  const home=v=>v.r.place(...v.home); all.forEach(home);
+  const f=new Fleet(all,{id:()=>0},{mine:()=>null,home,rider(){}}), v=all[i];
+  v.r.at[0]+=10; g.seat(1,{i,on:true},0); g.nextReturn(0);
+  g.seat(1,{i,on:false},1000); g.nextReturn(1000);
+  const ids=g.expired(121000); for(const id of ids)f.park({i:id});
+  say(ids[0]===i&&!f.moved(v),kind+' returns to its own bay online');
+  v.r.at[0]+=10; f.give(v);
+  const now=Date.now; try{
+    const end=v.due; Date.now=()=>end-1; f.play(.01); const away=f.moved(v);
+    Date.now=()=>end; f.play(.01); say(away&&!f.moved(v),kind+' returns after two minutes offline')
+  } finally{Date.now=now}
+}
 // the server of one room, and a line that takes 25 to 25+shaky milliseconds each way and keeps the order
 class Room{constructor(ping=25,shaky=35){this.t=1e6; this.g=new Garage(); this.pages=[]; this.q=[]; this.ping=ping; this.shaky=shaky}
   post(line,f){line.t=Math.max(line.t??0,this.t+this.ping+rnd()*this.shaky); this.q.push([line.t,f])}
@@ -23,6 +47,20 @@ class Page{constructor(room,id,frame=16){this.room=room; this.id=id; this.frame=
     for(const v of act)if(v!==this.me&&v.r.still>.6){v.r.awake=false; v.r.v=[0,0,0]; v.r.w=[0,0,0]} f.tell()}
   at(i){return this.all[i].r.at}}
 const off=(p,q,i)=>Math.hypot(...p.at(i).map((x,k)=>x-q.at(i)[k])), three=(...a)=>{const R=new Room(...a), L=[new Page(R,40),new Page(R,20,33),new Page(R,30)]; for(const p of L)R.join(p); R.run(.3); return [R,...L]};
+
+{
+  const [R,A,B,C]=three(); A.sit(0); A.input={go:1}; R.run(2); A.out(); R.run(.5);
+  const pages=[A,B,C], away=p=>p.f.moved(p.all[0]);
+  say(pages.every(away),'all pages see the displaced car');
+  const due=R.g.nextReturn(R.t);
+  for(const i of R.g.expired(due))for(const p of pages)p.hear({t:'park',i});
+  R.run(.3); say(pages.every(p=>!away(p)),'all pages return to the original bay without replaying old movement');
+  R.leave(A); A.sit(0); A.at(0)[0]+=20; A.out();
+  const now=Date.now; try{
+    const end=A.all[0].due; Date.now=()=>end-1; A.f.play(.01); const before=away(A);
+    Date.now=()=>end; A.f.play(.01); say(before&&!away(A),'offline return at exactly two minutes')
+  } finally{Date.now=now}
+}
 
 { // a drive with corners, seen from two other pages
   const [R,A,B,C]=three(); A.sit(0); R.run(.4); say(B.f.driven(B.all[0])&&C.f.of(40)===C.all[0],'the others know who sits in the car'); A.input={go:1}; const T=[], S=[]; let last=null, worst=0, jump=0; const see=p=>{if(p===A)T.push([R.t,...A.at(0)]); if(p===C){const at=[...C.at(0)], v=C.all[0].r.v; if(last){const dt=(R.t-last.t)/1000, e=Math.hypot(...at.map((x,i)=>x-last.at[i]-last.v[i]*dt)); worst=Math.max(worst,e); jump=Math.max(jump,Math.hypot(...at.map((x,i)=>x-last.at[i]))/dt)} last={t:R.t,at,v:[...v]}; S.push([R.t,...at])}};

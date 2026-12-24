@@ -6,6 +6,9 @@ export const ROW=25, CARS=32, REST=1, LAMPS=2, BRAKE=4, HOLD=700, SEND=95;   // 
 const near=(v,m)=>Number.isFinite(v)&&Math.abs(v)<=m, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), car=i=>Number.isInteger(i)&&i>=0&&i<CARS;
 const good=r=>Array.isArray(r)&&r.length===ROW&&car(r[0])&&Number.isInteger(r[1])&&r.every(v=>near(v,2e4))&&r.slice(2,5).every(v=>near(v,2000))&&r.slice(9,13).every(v=>near(v,200))&&Math.abs(Math.hypot(r[5],r[6],r[7],r[8])-1)<.02;
 
+export const PARKED=[['m4',0x123a86,24.05,1.6,0,42],['golf',0xc4c9ce,19.05,1.7,0,13],['getz',0x74131a,31.55,1.6,180,37],['m4',0x1b1d21,36.55,1.6,0,99],['golf',0x1d3d33,9.05,1.7,180,404],['getz',0x9aa3aa,4.05,1.7,0,21],['golf',0x20242b,3.35,17.1,0,64],['getz',0x20507a,8.35,17.1,180,7],['m4',0xb9bcc0,34.75,17.0,180,80],['moto',0x9d0b0f,27.35,16.6,180,33],['bike',0x12356e,26.2,17.3,180,0]];
+const RETURN_MS=120_000;
+
 // ---------------------------------------------------------------- the server
 export class Garage{
   constructor(saved){this.c=saved??{}; this.dirty=false}   // number: {by: who drives, own: who pushed it last, t: when, r: the last row}
@@ -13,11 +16,28 @@ export class Garage{
   owner(i,now){const c=this.c[i]; return c?c.by||(now-c.t<HOLD?c.own:0):0}
   // after a sleep only those count who are still here
   wake(ids){for(const c of Object.values(this.c)){if(!ids.has(c.by))c.by=0; c.own=c.t=0}}
+  // Only occupancy changes the deadline. Rolling, bumps and final position reports do not.
+  nextReturn(now){
+    let next=Infinity;
+    for(const [i,c] of Object.entries(this.c)){
+      if(c.by||!PARKED[i]){delete c.due; continue}
+      c.due??=now+RETURN_MS;
+      next=Math.min(next,c.due)
+    }
+    return next
+  }
+  expired(now){
+    const ids=[];
+    for(const [i,c] of Object.entries(this.c))if(!c.by&&c.due<=now){
+      delete this.c[i]; this.dirty=true; ids.push(+i)
+    }
+    return ids
+  }
   list(){return Object.entries(this.c).map(([i,c])=>[+i,c.by,c.r])}
   // the first one gets the seat. returns [message for everybody, message only for whoever asked]
   seat(id,o,now){if(!car(o.i))return []; const c=this.at(o.i); if(o.on===true){if(c.by&&c.by!==id)return [null,{t:'seat',i:o.i,by:c.by}]; for(const [i,x] of Object.entries(this.c))if(x.by===id&&+i!==o.i)x.by=0; c.by=id} else{if(c.by!==id)return []; c.by=0; c.own=id; c.t=now} this.dirty=true; return [{t:'seat',i:o.i,by:c.by,own:id}]}
   // only the driver, or for an empty car the one who pushes it, may say where it is
-  news(id,o,now){if(!Array.isArray(o.c)||!near(o.n,2**33))return null; const c=o.c.slice(0,CARS).filter(r=>{if(!good(r))return false; const w=this.owner(r[0],now); if(w&&w!==id)return false; const x=this.at(r[0]), end=r[1]&REST; x.own=id; x.t=end&&!x.by?0:now; x.r=r; if(end)this.dirty=true; return true}); return c.length?{t:'car',by:id,n:o.n,c}:null}
+  news(id,o,now){if(!Array.isArray(o.c)||!near(o.n,2**33))return null; const c=o.c.slice(0,CARS).filter(r=>{if(!good(r))return false; const w=this.owner(r[0],now); if(w&&w!==id)return false; if(!this.c[r[0]])this.dirty=true; const x=this.at(r[0]), end=r[1]&REST; x.own=id; x.t=end&&!x.by?0:now; x.r=r; if(end)this.dirty=true; return true}); return c.length?{t:'car',by:id,n:o.n,c}:null}
   // a push against a vehicle that somebody else moves. returns [who, message]
   hit(o,now){if(!car(o.i)||!car(o.a)||!Array.isArray(o.d)||o.d.length!==3||!o.d.every(v=>near(v,1e3)))return null; const w=this.owner(o.i,now); return w?[w,{t:'hit',i:o.i,a:o.a,d:o.d.map(v=>clamp(v,-25,25))}]:null}
   noise(id,o,now){return car(o.i)&&near(o.v,100)&&this.owner(o.i,now)===id?{t:'noise',i:o.i,v:o.v}:null}
@@ -42,8 +62,8 @@ export class Fleet{
   theirs(v){const id=this.net.id(), n=v.n; return !!id&&(n.by?n.by!==id:!!n.own&&n.own!==id)}
   driven(v){const id=this.net.id(); return !!id&&!!v.n.by&&v.n.by!==id}
   of(id){return this.all.find(v=>v.n.by===id)??null}
-  take(v){const n=v.n; n.by=n.own=this.net.id(); n.buf=[]; n.add=[0,0,0]; n.push=null; n.told=1; n.key=''; if(n.by)this.net.send({t:'seat',i:v.i,on:true})}
-  give(v){const n=v.n, id=this.net.id(); n.by=0; n.own=id; n.told=1; v.r.awake=true; if(id)this.net.send({t:'seat',i:v.i,on:false})}
+  take(v){delete v.due; const n=v.n; n.by=n.own=this.net.id(); n.buf=[]; n.add=[0,0,0]; n.push=null; n.told=1; n.key=''; if(n.by)this.net.send({t:'seat',i:v.i,on:true})}
+  give(v){v.due=Date.now()+RETURN_MS; const n=v.n, id=this.net.id(); n.by=0; n.own=id; n.told=1; v.r.awake=true; if(id)this.net.send({t:'seat',i:v.i,on:false})}
   row(v,f){const r=v.r, W=r.wheels, two=W.length===2, F=two?[W[0]]:[W[0],W[1]], B=two?[W[1]]:[W[2],W[3]], avg=(A,k)=>A.reduce((s,w)=>s+w[k],0)/A.length, skid=i=>round(clamp(W[i]?.skid||0,0,2),50), q=r.q.map(x=>round(x,1e4));
     return [v.i,f,...r.at.map(x=>round(x,1e3)),...q,...r.v.map(x=>round(clamp(x,-200,200),100)),round(clamp(r.w[1],-200,200),100),round(r.lean,1e3),round(r.steer,1e3),round(clamp(avg(F,'spin'),-2e3,2e3),10),round(clamp(avg(B,'spin'),-2e3,2e3),10),Math.round(r.s.legs?(r.cadence||0)*100:r.engine),round(r.load,50),skid(0),skid(1),skid(2),skid(3),round(clamp(Math.max(0,...W.map(w=>w.slide||0)),0,99),10),0]}
   apply(v,R,dt){const r=v.r, n=v.n, W=r.wheels, h=W.length/2; n.f=R[1]; r.at=R.slice(2,5); const l=Math.hypot(R[5],R[6],R[7],R[8])||1; r.q=R.slice(5,9).map(x=>x/l); r.matrix(); const k=Math.exp(-dt*3.5); n.add=n.add.map(x=>x*k); r.v=[R[9]+n.add[0],R[10],R[11]+n.add[1]]; r.w=[0,R[12]+n.add[2],0]; r.lean=R[13]; r.steer=R[14]; if(r.s.legs){r.cadence=R[17]/100; r.pedal+=r.cadence*dt} else r.engine=R[17]; r.load=R[18]; r.awake=false; r.still=0;
@@ -52,12 +72,16 @@ export class Fleet{
 
   // ---- what the server says
   // on joining: all that stands somewhere else than in the morning. alone: nobody was here, so your own vehicles count
-  sync(cars,alone){const C=new Map(cars.map(([i,by,r])=>[i,{by,r}])), id=this.net.id(), mine=this.on.mine(); for(const v of this.all){const c=C.get(v.i); this.fresh(v); if(v===mine){if(c?.by&&c.by!==id)this.lose(v,c.by); else this.take(v); continue}
+  sync(cars,alone){const C=new Map(cars.map(([i,by,r])=>[i,{by,r}])), id=this.net.id(), mine=this.on.mine(); for(const v of this.all){const c=C.get(v.i); delete v.due; this.fresh(v); if(v===mine){if(c?.by&&c.by!==id)this.lose(v,c.by); else this.take(v); continue}
       v.r.awake=false; if(c?.r){this.apply(v,c.r,0); if(c.by)v.n.buf=[{t:this.net.now(),r:c.r}]; else this.halt(v); v.n.by=c.by} else if(this.moved(v)){if(alone&&!cars.length)v.n.told=1; else this.on.home(v)} if(c?.by)v.n.by=c.by; this.on.rider(v)}}
   moved(v){const p=v.r.point(0,0,0); return Math.hypot(p[0]-v.home[0],p[1]-v.home[1],p[2]-v.home[2])>.08}
   lose(v,by){v.n.by=v.n.own=by; v.n.buf=[]; this.on.kick(v)}
   // the line is gone. everything stays where it is, and you can go on alone
   lost(){const mine=this.on.mine(); for(const v of this.all){const run=v.n.own&&v!==mine&&!v.r.awake; if(run)this.halt(v); this.fresh(v); this.on.rider(v)}}
+  park({i}){
+    const v=this.all[i]; if(!v||v===this.on.mine())return;
+    delete v.due; this.fresh(v); this.on.home(v); this.on.rider(v)
+  }
   seat(m){const v=this.all[m.i], id=this.net.id(); if(!v)return; const n=v.n, mine=this.on.mine(); if(m.by===id){if(v===mine)n.by=id; return}
     if(m.by){if(v===mine)return this.lose(v,m.by); if(!this.theirs(v))this.begin(v); n.by=n.own=m.by; n.told=0; v.r.awake=false; n.heard=this.net.now()}
     else if(v===mine)return; else if(m.gone){const last=n.buf.at(-1), first=Math.min(id,...this.net.ids()); if(!this.theirs(v))return; if(last)this.apply(v,last.r,0); n.by=0; n.buf=[]; n.own=first; n.heard=this.net.now(); if(first===id){v.r.awake=true; n.told=1}}   // the driver vanished. the page with the lowest number lets the car roll out
@@ -71,7 +95,14 @@ export class Fleet{
   loud(v,x){if(this.net.id()&&!this.theirs(v))this.net.send({t:'noise',i:v.i,v:x})}
 
   // ---- every frame. first the others move, then your page works out its own, then it tells
-  play(dt){const id=this.net.id(); if(!id)return; const now=this.net.time(); for(const v of this.all){const n=v.n; if(!this.theirs(v)||!n.buf.length){if(this.theirs(v)&&!n.by&&now-n.heard>2500)this.halt(v); continue} n.show=n.show?n.show+clamp(n.lag-n.show,-dt*100,dt*100):n.lag; const t=now-n.show, B=n.buf;   // the clock of the picture runs up to a tenth faster or slower, but never jumps
+  play(dt){const id=this.net.id(); if(!id){
+      const now=Date.now(), mine=this.on.mine();
+      for(const v of this.all)if(v!==mine){
+        if(v.due==null&&(v.r.awake||this.moved(v)))v.due=now+RETURN_MS;
+        if(v.due<=now)this.park(v)
+      }
+      return
+    } const now=this.net.time(); for(const v of this.all){const n=v.n; if(!this.theirs(v)||!n.buf.length){if(this.theirs(v)&&!n.by&&now-n.heard>2500)this.halt(v); continue} n.show=n.show?n.show+clamp(n.lag-n.show,-dt*100,dt*100):n.lag; const t=now-n.show, B=n.buf;   // the clock of the picture runs up to a tenth faster or slower, but never jumps
       while(B.length>1&&B[1].t<=t)B.shift(); this.apply(v,B.length>1?between(B[0],B[1],t):onward(B[0],t),dt);
       if(!n.by&&B.length===1&&(B[0].r[1]&REST&&t>=B[0].t||now-n.heard>2500))this.halt(v)}}
   // a: yours, b: perhaps not. run() is the hit itself. what b gets goes to the page that moves it
