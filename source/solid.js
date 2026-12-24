@@ -1,7 +1,8 @@
 // What you bump into. three.js brings an Octree for this, but it copies every long wall into thousands of small boxes: ten seconds and more than a gigabyte here.
 // This is a tree over the triangles themselves. It is ready in a few milliseconds, and the bump itself is still worked out by three.js, so walking feels the same.
+import {Ray,Vector3} from 'three';
 import {Octree} from 'three/examples/jsm/math/Octree.js';
-const LEAF=6;
+const LEAF=6, line=new Ray(), spot=new Vector3();
 export class Solid extends Octree{
   build(){
     const T=this.triangles, n=T.length, B=new Float64Array(n*6), ids=this.ids=Uint32Array.from({length:n},(_,i)=>i), nodes=[];
@@ -17,4 +18,6 @@ export class Solid extends Octree{
     while(S.length){const o=S.pop()*9; if(N[o]>x1||N[o+3]<x0||N[o+1]>y1||N[o+4]<y0||N[o+2]>z1||N[o+5]<z0)continue; const p=N[o+6],q=N[o+7]; if(q<0){S.push(p,-q);continue}
       for(let i=p;i<p+q;i++){const t=this.ids[i], b=t*6; if(B[b]<=x1&&B[b+3]>=x0&&B[b+1]<=y1&&B[b+4]>=y0&&B[b+2]<=z1&&B[b+5]>=z0)hit.push(t)}}
     hit.sort((a,b)=>a-b); for(const t of hit)out.push(this.triangles[t])}
+  // is there a wall between two points
+  blocked(a,b){const T=[]; this.getCapsuleTriangles({start:a,end:b,radius:0},T); const far=a.distanceTo(b); line.origin.copy(a); line.direction.subVectors(b,a).normalize(); return T.some(t=>line.intersectTriangle(t.a,t.b,t.c,false,spot)&&spot.distanceTo(a)<far)}
 }
