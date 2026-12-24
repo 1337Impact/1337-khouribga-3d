@@ -46,7 +46,7 @@ function write(file,list){
 const shell=[], furn=[], same=new Map(); let joined=0;
 for(const n of J.nodes){
   const mesh=J.meshes[n.mesh].primitives.map(part), node={}; for(const k of ['translation','rotation','scale','extras'])if(n[k])node[k]=n[k];
-  if(n.name.startsWith('T|')){const L=OUTSIDE.test(n.name)?shell:furn; L.push({name:n.name,mesh,node}); if(L===furn&&!n.name.endsWith('~lo')&&!/\|snack$/.test(n.name)&&mesh.length>1){const lo=J.nodes.find(q=>q.name===n.name+'~lo'), f=far(lo?J.meshes[lo.mesh].primitives.map(part):mesh); if(f.length)furn.push({name:n.name+'~far',mesh:f,node})} continue}
+  if(n.name.startsWith('T|')){const L=OUTSIDE.test(n.name)?shell:furn; L.push({name:n.name,mesh,node}); if(L===furn&&!n.name.endsWith('~lo')&&!/\|snackc?$/.test(n.name)&&mesh.length>1){const lo=J.nodes.find(q=>q.name===n.name+'~lo'), f=far(lo?J.meshes[lo.mesh].primitives.map(part):mesh); if(f.length)furn.push({name:n.name+'~far',mesh:f,node})} continue}
   // walls of one floor that share a material and a light picture become one piece. furniture that hides with its floor, water and glass stay on their own
   const m=mats[mesh[0].mat], key=mesh.length===1&&!n.translation&&n.name.includes('|')&&!/^\d_Stuff\||water$/.test(n.name)&&m.alphaMode!=='BLEND'&&n.extras?.atlas+'|'+mesh[0].mat+'|'+!!mesh[0].uv1;
   if(key&&same.has(key)){same.get(key).mesh.push(mesh[0]);joined++;continue} const o={name:n.name,mesh,node}; if(key)same.set(key,o); shell.push(o)}

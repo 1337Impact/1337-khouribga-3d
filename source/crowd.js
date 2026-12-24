@@ -30,7 +30,7 @@ const away=p=>{const m=h.me(); return Math.hypot(p.now.x-m.x,p.now.y-m.y,(p.now.
 // ---------------------------------------------------------------- the line to the server
 // a new login counts at once, also while the menu is open. asked is what the server knows, so a change during the first seconds is not lost
 // under the login: who you are now. the tick says that your login is kept
-function note(){const n=$('#name').value.trim(), who=n||me?.name, e=$('#note'); $('#log').classList.toggle('saved',!!n&&n===name); if(!who||!n&&name){e.textContent='Without a login you get a random name'; return} const b=document.createElement('b'); b.textContent=who; e.replaceChildren('You are ',b)}
+function note(){const n=$('#name').value.trim(), who=n||me?.name, e=$('#iam'); $('#log').classList.toggle('saved',!!n&&n===name); if(!who||!n&&name){e.textContent='Without a login you get a random name'; return} const b=document.createElement('b'); b.textContent=who; e.replaceChildren('You are ',b)}
 let asked=null, typing=0; function rename(){clearTimeout(typing); const n=$('#name').value.trim(); if(n!==name){name=n; try{localStorage.setItem('name',n)}catch{}} if(state==='on'&&asked!==name){asked=name; send({t:'name',name})} note()}
 export function enter(){if(!able)return; rename(); if(state==='off')join()}
 function join(){clearTimeout(retry); state='wait'; const r=(room||'campus')+(part>1?'-'+part:''), s=ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/ws?room='+r); s.binaryType='arraybuffer'; heard=performance.now();

@@ -1,7 +1,7 @@
 // The menu: the icons in the corner, the panel beside them, and the login bar. page2.html holds how it looks, crowd.js fills the list of people.
 // app2.js decides when you walk and when you pause. Hold Tab while you walk to see the login and the people without a pause.
 const $=s=>document.querySelector(s), B=document.body.classList;
-let h=null, open='', held=0, back=false, word='Walk in', tip=0;   // held: 1 while Tab is down, 2 when it stays open because you type or tapped the icon
+let h=null, open='', held=0, back=false, word='Start walking', tip=0;   // held: 1 while Tab is down, 2 when it stays open because you type or tapped the icon
 export const peek=()=>held>0, side=()=>open!=='';
 export function panel(k){open=k===open?'':k; B.toggle('open',!!open); if(open)for(const s of document.querySelectorAll('#side section'))s.hidden=s.id!==open; for(const b of document.querySelectorAll('[data-t]'))b.setAttribute('aria-expanded',String(b.dataset.t===open))}
 const say=t=>$('#go span').textContent=t;
@@ -11,13 +11,13 @@ export function hide(again=true){if(!held)return; held=0; B.remove('peek'); if(o
 // the button of the bar and Enter in the login. true means the menu took care of it
 export function done(){if(!held)return false; hide(); return true}
 export function esc(){if(held){hide(); return true} if(open){panel(open); return true} return false}
-export function walk(){if(open)panel(open); clearTimeout(tip); if(!B.contains('begun')){B.add('begun'); window.LOAD.leave(); if(B.contains('online')&&!B.contains('touch'))tip=setTimeout(()=>{if(B.contains('walking')&&!held){B.add('tip'); tip=setTimeout(()=>B.remove('tip'),6000)}},2200)}}
+export function walk(){if(open)panel(open); clearTimeout(tip); if(!B.contains('begun')){B.add('begun'); if(B.contains('online')&&!B.contains('touch'))tip=setTimeout(()=>{if(B.contains('walking')&&!held){B.add('tip'); tip=setTimeout(()=>B.remove('tip'),6000)}},2200)}}
 export function pause(){hide(false); clearTimeout(tip); B.remove('tip'); word='Keep walking'; say(word)}
 // h: walking() if you walk now, free() lets go of the mouse and says if it was locked, lock() takes it back
 export function init(hooks){h=hooks;
   for(const b of document.querySelectorAll('[data-t]'))b.onclick=e=>{const k=b.dataset.t; if(h.walking()&&k==='people')held?hide():show(2); else{hide(false); panel(k)} if(e.detail)b.blur()};
   addEventListener('keydown',e=>{if(e.key!=='Tab'||!h.walking()||e.altKey||e.ctrlKey||e.metaKey)return; e.preventDefault(); if(!e.repeat)held===2?hide():show(1)});
   addEventListener('keyup',e=>{if(e.key==='Tab'&&held===1){if(document.activeElement===$('#name'))held=2; else hide()}}); addEventListener('blur',()=>{if(held===1)hide(false)});
-  for(const s of ['#in','#load'])$(s).addEventListener('pointerdown',()=>{if(open)panel(open)});   // a click beside the panel closes it
+  $('#in').addEventListener('pointerdown',()=>{if(open)panel(open)});   // a click beside the panel closes it
   // the keyboard of a phone covers the bottom of the page, so the bar moves above it
   const v=window.visualViewport; if(v)for(const n of ['resize','scroll'])v.addEventListener(n,()=>document.body.style.setProperty('--kb',Math.max(0,innerHeight-v.height-v.offsetTop).toFixed(0)+'px'))}

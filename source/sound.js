@@ -93,6 +93,21 @@ export function land(force){const to=spot(ear.x,ear.y,ear.z-1.5,.75,3,place==='o
 // a chair takes your weight or lets it go, and an iMac lets you in
 export function sit(down){const to=spot(ear.x,ear.y,ear.z-.8,.6,3,false,.4); if(!to)return; const t=ctx.currentTime; count('sit'); puff(to,t,.3,{type:'lowpass',f:down?700:420,f1:down?240:620,q:.5,v:.5,att:.05}); tone(to,t+.05,.16,{f:down?150:190,f1:down?95:240,v:.12,type:'triangle',att:.03}); puff(to,t+.3,.5,{f:900,f1:600,q:2,v:.09,att:.12})}
 export function chime(){const to=spot(ear.x,ear.y,ear.z,.3,3,false,.3); if(!to)return; const t=ctx.currentTime; count('login'); [392,587.3,784].forEach((f,i)=>tone(to,t+i*.07,.9,{f,v:.16,att:.012}))}
+// the vending machines, and what you eat and drink. p is a place in plan metres, without one it happens in your hand
+const by_=(p,v)=>p?spot(p[0],p[1],p[2],v,2):spot(ear.x+ear.rx*.1,ear.y+ear.ry*.1,ear.z-.15,v,2,false,.25);
+const TREAT={
+  coin(to,t){puff(to,t,.018,{f:3200,q:2,v:.5}); tone(to,t+.01,.1,{f:988,v:.25,hold:.05}); for(const [d,f] of [[.16,3100],[.21,4150],[.33,2750]]){tone(to,t+d,.2,{f,v:.13}); tone(to,t+d,.12,{f:f*1.47,v:.07})} puff(to,t+.42,.07,{f:900,q:1,v:.4})},
+  spiral(to,t){puff(to,t,.55,{f:420,f1:520,q:3,v:.35,att:.05}); tone(to,t,.55,{f:92,f1:98,v:.12,type:'sawtooth',att:.05,hold:.4})},
+  drop(to,t){tone(to,t,.16,{f:130,f1:55,v:.8}); puff(to,t,.12,{f:620,f1:300,q:.8,v:.9}); puff(to,t+.13,.08,{f:800,f1:400,q:.8,v:.4}); tone(to,t+.02,.25,{f:310,v:.08,type:'triangle'})},
+  cup(to,t){puff(to,t,.05,{f:1500,q:1.2,v:.7}); puff(to,t+.09,.04,{f:1200,q:1.2,v:.35})},
+  pour(to,t,sec){tone(to,t,sec,{f:112,f1:118,v:.09,type:'sawtooth',att:.1,hold:sec-.3}); puff(to,t+.25,sec-.25,{f:900,f1:1900,q:1.3,v:.32,att:.2,rel:.25}); bubbles(to,t+.3,Math.round(sec*9),sec-.5,.05)},
+  refuse(to,t){for(const d of [0,.17])tone(to,t+d,.11,{f:196,v:.16,type:'square',hold:.06})},
+  ready(to,t){tone(to,t,.5,{f:1568,v:.2}); tone(to,t+.14,.6,{f:2093,v:.2})},
+  wrapper(to,t){for(let i=0;i<9;i++)puff(to,t+i*.035+rnd(.02),rnd(.02,.06),{f:rnd(3200,7500),q:1.4,v:rnd(.15,.5)})},
+  bite(to,t){for(let i=0;i<7;i++)puff(to,t+rnd(.12),rnd(.015,.04),{f:rnd(900,3400),q:1.8,v:rnd(.4,.9)}); for(let i=0;i<5;i++)puff(to,t+.22+i*.09,.05,{f:rnd(600,1400),q:1.2,v:.18})},
+  cap(to,t){puff(to,t,.03,{f:2400,q:2,v:.7}); puff(to,t+.03,.5,{type:'highpass',f:5200,f1:3800,q:.5,v:.3,att:.01})},
+  gulp(to,t){tone(to,t,.1,{f:190,f1:330,v:.4,att:.02}); puff(to,t+.02,.08,{type:'lowpass',f:700,f1:350,q:.7,v:.35}); tone(to,t+.12,.07,{f:260,f1:160,v:.2,att:.01})}};
+export function treat(name,p,arg){const to=by_(p,name==='pour'?.5:.7); if(!to)return; count(name); TREAT[name](to,ctx.currentTime,arg)}
 // a bulbul, common in Khouribga
 function bird(){const p=A.trees.length?A.trees[Math.floor(rnd(A.trees.length))]:null; if(!p)return; const to=spot(p[0],p[1],p[2],.5,13,true); if(to&&play(to,'bulbul',{v:.3,rate:rnd(.95,1.04)}))count('bird')}
 
@@ -136,7 +151,7 @@ export function rest(on){if(resting===on)return; resting=on; if(!on)wake(); appl
 function wake(){if(muted||resting)return; if(!ctx){try{start()}catch(e){console.warn('no sound',e); ctx=null; return}} if(ctx&&ctx.state!=='running'&&!document.hidden)ctx.resume().catch(()=>{})}
 export function setup(data,dyn,button){
   const of=(re,z)=>data.inst.filter(i=>re.test(i[0])).map(i=>[i[2],i[3],i[4]+z]);
-  A={jets:of(/^jet$/,.8),trees:[...of(/^(tree|o_tree|o_weep)$/,2.6),...of(/^palm$/,5)],hums:of(/^(fridge|snack|water)$/,1),racks:of(/^rack$/,1),macs:of(/^imac$/,1)};
+  A={jets:of(/^jet$/,.8),trees:[...of(/^(tree|o_tree|o_weep)$/,2.6),...of(/^palm$/,5)],hums:of(/^(fridge|snackc?|coffee(art)?|water)$/,1),racks:of(/^rack$/,1),macs:of(/^imac$/,1)};
   doors=dyn.map(d=>({d,t:d.t,dir:0})); btn=button; show(); btn.onclick=e=>{toggle(); if(e.detail)btn.blur()};
   for(const n of ['pointerdown','pointerup','touchend','click','keydown'])addEventListener(n,e=>{if(!e.composedPath().includes(btn))wake()},{capture:true,passive:true});
   document.addEventListener('visibilitychange',apply);

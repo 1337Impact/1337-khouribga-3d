@@ -18,9 +18,9 @@ Two agents work on this repository. One owns the main building. The other owns t
 **Main building agent.** The main building's walls, windows, doors and everything inside.
 
 * `source/build.py`, `source/furn.py`, `source/mk.py`
-* `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`
+* `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`, `source/tex5.py`
 * `source/light`, except the `light_site`, `light_around` and `light_town` files
-* `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`
+* `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`, `source/vend.js`, `source/items.json`, `source/test_vend.js`, `source/wallet.js`, `source/test_wallet.js`
 * `source/menu.js`, `source/font`
 * `source/sit.js`, `source/mac.js`, `source/mac.css`, `source/test_mac.js`
 * `source/audio.py`, `source/audio`
@@ -50,7 +50,7 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * Furniture uses the random generator `RN`. The outside uses `ORN`. Never mix them, or furniture moves.
 * Keep `LV` at `0 Outside`, `0 Around` or `0 Town` in `outside.py` and `LV='0 Arcade'` for the arcade. The name decides which light picture a shape uses.
 * `nature.js` holds the wind twice, once for the graphics card and once in JavaScript. Change both, or the sound no longer fits the trees.
-* The loading drawing in `page2.html` copies positions from the model and the lens from `app2.js`. If you move the start, the front or the pools, change it there too. The same drawing is the first menu. `LOAD.covers` in `app2.js` stops the 3D picture behind it.
+* The loading drawing in `page2.html` copies positions from the model and the lens from `app2.js`. If you move the start, the front or the pools, change it there too.
 * On a slow computer `app2.js` first turns off the reflections, then the glass (class `plain` on the body), then the sharpness.
 * No file in `site` may pass 25 MiB. `pack2.sh` prints what is left. It also prints how much a visitor needs before walking. Keep that near 1.3 MiB.
 * `squeeze.mjs` sorts models into the first pack or the furniture by name. Outside models start with `o_`, `palm`, `tree` or `jet`. Anything else arrives later.
@@ -59,16 +59,18 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * `lift.js` runs in the page and on the server. Test both after a change.
 * The number of characters in `looks.js` must match the files in `people`. Characters sit on layer 2, your own on layer 3, so the small map and the reflections never catch one.
 * Other people find a door by its number in `dyn`. Everybody online needs the same version of the page, so ask people to reload after a deploy that adds or removes doors.
+* `sound.js` finds the fountains, trees and palms by their template names `jet`, `tree`, `palm`, `o_tree` and `o_weep`. If you rename one, it goes silent.
+* `vend.js` finds the machines by the names in `items.json`, `snack`, `snackc`, `coffee` and `coffeeart`, and the products by `item_`. The 3D shelves and the places you click both come from `items.json`, so never move a shelf in `furn.py` alone. The shapes of the machines in `furn.py` read their pictures from `tex/fronts.json`, which `tex5.py` writes.
 * `sit.js` finds the iMacs and chairs by their template names `imac`, `office` and `bluechair`, and measures the screen from the picture `img:imac`. The camera ends exactly in front of that screen, because `mac.js` lies over it as a normal page. `test_mac.js` checks the fit.
 * Never add a real login, a network call or storage to `mac.js`. It tells visitors that it sends and saves nothing.
-* `sound.js` finds the fountains, trees and palms by their template names `jet`, `tree`, `palm`, `o_tree` and `o_weep`. If you rename one, it goes silent.
+* Money goes through `pay` and `earn` in `wallet.js`. Never read or write the key `wallet` in `localStorage` anywhere else.
 
 ## Before you merge
 
 Run these inside `source`. Every route must say ok, `ui2.js` and `test_mac.js` must show no errors, and `test_net.js` must end with all ok.
 
 ```bash
-bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js && node test_net.js
+bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js && node test_net.js && node test_wallet.js && node test_vend.js
 ```
 
 Do not commit the videos, `source/out`, keys or tokens.
