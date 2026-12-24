@@ -20,6 +20,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`
 * `source/light`, except the `light_site`, `light_around` and `light_town` files
 * `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`
+* `source/sit.js`, `source/mac.js`, `source/mac.css`, `source/test_mac.js`
 * `source/audio.py`, `source/audio`
 * `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`, `redirect`
 
@@ -51,14 +52,16 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * `squeeze.mjs` sorts models into the first pack or the furniture by name. Outside models start with `o_`, `palm`, `tree` or `jet`. Anything else arrives later.
 * The tests open `out/walk2.html`. `T.ready` means you can walk, `T.full` means every picture is there.
 
+* `sit.js` finds the iMacs and chairs by their template names `imac`, `office` and `bluechair`, and measures the screen from the picture `img:imac`. The camera ends exactly in front of that screen, because `mac.js` lies over it as a normal page. `test_mac.js` checks the fit.
+* Never add a real login, a network call or storage to `mac.js`. It tells visitors that it sends and saves nothing.
 * `sound.js` finds the fountains, trees and palms by their template names `jet`, `tree`, `palm`, `o_tree` and `o_weep`. If you rename one, it goes silent.
 
 ## Before you merge
 
-Run these inside `source`. Every route must say ok, and `ui2.js` must show no errors.
+Run these inside `source`. Every route must say ok, and `ui2.js` and `test_mac.js` must show no errors.
 
 ```bash
-bash pack2.sh && node test2.js none && node test_out.js && node ui2.js
+bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js
 ```
 
 Do not commit the videos, `source/out`, keys or tokens.
