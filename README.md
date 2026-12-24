@@ -32,13 +32,15 @@ Walk up to an iMac and look at it. A popup shows above it. Click, and you sit do
 
 ## Vending machines
 
-Every floor has a coffee machine. The cantine and floor 1 also have a snack machine, with biscuits on the top three shelves and drinks on the bottom three. Biscuits and water cost 2 DH, sodas 4 DH and every coffee 1 DH. The money comes out of your wallet.
+Every floor has a coffee machine. The cantine and floor 1 also have a snack machine, with biscuits on the top three shelves and drinks on the bottom three. Biscuits and water cost 2 DH, sodas 4 DH and every hot drink 1 DH. The money comes out of your wallet.
+
+The coffee machine in the cantine and on floor 1 is a Necta Kikko, and the snack machine next to it is a Necta Snakky. Sizes and buttons of the Kikko come from the front view in [Necta's leaflet](https://newebcdn-necta.evocagroup.com/sites/necta/files/2020-02/KIKKO_FRA_0.pdf). The leaflet also gave the names of the sixteen drinks, translated into English. Only `Double espresso` replaces the long coffee, because the campus machine has it. The model of the coffee machine on floors 2 and 3 is unknown. It follows a video frame of floor 3 and sells the same drinks.
 
 What you buy goes into your bag. The browser keeps the bag in `localStorage`, on the visitor's own computer, so it is still full on the next visit. The bag itself is not sent anywhere. PostHog does count button clicks on the live site, so it sees when someone opens the bag or presses Eat or Drink, and on which product.
 
 If you buy something and reload while it still falls, it is in your bag.
 
-To change a name, a price or a shelf, edit `source/items.json`. The 3D machines, the buttons and the bag all read it. Then run `python3 tex5.py` to draw the coffee fronts again, and `bash pack2.sh`. A new product also needs a photo and its outline in `tex5.py`.
+To change a name, a price or a shelf, edit `source/items.json`. The 3D machines, the buttons and the bag all read it. Then run `python3 tex5.py` to draw the buttons, badges and displays again, and `bash pack2.sh`. If you change the size or the place of a machine, bake the light of its floor again too. The build does not warn you about that. A new product also needs a photo and its outline in `tex5.py`.
 
 ## Wallet
 
@@ -150,7 +152,7 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 8. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `sit.js` holds the popup, the chair and the way to an iMac, and `mac.js` with `mac.css` is the login and the desktop. `wallet.js` holds the visitor's money. `vend.js` runs the vending machines and the bag, and `items.json` says what they sell. `sound.js` plays the sounds. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
 9. `assets.py` made `lib/lib.blend` from the downloaded models. You only need it to change them.
 10. `pics.py`, `squeeze.mjs`, `page.py` and `files.js` keep the site small and quick. See below.
-11. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural. `tex5.py` cuts the products out of photos and draws the coffee machines. The photos are not in this repository, and without them it only draws the coffee machines.
+11. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural. `tex5.py` cuts the products out of photos and draws the fronts of the machines. The product photos are not in this repository, and without them it only draws the fronts. `lib/artofbreak.jpg` holds the two posters and `lib/hand.woff` the font of the buttons.
 12. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `test_mac.js` sits down at an iMac, uses the desktop and checks that it leaves no memory behind. `test_vend.js` buys, eats and drinks. `shot.js` takes pictures. All of them need Playwright. `test_wallet.js` checks the wallet and needs only Node.
 
 ## How it loads

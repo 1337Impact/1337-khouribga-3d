@@ -16,6 +16,8 @@ Do not use this walkthrough commercially while it contains the iMac, the keyboar
 
 The murals come from photos of other artists' work. They belong to those artists. The snack and drink packs in the vending machines come from advertising pictures. Their names, logos and designs belong to Excelo, Be, The Coca-Cola Company and the other brands.
 
+The two "Art of the Break" posters on the coffee machine come from the [Kikko leaflet](https://newebcdn-necta.evocagroup.com/sites/necta/files/2020-02/KIKKO_FRA_0.pdf) of Necta. The posters, the photo in them and the names Necta, Kikko and Snakky belong to Evoca Group. The buttons use the font [Architects Daughter](https://fonts.google.com/specimen/Architects+Daughter) by Kimberly Geswein, under the SIL Open Font License.
+
 The Apple and 1337 names and logos belong to their owners.
 
 The places of the roads, the pools and the neighbouring buildings use data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL. Tree positions were measured on satellite pictures. Those pictures are not in this repository.

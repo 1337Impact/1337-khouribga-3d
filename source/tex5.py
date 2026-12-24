@@ -1,5 +1,5 @@
-# Makes the pictures of the vending machines: tex/items.png with every product, tex/items.json with their outlines, and the two coffee fronts.
-# Run: python3 tex5.py [folder with 1.png to 5.png, the product photos at four times their size]. Without a folder it only draws the coffee fronts again.
+# Makes the pictures of the vending machines: tex/items.png with every product, tex/items.json with their outlines, and the fronts: tex/necta.jpg, tex/coffee.jpg and tex/fronts.json.
+# Run: python3 tex5.py [folder with 1.png to 5.png, the product photos at four times their size]. Without a folder it only draws the fronts again.
 import json,os,sys,numpy as np
 from PIL import Image,ImageDraw,ImageFont,ImageFilter
 T=os.path.dirname(os.path.abspath(__file__))+'/tex/'; CAT=json.load(open(T+'../items.json')); R=np.random.default_rng(1337)
@@ -65,48 +65,70 @@ def products(S):
     for k,t in enumerate(('2 DH','4 DH')): X,Y=1376,560+k*90; d.rectangle([X-8,Y-8,X+136,Y+64],fill='#f7f5ee'); d.text((X+64,Y+28),t,font=F(44),fill='#17181a',anchor='mm'); OUT['tag'+t[0]]={'cell':[X/W,Y/H,(X+128)/W,(Y+56)/H]}
     im.save(T+'items.png',optimize=True); json.dump(OUT,open(T+'items.json','w'),separators=(',',':')); print('products',len(OUT),'last bottle ends at',x)
 if len(sys.argv)>1: products(sys.argv[1])
-# ---------------------------------------------------------------- coffee fronts. one metre is 1250 pixels, the picture covers y from -.36 to .36 and z from .06 to 1.82
-K=1250; px=lambda y:(y+.36)*K; pz=lambda z:(1.82-z)*K
-def glow(im,cx,cy,rx,ry,c): a=np.asarray(im).astype(float); yy,xx=np.mgrid[0:im.height,0:im.width]; a+=np.exp(-((xx-cx)/rx)**2-((yy-cy)/ry)**2)[...,None]*np.array(c); return Image.fromarray(np.clip(a,0,255).astype('uint8'))
-def cup(im,cx,cy,r,tilt=.42,plate=True):   # a cup of coffee seen from above
-    k=3; L=Image.new('RGBA',(im.width,im.height),(0,0,0,0)); s=Image.new('RGBA',(int(r*2.9*k),int(r*2.9*k)),(0,0,0,0)); d=ImageDraw.Draw(s); c=r*1.45*k; e=lambda q,f,dy=0:d.ellipse([c-q*r*k,c-q*r*k*tilt+dy*r*k,c+q*r*k,c+q*r*k*tilt+dy*r*k],fill=f)
-    if plate: e(1.4,'#cfc6b8',.13); e(1.36,'#f3ede2',.10); e(.9,'#d9d0c2',.10)
-    e(1.0,'#fbf7ef'); e(.92,'#5a2d13',.015); e(.88,'#8d5426',.02); e(.72,'#b57a40',.03); e(.5,'#cf9c62',.035); e(.28,'#e6c898',.04)
-    s=s.resize((s.width//k,s.height//k),Image.LANCZOS); im.paste(s,(int(cx-s.width/2),int(cy-s.height/2)),s); return im
-def button(d,box,text,dark,fill,lamp=None):
-    x0,y0,x1,y1=box; d.rounded_rectangle([x0-3,y0-3,x1+3,y1+4],14,fill='#050505'); d.rounded_rectangle(box,12,fill=fill); d.rounded_rectangle([x0+5,y0+4,x1-5,y0+(y1-y0)*.42],8,fill=tuple(min(255,v+10) for v in ImageColor(fill))); s=25
-    while d.textlength(text,font=F(s))>(x1-x0)-44: s-=1
-    d.text((x0+16,(y0+y1)/2),text,font=F(s),fill=dark,anchor='lm'); d.ellipse([x1-20,(y0+y1)/2-5,x1-10,(y0+y1)/2+5],fill=lamp or '#e8a33a')
-from PIL import ImageColor as IC
-ImageColor=IC.getrgb
-def buttons(d,m,fill,dark):
-    for c,col in enumerate(CAT['coffees']):
-        for r,n in enumerate(col): y,z=m['cols'][c],m['rows'][r]; button(d,[px(y-m['w']/2),pz(z+m['h']/2),px(y+m['w']/2),pz(z-m['h']/2)],CAT['items'][n]['name'].upper(),dark,fill)
-def side(d,y,z,ink):   # display, coin slot, coin return and keypad on the right
-    x=px(y); d.rounded_rectangle([x-62,pz(z)-32,x+62,pz(z)+32],6,fill='#0a1640'); d.text((x,pz(z)),'1 DH',font=F(34),fill=ink,anchor='mm'); d.rounded_rectangle([x-46,pz(z)+62,x+46,pz(z)+104],8,fill='#9aa0a6'); d.rounded_rectangle([x-22,pz(z)+79,x+22,pz(z)+87],3,fill='#08080a')
-    for r in range(4):
-        for c in range(3): X,Y=x-36+c*36,pz(z)+140+r*34; d.rounded_rectangle([X-13,Y-12,X+13,Y+12],4,fill='#c9ced3'); d.text((X,Y),'123456789*0#'[r*3+c],font=F(15),fill='#1a1b1e',anchor='mm')
-W,H=round(.72*K),round(1.76*K)
-def front(name,draw): m=CAT['machines'][name]; im=draw(m); y0,y1,z0,z1=m['niche']; d=ImageDraw.Draw(im); d.rounded_rectangle([px(y0)-14,pz(z1)-14,px(y1)+14,pz(z0)+14],12,outline='#3a3d42',width=8); im.save(T+name+'.jpg',quality=88)
-def first(m):
-    im=Image.new('RGB',(W,H),'#0e0d0d'); im=glow(im,W*.46,pz(.42),380,300,(74,36,14)); d=ImageDraw.Draw(im)
-    for i,t in enumerate(('BUT','FIRST','COFFEE.')): d.text((74,58+i*112),t,font=F(112),fill='#f4f1ec')
-    im=glow(im,px(-.085),pz(1.265),330,210,(26,28,32)); d=ImageDraw.Draw(im); buttons(d,m,'#eef1f4','#1b1c1f'); side(d,.255,1.34,'#9fb4ff'); return cup(im,W*.46,pz(.40),215)
-def art(m):
-    im=Image.new('RGB',(W,H),'#101012'); x1=px(.125)
-    a=np.zeros((round(.33*K),round(x1-75),3)); yy,xx=np.mgrid[0:a.shape[0],0:a.shape[1]]; a[:]=np.array([176,150,122])-(xx/a.shape[1])[...,None]*50+(1-yy/a.shape[0])[...,None]*30; p=Image.fromarray(np.clip(a,0,255).astype('uint8')); q=p.resize((p.width*2,p.height*2)); d=ImageDraw.Draw(q); w,h=q.size
-    # a woman in a hat who smells her coffee, in brown and cream like the real machine
-    d.polygon([(w*.30,h),(w*.36,h*.74),(w*.50,h*.64),(w*.74,h*.68),(w*.92,h*.84),(w*.98,h)],fill='#4a3528'); d.ellipse([w*.52,h*.24,w*.86,h*.80],fill='#3a281e'); d.polygon([(w*.50,h*.55),(w*.66,h*.55),(w*.70,h*.80),(w*.48,h*.76)],fill='#b98f6d'); d.ellipse([w*.40,h*.22,w*.66,h*.68],fill='#d3ab88'); d.polygon([(w*.405,h*.40),(w*.365,h*.50),(w*.42,h*.52)],fill='#d3ab88')
-    d.ellipse([w*.52,h*.26,w*.74,h*.62],fill='#5a3f2f'); d.arc([w*.425,h*.38,w*.49,h*.44],20,160,fill='#3a281e',width=7); d.arc([w*.41,h*.33,w*.50,h*.42],200,340,fill='#4a3324',width=6); d.arc([w*.395,h*.54,w*.45,h*.59],10,150,fill='#8c4a3a',width=7); d.ellipse([w*.28,h*.16,w*.86,h*.36],fill='#6e5340'); d.pieslice([w*.42,-h*.02,w*.78,h*.46],180,360,fill='#7d6049'); d.rectangle([w*.42,h*.19,w*.78,h*.235],fill='#3f2c21')
-    d.polygon([(w*.20,h*.62),(w*.40,h*.62),(w*.375,h*.84),(w*.225,h*.84)],fill='#f4ecdf'); d.ellipse([w*.20,h*.585,w*.40,h*.655],fill='#fffaf0'); d.ellipse([w*.215,h*.595,w*.385,h*.645],fill='#6b3c1e'); d.polygon([(w*.36,h*.70),(w*.52,h*.78),(w*.46,h*.94),(w*.33,h*.84)],fill='#cda17c')
-    q=q.filter(ImageFilter.GaussianBlur(5)); s=Image.new('L',q.size,0); e=ImageDraw.Draw(s)
-    for k in range(3): e.line([(w*(.26+k*.04)+14*np.sin(t/9+k),h*.58-t*h*.0042) for t in range(70)],fill=150-k*20,width=14)
-    q.paste('#fff6e8',(0,0),s.filter(ImageFilter.GaussianBlur(11))); im.paste(q.resize(p.size,Image.LANCZOS),(75,14))
-    d=ImageDraw.Draw(im); d.rounded_rectangle([14,pz(1.475),x1,pz(1.155)],10,fill='#1c1b1b'); buttons(d,m,'#e9dfca','#2a1c12'); side(d,.245,1.36,'#6f8dff'); d.rounded_rectangle([px(.245)-62,24,px(.245)+62,84],6,fill='#e9e6dd'); d.text((px(.245),54),'COFFEE',font=F(24),fill='#2a1c12',anchor='mm')
-    z0,z1=pz(.74),pz(.14); lower=Image.new('RGB',(round(x1-75),round(z0*0+z1-z0)),'#e6d2ac'); lower=glow(lower,lower.width*.75,lower.height*.45,260,260,(16,-8,-40)); cup(lower,lower.width*.72,lower.height*.46,170,.96,False); im.paste(lower,(75,round(z0)))
-    for t,(a,b) in(('BREAK',(14,14+.33*K)),('ART OF',(z0,z1))):
-        L=Image.new('RGB',(round(b-a),61),'#d9cfbf' if t=='BREAK' else '#e6d2ac'); s=70
-        while ImageDraw.Draw(L).textlength(t,font=F(s))>L.width-16: s-=1
-        ImageDraw.Draw(L).text((L.width/2,31),t,font=F(min(s,62)),fill='#241710',anchor='mm'); im.paste(L.rotate(90,expand=True),(14,round(a)))
+# ---------------------------------------------------------------- the fronts of the machines
+# tex/necta.jpg holds every picture on the Necta machines (coffeeart is a Necta Kikko, snackc a Snakky), tex/coffee.jpg those of the coffee machine on floors 2 and 3. tex/fronts.json says where each part sits.
+# lib/artofbreak.jpg holds the two "Art of the Break" posters from Necta's own leaflet. lib/hand.woff is the font Architects Daughter
+PART={}
+def part(im,name,sheet,x,y): sheet.paste(im,(x,y)); PART[name]=[(x+.5)/sheet.width,1-(y+im.height-.5)/sheet.height,(x+im.width-.5)/sheet.width,1-(y+.5)/sheet.height]
+def fit(d,text,font,size,wide):
+    while d.textlength(text,font=font(size))>wide: size-=1
+    return font(size)
+hand=lambda s:ImageFont.truetype(T+'../lib/hand.woff',s)
+ITEM=lambda n:CAT['items'][n]['name']
+def lines(d,text,font,size,wide):   # one line, or two when the name is long
+    if d.textlength(text,font=font(size))<=wide: return [text],font(size)
+    a,b=text.split(' ',1); return [a,b],fit(d,max(a,b,key=len),font,size,wide)
+# the nine bars of the Kikko. every bar is 432 by 52 units: a silver shape that narrows to the ends, two cream fields and a round button at each end. furn.py cuts the same shape out of steel
+def bars(m,k=2,up=3):
+    w,h=432*k*up,54*k*up; out=Image.new('RGB',(432*k,54*k*9)); ends=np.linspace(0,1,40)
+    side=lambda x:h/2*(.66+.34*(1-(2*x-1)**2))
+    for r in range(9):
+        im=Image.new('RGB',(w,h),'#d9dadb'); d=ImageDraw.Draw(im); sugar=r==0; fill,ink='#4a332c' if sugar else '#f1d5c1','#f3e7dc' if sugar else '#4a3a34'
+        for i in range(w): d.line([(i,0),(i,h)],fill=tuple(int(v+16*np.cos((i/w-.5)*9)) for v in(222,223,225)))
+        for s in(0,1):
+            X=lambda x:x if not s else w-x; e=lambda x,f:side(x/w)*f
+            for x0,x1,cut in((.018*w,.128*w,0),(.133*w,.487*w,1)):
+                n=60; xs=np.linspace(x0,x1,n); rr=.055*w; f=lambda x:e(x,.86)*(1 if not cut else np.sqrt(max(0,1-max(0,(x-(x1-rr))/rr,(x0+rr*.7-x)/(rr*.7))**2.6))); d.polygon([(X(x),h/2-f(x)) for x in xs]+[(X(x),h/2+f(x)) for x in xs[::-1]],fill=fill)
+            c=X(.04*w); R=.0215*w; d.ellipse([c-R,h/2-R,c+R,h/2+R],fill='#f7e6d3' if sugar else '#2a1712'); 
+            if not sugar: d.ellipse([c-R*.55,h/2-R*.3,c+R*.75,h/2+R*.75],fill='#5e2f1c')
+            t=('- SUGAR','+ SUGAR')[s] if sugar else ITEM(CAT['coffees'][s][r-1]).lower(); L,f=lines(d,t,hand,round(h*.40),.31*w); c=X(.31*w)
+            if len(L)==2: f=hand(min(f.size,round(h*.34)))
+            for i,q in enumerate(L): d.text((c,h/2+(i-(len(L)-1)/2)*h*.36),q,font=f,fill=ink,anchor='mm',stroke_width=1,stroke_fill=ink)
+        out.paste(im.resize((432*k,54*k),Image.LANCZOS),(0,r*54*k))
+    return out
+def badge(t):
+    a=np.linspace(214,150,128)[:,None,None]*np.ones((1,220,3))*np.array([1,1.005,1.015]); im=Image.fromarray(np.clip(a,0,255).astype('uint8')); s=Image.new('L',im.size,0); f=fit(ImageDraw.Draw(im),t,lambda s:ImageFont.truetype(FD.replace('Sans','Serif')%'-Bold',s),58,190); ImageDraw.Draw(s).text((112,66),t,font=f,fill=130,anchor='mm'); im.paste('#5a5e63',(0,0),s.filter(ImageFilter.GaussianBlur(4))); ImageDraw.Draw(im).text((110,63),t,font=f,fill='#ffffff',anchor='mm'); return im
+def screen(*L):
+    im=Image.new('RGB',(248,64),'#1d3fc4'); d=ImageDraw.Draw(im); f=ImageFont.truetype(FD.replace('Sans','SansMono')%'-Bold',24)
+    for i,t in enumerate(L): d.text((10,17+i*29),t,font=f,fill='#e8eeff',anchor='lm')
     return im
-front('coffee',first); front('coffeeart',art)
+def plate():   # which coins it takes
+    im=Image.new('RGB',(248,210),'#0c0d0e'); d=ImageDraw.Draw(im); d.text((124,62),'DH',font=F(70),fill='#d6d9dc',anchor='mm')
+    for y,L in((138,('0.50','1','2')),(180,('5','10'))): [d.text((124+(i-(len(L)-1)/2)*72,y),t,font=F(27),fill='#d6d9dc',anchor='mm') for i,t in enumerate(L)]
+    return im
+def keys():
+    im=Image.new('RGB',(240,264),'#0c0d0e'); d=ImageDraw.Draw(im)
+    for r in range(4):
+        for c in range(3): x,y=40+c*80,33+r*66; d.rounded_rectangle([x-31,y-25,x+31,y+25],12,fill='#3c62ff'); d.rounded_rectangle([x-27,y-21,x+27,y+21],10,fill='#0f1c5c'); d.text((x,y),'123456789C0E'[r*3+c],font=F(30),fill='#cfdcff',anchor='mm')
+    return im
+def necta():
+    s=Image.new('RGB',(1600,972),'#1a1c1e'); part(bars(CAT['machines']['coffeeart']),'bars',s,0,0); a=Image.open(T+'../lib/artofbreak.jpg').convert('RGB'); part(a.crop((0,0,338,285)).resize((470,396),Image.LANCZOS),'top',s,870,0); part(a.crop((338,0,676,467)).resize((410,566),Image.LANCZOS),'low',s,870,402)
+    for im,n,y in((badge('Kikko'),'kikko',0),(badge('Snakky'),'snakky',134),(screen('CHOOSE A DRINK','Price: 1.00 DH'),'lcd',268),(screen('CHOOSE A SNACK','from 2.00 DH'),'lcds',338),(plate(),'coins',408),(keys(),'keys',624)): part(im,n,s,1346,y)
+    s.save(T+'necta.jpg',quality=90,subsampling=0)
+def glow(im,cx,cy,rx,ry,c): a=np.asarray(im).astype(float); yy,xx=np.mgrid[0:im.height,0:im.width]; a+=np.exp(-((xx-cx)/rx)**2-((yy-cy)/ry)**2)[...,None]*np.array(c); return Image.fromarray(np.clip(a,0,255).astype('uint8'))
+def swirl(w,h):   # coffee that turns around in a wide cup, as on the front of the machine on floor 3
+    yy,xx=np.mgrid[0:h,0:w].astype(float); x=(xx-w*.5)/(w*.40); y=(yy-h*.62)/(h*.27); r=np.hypot(x,y); a=np.arctan2(y,x); im=np.zeros((h,w,3))+[13,11,11]; im+=(np.exp(-(r/1.15)**4)*np.clip(np.minimum(np.minimum(xx,w-1-xx),np.minimum(yy,h-1-yy))/60,0,1))[...,None]*[34,16,8]
+    lay=lambda m,c:im.__setitem__(slice(None),im*(1-m[...,None])+np.array(c)*m[...,None]); edge=lambda v,s=.02:np.clip(v/s,0,1)
+    body=edge(1-r); lay(body,[70,33,17]); arms=(.5+.5*np.cos(a*2-r*7.5))**5*np.exp(-((r-.55)/.36)**2); lay(np.clip(arms,0,1)*body*.75,[196,132,82]); lay(np.clip((.5+.5*np.cos(a*2-r*7.5+1.1))**9*np.exp(-((r-.7)/.3)**2),0,1)*body*.55,[232,190,140])
+    rim=np.exp(-((r-1.03)/.035)**2); lay(rim*(.35+.65*np.clip(.5+.5*np.cos(a+2.6),0,1)**2),[205,190,178]); j=np.exp(-((x-.10-.05*np.sin(y*5))/.05)**2)*(yy<h*.60); lay(np.clip(j*np.clip(yy/(h*.12),0,1),0,1)*.8,[150,92,54]); return Image.fromarray(np.clip(im,0,255).astype('uint8')).filter(ImageFilter.GaussianBlur(1.1))
+def first(m):   # black, white letters that glow, two lit rows of buttons in the middle with the names beside them
+    k=1000; w,h=600,1710; a=Image.new('RGB',(w,h),'#0d0b0b'); a.paste(swirl(560,560),(20,1090)); L=Image.new('RGB',(w,h)); d=ImageDraw.Draw(L); [d.text((52,42+i*72),t,font=F(76),fill='#ffffff') for i,t in enumerate(('BUT','FIRST','COFFEE.'))]; g=np.asarray(a).astype(float)+np.asarray(L.filter(ImageFilter.GaussianBlur(9))).astype(float)*.28; a=Image.fromarray(np.clip(g,0,255).astype('uint8')); a.paste('#fbfdff',(0,0),L.convert('L'))
+    K=2800; y0,y1,z0,z1=m['cols'][0]-m['w']/2-.006,m['cols'][1]+m['w']/2+.006,m['rows'][-1]-.03,m['rows'][0]+.066; b=Image.new('RGB',(round((y1-y0)*K),round((z1-z0)*K)),'#0d0b0b'); d=ImageDraw.Draw(b); px=lambda y:(y-y0)*K; pz=lambda z:(z1-z)*K; c=(m['cols'][0]+m['cols'][1])/2; lit=[]
+    for s,col in zip((-1,1),CAT['coffees']):
+        for n,z in zip(col,m['rows']):
+            in_,out=c+s*.047,c+s*(.0845+m['w']/2-.001); x0,x1=sorted((px(in_),px(out))); d.rounded_rectangle([x0,pz(z+.0205),x1,pz(z-.0205)],8,fill='#3a3a3e'); q,f=lines(d,ITEM(n),lambda s:F(s),32,x1-x0-20)
+            for i,t in enumerate(q): d.text(((x0+x1)/2,pz(z)+(i-(len(q)-1)/2)*f.size*1.12),t,font=f,fill='#f2f3f5',anchor='mm')
+            lit.append((c+s*.0255,z,.0165,.0185))
+    lit+=[(c+i*.024,m['rows'][0]+.047,.0085,.010) for i in(-1,0,1)]; q=Image.new('L',b.size,0); e=ImageDraw.Draw(q); [e.rounded_rectangle([px(y-w_),pz(z+h_),px(y+w_),pz(z-h_)],10,fill=255) for y,z,w_,h_ in lit]; b=Image.fromarray(np.clip(np.asarray(b).astype(float)+np.asarray(q.filter(ImageFilter.GaussianBlur(16))).astype(float)[...,None]*.22,0,255).astype('uint8')); b.paste('#f8fbff',(0,0),q)
+    s=Image.new('RGB',(w+8+b.width,h),'#0d0b0b'); part(a,'first',s,0,0); part(b,'names',s,w+8,0); part(screen('CHOOSE A DRINK','Price: 1.00 DH'),'lcd3',s,w+8,b.height+8); PART['box']=[y0,y1,z0,z1]; s.save(T+'coffee.jpg',quality=88,subsampling=0)
+necta(); first(CAT['machines']['coffee']); json.dump({k:[round(v,5) for v in q] for k,q in PART.items()},open(T+'fronts.json','w'),separators=(',',':'))
