@@ -90,7 +90,7 @@ npx wrangler secret put TURN_KEY_TOKEN -c rooms/wrangler.jsonc
 
 ## Deploy to Cloudflare
 
-GitHub does this for you. `.github/workflows/deploy.yml` uploads the `site` folder with Wrangler.
+GitHub does this for you. `.github/workflows/deploy.yml` deploys the rooms where visitors meet, then uploads the `site` folder. Both use Wrangler.
 
 * Every pull request gets its own test link, such as `https://pr-4.1337-campus.pages.dev`. A comment on the pull request shows it. New commits update the same link.
 * Every merge into main goes live at https://1337-campus.benkhattab.com. There is no second approval.
@@ -102,15 +102,19 @@ The workflow needs two repository secrets, under Settings, Secrets and variables
 
 | Secret | What to put in it |
 | --- | --- |
-| `CLOUDFLARE_API_TOKEN` | A Cloudflare API token for this account with the permission Cloudflare Pages, Edit |
+| `CLOUDFLARE_API_TOKEN` | A Cloudflare API token for this account with two permissions, Cloudflare Pages, Edit and Workers Scripts, Edit |
 | `CLOUDFLARE_ACCOUNT_ID` | The account ID from the Cloudflare dashboard |
 
 To go back to an earlier version, open the project `1337-campus` in Cloudflare, find the deployment and choose Rollback.
 
-The workflow does not deploy the rooms where visitors meet. Do that by hand before the first deploy of the site, and again after a change in `source/server.js`, `source/lift.js` or `source/looks.js`.
+That takes back the site only. To take back the rooms too, revert the change in Git and merge that.
+
+The rooms are the Worker `1337-campus-rooms`. Every merge deploys them again, which cuts the line of everybody online for a moment. The page connects again by itself. All test links share the rooms of `1337-campus-rooms-test`, so the last pull request that deployed decides which server code they run.
+
+To deploy the rooms by hand, run this from the repository root. It changes the live rooms.
 
 ```bash
-npx wrangler deploy -c rooms/wrangler.jsonc
+npx wrangler deploy -c rooms/wrangler.jsonc --env=""
 ```
 
 To deploy the site by hand, sign in once with `npx wrangler login`, then run this from the repository root. It changes the live site.
