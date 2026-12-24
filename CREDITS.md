@@ -10,6 +10,12 @@ These models come from BlendSwap. They were made lighter for the browser and giv
 | [Yucca](https://blendswap.com/blend/9925) | YellowPanda, betomo16 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | |
 | [Office chair](https://blendswap.com/blend/26539) | bloknayrb | CC BY | |
 
+The other visitors in `source/people` are made from [MakeHuman](http://www.makehumancommunity.org) bodies, skins, hair and clothes by Data Collection AB, Joel Palmius and Jonas Hauquier, with a few clothes and haircuts by Margaret Toigo, Elvaerwyn, culturalibre and RehmanPolanski. All of it is [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). It was read from the npm package `ara3d-data`.
+
+Their steps come from the CMU Graphics Lab Motion Capture Database, by way of the npm package `ara3d` (MIT). The data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217. Do not sell the recordings themselves, in any form.
+
+The font is [Quicksand](https://github.com/andrew-paglinawan/QuicksandFamily) by The Quicksand Project Authors, under the [SIL Open Font License 1.1](source/font/LICENSE).
+
 The recordings in `source/audio` were generated with [ElevenLabs](https://elevenlabs.io) sound effects.
 
 Do not use this walkthrough commercially while it contains the iMac, the keyboard and the mouse.

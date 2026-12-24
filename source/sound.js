@@ -78,6 +78,8 @@ function ding(z){const to=spot(CX,14.4,z+2.2,.85,4,false,.9); if(!to)return; con
 function beep(z,near){const to=near?spot(ear.x+ear.rx*.3,ear.y+ear.ry*.3,ear.z,.4):spot(CX+.85,14.4,z+1.1,.5); if(!to)return; const t=ctx.currentTime; count('button'); puff(to,t,.018,{f:3200,q:2,v:.5}); tone(to,t+.012,.11,{f:988,v:.3,hold:.05})}
 function step(kind,run,z){const t0=ctx.currentTime, side=foot*.12, v=(run?1:.68)*rnd(.8,1.12), to=spot(ear.x+ear.rx*side,ear.y+ear.ry*side,z+.9,v*(kind==='stone'||kind==='grass'?.42:.75),3,kind==='stone'||kind==='grass',.75); foot=-foot; if(!to)return; count('step');
   const n=kind==='grass'?'stepsgrass':kind==='metal'?'stepscab':kind==='tile'?'stepsin':run?'stepsrun':'stepsout'; play(to,n,{v:{stepsin:1,stepsout:1.1,stepsrun:.85,stepsgrass:.6,stepscab:.8}[n],rate:rnd(.94,1.06)*(run&&n!=='stepsrun'?1.12:1)})}
+// somebody else walks by. surface is a recording of steps, or 'out' for the ground outside
+export function walker(x,y,z,run,surface){const out_=surface==='out', to=spot(x,y,z+.1,run?.85:.5,2.2,out_,.6); if(!to)return; count('walker'); play(to,out_?run?'stepsrun':'stepsout':surface,{v:.9,rate:rnd(.92,1.08)})}
 // water, made with maths: a deep thump, a rush of spray, and bubbles that ring higher while they shrink. force goes from 0 to 1
 function bubbles(to,t,n,sec,v){for(let i=0;i<n;i++){const f=rnd(380,1500), d=rnd(.03,.11), s=t+.04+sec*Math.pow(Math.random(),1.5); tone(to,s,d,{f,f1:f*rnd(1.15,1.6),v:v*rnd(.3,1)*(600/(f+300)),att:.004})}}
 export function splash(force){const to=spot(ear.x,ear.y,ear.z-1.4,1,3,true); if(!to)return; const t=ctx.currentTime, k=.35+.65*force; count('splash');
@@ -140,7 +142,7 @@ export function update(dt,s){
   const mv=L.go===null?0:clamp(L.v/1.7,0,1), [mg]=at(CX,CY,L.z+1.2,s.cab?3:2.6); if(N.ride){const v=mv?(.12+.5*mv)*mg*(s.cab?2.2:1.5):0; N.ride.set(v,v,.1); ease(N.ride.f,s.cab?6000:420,.1); ease(N.ride.speed,.8+.25*mv,.1)}}
 
 // ---------------------------------------------------------------- on, off and start
-function show(){if(!btn)return; btn.setAttribute('aria-pressed',String(!muted)); btn.setAttribute('aria-label',muted?'Turn the sound on':'Turn the sound off'); btn.title=(muted?'Turn the sound on':'Turn the sound off')+' (M)'; btn.classList.toggle('off',muted)}
+function show(){if(!btn)return; btn.setAttribute('aria-pressed',String(!muted)); btn.setAttribute('aria-label',muted?'Turn the sound on':'Turn the sound off'); btn.classList.toggle('off',muted)}
 let sleep=0, resting=false; const quiet=()=>muted||resting||document.hidden;
 function apply(){if(!ctx)return; clearTimeout(sleep); if(quiet()){ease(master.gain,0,.04); sleep=setTimeout(()=>{if(quiet())ctx.suspend().catch(()=>{})},300)} else {ctx.resume().catch(()=>{}); ease(master.gain,.9,.08)}}
 export function toggle(){muted=!muted; try{localStorage.setItem('muted',muted?'1':'0')}catch{} if(!ctx&&!muted)wake(); apply(); show()}
@@ -154,6 +156,6 @@ export function setup(data,dyn,button){
   for(const n of ['pointerdown','pointerup','touchend','click','keydown'])addEventListener(n,e=>{if(!e.composedPath().includes(btn))wake()},{capture:true,passive:true});
   document.addEventListener('visibilitychange',apply);
   // M sits somewhere else on a French keyboard, so ask for the letter. other alphabets fall back to the place of the key
-  addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==='SELECT')return; if(e.key.toLowerCase()==='m'||e.code==='KeyM'&&e.key.charCodeAt(0)>127)toggle()});
+  addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||/^(SELECT|INPUT)$/.test(e.target.tagName))return; if(e.key.toLowerCase()==='m'||e.code==='KeyM'&&e.key.charCodeAt(0)>127)toggle()});
   setTimeout(()=>{if(!ctx)raw??=build()},400)} // ready before the first click, so the click does not stutter
 export const S={log:{},get muted(){return muted},get ctx(){return ctx},get master(){return master},get beds(){return N},get pieces(){return CLIPS.filter(k=>bufs[k]).length}};
