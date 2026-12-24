@@ -18,7 +18,7 @@ export class Campus extends DurableObject{
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
     // the object sleeps while nobody moves. each socket carries its visitor, so nothing is lost
     this.all=new Map(); for(const ws of ctx.getWebSockets()){const p=ws.deserializeAttachment(); if(p)this.all.set(ws,p)}
-    ctx.blockConcurrencyWhile(async()=>{this.lift=await restoreLift(ctx.storage); if(this.all.size){this.cars=new Garage(await ctx.storage.get('cars')); this.cars.wake(new Set([...this.all.values()].map(p=>p.id)))}})}
+    ctx.blockConcurrencyWhile(async()=>{this.lift=await restoreLift(ctx.storage); if(this.all.size){this.cars=new Garage(await ctx.storage.get('cars')); this.cars.wake(new Set([...this.all.values()].map(p=>p.id))); this.cars.dirty=true; this.park()}})}
   async fetch(){const {0:mine,1:ws}=new WebSocketPair(); this.sweep();
     if(this.ctx.getWebSockets().filter(w=>w.readyState===1).length>=MAX){ws.accept(); ws.close(4001,'full')} else this.ctx.acceptWebSocket(ws);
     return new Response(null,{status:101,webSocket:mine})}
@@ -26,7 +26,20 @@ export class Campus extends DurableObject{
   tell(o,but){const s=typeof o==='object'&&!(o instanceof ArrayBuffer)?JSON.stringify(o):o; for(const ws of this.all.keys())if(ws!==but)try{ws.send(s)}catch{}}
   keep(ws,p){this.all.set(ws,p); ws.serializeAttachment(p)}
   // a car that came to rest or changed its driver, so it survives a sleep
-  park(){if(this.cars.dirty){this.cars.dirty=false; this.ctx.storage.put('cars',this.cars.c)}}
+  park(){
+    if(!this.cars.dirty)return;
+    const next=this.cars.nextReturn(Date.now()), storage=this.ctx.storage;
+    this.cars.dirty=false; storage.put('cars',this.cars.c);
+    // One alarm for the room, even while all visitors stand still.
+    if(next!==this.nextPark){
+      this.nextPark=next;
+      if(Number.isFinite(next))storage.setAlarm(next); else storage.deleteAlarm()
+    }
+  }
+  alarm(){
+    for(const i of this.cars.expired(Date.now()))this.tell({t:'park',i});
+    this.nextPark=null; this.cars.dirty=true; this.park()
+  }
   find(id){for(const [ws,p] of this.all)if(p.id===id)return ws; return null}
   // whoever has no login is user_ and four random letters, different for everybody in the room
   anon(){let n; do n='user_'+Array.from({length:4},()=>LETTERS[Math.floor(Math.random()*LETTERS.length)]).join(''); while([...this.all.values()].some(p=>p.name===n)); return n}
