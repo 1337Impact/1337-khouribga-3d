@@ -9,12 +9,13 @@ import {Garage} from './fleet.js';
 const MAX=32, TICK=80, POS=16, GONE=150e3, STUN=[{urls:'stun:stun.cloudflare.com:3478'}];
 const ANON=/^user_[a-z]{4}$/, known=n=>Number.isInteger(n)&&n>=0&&n<LOOKS, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words
 const clean=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,18).trim();
+const say=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,200).trim();
 
 // nobody reaches this Worker from outside. only functions/ws.js of the website does
 export default {fetch:()=>new Response('Not found',{status:404})};
 
 export class Campus extends DurableObject{
-  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.moved=new Set(); this.budget=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase='';
+  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase='';
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
     // the object sleeps while nobody moves. each socket carries its visitor, so nothing is lost
     this.all=new Map(); for(const ws of ctx.getWebSockets()){const p=ws.deserializeAttachment(); if(p)this.all.set(ws,p)}
@@ -45,6 +46,8 @@ export class Campus extends DurableObject{
   anon(){let n; do n='user_'+Array.from({length:4},()=>LETTERS[Math.floor(Math.random()*LETTERS.length)]).join(''); while([...this.all.values()].some(p=>p.name===n)); return n}
   // a visitor may send 40 messages a second, with some room for a start
   allow(ws){const now=Date.now(), b=this.budget.get(ws)??{n:300,t:now}; b.n=Math.min(300,b.n+(now-b.t)*.04)-1; b.t=now; this.budget.set(ws,b); return b.n>0}
+  // up to five chat messages in a burst, then about one every 0.7 s
+  chatOk(ws){const now=Date.now(), b=this.chat.get(ws)??{n:5,t:now}; b.n=Math.min(5,b.n+(now-b.t)/700); if(b.n<1)return false; b.n-=1; b.t=now; this.chat.set(ws,b); return true}
   async webSocketMessage(ws,m){
     if(!this.allow(ws))return this.drop(ws,4002,'too fast');
     const p=this.all.get(ws);
@@ -60,6 +63,7 @@ export class Campus extends DurableObject{
     else if(o.t==='seat'){const [all,one]=this.cars.seat(p.id,o,Date.now()); if(all)this.tell(all); if(one)ws.send(JSON.stringify(one)); this.park()}
     else if(o.t==='hit'){const m=this.cars.hit(o,Date.now()), to=m&&m[0]!==p.id&&this.find(m[0]); if(to)try{to.send(JSON.stringify(m[1]))}catch{}}
     else if(o.t==='noise'){const m=this.cars.noise(p.id,o,Date.now()); if(m)this.tell(m,ws)}
+    else if(o.t==='chat'){const text=say(o.text); if(text&&this.chatOk(ws))this.tell({t:'chat',id:p.id,name:p.name,text})}
     else if(o.t==='rtc'){const to=this.find(o.to); if(to)try{to.send(JSON.stringify({t:'rtc',from:p.id,n:o.n,kind:o.kind,data:o.data}))}catch{}}
     else if(o.t==='ice')ws.send(JSON.stringify({t:'ice',servers:await this.servers()}))}
   hello(ws,o){const key=typeof o.key==='string'&&/^[\w-]{16,40}$/.test(o.key)?o.key:''; if(key)for(const [old,q] of this.all)if(q.key===key)this.drop(old,4004,'again');   // the same page after a lost connection. its old self would sit in the car for minutes
@@ -82,7 +86,7 @@ export class Campus extends DurableObject{
   // a laptop that went to sleep never says goodbye. every page sends a ping, so silence means it is gone
   sweep(){const now=this.swept=Date.now(); for(const ws of this.ctx.getWebSockets()){const a=this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime()??0, b=this.budget.get(ws)?.t??0, t=Math.max(a,b); if(t&&now-t>GONE)this.drop(ws,4003,'silent')}}
   drop(ws,code,why){this.left(ws); try{ws.close(code,why)}catch{}}
-  left(ws){const p=this.all.get(ws); this.all.delete(ws); this.moved.delete(ws); this.budget.delete(ws); if(!p)return; this.tell({t:'leave',id:p.id}); for(const m of this.cars.left(p.id,Date.now()))this.tell(m); if(!this.all.size)this.cars.empty(); this.park()}
+  left(ws){const p=this.all.get(ws); this.all.delete(ws); this.moved.delete(ws); this.budget.delete(ws); this.chat.delete(ws); if(!p)return; this.tell({t:'leave',id:p.id}); for(const m of this.cars.left(p.id,Date.now()))this.tell(m); if(!this.all.size)this.cars.empty(); this.park()}
   webSocketClose(ws,code){this.left(ws); try{ws.close(code===1005||code===1006?1000:code)}catch{}}
   webSocketError(ws){this.left(ws)}
   // some networks, like a school or a phone provider, block voices between browsers. a TURN key from Cloudflare helps there. without one, most people still hear each other
