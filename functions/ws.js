@@ -1,0 +1,13 @@
+// The door to the rooms. Cloudflare Pages runs this for /ws and answers everything else from site.
+// It checks who knocks and passes them on to a room in source/server.js.
+export async function onRequest({ request, env }) {
+  const url = new URL(request.url);
+  const room = url.searchParams.get('room') || 'campus';
+  if (request.headers.get('Upgrade') !== 'websocket') return new Response('This address is for the walkthrough', { status: 426 });
+  // other websites cannot use this server
+  let from = '';
+  try { from = new URL(request.headers.get('Origin')).host; } catch {}
+  if (from !== url.host) return new Response('Wrong origin', { status: 403 });
+  if (!/^[a-z0-9-]{1,40}$/.test(room)) return new Response('Bad room', { status: 400 });
+  return env.CAMPUS.get(env.CAMPUS.idFromName(room)).fetch(request);
+}

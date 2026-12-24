@@ -2,12 +2,14 @@
 
 A first person walkthrough of the 1337 Khouribga campus. It has four levels, furniture, murals, the pool, stairs, a working elevator and sound. The wind moves the trees and the spray, and you can jump into the pool. Press M to turn the sound off or on.
 
+You are not alone. Everybody who opens the link walks on the same campus. You see each other, and you talk to whoever stands close.
+
 ## Open it
 
 Run this from the repository root and open the address it prints. A double click on `site/index.html` does not work, because the page loads its parts from a server.
 
 ```bash
-npx wrangler pages dev
+npx wrangler pages dev -c wrangler.jsonc -c rooms/wrangler.jsonc
 ```
 
 ## Controls
@@ -18,8 +20,10 @@ npx wrangler pages dev
 | Look | Mouse | Right stick | Drag |
 | Jump | Space | A | Arrow button |
 | Doors and elevator | E or click | X or B | Tap |
+| Microphone | V turns it on or off, hold V to talk | | Microphone button |
 | Log in to an iMac | E or click | X or B, then A | Tap |
 | Stand up from an iMac | Stand up under the screen, a click on the room, Log Out in the menu, or Esc on the login | B | Stand up button |
+| People and login | Hold Tab | | People button |
 | Buy a snack, a drink or a coffee | Look at it, then E or click | Look at it, then X or B | Tap it |
 | Open your bag to eat or drink | I | Y | Bag button |
 | Pause and menu | Esc | Start | Two bars button |
@@ -58,6 +62,32 @@ wallet.on(({balance,change,what})=>{});   // hear about every change
 
 Amounts are whole dirhams. `START` in that file is what a new visitor gets. The money is play money. A visitor can change it in their own browser, so never use it for anything real.
 
+## Other people
+
+Every visitor gets a random character out of 20. They differ in height (1.52 to 1.95 m), skin, hair and clothes, and they walk and run with the recorded steps of real people. Everybody else sees the same character. You see your own in the elevator mirror. Characters nobody uses yet go first, so two people look alike only when more than 20 are here.
+
+Type your login in the first menu and everybody sees it above your head. Nothing checks it, so anybody can type any login. Without one you are `user_` and four random letters, such as `user_kdmt`. To change it while you walk, hold Tab, or tap the people icon on a phone. You see the login and the list of people, and the campus goes on behind it. The page keeps your login in your browser. The menu also lists who is here, with a mute button for each person. The small map shows the others as coloured dots. Doors and the elevator are shared.
+
+One campus holds 32 people. The next visitor starts a second one. For a meeting of your own, add a room to the link, such as `?room=friday`. Only people with the same link meet there. Anybody who guesses the word gets in.
+
+### Voice
+
+The microphone is off until you turn it on. Voices go straight from browser to browser, so no server hears or stores them. You hear people within about 22 metres, louder when they are close and from the side where they stand. A direct call shows your network address to the browser you talk to.
+
+Some school, office and phone networks block direct calls. People there still see each other but hear nothing. A Cloudflare TURN key fixes that. Make one in the Cloudflare dashboard under Realtime, then store its two parts. Run each command from the repository root and paste the value when it asks.
+
+```bash
+npx wrangler secret put TURN_KEY_ID -c rooms/wrangler.jsonc
+```
+
+```bash
+npx wrangler secret put TURN_KEY_TOKEN -c rooms/wrangler.jsonc
+```
+
+### The server
+
+`source/server.js` is a small Cloudflare Worker of its own, named `1337-campus-rooms` in `rooms/wrangler.jsonc`. A Pages site cannot hold rooms itself, so `functions/ws.js` passes visitors on to it. It passes on positions, doors and the elevator, and introduces the browsers to each other for voice. It stores only the floor of the elevator. The free Cloudflare plan runs it, up to a daily limit. See the [current limits](https://developers.cloudflare.com/durable-objects/platform/pricing). Without a connection the walkthrough still works and you walk alone.
+
 ## Deploy to Cloudflare
 
 GitHub does this for you. `.github/workflows/deploy.yml` uploads the `site` folder with Wrangler.
@@ -77,10 +107,26 @@ The workflow needs two repository secrets, under Settings, Secrets and variables
 
 To go back to an earlier version, open the project `1337-campus` in Cloudflare, find the deployment and choose Rollback.
 
-To deploy by hand, sign in once with `npx wrangler login`, then run this from the repository root. It changes the live site.
+The workflow does not deploy the rooms where visitors meet. Do that by hand before the first deploy of the site, and again after a change in `source/server.js`, `source/lift.js` or `source/looks.js`.
+
+```bash
+npx wrangler deploy -c rooms/wrangler.jsonc
+```
+
+To deploy the site by hand, sign in once with `npx wrangler login`, then run this from the repository root. It changes the live site.
 
 ```bash
 npx wrangler pages deploy --branch main
+```
+
+To try a change without touching the real site, deploy a test link. It has its own rooms. Any branch name except `main` works, and Wrangler prints the link.
+
+```bash
+npx wrangler deploy -c rooms/wrangler.jsonc --env test
+```
+
+```bash
+npx wrangler pages deploy --branch test
 ```
 
 `wrangler.jsonc` names the Cloudflare Pages project, `1337-campus`. The DNS of `benkhattab.com` is on Namecheap, with a CNAME from `1337-campus` to `1337-campus.pages.dev`.
@@ -93,7 +139,7 @@ The murals come from photos of other artists' work. Get their permission, or the
 
 ## Visits and crashes
 
-`source/posthog.js` sends visits, crashes and a few events to PostHog. It sets no cookies and stores nothing on the visitor's computer, so a returning visitor counts as new.
+`source/posthog.js` sends visits, crashes and a few events to PostHog. PostHog sets no cookies and stores nothing on the visitor's computer, so a returning visitor counts as new.
 
 To turn it on, put the project token (it starts with `phc_`) in `KEY` at the top of that file, set `HOST` to the region of your project and build the page again. The token is public, because every visitor's browser needs it. It can only send events. Without a token, and on `file://` or localhost, nothing is sent.
 
@@ -104,6 +150,7 @@ To turn it on, put the project token (it starts with `phc_`) in `KEY` at the top
 | `level_reached` | First time on each level | Level |
 | `elevator_ridden` | First ride | |
 | `pool_entered` | First time in the water | |
+| `voice_on` | The microphone goes on | |
 | `frame_rate` | After 30 seconds of walking | Frames per second, sharpness, reflections |
 | `graphics_lost` | The browser drops the 3D picture | |
 
@@ -117,6 +164,8 @@ PostHog adds page views, time on the page, clicks on the menu and crashes by its
 | `model` | The Blender file with all textures packed |
 | `plan` | The confirmed 2D plan, draft 10 |
 | `source` | The scripts that build the model and the page |
+| `functions` | The door between the site and the rooms |
+| `rooms` | The settings of the Worker that holds the rooms |
 | `redirect` | The Worker that sends the old link to the new one |
 | `docs` | The guide for the outside, with reference pictures |
 
@@ -140,7 +189,7 @@ bash pack2.sh --bake
 rm -rf ../site/a && cp -r out/site/. ../site/ && cp out/full.blend ../model/1337_khouribga.blend
 ```
 
-Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade` and `site`. Use `bash pack2.sh --page` after you change only `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `sit.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `posthog.js` or `page2.html`.
+Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade` and `site`. Use `bash pack2.sh --page` after you change only `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `crowd.js`, `people.js`, `voice.js`, `lift.js`, `posthog.js` or `page2.html`.
 
 1. `build.py` holds the main building's walls, floors, stairs and windows.
 2. `mk.py` patches it and joins all the parts into `full.py`.
@@ -154,6 +203,10 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 10. `pics.py`, `squeeze.mjs`, `page.py` and `files.js` keep the site small and quick. See below.
 11. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural. `tex5.py` cuts the products out of photos and draws the fronts of the machines. The product photos are not in this repository, and without them it only draws the fronts. `lib/artofbreak.jpg` holds the two posters and `lib/hand.woff` the font of the buttons.
 12. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `test_mac.js` sits down at an iMac, uses the desktop and checks that it leaves no memory behind. `test_vend.js` buys, eats and drinks. `shot.js` takes pictures. All of them need Playwright. `test_wallet.js` checks the wallet and needs only Node.
+13. `crowd.js` shows the other visitors and talks to `server.js`. `people.js` draws and moves them, `voice.js` carries the voices, `lift.js` is the elevator that the page and the server share, and `looks.js` says how many characters there are.
+14. `humans.py` and `humans.mjs` made the characters in `people` from free MakeHuman bodies and recorded steps. `cast.py` lists who they are. You only need them to change somebody. The first lines of `humans.py` say what to download.
+15. `test_net.js` lets two visitors meet on a real server on your computer. They walk, talk, mute each other and share the elevator. Run it after `bash pack2.sh`.
+16. `page2.html` holds the look of the menu and the drawing of the campus that you see while it loads. `menu.js` opens the icons, the panel and the Tab view. The font in `font` is Quicksand.
 
 ## How it loads
 
@@ -163,7 +216,8 @@ You can walk after about 1.3 MB. The rest follows while you look around.
 2. The furniture arrives.
 3. The full pictures replace the stand ins, first the ones you see from the start.
 4. The sounds arrive after the first click.
-5. The desktop of the iMacs, about 15 KB, arrives when you first come close to one. While you use it the page draws no 3D.
+5. A character arrives when somebody with it is there, about 180 KB each.
+6. The desktop of the iMacs, about 15 KB, arrives when you first come close to one. While you use it the page draws no 3D.
 
 `pics.py` makes the web pictures from `tex` and `light`. `squeeze.mjs` packs the shapes and makes a very light model of each piece of furniture for far away. `page.py` writes `out/site`, which goes online, and `out/walk2.html`, the same walkthrough in one file for the tests. The name of every file in `site/a` changes with its contents, so browsers keep them for a year.
 
@@ -173,4 +227,4 @@ Room sizes and the pool's size are estimates. The kitchen, the ground floor toil
 
 ## Credits
 
-The iMac, keyboard, mouse, yucca and office chair come from BlendSwap. See [CREDITS.md](CREDITS.md). Some of them do not allow commercial use.
+The iMac, keyboard, mouse, yucca and office chair come from BlendSwap. See [CREDITS.md](CREDITS.md). Some of them do not allow commercial use. The characters come from MakeHuman and the CMU motion capture recordings.

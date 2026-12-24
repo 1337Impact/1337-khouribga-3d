@@ -20,6 +20,7 @@ export const unzip=async b=>new Uint8Array(await new Response(new Blob([b]).stre
 // ---------------------------------------------------------------- pictures
 async function decode(b){const blob=new Blob([b],{type:'image/avif'}); if(bitmap)try{return await bitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'})}catch{}
   const i=new Image(); i.src=URL.createObjectURL(blob); try{await i.decode()}finally{URL.revokeObjectURL(i.src)} return i}
+export const image=async name=>decode(await get(name));
 const bag=new Map(); let flat=null;
 function level(){if(!flat){flat=document.createElement('canvas'); flat.width=flat.height=1; const c=flat.getContext('2d'); c.fillStyle='rgb(128,128,255)'; c.fillRect(0,0,1,1)} return flat}
 // the texture of a picture. everything that shows the picture shares it, so it changes everywhere at once
