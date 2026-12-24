@@ -69,7 +69,7 @@ The arcade floor, its pillars, the ping pong table and the ceiling spots stay wi
 | Small things | Lamps, street lamps, bollards, bins, and four white arch chairs between the front pillars | Seen. Exact places are a guess |
 | Far away | Library, open air theatre, drying ovens with chimneys, two tanks, square tower, sheds, mosque with minaret, houses, roads | Mapped. Heights are guesses, and the houses are filler |
 
-You can walk inside the line `OEDGE`. An invisible wall stops you there. `obasin` makes the floor and the sides you touch in the water. Walk against the edge and you climb out.
+You can walk inside the line `OEDGE`, and through a gap in its east side to the student residence. An invisible wall stops you there. `obasin` makes the floor and the sides you touch in the water. Walk against the edge and you climb out.
 
 ## How it looks real
 
@@ -93,6 +93,31 @@ A water channel 4 m wide runs down the middle, with small fountains about every 
 Garden and terrace pieces take their random numbers from their own generators. Do the same when you add more, or every tree after them changes.
 
 To compare with the owner's garden photo, stand at `-6.1,-53.9,2.3,28.8,-3.4`.
+
+## The student residence
+
+The residence of the campus, called "Internat d'excellence 1337" by its architect and "CMV Résidence estudiantine" on Google Maps, lies east of the roundabout. `source/site_plan/home.py` holds the plan in site metres and `source/residence.py` builds it. `outside.py` runs that file at its end. `docs/residence_map.svg` shows the plan. Run `v/bin/python site_plan/home.py` to draw it again.
+
+To get there, leave the pools at their far end, walk to the roundabout and take the gate behind it. It is about 200 m from the start.
+
+| Part | What it is | Status |
+| --- | --- | --- |
+| Five bars, A to E | 69 m long, four floors, 14.5 m high. Galleries with slats, dark boxes, a stair tower with notched tan panels on each long side, a patterned panel on each end | Places, roofs, boxes and terraces mapped. Look and floors from the drone pictures and the ground photo. Window rhythm and slat fields are close, not counted |
+| Restaurant | One floor under a flat roof with a dark edge, thin dark fins, white screens with zeros and ones | Roof mapped. The walls come from the render, so the order of doors and screens is a guess |
+| Containers | Ten, two at the restaurant with one leaning, eight round the square | Mapped and seen |
+| Courts | Two padel, two football, one for basketball and volleyball | Mapped. Fences, goals and masts are a guess |
+| Garden | Terraces with zigzag walls, a pergola, flower beds, hedges, young trees | Outlines mapped, plants a guess except the roses and grasses in the photo |
+| Walls and gates | High wall north and east, fence with a hedge along the roads, gates west, south and east | Mapped, seen. Heights are a guess |
+| Avenue | Two carriageways with a planted strip, red paving, roundabout, north road | Mapped |
+| Behind it | The heap of phosphate spoil, 27 m high, and seven more student houses across the avenue | Outline of the foot mapped, height a guess |
+
+**How the plan was made.** The Google picture lies 3.8 m too far east against this model and it was not taken from straight above. A thing h metres high shows up 0.335 h west and 0.24 h north of its foot. `home.py` holds the feet, with both corrected. Check a new point the same way.
+
+**What the page loads.** `0 Home` holds the buildings and `0 Yard` the ground, each with its own light picture. Both arrive with the furniture, after you can walk, so the first download stays small. Until then you see plain soil there, half a metre lower. `ZONE` is the outline where the ground changes hands.
+
+**Limits.** You can walk inside `WALK`. The bars and the restaurant have no inside. `squeeze.mjs` cannot store a point more than 1024 m from the origin.
+
+**Sources.** The satellite picture and drone pictures from the owner, [NY Architecture](https://nyarchitecture.ma/nos-projets/internat-dexcellence-1337/) for the renders, [Fes News](https://fesnews.media/?p=311570) for the opening in 2025. The same architect also shows a "Résidence court séjour 1337". The satellite does not show it, so it is not here. None of these pictures are in this repository.
 
 ## Open questions
 
@@ -118,13 +143,13 @@ To compare with the owner's garden photo, stand at `-6.1,-53.9,2.3,28.8,-3.4`.
 
 Rules that keep both sides working.
 
-* `LV` picks the light picture. `0 Outside` is for near things (`light_site`), `0 Around` for the ground (`light_around`), `0 Town` for the other buildings (`light_town`).
+* `LV` picks the light picture. `0 Outside` is for near things (`light_site`), `0 Around` for the ground (`light_around`), `0 Town` for the other buildings (`light_town`), `0 Home` and `0 Yard` for the student residence (`light_home`, `light_yard`).
 * Use only `ORN` for random numbers. `RN` belongs to the furniture.
 * Templates draw while `LV` is `T:name`. `@tpl` sets that for you.
 * Put new materials in `mats.py`. It is a shared file, so keep the change small. Prefix new names with `o_`.
 * Put new pictures in `source/tex` and prefix them with `o_`.
 
-The sky, fog and sun live in `app2.js`, which is shared. Search for `SphereGeometry(640`, `THREE.Fog` and `const sun=`. The water shader lives in `nature.js`. The sky dome has a radius of 640 m, fog starts at 150 m and ends at 560 m, and the camera sees 720 m. The page finds the water by its material name and the fountains by the template name `jet`, so keep both names. The point where the page captures the sky light is the `out` entry in `ZONES`. Keep it in the open. Inside a tree it turns every shaded thing black. `bake.py` holds the sun and sky for the baked light. If you move the sun in one file, move it in both and tell the main agent, because every floor then needs a new bake.
+The sky, fog and sun live in `app2.js`, which is shared. Search for `SphereGeometry(640`, `THREE.Fog` and `const sun=`. The water shader lives in `nature.js`. The sky dome has a radius of 640 m, fog starts at 150 m and ends at 560 m. three.js mixes the fog in after the tone mapping, so its color is what you see on screen and must match the sky at the horizon. The camera sees 720 m. The page finds the water by its material name and the fountains by the template name `jet`, so keep both names. The point where the page captures the sky light is the `out` entry in `ZONES`. Keep it in the open. Inside a tree it turns every shaded thing black. `bake.py` holds the sun and sky for the baked light. If you move the sun in one file, move it in both and tell the main agent, because every floor then needs a new bake.
 
 ## Build and test
 
@@ -143,7 +168,7 @@ bash pack2.sh
 The build takes about half a minute. It prints a warning when a light picture no longer fits its shapes. After you change the shape of anything that does not move, bake the outside again. This takes about 6 minutes on 4 cores.
 
 ```bash
-ATLAS="site around town" bash pack2.sh --bake 48
+ATLAS="site around town home yard" bash pack2.sh --bake 48
 ```
 
 If the warning names `0`, `1`, `2`, `3` or `arcade`, you changed the main building. Undo that.

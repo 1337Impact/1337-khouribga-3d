@@ -10,7 +10,7 @@ import * as nature from './nature.js';
 import * as map from './map.js';
 import * as seat from './sit.js';
 const $=s=>document.querySelector(s), R=new THREE.WebGLRenderer({antialias:true,canvas:$('#c'),powerPreference:'high-performance'});
-const D2R=Math.PI/180, sc=new THREE.Scene(); sc.fog=new THREE.Fog(new THREE.Color(1.35,1.75,2.2),150,560);
+const D2R=Math.PI/180, sc=new THREE.Scene(); sc.fog=new THREE.Fog(new THREE.Color('#c3d0da'),150,560);   // the colour the sky has at the horizon on screen, because three.js adds the fog after the tone mapping
 const cam=new THREE.PerspectiveCamera(72,1,.09,720); cam.rotation.order='YXZ';
 // a bit more contrast and colour than the standard film curve
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('color = agxDefaultContrastApprox( color );','color = agxDefaultContrastApprox( color ); color = pow( max( vec3( 0. ), color ), vec3( 1.22 ) ); color = max( vec3( 0. ), mix( vec3( dot( color, vec3( .2126, .7152, .0722 ) ) ), color, 1.32 ) );');
@@ -142,7 +142,7 @@ function baked(m,t,r,shiny){m=m.clone(); m.lightMap=t; m.lightMapIntensity=r*Mat
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW; uniform float uOn,uY; uniform mat4 uM; uniform sampler2D uR;').replace('#include <lights_fragment_begin>',NOSUN).replace('#include <lights_fragment_maps>',f); s.uniforms.uOn=U.on; s.uniforms.uY=U.y; s.uniforms.uM=U.mat; s.uniforms.uR=U.tex}; m.customProgramCacheKey=()=>'b'+(shiny||0); return m}
 const SHINY={floor:.25,floorB:.3,tile:.45,terrazzo:.22,tealfl:.25,yline:.25,navyline:.25,yellow:0,black:0};
 // near pieces get the detailed model, far ones a light one, and pieces out of view are skipped
-const TREES={palm:[4.5,48,24,6],tree:[2,34,40,2.4],o_tree:[3.6,42,34,6],o_weep:[3.6,42,20,6]}; // height of the middle, metres where the light model takes over, most detailed ones at once, size
+const TREES={palm:[4.5,48,24,6],tree:[2,34,40,2.4],o_tree:[3.6,42,34,6],o_weep:[3.6,42,20,6],hbush:[.4,16,120,1.4],hrose:[.3,16,80,1.2],hgrass:[.4,14,120,1.4]}; // height of the middle, metres where the light model takes over, most detailed ones at once, size
 const lods=[], fr=new THREE.Frustum(), pm4=new THREE.Matrix4(), sp=new THREE.Sphere();
 // every kind of furniture and plant is one group with up to three models: near, light and far. each frame it lists which pieces to draw with which model.
 // all is 'all' for every piece (shadows), 'far' for every piece in its lightest model (the surroundings) or 'mirror' for a floor or a pool, where the picture is small and soft
@@ -191,19 +191,20 @@ const parts=(o,f)=>o.traverse(m=>m.isMesh&&f(m)), aniso=Math.min(8,R.capabilitie
 function dress(root){root.traverse(o=>{if(!o.isMesh||dressed.has(o.material))return; const m=o.material, p=m.userData.pic; dressed.add(m);
     if(p){if(p.map){m.map=files.pic(p.map);m.map.anisotropy=aniso} if(p.emissive)m.emissiveMap=files.pic(p.emissive); if(p.normal){m.normalMap=files.pic(p.normal,true);const k=p.bump??1;m.normalScale.set(k,-k)}}
     if(m.transparent){m.depthWrite=false; if(m.map){m.polygonOffset=true;m.polygonOffsetFactor=-2}} m.side=m.transparent?THREE.DoubleSide:THREE.FrontSide; if(/^(img|leaf)/.test(m.name))m.side=THREE.DoubleSide; if(/^(steelD|tealfl|yline|navyline|lgrey|black|lblue|sofab|teal|grey)$/.test(m.name)){m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-4} if(m.name==='lamp')m.emissiveIntensity=5; if(m.name==='frost'){m.opacity=.2;m.roughness=.12} if(m.name==='lawn')m.color.set('#b9ad8c'); if(m.name==='glow')m.emissiveIntensity=2.2; if(m.name.startsWith('img:imac'))m.emissiveIntensity=.75; if(/^(leaf|img:yleaf)/.test(m.name)){m.side=THREE.DoubleSide} if(/^img:o_win/.test(m.name)){m.roughness=.14} if(/^(img:o_(bark|palm):|bark$|o_(boot|core|white|cream|cream2|sand)$)/.test(m.name))matte(m); if(/^img:(foli|fan|fandry|o_frond|o_leaf|o_shade|o_weep):/.test(m.name)){leafy(m); m.transparent=false;m.depthWrite=true;m.alphaTest=.38;m.alphaToCoverage=true;m.side=THREE.DoubleSide;m.roughness=.75} if(/^img:spray/.test(m.name)){m.side=THREE.DoubleSide;m.depthWrite=false;m.emissive.set('#fff');m.emissiveIntensity=.35}})}
+// the light picture of a part of the campus goes on its walls
+const bk=new Map(); function lit(o,light){const at=o.userData.atlas; if(at&&light[at])parts(o,m=>{if(!m.geometry.attributes.uv1)return; const q=m.material.name, k=at+q; if(!bk.has(k))bk.set(k,baked(m.material,files.pic('light:'+at),light[at],SHINY[q])); m.material=bk.get(k)})}
 async function boot(){
   if(window.FILES&&location.protocol==='file:')return LOAD.fail('This page needs a server. Run npx wrangler dev and open the address it prints.');
   const pack=await files.get('core',x=>LOAD.set(.6*x,'Bringing in the campus')); await stage(.62,'Opening the model'); const bin=await files.unzip(pack), size=new DataView(bin.buffer).getUint32(0,true), head=JSON.parse(new TextDecoder().decode(bin.subarray(4,4+size))), piece=([at,n])=>bin.subarray(4+size+at,4+size+at+n), data=head.data; files.more(head.files);
   await stage(.69,'Reading the walls and rooms'); const [g]=await Promise.all([model(piece(head.shell)),...Object.entries(head.small).map(([n,q])=>files.standIn(n,piece(q)))]); await stage(.79,'Raising the building');
   const by={}; for(const o of g.scene.children)by[o.name]=o; dress(g.scene);
   const col=by.COLLIDER; col.removeFromParent(); const cg=new THREE.Group(); cg.add(col); tree.fromGraphNode(cg); await stage(.84,'Letting the daylight in');
-  const bk=new Map();
   for(const n in by){const o=by[n]; if(n==='COLLIDER')continue;
     if(n.startsWith('T|')){o.removeFromParent();continue}
     parts(o,m=>{const t=m.material.transparent; m.castShadow=!t; m.receiveShadow=!t});
     const s=/^(\d)_(\w+)\|/.exec(n); if(s&&s[2]==='Stuff')furn[+s[1]].push(o);
     if(/\|(o_)?water$/.test(n)||/^(o_)?water$/.test(o.material?.name))parts(o,m=>{m.material=/o_water/.test(n+m.material.name)?nature.rillMat:nature.waterMat; const b=new THREE.Box3().setFromObject(m); waters.push({b,y:b.max.y}); nature.addWater(m,b.max.y)});
-    const at=o.userData.atlas; if(at&&head.light[at])parts(o,m=>{if(!m.geometry.attributes.uv1)return; const q=m.material.name, k=at+q; if(!bk.has(k))bk.set(k,baked(m.material,files.pic('light:'+at),head.light[at],SHINY[q])); m.material=bk.get(k)})}
+    lit(o,head.light)}
   for(const d of data.dyn){const o=by[d.n]; if(!o)continue; const e={...d,o,t:0}; parts(o,m=>{m.castShadow=false});
     if(d.k==='cab')cabParts.push(o); else if(d.k==='cabpanel'){cabParts.push(o);press.push({o,k:'panel'})} else if(d.k==='mirror'){o.visible=false; const m=new Reflector(new THREE.PlaneGeometry(2.2,1.22),{textureWidth:1024,textureHeight:568,clipBias:.003,color:0xe9eeee}); m.rotation.y=0; m.position.set(CX,1.61,-17.035); const g=new THREE.Group(); g.add(m); sc.add(g); mirror=m; cabParts.push(g)} else if(d.k==='cabind'||d.k==='ind'){if(d.k==='cabind')cabParts.push(o); parts(o,m=>{m.material=new THREE.MeshBasicMaterial({map:itx,side:THREE.DoubleSide,toneMapped:false}); const u=m.geometry.attributes.uv; for(let i=0;i<u.count;i++)u.setY(i,1-u.getY(i))})}
     else if(d.k==='cabdoor')cabDoors.push(e); else if(d.k==='call')press.push({o,k:'call',fl:d.fl}); else if(d.g)liftDoors[+d.g.slice(4)].push(e); else {dyn.push(e); if(d.man)press.push({o,k:'door',d:e})}}
@@ -215,7 +216,7 @@ async function boot(){
   for(let k=0;k<4;k++){const r=new THREE.Mesh(new THREE.RingGeometry(.082,.094,40),new THREE.MeshBasicMaterial({color:'#ffb020',side:THREE.DoubleSide,toneMapped:false})); r.position.set(CX+.86,0,-14.822); r.rotation.y=Math.PI; r.visible=false; sc.add(r); rings.push(r)}
   await stage(.93,'Filling the pools'); sc.add(g.scene); sc.updateMatrixWorld(true); still(g.scene); nature.start(); await stage(.95,'Drawing the first picture');
   await warm(sc); lod('all'); R.shadowMap.needsUpdate=true; put(START); cull(0,-30,0); map.init({R,sc,lod,U,level,sky:sc.userData.sky,canvas:$('#map'),outside:()=>zone==='out'||zone==='roof'||!zone}); ready=true; draw(); await stage(.99,'Drawing the first picture'); draw(); await breathe(); LOAD.done(); $('#go').disabled=false; window.T.ready=true; watch('campus_loaded',{seconds:Math.round(performance.now()/100)/10,touch,gpu:gpu()});
-  rest(data,head.order).catch(e=>{watchError(e); console.error(e)})}
+  rest(data,head).catch(e=>{watchError(e); console.error(e)})}
 // things that never move do not need a new position in every frame
 const still=root=>{const go=new Set([...dyn,...cabDoors,...liftDoors.flat()].map(d=>d.o).concat(cabParts)); root.traverse(o=>{if(!go.has(o)&&o!==root)o.matrixAutoUpdate=false})};
 // the graphics card prepares all shaders at the same time, before anything needs them: for the surroundings, the screen and the mirror in the floor
@@ -233,12 +234,15 @@ function plant(by,inst){const all=new THREE.Group(), gr={}; for(const i of inst)
     if(n==='jet'||n==='o_jet')n==='jet'?nature.fountains(A,'pool',.95,1.9,nature.DROPS,.1):nature.fountains(A,'rill',.35,.25,Math.round(nature.DROPS*.22),.05)}
   return all}
 // what arrives while you already walk: the furniture, then the full pictures. after that the shadows, the surroundings and the map are drawn once more
-async function rest(data,order){
+async function rest(data,head){
   const g=await model(await files.unzip(await files.get('furn'))), by={}; dress(g.scene); for(const o of g.scene.children)by[o.name]=o;
   parts(by['T|snack'],m=>{if(/^(glass|lamp|cooler|gloss|black|scr|steel)$/.test(m.material.name))return; m.material=m.material.clone(); m.material.emissive.copy(m.material.color); m.material.emissiveIntensity=.38});
+  // the student residence, 200 m behind the start
+  const home=new THREE.Group(); for(const n in by)if(!n.startsWith('T|')){const o=by[n]; parts(o,m=>{m.castShadow=false; m.receiveShadow=!m.material.transparent}); lit(o,head.light); if(o.userData.atlas==='yard')parts(o,m=>Object.assign(m.material,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-8})); home.add(o)}   // the yard lies on the edge of the school ground
+  home.updateMatrixWorld(true); still(home); await warm(home); sc.add(home);
   const all=plant(by,data.inst); for(const g of lods)for(const T of g.tier)if(T)for(const o of T)o.visible=false; await warm(all); sc.add(all); shown='x'; fresh();
   seat.setup({cam,lods,inst:data.inst,model:by['T|imac'],solid:tree,popup:$('#sit'),touch,calm,still:matchMedia('(prefers-reduced-motion: reduce)').matches,lock:()=>{if(relock)try{cv.requestPointerLock()?.catch?.(()=>{})}catch{}}}); window.T.furnished=true;
-  await files.stream(R,order); jobs.push(()=>{map.again(); fresh()},()=>{window.T.full=true})}
+  await files.stream(R,head.order); jobs.push(()=>{map.again(); fresh()},()=>{window.T.full=true})}
 function fresh(){for(const k in envs){envs[k].dispose(); delete envs[k]} zone=''; R.shadowMap.needsUpdate=true}
 // work that would make a frame late waits until you stand still or look at the menu, but never longer than some seconds
 const jobs=[]; let since=0, last=[0,0,0,0]; function chores(dt){const at=[X(),Y(),yaw,pitch], moved=!paused()&&at.some((a,i)=>Math.abs(a-last[i])>.002); last=at; since=moved?Math.min(since,0)-dt:Math.max(since,0)+dt; if(jobs.length){if(since>.4||since<-6){since=0; jobs.shift()()} return}

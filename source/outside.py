@@ -3,7 +3,7 @@
 # Positions come from the approved 2D plan in site_plan. os_() turns a site point (x east, y north) into model metres. Read docs/OUTSIDE.md first.
 # LV='0 Outside' near things, LV='0 Around' the ground, LV='0 Town' the other buildings. Each has its own light picture.
 ORN=random.Random(13)   # only for the outside. never use RN here, it belongs to the furniture
-sys.path.append(os.path.dirname(os.path.abspath(__file__))+'/site_plan'); import geo as og, plant as op
+sys.path.append(os.path.dirname(os.path.abspath(__file__))+'/site_plan'); import geo as og, plant as op, home as hm
 from mathutils import Vector as OV, geometry as ogeo
 def os_(p): a,b_=p[0]-og.O[0],p[1]-og.O[1]; return (a*og.U[0]+b_*og.U[1],a*og.V[0]+b_*og.V[1])
 def osp(P_): return [os_(p) for p in P_]
@@ -19,8 +19,8 @@ OG0=osp(og.GARDEN); OG1=oinset(OG0,og.STEPW); OZ1,OZ2=-.02-og.STEPH,-.02-2*og.ST
 def oz(p): return OZ2 if op.inside(p,OG1) else OZ1 if op.inside(p,OG0) else -.02
 def oput(name,p,z=None,rot=None,s=1):   # like put, with a size. only things you can reach stop you, and only with their sides
     z=oz(p) if z is None else z; rot=ORN.uniform(0,360) if rot is None else rot; put(name,p[0],p[1],z,rot,False); INST[-1]=(*INST[-1],round(s,3)); f=FOOT[name]
-    if f and oinside(p,OEDGE): c,s_=math.cos(math.radians(rot)),math.sin(math.radians(rot)); q=[(p[0]+c*a-s_*e,p[1]+s_*a+c*e) for a,e in((-f[0]/2,-f[1]/2),(f[0]/2,-f[1]/2),(f[0]/2,f[1]/2),(-f[0]/2,f[1]/2))]; addc([(*i,z) for i in q]+[(*i,z+f[2]) for i in q],[(i,(i+1)%4,4+(i+1)%4,4+i) for i in range(4)])
-oinside=op.inside; OEDGE=osp([(-88,70),(150,14),(172,5),(190,-118),(49,-156),(-34,-172),(-66,-55)])   # you can walk up to here
+    if f and (oinside(p,OEDGE) or oinside(p,OWALK)): c,s_=math.cos(math.radians(rot)),math.sin(math.radians(rot)); q=[(p[0]+c*a-s_*e,p[1]+s_*a+c*e) for a,e in((-f[0]/2,-f[1]/2),(f[0]/2,-f[1]/2),(f[0]/2,f[1]/2),(-f[0]/2,f[1]/2))]; addc([(*i,z) for i in q]+[(*i,z+f[2]) for i in q],[(i,(i+1)%4,4+(i+1)%4,4+i) for i in range(4)])
+oinside=op.inside; OEDGE=osp([(-88,70),(150,14),(172,5),(190,-118),(49,-156),(-34,-172),(-66,-55)]); OWALK=osp(hm.WALK)   # you can walk up to here, and through the gap in the east to the student residence
 
 # ---------------------------------------------------------------- pieces that repeat
 def tube(pts,r0,r1,mat,k=6):   # bent branch or stalk, one smooth skin
@@ -304,14 +304,15 @@ def oground():
     for P_ in(OPN,OPS): A('o_band',ooff(P_,1.75),False); A('o_slab',ooff(P_,1.45),False)
     for P_ in(OPN,OPS): A('HOLE',ooff(P_,.48),False)
     A('HOLE',[(FL[0]+.2,FL[1]+.2),(FR[0]-.2,FR[1]+.2),(BR[0]-.3,BR[1]-.3),(BL[0]+.3,BL[1]-.3)],False)
+    A('o_soil',hm.ZONE); A('DEEP',ooff(hm.ZONE,-2.5))   # the residence brings its own ground, see residence.py. until it is there you see this one, a little lower
     A('CUT',ONEAR,False); A('CUT',OMID,False)
     vs=[];fs=[]
     for m,P_ in G1:
         a=sum(p[0]*q[1]-q[0]*p[1] for p,q in zip(P_,P_[1:]+P_[:1])); k=len(vs); vs+=[OV(p) for p in P_]; f=list(range(k,k+len(P_))); fs.append(f if a>0 else f[::-1])
     V,_,F,_,_,W=ogeo.delaunay_2d_cdt(vs,[],fs,1,1e-3); by={}
     for f,w in zip(F,W):
-        k={G1[i][0] for i in w}; z=OZ2 if 'LOW' in k else OZ1 if 'EDGE' in k else -.02
-        w=[i for i in w if G1[i][0] not in('CUT','EDGE','LOW')]
+        k={G1[i][0] for i in w}; z=-.5 if 'DEEP' in k else OZ2 if 'LOW' in k else OZ1 if 'EDGE' in k else -.02
+        w=[i for i in w if G1[i][0] not in('CUT','EDGE','LOW','DEEP')]
         if not w: continue
         m=G1[max(w)][0]
         if m!='HOLE': by.setdefault((m,z),[]).append(tuple(f))
@@ -327,6 +328,7 @@ def oground():
             if set(w)=={0}: addc([(*p,z) for p in ccw([tuple(V[i]) for i in f])],[tuple(range(len(f)))])
     for i in range(4): zz={OG0[i]:-.02,OG0[(i+1)%4]:-.02,OG1[i]:OZ2,OG1[(i+1)%4]:OZ2}; addc([(*p,zz[p]) for p in ccw([OG0[i],OG0[(i+1)%4],OG1[(i+1)%4],OG1[i]])],[(0,1,2,3)])
 lerp2=op.lerp
+hfarp=lambda c:c.x<62   # the student houses across the avenue, which you only see from far away
 LV='0 Around'; oground()
 
 # ---------------------------------------------------------------- pools and fountains
@@ -411,7 +413,9 @@ for k in range(44): t=k/43; oput('bollard',os_((lerp(-36,172,t),lerp(-165,-121.6
 for k in range(12): t=k/11; oput('bollard',os_((lerp(-63,-37,t),lerp(-49,-43.5,t)+(k%2)*1.8)),rot=6)
 for x,r in((7.05,10),(12.1,-14),(17.25,8),(27.35,-12)): oput('o_chair',(x,.12),z=0,rot=r)
 for x,n in((18.9,'o_binw'),(19.5,'o_bin'),(25.7,'o_bin')): oput(n,(x,-.95),rot=0)
-for p,q in zip(OEDGE,OEDGE[1:]+OEDGE[:1]): seg(p,q,0,math.dist(p,q),.3,-.5,4,None)
+for p,q in zip(OEDGE,OEDGE[1:]+OEDGE[:1]):
+    if q==OEDGE[3]: p=OWALK[-1]   # the way to the residence stays open
+    seg(p,q,0,math.dist(p,q),.3,-.5,4,None)
 
 # ---------------------------------------------------------------- pieces every front shares
 class OFace:   # a front that runs from p to q. s goes along it, d points out of the building
@@ -517,6 +521,9 @@ LV='0 Outside'
 for i in range(17):   # the neighbourhood past the avenue
     for j in range(5):
         t=i/16; p=(lerp(-150,205,t)+j*4+ORN.uniform(-2,2),lerp(-222,-146,t)-j*17-8+ORN.uniform(-2,2)); 
-        if math.dist(p,(-7,-289))>24: oput(f'o_house{ORN.randrange(3)}',os_(p),rot=ORN.choice((0,90,180))+6)
+        if math.dist(p,(-7,-289))>24: n,r=ORN.randrange(3),ORN.choice((0,90,180))+6; oput(f'o_house{n}',os_(p),rot=r) if not oinside(p,hm.EMPTY) else None
 for k in range(70):   # the town around, far enough to be a skyline
-    a=2*math.pi*k/70+ORN.uniform(-.03,.03); r=ORN.uniform(330,440); q=(20+r*math.cos(a),-30+r*math.sin(a)); oput(f'o_house{k%3}',q,rot=ORN.uniform(0,360),s=ORN.uniform(1,1.7))
+    a=2*math.pi*k/70+ORN.uniform(-.03,.03); r=ORN.uniform(330,440); q=(20+r*math.cos(a),-30+r*math.sin(a)); rs=ORN.uniform(0,360),ORN.uniform(1,1.7); oput(f'o_house{k%3}',q,rot=rs[0],s=rs[1]) if not oinside(q,osp(hm.EMPTY)) else None
+
+# ---------------------------------------------------------------- the student residence
+exec(compile(open(os.path.dirname(os.path.abspath(__file__))+'/residence.py').read(),'residence.py','exec'))

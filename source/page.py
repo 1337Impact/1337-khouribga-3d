@@ -16,7 +16,7 @@ parts=[]; at=0
 def blob(b):
     global at
     parts.append(b); at+=len(b); return [at-len(b),len(b)]
-head={'shell':blob(rd('out/shell.glb')),'data':json.load(open('out/full.json')),'files':dict(FILES),'small':{n:blob(rd(p['small'])) for n,p in PICS.items() if 'small' in p},'light':{k:PICS['light:'+k]['range'] for k in LAY},'order':['light:'+k for k in('0','site','town','around','arcade','1','2','3') if k in LAY]+ORDER}
+head={'shell':blob(rd('out/shell.glb')),'data':json.load(open('out/full.json')),'files':dict(FILES),'small':{n:blob(rd(p['small'])) for n,p in PICS.items() if 'small' in p},'light':{k:PICS['light:'+k]['range'] for k in LAY},'order':['light:'+k for k in('0','site','town','around','arcade','yard','home','1','2','3') if k in LAY]+ORDER}
 h=json.dumps(head,separators=(',',':')).encode(); core=add('core',gzip.compress(struct.pack('<I',len(h))+h+b''.join(parts),9,mtime=0),'bin')
 js=rd('out/app2.min.js'); app=add('app',js,'js'); t=open('page2.html').read().replace('@@POSTHOG@@',open('posthog.js').read()); fill=lambda v:__import__('functools').reduce(lambda s,q:s.replace(f'@@{q[0]}@@',q[1]),v,t)
 web=fill([('N','0'),('PRELOAD',f'<link rel="preload" href="{core}" as="fetch" crossorigin><link rel="preload" href="{app}" as="script">'),('PACKS',f'<script>window.FILES={json.dumps({"core":FILES["core"]})}</script>'),('APP',f'<script src="{app}"></script>')]); open(S+'/index.html','w').write(web)

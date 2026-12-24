@@ -80,6 +80,25 @@ def root():   # old wood for the tree root. dark hollows on the left, pale edges
         a,b=np.sort(r.random(2)); m=np.clip(np.minimum((x-a)/.05,(b+.12-x)/.05),0,1); w=r.uniform(1.2,3.2); yy=y+np.cumsum(r.normal(size=W))*.5; d=np.abs((np.arange(H)[:,None]-yy[None]+H/2)%H-H/2); im*=(1-.72*m[None]*np.exp(-(d/w)**2))[...,None]
     Image.fromarray(np.clip(im,0,255).astype('u1')).save(T+'o_root.jpg',quality=86)
 # ---------------------------------------------------------------- leaves
+def home():   # the student residence: patterned panels on the end walls, red paving along the road, container steel, screens with zeros and ones
+    n=512; k=16; c=n//k; v=N.random((k,k)); lab=np.arange(k*k).reshape(k,k)   # squares of 24 cm that melt into L and Z shapes
+    for i in range(k):
+        for j in range(k):
+            if v[i,j]<.62: lab[i,j]=lab[(i+(v[i,j]<.31))%k,(j+(v[i,j]>=.31))%k]
+    y,x=np.mgrid[0:n,0:n]; L=lab[y//c,x//c]; e=np.full((n,n),99.)
+    for d in range(1,5):
+        for ax in(0,1):
+            for s in(-d,d): e=np.minimum(e,np.where(np.roll(L,s,ax)!=L,d,99))
+    h=np.clip((e-1)/3,0,1); lev=N.random(k*k+1)[L]; g=noise(n,.7,8); a=C('a87a5c')*(.80+.22*lev+.03*g)[...,None]; m=h[...,None]; save('o_hpatt',a*m+C('6e4c39')*(1-m),86); relief('o_hpattn',h*(.6+.5*lev)+.03*g,2.4)
+    n=512; y,x=np.mgrid[0:n,0:n]; r=y//32; xx=(x+(r%2)*32)%n; e=np.minimum(np.minimum(xx%64,63-xx%64),np.minimum(y%32,31-y%32)); v=N.random((16,8))[r,xx//64]; a=C('b4654e')*(.88+.18*v+.03*noise(n,.7,8)+.04*noise(n,1.5,1,16))[...,None]; m=np.clip((e-.5)/1.5,0,1)[...,None]; save('o_hpave',a*m+C('8d6353')*(1-m),84)
+    w=np.abs(((x%64)/64)-.5)*2; h=np.clip((w-.3)/.35,0,1); a=C('414c58')*(.9+.12*h+.02*noise(n,1,2)+.04*noise(n,1.6,1,10))[...,None]; save('o_hcont',a,84); relief('o_hcontn',h,5)
+    a=np.ones((n,n,3))*C('eceae4'); bits=N.random((16,32))<.5   # one screen is 2 by 2 metres
+    for i in range(16):
+        for j in range(32):
+            cy,cx=i*32+16,j*16+8; q=(np.abs(y-cy)<9)&(np.abs(x-cx)<(2 if bits[i,j] else 5))
+            if not bits[i,j]: q&=~((np.abs(y-cy)<6)&(np.abs(x-cx)<2))
+            a[q]=C('3a3d42')
+    save('o_hperf',a,86)
 def shoot(n,V,F,cols,w,size,dark=.55):   # straight down photo of a flat spray of leaves, clear background
     bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; me=bpy.data.meshes.new('l'); me.from_pydata(V,[],F); ca=me.color_attributes.new('c','FLOAT_COLOR','CORNER'); ca.data.foreach_set('color',[c for f,q in zip(F,cols) for _ in f for c in(*q,1)]); o=bpy.data.objects.new('l',me); sc.collection.objects.link(o)
     m=bpy.data.materials.new('m'); m.use_nodes=True; nt=m.node_tree; s=nt.nodes['Principled BSDF']; s.inputs['Roughness'].default_value=.55; s.inputs['Specular IOR Level'].default_value=.25; a=nt.nodes.new('ShaderNodeVertexColor'); a.layer_name='c'; nt.links.new(a.outputs[0],s.inputs['Base Color']); me.materials.append(m)
@@ -139,5 +158,5 @@ def weep():    # hanging strands of a pepper tree
             for sd in(-1,1): s.leaf(q,a+sd*R.uniform(.45,.85),R.uniform(.07,.12),.0085,tuple(c*R.uniform(.75,1.25) for c in lin(cl)),R.uniform(0,.06),R.uniform(-.5,.5),.1)
             p=q
     shoot('o_weep',s.V,s.F,s.C,2,384)
-ALL=dict(brick=brick,slab=slab,soil=soil,turf=turf,grille=grille,rust=rust,win=win,bark=bark,palm=palm,gravel=gravel,drain=drain,flora=flora,root=root,frond=frond,weep=weep,leaf=lambda:cluster('o_leaf',['4d6a35','3f5b2c','587740'],.25,.062,17,4,512,4),shade=lambda:cluster('o_shade',['5d7040','6a7a48','4f6338'],.17,.036,20,6,512,7))
+ALL=dict(home=home,brick=brick,slab=slab,soil=soil,turf=turf,grille=grille,rust=rust,win=win,bark=bark,palm=palm,gravel=gravel,drain=drain,flora=flora,root=root,frond=frond,weep=weep,leaf=lambda:cluster('o_leaf',['4d6a35','3f5b2c','587740'],.25,.062,17,4,512,4),shade=lambda:cluster('o_shade',['5d7040','6a7a48','4f6338'],.17,.036,20,6,512,7))
 for k in want or ALL: ALL[k]()

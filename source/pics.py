@@ -20,7 +20,7 @@ def one(n):
     full=save(im,base+'.avif',quality=q,speed=5,subsampling='4:4:4' if light or n in relief else '4:2:0')   # patches of light must not bleed colour into each other
     if n in relief: return n,{'full':full,'relief':1}
     # leaves need their outline, the light needs enough detail to keep its patches apart
-    s,q=(1024 if n!='light:arcade' else 512,42) if light else (256,45) if im.mode=='RGBA' and n[:2]=='o_' else (96,45)
+    s,q=(96 if n in('light:home','light:yard') else 1024 if n!='light:arcade' else 512,42) if light else (256,45) if im.mode=='RGBA' and n[:2]=='o_' else (96,45)
     out={'full':full,'small':save(small(im,s),f'{base}.{s}.avif',quality=q,speed=4)}
     if light: out['range']=json.load(open(f'light/light_{n[6:]}.json'))['range']
     else:   # the average colour, for furniture seen from far away
