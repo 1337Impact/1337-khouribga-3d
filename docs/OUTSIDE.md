@@ -98,7 +98,9 @@ To compare with the owner's garden photo, stand at `-6.1,-53.9,2.3,28.8,-3.4`.
 
 The residence of the campus, called "Internat d'excellence 1337" by its architect and "CMV Résidence estudiantine" on Google Maps, lies east of the roundabout. `source/site_plan/home.py` holds the plan in site metres and `source/residence.py` builds it. `outside.py` runs that file at its end. `docs/residence_map.svg` shows the plan. Run `v/bin/python site_plan/home.py` to draw it again.
 
-To get there, leave the pools at their far end, walk to the roundabout and take the gate behind it. It is about 200 m from the start.
+**The short way there.** Open `/residence` after the address of the site. It is the same page and starts in front of the buildings. `page.py` writes it as `residence.html`, `page2.html` looks at the address and sets `AWAY`, and `START` in `app2.js` holds the place. The loading drawing in `page2.html` copies that place and the buildings, so change both. Here the residence loads before you can walk, which adds about 3 MiB. In the test page, add `#residence` to the file name.
+
+To walk there, leave the pools at their far end, walk to the roundabout and take the gate behind it. It is about 200 m from the start.
 
 | Part | What it is | Status |
 | --- | --- | --- |
@@ -113,7 +115,7 @@ To get there, leave the pools at their far end, walk to the roundabout and take 
 
 **How the plan was made.** The Google picture lies 3.8 m too far east against this model and it was not taken from straight above. A thing h metres high shows up 0.335 h west and 0.24 h north of its foot. `home.py` holds the feet, with both corrected. Check a new point the same way.
 
-**What the page loads.** `0 Home` holds the buildings and `0 Yard` the ground, each with its own light picture. Both arrive with the furniture, after you can walk, so the first download stays small. Until then you see plain soil there, half a metre lower. `ZONE` is the outline where the ground changes hands.
+**What the page loads.** `0 Home` holds the buildings and `0 Yard` the ground, each with its own light picture. Both arrive with the furniture, after you can walk (except at `/residence`), so the first download stays small. Until then you see plain soil there, half a metre lower. `ZONE` is the outline where the ground changes hands.
 
 **Limits.** You can walk inside `WALK`. The bars and the restaurant have no inside. `squeeze.mjs` cannot store a point more than 1024 m from the origin.
 
