@@ -3,7 +3,7 @@
 // Without a server, as in the tests and in a file on your disk, all of this stays quiet and you walk alone.
 import * as THREE from 'three';
 import {Person,LAYER,SELF} from './people.js';
-import {colour} from './looks.js';
+import {LOOKS,colour,tidy} from './looks.js';
 import {liftSync} from './lift.js';
 import * as sound from './sound.js';
 import * as voice from './voice.js';
@@ -32,20 +32,25 @@ const away=p=>{const m=h.me(); return Math.hypot(p.now.x-m.x,p.now.y-m.y,(p.now.
 // under the login: who you are now. the tick says that your login is kept
 function note(){const n=$('#name').value.trim(), who=n||me?.name, e=$('#iam'); $('#log').classList.toggle('saved',!!n&&n===name); if(!who||!n&&name){e.textContent='Without a login you get a random name'; return} const b=document.createElement('b'); b.textContent=who; e.replaceChildren('You are ',b)}
 let asked=null, typing=0; function rename(){clearTimeout(typing); const n=$('#name').value.trim(); if(n!==name){name=n; try{localStorage.setItem('name',n)}catch{}} if(state==='on'&&asked!==name){asked=name; send({t:'name',name})} note()}
+// who you are. mine is what you chose in the closet, and this browser keeps it. whoever never chose gets a character from the server
+let mine=null, said=null, telling=0; try{const c=JSON.parse(localStorage.getItem('character')); if(Number.isInteger(c?.look)&&c.look>=0&&c.look<LOOKS)mine={look:c.look,style:tidy(c.style)}}catch{}
+export const self=()=>{const {look,style}=mine??me??(mine={look:Math.floor(Math.random()*LOOKS),style:null}); return {look,style:style??null}};   // before the start you already are somebody, and stay that one
+export function wear(look,style){mine={look,style:tidy(style)}; try{localStorage.setItem('character',JSON.stringify(mine))}catch{} clearTimeout(telling); telling=setTimeout(share,500)}   // half a second of rest, so trying on ten shirts is one message
+function share(){clearTimeout(telling); if(state!=='on')return; Object.assign(me,mine); body?.wear(me.look,me.style); const s=JSON.stringify(mine); if(s!==said){said=s; send({t:'look',...mine})}}
 export function enter(){if(!able)return; rename(); if(state==='off')join()}
 function join(){clearTimeout(retry); state='wait'; const r=(room||'campus')+(part>1?'-'+part:''), s=ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/ws?room='+r); s.binaryType='arraybuffer'; heard=performance.now();
-  s.onopen=()=>{asked=name; send({t:'hello',name:name||me?.name,look:me?.look})}; s.onmessage=e=>{if(s!==ws)return; heard=performance.now(); if(typeof e.data!=='string')moves(e.data); else if(e.data!=='pong')got(JSON.parse(e.data))};
+  s.onopen=()=>{asked=name; const w=mine??me; said=mine&&JSON.stringify(mine); send({t:'hello',name:name||me?.name,look:w?.look,style:w?.style})}; s.onmessage=e=>{if(s!==ws)return; heard=performance.now(); if(typeof e.data!=='string')moves(e.data); else if(e.data!=='pong')got(JSON.parse(e.data))};
   s.onclose=e=>{if(s!==ws)return; ws=null; const was=state; state='wait'; for(const id of [...all.keys()])leave(id); voice.reset(); if(was==='on')h.change(); if(e.code===4001&&part<20){part++; return join()} if(tries>3)part=1; retry=setTimeout(join,Math.min(30e3,1000*2**tries++)*(.7+Math.random()*.6)); show()}}
 setInterval(()=>{if(ws?.readyState===1){if(performance.now()-heard>150e3)ws.close(); else ws.send('ping')}},25e3);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hidden=voice.S.on; if(hidden)talk(false)} else{if(hidden)talk(true); hidden=false; if(state==='wait'&&!ws){tries=0; join()}}}); let hidden=false;   // nobody hears you while you read another tab
 function got(m){const p=all.get(m.id);
-  if(m.t==='welcome'){tries=0; state='on'; skew=null; sent=''; me={id:m.id,look:m.look,name:m.name}; for(const q of m.people)add(q); cabin(m.lift); for(const p of all.values())p.now=where(p,0); if(body){h.sc.remove(body.root); body.free()} body=new Person(m.look,m.name,true,warm); h.sc.add(body.root); h.change(); h.place((x,y)=>some((a,b)=>Math.hypot(a-x,b-y)<1)); if(voice.S.on)send({t:'mic',on:true}); rename()}
+  if(m.t==='welcome'){tries=0; state='on'; skew=null; sent=''; me={id:m.id,look:m.look,style:tidy(m.style),name:m.name}; for(const q of m.people)add(q); cabin(m.lift); for(const p of all.values())p.now=where(p,0); if(body){h.sc.remove(body.root); body.free()} body=new Person(me.look,m.name,true,warm,me.style); h.sc.add(body.root); h.change(); h.place((x,y)=>some((a,b)=>Math.hypot(a-x,b-y)<1)); if(voice.S.on)send({t:'mic',on:true}); rename(); if(mine)share()}
   else if(m.t==='join'){add(m.p); tell(m.p.name+' joined')} else if(m.t==='leave'){if(p){tell(p.name+' left'); leave(m.id)}}
-  else if(m.t==='name'){if(p){p.name=m.name} else if(m.id===me?.id){me.name=m.name; note(); tell('You are now '+m.name)}} else if(m.t==='mic'){if(p)p.mic=m.on}
+  else if(m.t==='name'){if(p){p.name=m.name} else if(m.id===me?.id){me.name=m.name; note(); tell('You are now '+m.name)}} else if(m.t==='mic'){if(p)p.mic=m.on} else if(m.t==='look'){if(p){p.look=m.look; p.style=tidy(m.style); p.body.wear(p.look,p.style)}}
   else if(m.t==='lift')cabin(m.s); else if(m.t==='door'){const d=h.dyn[m.i]; if(d?.man&&!d.lock)d.on=m.on}
   else if(m.t==='rtc'){if(all.has(m.from))voice.hear(m)} else if(m.t==='ice')voice.gotIce(m.servers)}
 const cabin=s=>{clock(s.t); liftSync(h.L,s,(h.last()-s.t-skew)/1000)};   // the news may have waited while the page was busy
-function add(q){if(all.has(q.id))return; const p={...q,body:new Person(q.look,q.name,false,warm),buf:[],now:null}; p.body.root.visible=false; group.add(p.body.root); all.set(p.id,p); if(q.at)p.buf.push(read(q.at,-1e9))}
+function add(q){if(all.has(q.id))return; const style=tidy(q.style), p={...q,style,body:new Person(q.look,q.name,false,warm,style),buf:[],now:null}; p.body.root.visible=false; group.add(p.body.root); all.set(p.id,p); if(q.at)p.buf.push(read(q.at,-1e9))}
 function leave(id){const p=all.get(id); if(!p)return; voice.drop(id); group.remove(p.body.root); p.body.free(); all.delete(id)}
 const read=([x,y,z,yaw,pitch,f],t)=>({t,x,y,z,yaw:yaw/1e4,pitch:pitch/80,f});
 // how far our clock is from the one of the server. the fastest news tells it best

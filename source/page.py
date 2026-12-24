@@ -11,9 +11,11 @@ def add(name,b,ext):   # the name changes with the contents, so a browser can ke
 add('mac',rd('out/mac.min.js'),'js'); add('drive',rd('out/drive.min.js'),'js'); add('rides',gzip.compress(rd('lib/rides.bin'),9,mtime=0),'bin'); add('furn',gzip.compress(rd('out/furn.glb'),9,mtime=0),'bin'); add('park',gzip.compress(rd('out/park.glb'),9,mtime=0),'bin')
 for n,p in PICS.items(): add(n,rd(p['full']),'avif')
 for f in sorted(os.listdir('audio')): add('audio/'+f[:-4],rd('audio/'+f),'mp3')
-# the other visitors. people.js asks for one when somebody with that character is here
-add('people:moves',gzip.compress(rd('people/moves.json'),9,mtime=0),'bin'); LOOKS=int(re.search(r'LOOKS=(\d+)',open('looks.js').read())[1])
-for i in range(LOOKS): add(f'people:{i}',rd(f'people/{i}.bin'),'bin'); add(f'people:{i}:skin',rd(f'people/{i}.avif'),'avif')
+# the characters and their clothes. wear.js asks for a file when somebody here wears it
+add('people:moves',gzip.compress(rd('people/moves.json'),9,mtime=0),'bin')
+for f in sorted(os.listdir('people')):
+    n,ext=f.rsplit('.',1)
+    if ext!='json': add('people:'+n+(':pic' if ext=='avif' else ''),rd('people/'+f),ext)
 # the first pack: a list in front, then the buildings and the stand-ins
 parts=[]; at=0
 def blob(b):
@@ -26,4 +28,4 @@ js=rd('out/app2.min.js'); app=add('app',js,'js'); t=open('page2.html').read().re
 font=rd('font/quicksand.woff2'); face=add('font',font,'woff2'); del FILES['font']; web=fill([('N','0'),('FONT',face),('PRELOAD',f'<link rel="preload" href="{core}" as="fetch" crossorigin><link rel="preload" href="{app}" as="script">'),('PACKS',f'<script>window.FILES={json.dumps({"core":FILES["core"]})}</script>'),('APP',f'<script src="{app}"></script>')]); [open(f'{S}/{n}.html','w').write(web) for n in('index','dormitory')]   # /dormitory is the same page. it starts at the student residence
 P=[k for k in RAW if k not in('app','font') and not k.startswith('people:')]; P.sort(key=lambda k:k!='core'); one=fill([('N',str(len(P))),('FONT','data:font/woff2;base64,'+base64.b64encode(font).decode()),('PRELOAD',''),('PACKS',''.join(f'<script type="text/plain" class="pack" data-n="{k}">{base64.b64encode(RAW[k]).decode()}</script>' for k in P)),('APP','<script>'+js.decode().replace('</script','<\\/script')+'</script>')]); open('out/walk2.html','w').write(one)
 M=2**20; z=lambda b:len(gzip.compress(b,6)); first=z(web.encode())+z(js)+len(RAW['core'])+len(font); total=first+sum(len(RAW[k]) for k in P if k!='core'); big=max(os.path.getsize(f'{S}/{f}') for f in ['index.html']+['a/'+f for f in os.listdir(S+'/a')])
-print(f'to start walking {first/M:.2f} MiB: page {z(web.encode())/1024:.0f} KiB, program {z(js)/1024:.0f} KiB, first pack {len(RAW["core"])/1024:.0f} KiB'); print(f'everything {total/M:.1f} MiB in {len(P)+3} files'); men=[len(b) for k,b in RAW.items() if k.startswith('people:')]; print(f'and {sum(men)/M:.1f} MiB for {LOOKS} characters, about {sum(men)/LOOKS/1024:.0f} KiB for each one you meet'); print(f'page {len(one)/M:.1f} MiB in one file, {25-big/M:.1f} MiB left under the Cloudflare limit for the largest file')
+print(f'to start walking {first/M:.2f} MiB: page {z(web.encode())/1024:.0f} KiB, program {z(js)/1024:.0f} KiB, first pack {len(RAW["core"])/1024:.0f} KiB'); print(f'everything {total/M:.1f} MiB in {len(P)+3} files'); men=[len(b) for k,b in RAW.items() if k.startswith('people:')]; print(f'and {sum(men)/M:.1f} MiB for the characters and all their clothes'); print(f'page {len(one)/M:.1f} MiB in one file, {25-big/M:.1f} MiB left under the Cloudflare limit for the largest file')
