@@ -27,7 +27,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 
 **Outside agent.** The ground, pool, fountains, trees, sky, louvres, tower and all other buildings.
 
-* `source/outside.py`, `source/residence.py`, `source/nature.js`
+* `source/outside.py`, `source/residence.py`, `source/nature.js`, `source/way.js`
 * `source/o_tex.py`, `source/site_plan`, `source/test_out.js`
 * The `light_site`, `light_around`, `light_town`, `light_home` and `light_yard` files in `source/light`
 * `docs/OUTSIDE.md`, `docs/site_plan.html`, `docs/outside_map.svg`, `docs/residence_map.svg`, `docs/reference/outside`

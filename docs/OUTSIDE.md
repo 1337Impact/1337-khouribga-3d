@@ -100,6 +100,8 @@ The residence of the campus, called "Internat d'excellence 1337" by its architec
 
 **The short way there.** Open `/dormitory` after the address of the site. It is the same page and starts in front of the buildings. `page.py` writes it as `dormitory.html`, `page2.html` looks at the address and sets `AWAY`, and `START` in `app2.js` holds the place. The loading drawing in `page2.html` copies that place and the buildings, so change both. Here the residence loads before you can walk, which adds about 3 MiB. In the test page, add `#dormitory` to the file name.
 
+**The pointer on the map.** `way.js` turns it and `#way` in `page2.html` holds both icons. At the school a blue bed shows the way to the residence. In the residence a green cap shows the way back. Between the two it keeps the last goal until you arrive. `PLACES` in `way.js` holds the goals and the grounds in model metres, so change it if you move the wall of the residence.
+
 To walk there, leave the pools at their far end, walk to the roundabout and take the gate behind it. It is about 200 m from the start.
 
 | Part | What it is | Status |

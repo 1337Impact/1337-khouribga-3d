@@ -7,7 +7,7 @@ import {Capsule} from 'three/examples/jsm/math/Capsule.js';
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js';
 import * as sound from './sound.js';
 import * as nature from './nature.js';
-import * as map from './map.js';
+import * as map from './map.js'; import * as way from './way.js';
 import * as seat from './sit.js';
 import * as vend from './vend.js';
 import * as wallet from './wallet.js';
@@ -160,7 +160,7 @@ function lod(all,cam_=cam){aimAt(cam_); const c=cam_.position, soft=all==='mirro
     for(let k=0;k<3;k++){const T=g.tier[k]; if(!T)continue; const from=g.dirty[k], to=n[k]; for(const o of T){o.visible=to>0; o.count=to}   // only pieces that changed go to the graphics card
       if(from<to){for(const o of T)for(const [A,src,w] of [[o.instanceMatrix,g.m,16],[o.instanceColor,g.c,3]])if(A){for(let j=from;j<to;j++)src[g.want[k][j]].toArray(A.array,j*w); A.addUpdateRange(from*w,(to-from)*w); A.needsUpdate=true}} g.dirty[k]=1e9}}}
 let mirror=null;
-function render(){cam.updateMatrixWorld(); sc.userData.sky.position.copy(cam.position); stalls(cam.position.x,-cam.position.z,cam.position.y); if(ready)env(); cull(cam.position.x,-cam.position.z,cam.position.y-1.6); if(ready){map.paint(); nature.tick(performance.now()/1000,me.start.x,foot(),me.start.z); if(mirror)mirror.visible=Math.abs(cam.position.x-CX)<4&&cam.position.z>-17.1&&cam.position.z<-9&&Math.abs(cam.position.y-L.z-1.6)<1.4&&L.door>0||camCab(); reflect(); lod()} sign(); R.render(sc,cam); if(ready)map.show(X(),Y(),foot(),yaw)}
+function render(){cam.updateMatrixWorld(); sc.userData.sky.position.copy(cam.position); stalls(cam.position.x,-cam.position.z,cam.position.y); if(ready)env(); cull(cam.position.x,-cam.position.z,cam.position.y-1.6); if(ready){map.paint(); nature.tick(performance.now()/1000,me.start.x,foot(),me.start.z); if(mirror)mirror.visible=Math.abs(cam.position.x-CX)<4&&cam.position.z>-17.1&&cam.position.z<-9&&Math.abs(cam.position.y-L.z-1.6)<1.4&&L.door>0||camCab(); reflect(); lod()} sign(); R.render(sc,cam); if(ready){map.show(X(),Y(),foot(),yaw); way.show(X(),Y(),yaw)}}
 function draw(){const y=me.end.y+r-.1; eye=eye===null||Math.abs(eye-y)>.6||L.go!==null&&inCab()?y:eye+(y-eye)*.35; cam.position.set(me.start.x,eye+Math.max(-.22,Math.min(.05,dip)),me.start.z); cam.rotation.set(pitch,yaw,0); cam.updateMatrixWorld(); vend.follow(); render()}
 // the menu. it is the start, and later the pause. begun is true after the first start
 let begun=false, stale=false, held=false; const paused=()=>begun&&!$('#in').hidden;
@@ -223,7 +223,7 @@ async function boot(){
   for(let k=0;k<4;k++){const r=new THREE.Mesh(new THREE.RingGeometry(.082,.094,40),new THREE.MeshBasicMaterial({color:'#ffb020',side:THREE.DoubleSide,toneMapped:false})); r.position.set(CX+.86,0,-14.822); r.rotation.y=Math.PI; r.visible=false; sc.add(r); rings.push(r)}
   await stage(.93,'Filling the pools'); sc.add(g.scene); sc.updateMatrixWorld(true); still(g.scene); nature.start(); await stage(.95,'Drawing the first picture');
   if(AWAY)try{await arrive(data,head,x=>LOAD.set(.95+.03*x,'Walking over to the student residence'))}catch(e){watchError(e); console.error(e)}   // here you start in front of it, so it has to stand first
-  await warm(sc); lod('all'); R.shadowMap.needsUpdate=true; put(START); cull(0,-30,0); map.init({R,sc,lod,U,level,sky:sc.userData.sky,canvas:$('#map'),outside:()=>zone==='out'||zone==='roof'||!zone}); ready=true; draw(); await stage(.99,'Drawing the first picture'); draw(); await breathe(); LOAD.done(); $('#go').disabled=false; window.T.ready=true; watch('campus_loaded',{seconds:Math.round(performance.now()/100)/10,touch,gpu:gpu()});
+  await warm(sc); lod('all'); R.shadowMap.needsUpdate=true; put(START); cull(0,-30,0); map.init({R,sc,lod,U,level,sky:sc.userData.sky,canvas:$('#map'),outside:()=>zone==='out'||zone==='roof'||!zone}); way.init($('#way')); ready=true; draw(); await stage(.99,'Drawing the first picture'); draw(); await breathe(); LOAD.done(); $('#go').disabled=false; window.T.ready=true; watch('campus_loaded',{seconds:Math.round(performance.now()/100)/10,touch,gpu:gpu()});
   rest(data,head).catch(e=>{watchError(e); console.error(e)})}
 // things that never move do not need a new position in every frame
 const still=root=>{const go=new Set([...dyn,...cabDoors,...liftDoors.flat()].map(d=>d.o).concat(cabParts)); root.traverse(o=>{if(!go.has(o)&&o!==root)o.matrixAutoUpdate=false})};
