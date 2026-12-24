@@ -1,0 +1,37 @@
+{
+ "items": {
+  "betop":  {"name": "Be Top", "price": 2, "kind": "eat"},
+  "king":   {"name": "King Chocolat Cookies", "price": 2, "kind": "eat"},
+  "eyoo":   {"name": "Eyoo Cream Up", "price": 2, "kind": "eat"},
+  "capri":  {"name": "Capri Choco", "price": 2, "kind": "eat"},
+  "genova": {"name": "Genova Autentico", "price": 2, "kind": "eat"},
+  "bono":   {"name": "Bono Cover", "price": 2, "kind": "eat"},
+  "cola":   {"name": "Coca-Cola", "price": 4, "kind": "drink"},
+  "zero":   {"name": "Coca-Cola Zero", "price": 4, "kind": "drink"},
+  "fanta":  {"name": "Fanta", "price": 4, "kind": "drink"},
+  "sprite": {"name": "Sprite", "price": 4, "kind": "drink"},
+  "hawai":  {"name": "Hawai", "price": 4, "kind": "drink"},
+  "poms":   {"name": "Pom's", "price": 4, "kind": "drink"},
+  "pulpy":  {"name": "Cappy Pulpy", "price": 4, "kind": "drink"},
+  "ciel":   {"name": "Ciel water", "price": 2, "kind": "drink"},
+  "espresso":   {"name": "Espresso", "price": 1, "kind": "coffee", "top": "#a8672f", "fill": 0.45, "sec": 2.2},
+  "double":     {"name": "Double espresso", "price": 1, "kind": "coffee", "top": "#9a5a28", "fill": 0.7, "sec": 3.2},
+  "macchiato":  {"name": "Macchiato", "price": 1, "kind": "coffee", "top": "#d9b288", "fill": 0.55, "sec": 2.6},
+  "cappuccino": {"name": "Cappuccino", "price": 1, "kind": "coffee", "top": "#f1e2cb", "fill": 0.92, "sec": 3.6},
+  "americano":  {"name": "Americano", "price": 1, "kind": "coffee", "top": "#4a2614", "fill": 0.88, "sec": 3.4},
+  "latte":      {"name": "Caffè latte", "price": 1, "kind": "coffee", "top": "#e2c299", "fill": 0.92, "sec": 3.6},
+  "mocha":      {"name": "Mocha", "price": 1, "kind": "coffee", "top": "#7d4a2c", "fill": 0.9, "sec": 3.4},
+  "nousnous":   {"name": "Nous nous", "price": 1, "kind": "coffee", "top": "#c99a68", "fill": 0.88, "sec": 3.4}
+ },
+ "coffees": [["espresso", "double", "macchiato", "cappuccino"], ["americano", "latte", "mocha", "nousnous"]],
+ "machines": {
+  "coffee":    {"kind": "coffee", "x": 0.344, "cols": [-0.195, 0.025], "rows": [1.375, 1.303, 1.231, 1.159], "w": 0.2, "h": 0.056, "niche": [-0.15, 0.09, 0.8, 1.04]},
+  "coffeeart": {"kind": "coffee", "x": 0.344, "cols": [-0.225, 0.005], "rows": [1.425, 1.351, 1.277, 1.203], "w": 0.215, "h": 0.052, "niche": [-0.23, 0.01, 0.82, 1.06]},
+  "snack":  {"kind": "snack", "x": 0.352, "from": -0.43, "to": 0.43, "tray": 0.24, "rows": [
+    [1.61, 0.19, ["betop", "king", "eyoo"]], [1.39, 0.2, ["eyoo", "genova", "capri", "bono", "betop"]], [1.17, 0.2, ["betop", "king", "eyoo", "capri", "genova", "bono"]],
+    [0.935, 0.225, ["cola", "zero", "fanta", "sprite", "hawai", "poms"]], [0.7, 0.225, ["pulpy", "ciel", "cola", "fanta", "sprite", "ciel"]], [0.465, 0.225, ["ciel", "hawai", "poms", "pulpy", "zero", "cola"]]]},
+  "snackc": {"kind": "snack", "x": 0.352, "from": -0.43, "to": 0.2, "tray": 0.24, "rows": [
+    [1.61, 0.19, ["genova", "bono", "capri", "king", "eyoo"]], [1.39, 0.2, ["bono", "capri", "betop", "genova", "king"]], [1.17, 0.2, ["king", "eyoo", "bono", "betop", "capri"]],
+    [0.935, 0.225, ["cola", "zero", "fanta", "sprite", "ciel"]], [0.7, 0.225, ["hawai", "poms", "pulpy", "cola", "ciel"]], [0.465, 0.225, ["ciel", "sprite", "zero", "fanta", "hawai"]]]}
+ }
+}

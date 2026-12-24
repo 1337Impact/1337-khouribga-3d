@@ -18,9 +18,9 @@ Two agents work on this repository. One owns the main building. The other owns t
 **Main building agent.** The main building's walls, windows, doors and everything inside.
 
 * `source/build.py`, `source/furn.py`, `source/mk.py`
-* `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`
+* `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`, `source/tex5.py`
 * `source/light`, except the `light_site`, `light_around` and `light_town` files
-* `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`
+* `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`, `source/vend.js`, `source/items.json`, `source/test_vend.js`
 * `source/audio.py`, `source/audio`
 * `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`, `redirect`, `.github`
 
@@ -53,13 +53,14 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * The tests open `out/walk2.html`. `T.ready` means you can walk, `T.full` means every picture is there.
 
 * `sound.js` finds the fountains, trees and palms by their template names `jet`, `tree`, `palm`, `o_tree` and `o_weep`. If you rename one, it goes silent.
+* `vend.js` finds the machines by the names in `items.json`, `snack`, `snackc`, `coffee` and `coffeeart`, and the products by `item_`. The 3D shelves and the places you click both come from `items.json`, so never move a shelf in `furn.py` alone.
 
 ## Before you merge
 
 Run these inside `source`. Every route must say ok, and `ui2.js` must show no errors.
 
 ```bash
-bash pack2.sh && node test2.js none && node test_out.js && node ui2.js
+bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_vend.js
 ```
 
 Do not commit the videos, `source/out`, keys or tokens.

@@ -14,6 +14,8 @@ The recordings in `source/audio` were generated with [ElevenLabs](https://eleven
 
 Do not use this walkthrough commercially while it contains the iMac, the keyboard and the mouse.
 
-The murals come from photos of other artists' work. They belong to those artists. The Apple and 1337 names and logos belong to their owners.
+The murals come from photos of other artists' work. They belong to those artists. The snack and drink packs in the vending machines come from advertising pictures. Their names, logos and designs belong to Excelo, Be, The Coca-Cola Company and the other brands.
+
+The Apple and 1337 names and logos belong to their owners.
 
 The places of the roads, the pools and the neighbouring buildings use data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL. Tree positions were measured on satellite pictures. Those pictures are not in this repository.

@@ -18,9 +18,19 @@ npx wrangler pages dev
 | Look | Mouse | Right stick | Drag |
 | Jump | Space | A | Arrow button |
 | Doors and elevator | E or click | X or B | Tap |
+| Buy a snack, a drink or a coffee | Look at it, then E or click | Look at it, then X or B | Tap it |
+| Open your bag to eat or drink | I | Y | Bag button |
 | Pause and menu | Esc | Start | Two bars button |
 
 The round map shows where you are and turns with you.
+
+## Vending machines
+
+Every floor has a coffee machine. The cantine and floor 1 also have a snack machine, with biscuits on the top three shelves and drinks on the bottom three. Biscuits and water cost 2 DH, sodas 4 DH and every coffee 1 DH. You never run out of money.
+
+What you buy goes into your bag. The browser keeps the bag in `localStorage`, on the visitor's own computer, so it is still full on the next visit. The bag itself is not sent anywhere. PostHog does count button clicks on the live site, so it sees when someone opens the bag or presses Eat or Drink, and on which product.
+
+To change a name, a price or a shelf, edit `source/items.json`. The 3D machines, the buttons and the bag all read it. Then run `python3 tex5.py` to draw the coffee fronts again, and `bash pack2.sh`. A new product also needs a photo and its outline in `tex5.py`.
 
 ## Deploy to Cloudflare
 
@@ -104,7 +114,7 @@ bash pack2.sh --bake
 rm -rf ../site/a && cp -r out/site/. ../site/ && cp out/full.blend ../model/1337_khouribga.blend
 ```
 
-Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade` and `site`. Use `bash pack2.sh --page` after you change only `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `posthog.js` or `page2.html`.
+Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade` and `site`. Use `bash pack2.sh --page` after you change only `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `vend.js`, `posthog.js` or `page2.html`.
 
 1. `build.py` holds the main building's walls, floors, stairs and windows.
 2. `mk.py` patches it and joins all the parts into `full.py`.
@@ -113,11 +123,11 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 5. `mats.py` holds the colors, textures and surface relief.
 6. `export.py` turns it all into a Blender file and a web model.
 7. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise and saves the result in `light`.
-8. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `sound.js` plays the sounds. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
+8. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `vend.js` runs the vending machines and the bag, and `items.json` says what they sell. `sound.js` plays the sounds. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
 9. `assets.py` made `lib/lib.blend` from the downloaded models. You only need it to change them.
 10. `pics.py`, `squeeze.mjs`, `page.py` and `files.js` keep the site small and quick. See below.
-11. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural.
-12. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `shot.js` takes pictures. All three need Playwright.
+11. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural. `tex5.py` cuts the products out of photos and draws the coffee machines. The photos are not in this repository, and without them it only draws the coffee machines.
+12. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `test_vend.js` buys, eats and drinks. `shot.js` takes pictures. All four need Playwright.
 
 ## How it loads
 

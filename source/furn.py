@@ -117,23 +117,58 @@ def _(): B(0,0,.55,1.15,0,.26,'white')
 @tpl('spot')
 def _(): lathe(0,0,[(.09,-.004),(.09,.01)],'lamp',12)
 # machines, games
-@tpl('snack',(.8,.95,1.9))
-def _():
-    b(-.39,-.475,-.02,.475,0,1.9,'black'); b(-.02,-.475,.36,-.44,0,1.9,'black'); b(-.02,.44,.36,.475,0,1.9,'black'); b(-.02,-.44,.36,.44,0,.42,'black'); b(-.02,-.44,.36,.44,1.82,1.9,'black'); b(-.02,.2,.36,.23,.42,1.82,'black'); b(-.02,.23,.35,.44,.42,1.82,'black')
-    b(.36,-.475,.385,-.43,.04,1.88,'steel'); b(.36,.43,.385,.475,.04,1.88,'steel'); b(.36,-.43,.385,.43,1.83,1.88,'steel'); b(.36,-.38,.375,.1,.12,.3,'plastic'); b(.35,.27,.362,.41,1.2,1.42,'scr'); b(.35,.29,.362,.39,.98,1.12,'steel'); b(.35,.31,.366,.37,.85,.9,'plastic')
-    b(-.019,-.44,-.014,.2,.42,1.82,'cooler'); b(.33,-.43,.34,-.41,.45,1.8,'lamp'); b(.33,.17,.34,.19,.45,1.8,'lamp')
-    cs=['red','orange','lime','yellow','baf','pink','teal','cream','navy','leaf']
-    for k in range(6):
-        z=.46+k*.225; b(-.01,-.44,.3,.2,z,z+.008,'steel'); b(.3,-.44,.304,.2,z-.004,z+.03,'white')
-        for j in range(7):
-            y=-.395+j*.088; c=cs[(k*3+j*7)%10]
-            for x in(.24,.13):
-                if k<2: lathe(x,y,[(.028,z+.008),(.031,z+.02),(.031,z+.12),(.012,z+.155),(.012,z+.175)],c,10); lathe(x,y,[(.0315,z+.05),(.0315,z+.1)],'cream',10)
-                elif k==2: lathe(x,y,[(.027,z+.008),(.031,z+.018),(.031,z+.118),(.026,z+.128)],c,12)
-                else: sq(x,y,z+.085,.02,.036,.077,c,.35,.35,10,6); b(x+.017,y-.022,x+.0215,y+.022,z+.06,z+.11,'cream')
-    b(.352,-.43,.356,.19,.43,1.82,'glass')
-@tpl('coffee',(.7,.75,1.85))
-def _(): B(0,0,.68,.75,.04,1.85,'gloss'); B(0,0,.62,.69,0,.04,'plastic'); pic((.34,-.36),(.34,.36),.06,1.82,'coffee',.004,.5); b(.34,-.13,.347,.13,.62,.82,'plastic'); [b(.34,s*.374-.006,.35,s*.374+.006,.04,1.85,'steel') for s in(-1,1)]
+# the vending machines. items.json says what they sell and where, tex5.py makes the pictures and tex/items.json, the outline of every product
+import json
+VEND=json.load(open('items.json')); GOODS=json.load(open('tex/items.json')); IMG='img:items:0:0'
+def skin(vs,fs,uv,m=IMG): UV.setdefault((LV,m),[]).extend(uv[i] for f in fs for i in f); add(vs,fs,m)
+def goods(n,x=0,y=0,z=0,upright=False,back=True,k=1,seg=8):   # a product around its middle, facing +x. upright turns a long pack on its end. back=False leaves out the side nobody sees
+    g=GOODS[n]; L,W=(s*k for s in g['size']); u0,v0,u1,v1=g['cell']; tall=g['long']=='y'; pack=n in('betop','king','eyoo','capri','genova','bono'); line=[(s,w) for s,w in g['line']]; line=[(0,.001)]+line+[(1,.001)] if not pack else line
+    for side in((1,-1) if back else (1,)):
+        vs=[];uv=[]
+        for s,w in line:
+            for j in range(seg+1):
+                a=math.pi*j/seg; c=-math.cos(a)*w; d=(.15*W+.004)*max(0,1-abs(2*s-1)**5)**.6*max(0,math.sin(a))**.7+.0008 if pack else math.sin(a)*w*W; q=.5+c*side
+                p,h,t=(c*W,(.5-s)*L,(q,s)) if tall else ((s-.5)*L*side,c*W*side,(s,.5-c*side)); 
+                if upright and not tall: p,h=-h,p
+                vs.append((x+d*side,y+p,z+h)); uv.append((u0+t[0]*(u1-u0),1-(v0+t[1]*(v1-v0))))
+        n_=seg+1; fs=[(i*n_+j,i*n_+j+1,(i+1)*n_+j+1,(i+1)*n_+j) for i in range(len(line)-1) for j in range(seg)]
+        A,B,C=(vs[i] for i in fs[len(fs)//2][:3]); nx=(B[1]-A[1])*(C[2]-A[2])-(B[2]-A[2])*(C[1]-A[1])
+        if nx*side<0: fs=[f[::-1] for f in fs]
+        skin(vs,fs,uv)
+for n in GOODS:
+    if n[:3]!='tag': tpl('item_'+n)(lambda n=n:goods(n))
+def hole(m,img,em):   # the front picture of a coffee machine with an opening for the cup
+    x,(y0,y1,z0,z1)=m['x'],m['niche']   # one piece above, one below, one on each side. no edge may cross the buttons, it would show as a thin line
+    for a,b_,c,d in((-.36,.36,z1,1.82),(-.36,.36,.06,z0),(-.36,y0,z0,z1),(y1,.36,z0,z1)): vs=[(x,a,c),(x,b_,c),(x,b_,d),(x,a,d)]; skin(vs,[(0,1,2,3)],[((y+.36)/.72,(z-.06)/1.76) for _,y,z in vs],f'img:{img}:{em}:0')
+def coffee(name):
+    def f():
+        m=VEND['machines'][name]; y0,y1,z0,z1=m['niche']; e=.34
+        B(0,0,.62,.69,0,.04,'plastic'); b(-.34,-.375,.14,.375,.04,1.85,'gloss'); b(.14,-.375,e,.375,.04,z0,'gloss'); b(.14,-.375,e,.375,z1,1.85,'gloss'); b(.14,-.375,e,y0,z0,z1,'gloss'); b(.14,y1,e,.375,z0,z1,'gloss')   # joints shine through the picture as thin lines, so none runs behind the buttons
+        hole(m,name,.75); c=(y0+y1)/2; b(.142,y0+.005,.146,y1-.005,z0+.004,z1-.004,'steelD'); b(.15,y0+.02,.335,y1-.02,z0,z0+.008,'steel'); [b(.155,y0+.03+k*.02,.33,y0+.036+k*.02,z0+.008,z0+.011,'black') for k in range(int((y1-y0-.05)/.02))]
+        b(.17,c-.05,.29,c+.05,z1-.035,z1,'plastic'); [rod((.24,c+s*.014,z1-.06),(.24,c+s*.014,z1-.03),.006,'steel',8) for s in(-1,1)]; b(.2,y0+.02,.28,y1-.02,z1-.006,z1-.001,'lamp'); [b(e,s*.374-.006,e+.01,s*.374+.006,.04,1.85,'steel') for s in(-1,1)]
+    return f
+for n in('coffee','coffeeart'): tpl(n,(.7,.75,1.85))(coffee(n))
+def snack(name):
+    def f():
+        m=VEND['machines'][name]; y0,y1=m['from'],m['to']; own=y1<.4   # own: with its own display and keypad, like the one in the cantine
+        b(-.39,-.475,-.02,.475,0,1.9,'black'); b(-.02,-.475,.36,-.44,0,1.9,'black'); b(-.02,.44,.36,.475,0,1.9,'black'); b(-.02,-.44,.36,.44,0,.42,'black'); b(-.02,-.44,.36,.44,1.82,1.9,'black')
+        b(.36,-.475,.385,-.43,.36,1.88,'alu'); b(.36,.43,.385,.475,.36,1.88,'alu'); b(.36,-.43,.385,.43,1.83,1.88,'alu'); b(.36,-.43,.385,.43,.36,.42,'alu')
+        b(.36,-.33,.372,(y1-.05 if own else .33),.12,.3,'plastic'); b(.372,-.3,.378,(y1-.08 if own else .3),.275,.29,'steelD')
+        if own:
+            b(-.02,.2,.36,.23,.42,1.82,'black'); b(-.02,.23,.352,.44,.42,1.82,'black'); b(.36,.2,.385,.235,.42,1.83,'alu'); b(.352,.27,.357,.41,1.68,1.75,'cream'); b(.352,.275,.358,.405,1.38,1.44,'led'); b(.352,.3,.36,.38,1.24,1.28,'steel'); b(.36,.32,.362,.36,1.257,1.263,'black')
+            [B(.355,.3+c*.04,.008,.028,1.04+r*.04,1.066+r*.04,'led') for r in range(4) for c in range(3)]
+        b(-.019,-.44,-.014,y1,.42,1.82,'cooler'); b(.33,-.44,.34,-.425,.45,1.8,'lamp'); b(.33,y1-.005,.34,y1+.01,.45,1.8,'lamp'); b(.18,y0,.33,y1,1.806,1.812,'lamp')
+        for r,(z,high,L) in enumerate(m['rows']):
+            w=(y1-y0)/len(L); b(-.01,y0-.01,.32,y1,z-.008,z,'steel'); b(.32,y0-.01,.325,y1,z-.024,z+.006,'white')
+            for j,n in enumerate(L):
+                y=y0+(j+.5)*w; g=GOODS[n]; tall,wide=g['size']; q=GOODS['tag'+str(VEND['items'][n]['price'])]['cell']; skin([(.3256,y-.026,z-.021),(.3256,y+.026,z-.021),(.3256,y+.026,z+.003),(.3256,y-.026,z+.003)],[(0,1,2,3)],[(q[0],1-q[3]),(q[2],1-q[3]),(q[2],1-q[1]),(q[0],1-q[1])])
+                if j: b(.0,y0+j*w-.001,.31,y0+j*w+.001,z,z+.03,'steel')
+                for i,x in enumerate((.265,.17)):
+                    if w>.25: [goods(n,x,y,z+.036+s*.071,back=False,k=1.3,seg=6) for s in((0,1) if not i else (1,))]   # the wide slots hold packs on their side
+                    else: goods(n,x+(.02 if g['long']=='x' or n=='genova' else 0),y,z+tall/2,True,False,1,6 if i else 8)
+        b(.352,y0-.005,.356,y1,.43,1.82,'glass')
+    return f
+for n in('snack','snackc'): tpl(n,(.8,.95,1.9))(snack(n))
 @tpl('water',(.34,.34,1.3))
 def _(): B(0,0,.32,.32,0,1.0,'plastic'); lathe(0,0,[(.09,1.0),(.14,1.05),(.14,1.15),(.132,1.17),(.14,1.19),(.14,1.36),(.1,1.42)],'jug',24); B(.165,0,.012,.24,.55,.88,'black'); [B(.185,y,.04,.03,.76,.8,c) for y,c in((-.05,'red'),(.05,'baf'))]; B(.18,0,.06,.2,.55,.57,'steel')
 @tpl('bin')
@@ -364,7 +399,7 @@ side_pic(7.3,11.1,.05,4.95,'homer'); LV='0 Deck'; side_pic(13.6,18.6,3.05,4.85,'
 box(-.6,6.9,2.8,7.6,1.02,1.08,'yellow'); box(.8,7.6,1.5,9.8,1.02,1.08,'yellow'); box(-.5,7.2,2.7,7.3,0,1.02,'yellow'); box(1.1,7.6,1.2,9.7,0,1.02,'yellow'); box(-.6,6.9,-.5,7.6,0,1.02,'yellow'); box(2.7,6.9,2.8,7.6,0,1.02,'yellow')
 for x in(-.1,.7,1.5,2.3): put('stool',x,6.55)
 for y in(8.1,8.8,9.5): put('stool',.45,y); put('stool',1.85,y)
-for k,y in enumerate((5.5,6.5)): put('snack' if k else 'coffee',eL(y)+.62,y,0,13)
+for k,y in enumerate((5.5,6.5)): put('snackc' if k else 'coffeeart',eL(y)+.62,y,0,13)
 put('bin',-1.2,5.0); put('bin',-1.75,7.35)
 for x in(5.4,7.1,8.8):
     for y in(9.3,):
@@ -433,7 +468,7 @@ for k in(1,2,3):
     for dx,dy,w,h in((21.3,1.62,1.02,.62),(22.4,1.62,1.02,.62)): pass
     e=TW+.08; box(21.2,e,23.5,e+.04,z+.1,z+1.95,'osb',False); pic((23.5,e+.04),(21.2,e+.04),z+2.0,z+2.6,'ready',.03); box(21.15,e,23.55,e+.05,z+1.96,z+1.99,'glow',False); box(21.15,e,23.55,e+.05,z+2.61,z+2.64,'glow',False)
     for x in(21.13,23.52): box(x,e,x+.03,e+.05,z+.1,z+2.64,'glow',False)
-    put('coffee',22.95 if k==1 else 21.8,TW+.48,z,90)
+    put('coffeeart' if k==1 else 'coffee',22.95 if k==1 else 21.8,TW+.48,z,90)
     if k==1: put('snack',21.88,TW+.5,z,90)
     else: put('water',22.75,TW+.32,z,90)
     put('yucca',C0+.45,11.55,z,0); put('yucca',C1-.45,11.55,z,140)
