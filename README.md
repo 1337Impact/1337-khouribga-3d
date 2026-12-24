@@ -32,7 +32,7 @@ The round map shows where you are and turns with you.
 
 ## Sit down at an iMac
 
-Walk up to an iMac and look at it. A popup shows above it. Click, and you sit down on the chair and see the login. Type `guest` as the login and `guest` as the password, never your real one. Then you get a small desktop with a terminal, a code editor, a browser, a Finder, notes and a wallpaper setting. All of it is a simulation. It sends nothing, saves nothing and forgets everything when you stand up.
+Walk up to an iMac and look at it. A popup shows above it. Click, and you sit down on the chair and see the login. Type `guest` as the login and `guest` as the password, never your real one. Then you get a small desktop with a terminal, a code editor, a browser, a Finder, notes and a wallpaper setting. The browser is already open and shows this repository. Its Star button opens the real GitHub in a new tab, where you press Star again. All the rest is a simulation. It sends nothing, saves nothing and forgets everything when you stand up.
 
 ## Vending machines
 
