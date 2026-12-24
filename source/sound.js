@@ -96,6 +96,7 @@ const TREAT={
   drop(to,t){tone(to,t,.16,{f:130,f1:55,v:.8}); puff(to,t,.12,{f:620,f1:300,q:.8,v:.9}); puff(to,t+.13,.08,{f:800,f1:400,q:.8,v:.4}); tone(to,t+.02,.25,{f:310,v:.08,type:'triangle'})},
   cup(to,t){puff(to,t,.05,{f:1500,q:1.2,v:.7}); puff(to,t+.09,.04,{f:1200,q:1.2,v:.35})},
   pour(to,t,sec){tone(to,t,sec,{f:112,f1:118,v:.09,type:'sawtooth',att:.1,hold:sec-.3}); puff(to,t+.25,sec-.25,{f:900,f1:1900,q:1.3,v:.32,att:.2,rel:.25}); bubbles(to,t+.3,Math.round(sec*9),sec-.5,.05)},
+  refuse(to,t){for(const d of [0,.17])tone(to,t+d,.11,{f:196,v:.16,type:'square',hold:.06})},
   ready(to,t){tone(to,t,.5,{f:1568,v:.2}); tone(to,t+.14,.6,{f:2093,v:.2})},
   wrapper(to,t){for(let i=0;i<9;i++)puff(to,t+i*.035+rnd(.02),rnd(.02,.06),{f:rnd(3200,7500),q:1.4,v:rnd(.15,.5)})},
   bite(to,t){for(let i=0;i<7;i++)puff(to,t+rnd(.12),rnd(.015,.04),{f:rnd(900,3400),q:1.8,v:rnd(.4,.9)}); for(let i=0;i<5;i++)puff(to,t+.22+i*.09,.05,{f:rnd(600,1400),q:1.2,v:.18})},

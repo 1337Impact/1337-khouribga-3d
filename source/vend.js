@@ -1,23 +1,26 @@
 // The vending machines and your bag. You aim at a product or a coffee button and buy it, it comes out of the machine and stays in your bag until you eat or drink it.
 // items.json says what the machines sell, for how much and where every button sits. furn.py builds the machines from the same file, so a picture and its button never drift apart.
+// wallet.js holds the money. A machine only asks it to pay.
 // app2.js calls setup() once, models() when the furniture is there, step() in every small step of time and follow() when the camera stands where it should.
 import * as THREE from 'three';
 import CAT from './items.json';
 import ART from './tex/items.json';
 import * as files from './files.js';
 import * as sound from './sound.js';
+import * as wallet from './wallet.js';
 export const ITEMS=CAT.items;
 const $=s=>document.querySelector(s), REACH=2.3, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), ease=t=>{t=clamp(t,0,1); return t*t*(3-2*t)};
 let sc, cam, hooks, touch=false, by=null, busy=null; export const machines=[]; const flying=[], crumbs=[];
 export let aimed=null;   // the slot you look at: {m,s,d}
 
 // ---------------------------------------------------------------- the bag. the browser keeps it, so it is still there on your next visit
-let bag={}, spent=0;
+// what you paid for is saved at once, so a reload while it still falls costs you nothing. until it is out of the machine count() leaves it out
+let bag={}, keeps=true;
 const whole=(n,max)=>Number.isInteger(n)&&n>0?Math.min(n,max):0;
-function load(){let d=null; try{d=JSON.parse(localStorage.getItem('bag'))}catch{} bag={}; for(const id in ITEMS){const n=whole(d?.items?.[id],999); if(n)bag[id]=n} spent=whole(d?.spent,1e6)}
-function save(){try{localStorage.setItem('bag',JSON.stringify({items:bag,spent}))}catch{}}
-export const count=id=>id?bag[id]||0:Object.values(bag).reduce((a,b)=>a+b,0);
-export const total=()=>spent;
+// another tab can have changed the bag, so load before every change
+function load(){if(!keeps)return; let d; try{d=JSON.parse(localStorage.getItem('bag'))}catch{return} if(!d)return; bag={}; for(const id in ITEMS){const n=whole(d.items?.[id],999); if(n)bag[id]=n}}
+function save(){try{localStorage.setItem('bag',JSON.stringify({items:bag})); keeps=true}catch{keeps=false}}
+export const count=id=>id?Math.max(0,(bag[id]||0)-flying.filter(f=>f.id===id).length):Object.keys(bag).reduce((n,id)=>n+count(id),0);
 
 // ---------------------------------------------------------------- the machines
 export function setup(o){({sc,cam,hooks,touch}=o); load();
@@ -27,20 +30,22 @@ export function setup(o){({sc,cam,hooks,touch}=o); load();
     machines.push({n,d,at,x,y,z,slots,back:at.matrixWorld.clone().invert(),work:null})}
   // a frame around the slot you look at
   const m=new THREE.MeshBasicMaterial({color:'#ffffff',toneMapped:false,fog:false}); frame=new THREE.Group(); for(let i=0;i<4;i++)frame.add(new THREE.Mesh(new THREE.BoxGeometry(1,1,1),m)); frame.visible=false; sc.add(frame);
+  wallet.on(()=>{if(shown)list()}); addEventListener('storage',e=>{if(e.key!=='bag')return; load(); badge(); if(shown)list()});
   $('#bag').onclick=()=>open(); $('#inv .x').onclick=()=>close(); $('#inv').addEventListener('pointerdown',e=>{if(e.target.id==='inv')close()}); badge()}
 let lit=null; export const models=o=>{by=o; o['T|snack'].traverse(m=>{if(/^img:items/.test(m.material?.name))lit=m.material})};   // lit: how a product looks under the lamps of the machine
 let frame=null; const V=new THREE.Vector3(), W=new THREE.Vector3();
 // what a line from the eye hits first: the front of a machine is one flat plane, so this is a little sum and no search through triangles
 export function find(from,dir,foot){let best=null; if(!by)return null; for(const m of machines){if(Math.abs(foot-m.z)>1.2||Math.hypot(from.x-m.at.position.x,from.z-m.at.position.z)>REACH+1)continue; V.copy(from).applyMatrix4(m.back); W.copy(dir).transformDirection(m.back); if(W.x>-.05)continue; const t=(m.d.x-V.x)/W.x; if(t<0||t>REACH)continue; const y=-(V.z+W.z*t), z=V.y+W.y*t, s=m.slots.find(s=>Math.abs(y-s.y)<s.w/2&&Math.abs(z-s.z)<s.h/2); if(s&&(!best||t<best.d))best={m,s,d:t}} return best}
 export function aim(hit){aimed=hit; frame.visible=!!hit; if(!hit)return; const {m,s}=hit, p=.004, w=s.w/2-p, h=s.h/2-p, x=m.d.x+.008; frame.position.copy(m.at.position); frame.quaternion.copy(m.at.quaternion); frame.children.forEach((b,i)=>{const up=i<2, k=i%2?1:-1; b.position.set(x,s.z+(up?0:k*h),-(s.y+(up?k*w:0))); b.scale.set(.002,up?h*2+p:p,up?p:w*2+p)}); frame.children[0].material.color.set(m.work?'#ffb020':'#ffffff')}
-export function hint(foot,x,y){if(aimed){const {m,s}=aimed, i=ITEMS[s.id]; if(m.work)return `Your ${ITEMS[m.work].name.toLowerCase()} is on its way`; return (touch?'Tap here':'Press E or click')+` to buy ${i.name}, ${i.price} DH`}
+export function hint(foot,x,y){if(aimed){const {m,s}=aimed, i=ITEMS[s.id]; if(m.work)return `Your ${ITEMS[m.work].name.toLowerCase()} is on its way`; if(!wallet.can(i.price))return `${i.name} costs ${wallet.money(i.price)}, you have ${wallet.money(wallet.balance())}`; return (touch?'Tap here':'Press E or click')+` to buy ${i.name}, ${wallet.money(i.price)}`}
   const m=by&&machines.find(m=>Math.abs(foot-m.z)<1.2&&near(m,x,y)); return m?(touch?'Look at or tap ':'Look at ')+(m.d.kind==='coffee'?'a coffee button':'a snack or a drink')+' to buy it':''}
 const near=(m,x,y)=>{V.set(x,m.z,-y).applyMatrix4(m.back); return V.x>.3&&V.x<1.7&&Math.abs(V.z)<.7};
 const place=(m,x,y,z)=>{V.set(x,z,-y).applyMatrix4(m.at.matrixWorld); return [V.x,-V.z,V.y]};
 const dressUp=o=>{o.traverse(q=>{if(q.isMesh){q.receiveShadow=true; q.frustumCulled=false}}); return o};
 const model=id=>{const o=by['T|item_'+id].clone(); o.position.set(0,0,0); return dressUp(new THREE.Group().add(o))};
 export function buy(hit=aimed){if(!hit||!by)return false; const {m,s}=hit, i=ITEMS[s.id]; if(m.work)return true;
-  spent+=i.price; save(); sound.treat('coin',place(m,m.d.x,s.y,s.z)); if(i.kind==='coffee')brew(m,s,i); else drop(m,s); return true}
+  const at=place(m,m.d.x,s.y,s.z); if(!wallet.pay(i.price,i.name)){sound.treat('refuse',at); wallet.refuse(); say(`Not enough money. You have ${wallet.money(wallet.balance())}`); return true}
+  load(); bag[s.id]=(bag[s.id]||0)+1; save(); sound.treat('coin',at); if(i.kind==='coffee')brew(m,s,i); else drop(m,s); return true}
 // a snack: the spiral pushes it over the edge, it falls into the tray and you take it
 function drop(m,s){const o=model(s.id); o.traverse(q=>{if(q.isMesh)q.material=lit}); const a=ART[s.id], flat=s.w>.25, tall=a.size[0], up=!flat&&a.long==='x'; if(up)o.children[0].rotation.x=Math.PI/2; if(flat)o.scale.setScalar(1.3); const z0=s.floor+(flat?.107:tall/2); o.position.set(.27,z0,-s.y); m.at.add(o); sound.treat('spiral',place(m,.3,s.y,z0));
   flying.push({o,m,id:s.id,t:0,z:z0,v:0,phase:'push'})}
@@ -50,7 +55,7 @@ function brew(m,s,i){const [y0,y1,z0]=m.d.niche, y=(y0+y1)/2, o=cup(s.id,0); o.p
 const CUP={h:.086,r0:.026,r1:.037}, card=new THREE.MeshStandardMaterial({color:'#f6f1e6',roughness:.75}), sleeve=new THREE.MeshStandardMaterial({color:'#7a4a2b',roughness:.9});
 function cup(id,fill){const g=new THREE.Group(), {h,r0,r1}=CUP, v=(r,y)=>new THREE.Vector2(r,y), r=y=>r0+(r1-r0)*y/h; g.add(new THREE.Mesh(new THREE.LatheGeometry([v(.0001,.003),v(r0-.002,.003),v(r1-.0012,h),v(r1+.0016,h+.0008),v(r1+.0016,h-.002),v(r1,h-.0025),v(r0,0),v(.0001,0)].reverse(),32),card));
   g.add(new THREE.Mesh(new THREE.LatheGeometry([v(r(h*.24)+.0009,h*.24),v(r(h*.72)+.0009,h*.72)],32),sleeve)); const c=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshStandardMaterial({color:ITEMS[id].top,roughness:.3})); c.rotation.x=-Math.PI/2; g.add(c); for(const q of g.children)if(q!==c)q.material.side=THREE.DoubleSide; g.userData.level=f=>{const y=.006+(h-.014)*f; c.position.y=y; c.scale.setScalar(r(y)-.0014); c.visible=f>.02}; g.userData.level(fill); return dressUp(g)}
-function deliver(f){sc.remove(f.o); bag[f.id]=count(f.id)+1; save(); badge(true); say(`${ITEMS[f.id].name} is in your bag`); if(shown)list()}
+function deliver(f){sc.remove(f.o); badge(true); say(`${ITEMS[f.id].name} is in your bag`); if(shown)list()}
 
 // ---------------------------------------------------------------- in your hand
 const COL=(c,r=.7)=>new THREE.MeshStandardMaterial({color:c,roughness:r,side:THREE.DoubleSide}), M={};
@@ -66,7 +71,7 @@ function biscuit(id,left){const g=new THREE.Group(), add=(q,c,r,x=0,y=0,z=0)=>{c
   g.rotation.set(.3,/eyoo|king|betop/.test(id)?.35:-.6,.1); return dressUp(g)}
 const spill=(c,p)=>{for(let i=0;i<9;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.003,.003,.003),mat(c,.8)); m.scale.setScalar(.5+Math.random()); m.position.copy(p); sc.add(m); crumbs.push({m,t:0,v:new THREE.Vector3((Math.random()-.5)*.5,Math.random()*.35,(Math.random()-.5)*.5)})}};
 export const using=()=>busy?.id??null;
-export function use(id){const i=ITEMS[id]; if(!count(id)||!by)return false; if(busy){say(`Finish your ${ITEMS[busy.id].name} first`); return false}
+export function use(id){const i=ITEMS[id]; load(); if(!count(id)||!by)return false; if(busy){say(`Finish your ${ITEMS[busy.id].name} first`); return false}
   if(--bag[id]<=0)delete bag[id]; save(); badge(); close(); const g=new THREE.Group(), o=i.kind==='coffee'?cup(id,i.fill):model(id); if(i.kind==='coffee')o.position.y=-CUP.h/2; else o.rotation.y=-Math.PI/2; g.add(o); sc.add(g); busy={id,i,g,o,t:0,n:0,mouth:0,tilt:0}; return true}
 const TINT={eyoo:'#1d1512',king:'#c78a45',betop:'#4a2212',capri:'#e0b36d',genova:'#eec95f',bono:'#46200f'};
 function hand(dt){const b=busy, t0=b.t; b.t+=dt; const at=x=>t0<x&&b.t>=x, eat=b.i.kind==='eat', T=eat?[1.5,2.15,2.8]:[1.1,1.75,2.4], end=eat?3.2:3.3;
@@ -101,8 +106,8 @@ const CUPSVG=c=>`<svg viewBox="0 0 60 60" width="100%" height="100%" aria-hidden
 // a product cut out of the picture on the shelf
 function icon(id){const e=document.createElement('span'); e.className='pic'; if(ITEMS[id].kind==='coffee'){e.innerHTML=CUPSVG(ITEMS[id].top); return e}
   const [a,b,c,d]=ART[id].cell, w=(c-a)*1536, h=(d-b)*1024, k=Math.min(84/w,84/h), s=document.createElement('span'); Object.assign(s.style,{width:w*k+'px',height:h*k+'px',backgroundSize:`${1536*k}px ${1024*k}px`,backgroundPosition:`${-a*1536*k}px ${-b*1024*k}px`}); if(art)s.style.backgroundImage=`url(${art})`; s.className='cut'; e.append(s); return e}
-function list(){const L=$('#inv ul'), ids=Object.keys(ITEMS).filter(id=>bag[id]), was=document.activeElement?.dataset?.id; L.replaceChildren(...ids.map(id=>{const i=ITEMS[id], li=document.createElement('li'), t=document.createElement('b'), b=document.createElement('button'); t.textContent=i.name; const n=document.createElement('small'); n.textContent='× '+bag[id]; b.type='button'; b.textContent=i.kind==='eat'?'Eat':'Drink'; b.setAttribute('aria-label',`${b.textContent} ${i.name}, you have ${bag[id]}`); b.dataset.id=id; b.onclick=()=>use(id); li.append(icon(id),t,n,b); return li}));
-  $('#inv .none').hidden=!!ids.length; $('#inv .sum').textContent=spent?`You spent ${spent} DH so far.`:''; if(was)L.querySelector(`[data-id=${was}]`)?.focus()}
+function list(){const L=$('#inv ul'), ids=Object.keys(ITEMS).filter(count), was=document.activeElement?.dataset?.id; L.replaceChildren(...ids.map(id=>{const i=ITEMS[id], li=document.createElement('li'), t=document.createElement('b'), b=document.createElement('button'); t.textContent=i.name; const n=document.createElement('small'); n.textContent='× '+count(id); b.type='button'; b.textContent=i.kind==='eat'?'Eat':'Drink'; b.setAttribute('aria-label',`${b.textContent} ${i.name}, you have ${count(id)}`); b.dataset.id=id; b.onclick=()=>use(id); li.append(icon(id),t,n,b); return li}));
+  $('#inv .none').hidden=!!ids.length; $('#inv .sum').textContent=`You have ${wallet.money(wallet.balance())} in your wallet.`; if(was)L.querySelector(`[data-id=${was}]`)?.focus()}
 export function open(){if(shown||!hooks.open())return; shown=true; $('#inv').hidden=false; document.body.classList.add('bagged'); list(); ($('#inv li button')??$('#inv .x')).focus({preventScroll:true});
   if(!art)files.get('items').then(b=>{art=URL.createObjectURL(new Blob([b],{type:'image/avif'})); if(shown)document.querySelectorAll('#inv .cut').forEach(e=>e.style.backgroundImage=`url(${art})`)}).catch(e=>console.warn('no product pictures',e))}
 export function close(){if(!shown)return; shown=false; $('#inv').hidden=true; document.body.classList.remove('bagged'); document.activeElement?.blur?.(); hooks.close()}

@@ -9,6 +9,7 @@ import * as sound from './sound.js';
 import * as nature from './nature.js';
 import * as map from './map.js';
 import * as vend from './vend.js';
+import * as wallet from './wallet.js';
 const $=s=>document.querySelector(s), R=new THREE.WebGLRenderer({antialias:true,canvas:$('#c'),powerPreference:'high-performance'});
 const D2R=Math.PI/180, sc=new THREE.Scene(); sc.fog=new THREE.Fog(new THREE.Color(1.35,1.75,2.2),150,560);
 const cam=new THREE.PerspectiveCamera(72,1,.09,720); cam.rotation.order='YXZ';
@@ -212,7 +213,7 @@ async function boot(){
   for(const [n,z,R0] of [['tree',2.3,1.35],['palm',6.3,1.7],['o_tree',4.4,2.9],['o_weep',4.2,2.8],['o_orch',1.8,1.3],['o_shrub',.1,.75],['o_hedge',.3,.9],['o_bush',.2,.85],['o_bushf',.2,.8],['o_bushg',.5,1.05],['o_thuja',.4,.5]].flatMap(a=>[a,[a[0]+'~lo',a[1],a[2]]]).filter(a=>by['T|'+a[0]]))parts(by['T|'+n],m=>{if(!/^img:(o_|fan)/.test(m.material.name))return; const g=m.geometry,p=g.attributes.position,N=new Float32Array(p.count*3),C=new Float32Array(p.count*3),v=new THREE.Vector3(); for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);v.y-=z; const r=v.length(); v.normalize(); if(n.startsWith('palm'))v.set(v.x*.6,Math.max(v.y,0)+.5,v.z*.6).normalize(); if(!n.startsWith('palm')){const gn=g.attributes.normal,k=gn.getX(i)*v.x+gn.getY(i)*v.y+gn.getZ(i)*v.z<0?-.55:.55; v.set(v.x+gn.getX(i)*k,v.y+gn.getY(i)*k+.3,v.z+gn.getZ(i)*k).normalize()} N.set([v.x,v.y,v.z],i*3); const c=n.startsWith('palm')?.45+.55*Math.min(1,r/1.7):(.42+.58*Math.min(1,Math.max(0,(r/R0-.35)/.6)))*(.8+.2*v.y); C.set([c,c,c],i*3)} g.setAttribute('normal',new THREE.BufferAttribute(N,3)); g.setAttribute('color',new THREE.BufferAttribute(C,3)); m.material.vertexColors=true});
   for(const n of nature.plants)for(const k of [n,n+'~lo'])parts(by['T|'+k]??new THREE.Group(),m=>nature.windy(m,k));
   await stage(.89,'Planting the trees'); sc.add(plant(by,data.inst));
-  sound.setup(data,dyn,$('#snd')); vend.setup({sc,cam,touch,inst:data.inst,hooks:bagHooks});
+  sound.setup(data,dyn,$('#snd')); wallet.show($('#wallet')); vend.setup({sc,cam,touch,inst:data.inst,hooks:bagHooks});
   for(let k=0;k<4;k++){const r=new THREE.Mesh(new THREE.RingGeometry(.082,.094,40),new THREE.MeshBasicMaterial({color:'#ffb020',side:THREE.DoubleSide,toneMapped:false})); r.position.set(CX+.86,0,-14.822); r.rotation.y=Math.PI; r.visible=false; sc.add(r); rings.push(r)}
   await stage(.93,'Filling the pools'); sc.add(g.scene); sc.updateMatrixWorld(true); still(g.scene); nature.start(); await stage(.95,'Drawing the first picture');
   await warm(sc); lod('all'); R.shadowMap.needsUpdate=true; put(START); cull(0,-30,0); map.init({R,sc,lod,U,level,sky:sc.userData.sky,canvas:$('#map'),outside:()=>zone==='out'||zone==='roof'||!zone}); ready=true; draw(); await stage(.99,'Drawing the first picture'); draw(); await breathe(); LOAD.done(); $('#go').disabled=false; window.T.ready=true; watch('campus_loaded',{seconds:Math.round(performance.now()/100)/10,touch,gpu:gpu()});
@@ -247,5 +248,5 @@ const jobs=[]; let since=0, last=[0,0,0,0]; function chores(dt){const at=[X(),Y(
   if(since<.6||!window.T.full||window.T.pause)return; const c=cam.position, q=ZONES.filter(z=>z[0]!=='cab').map(z=>[Math.hypot(z[1]-c.x,(z[3]-c.y)*2,z[2]+c.z),z]).sort((a,b)=>a[0]-b[0]).slice(0,4).find(([d,z])=>d<30&&!envs[z[0]]); if(q){since=0; capture(q[1])}}
 const wait=()=>document.readyState==='loading'?new Promise(ok=>addEventListener('DOMContentLoaded',ok,{once:true})):Promise.resolve();
 wait().then(boot).catch(oops);
-window.T={sound:sound.S,lookAt:(x,y,z)=>{const c=cam.position; yaw=Math.atan2(-(x-c.x),-(z-c.z)); pitch=Math.atan2(y-c.y,Math.hypot(x-c.x,z-c.z))},sc,cam,press,Q,U,ZONES,envs,pick,click,act,put,step,draw,jump,ev,nature,map,vend,wet:()=>WET,level:()=>level(foot()),START,L,call,dyn,R,pause:false,go,stop,paused,aim:(x,y)=>{yaw=Math.atan2(-(x-me.start.x),(y+me.start.z))},pos:()=>[me.start.x,-me.start.z,me.start.y-r],view:(x,y,z,h,p)=>{cam.position.set(x,z,-y);cam.rotation.set(p*D2R,h*D2R,0);render()}};
+window.T={sound:sound.S,lookAt:(x,y,z)=>{const c=cam.position; yaw=Math.atan2(-(x-c.x),-(z-c.z)); pitch=Math.atan2(y-c.y,Math.hypot(x-c.x,z-c.z))},sc,cam,press,Q,U,ZONES,envs,pick,click,act,put,step,draw,jump,ev,nature,map,vend,wallet,wet:()=>WET,level:()=>level(foot()),START,L,call,dyn,R,pause:false,go,stop,paused,aim:(x,y)=>{yaw=Math.atan2(-(x-me.start.x),(y+me.start.z))},pos:()=>[me.start.x,-me.start.z,me.start.y-r],view:(x,y,z,h,p)=>{cam.position.set(x,z,-y);cam.rotation.set(p*D2R,h*D2R,0);render()}};
 loop();
