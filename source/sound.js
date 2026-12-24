@@ -127,7 +127,7 @@ export function update(dt,s){
   const mv=L.go===null?0:clamp(L.v/1.7,0,1), [mg]=at(CX,CY,L.z+1.2,s.cab?3:2.6); if(N.ride){const v=mv?(.12+.5*mv)*mg*(s.cab?2.2:1.5):0; N.ride.set(v,v,.1); ease(N.ride.f,s.cab?6000:420,.1); ease(N.ride.speed,.8+.25*mv,.1)}}
 
 // ---------------------------------------------------------------- on, off and start
-function show(){if(!btn)return; btn.setAttribute('aria-pressed',String(!muted)); btn.setAttribute('aria-label',muted?'Turn the sound on':'Turn the sound off'); btn.title=(muted?'Turn the sound on':'Turn the sound off')+' (M)'; btn.classList.toggle('off',muted)}
+function show(){if(!btn)return; btn.setAttribute('aria-pressed',String(!muted)); btn.setAttribute('aria-label',muted?'Turn the sound on':'Turn the sound off'); btn.classList.toggle('off',muted)}
 let sleep=0, resting=false; const quiet=()=>muted||resting||document.hidden;
 function apply(){if(!ctx)return; clearTimeout(sleep); if(quiet()){ease(master.gain,0,.04); sleep=setTimeout(()=>{if(quiet())ctx.suspend().catch(()=>{})},300)} else {ctx.resume().catch(()=>{}); ease(master.gain,.9,.08)}}
 export function toggle(){muted=!muted; try{localStorage.setItem('muted',muted?'1':'0')}catch{} if(!ctx&&!muted)wake(); apply(); show()}

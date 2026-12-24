@@ -9,6 +9,7 @@ import * as sound from './sound.js';
 import * as nature from './nature.js';
 import * as map from './map.js';
 import * as crowd from './crowd.js';
+import * as menu from './menu.js';
 import {LAYER,SELF} from './people.js';
 import {HZ,CX,newLift,liftCall,liftMove,between} from './lift.js';
 import * as seat from './sit.js';
@@ -75,7 +76,7 @@ function stalls(x,y,z){for(const d of dyn)if(d.stall)d.o.visible=Math.abs(z-1.6-
 function level(z){return z<2?'Ground floor':z<4.6?'Upper deck level':z<8.3?'Floor 1':z<11.6?'Floor 2':z<15?'Floor 3':'Roof'}
 const ic=document.createElement('canvas'); ic.width=128; ic.height=64; const ig=ic.getContext('2d'), itx=new THREE.CanvasTexture(ic); itx.colorSpace=THREE.SRGBColorSpace; let is='';
 function sign(){let n=0,b=9; HZ.forEach((h,k)=>{const d=Math.abs(h-L.z);if(d<b){b=d;n=k}}); const s=(L.go===null?'':L.go>L.at||HZ[L.go]>L.z?'▲ ':'▼ ')+(n||'G'); if(s===is)return; is=s; ig.fillStyle='#0a0a0a';ig.fillRect(0,0,128,64);ig.fillStyle='#ff5a3c';ig.font='bold 46px sans-serif';ig.textAlign='center';ig.textBaseline='middle';ig.fillText(s,64,35);itx.needsUpdate=true}
-let eye=null,slow=0,cnt=0,hintS=''; const clk={t:performance.now()};
+let eye=null,slow=0,cnt=0,hintS=''; const clk={t:performance.now()}; let peeked=0;
 const nearDoor=()=>{if(aimed?.p.k==='door')return aimed.p.d; let b=null,m=1.7; for(const d of dyn)if(d.man&&Math.abs(foot()-d.c[2])<1){const q=Math.hypot(X()-d.c[0],Y()-d.c[1])*(d.stall?1.6:1); if(q<m){m=q;b=d}} return b};
 function hint(){const c=inCab(), n=nearLift(), dr=seat.aimed()&&aimed?.p.k!=='door'?null:nearDoor(), s=c?(L.used||aimed?'':'cab'):dr?(dr.lock?'locked':dr.on?'':'door'):n>=0?'call'+(L.at===n&&L.go===null&&L.door>.5?'open':L.go===n||L.q.includes(n)?'wait':''):''; if(s===hintS)return; hintS=s; const h=$('#hint'); h.hidden=!s; h.textContent=s==='cab'?(touch?'Tap a button on the steel panel beside the door':'Click a button on the steel panel beside the door'):s==='door'?(touch?'Tap here to open the door':'Press E or click the door to open it'):s==='locked'?'This door is locked':s==='callopen'?'The elevator is here. Walk in.':s==='callwait'?'The elevator is on its way':(touch?'Tap here to call the elevator':'Press E to call the elevator')}
 function act(){if(inCab())return click(0,0); if(aimed?.p.k!=='door'&&seat.click(0,0))return; const d=nearDoor(); if(d){handle(d);return} const n=nearLift(); if(n>=0)call(n)}
@@ -86,11 +87,12 @@ const padWas={}; function gamepad(dt){const o={x:0,y:0,run:false}; let g=null; t
   const a=tap(0), b=tap(1), x=tap(2), s=tap(9); if(!$('#in').hidden){if(a||s)go()} else {if(s){stop(); return o} if(a)jump(); if(b||x){if(!click(0,0))act()}} if(o.x||o.y)go(); return o}
 const catchUp=(raw,dt)=>{if(crowd.live()){let d=Math.min(20,raw)-dt+(L.debt??0); L.debt=0; for(;d>0;d-=.05)liftStep(Math.min(d,.05))}};   // the elevator of a slow page keeps up with the others
 function loop(){requestAnimationFrame(loop); const n=performance.now(); const raw=(n-clk.t)/1000, dt=Math.min(.1,raw); clk.t=n; if(!ready)return; if(!seat.moving())chores(dt);
+  if(!begun&&LOAD.covers&&!window.T.pause){gamepad(dt); if(n-peeked<2500)return; peeked=n; return draw()}   // the first menu hides the campus. a picture now and then keeps the graphics card ready for it
   if(paused()&&!crowd.live()){gamepad(dt); crowd.update(dt); if(stale){stale=false; draw()} return}   // a pause stops the walk, the elevator, the water and the picture. with other people around, only you stop
   if(seat.busy()){gamepad(dt); liftStep(dt); catchUp(raw,dt); doorStep(dt); crowd.update(dt); const p=seat.where(); if(seat.tick(dt)||stale){stale=false; render()} sound.update(dt,{cam,L,zone,pos:p,ground:true,cab:false,wet:false,gust:nature.gust(cam.position.x,cam.position.z)}); return}   // sitting at an iMac, see sit.js
   if(!window.T.pause){const pad=gamepad(dt); let fx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+mv.x+pad.x, fy=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+mv.y+pad.y; if(paused())fx=fy=0; const m=Math.hypot(fx,fy); if(m>1){fx/=m;fy/=m}
     const k=Math.max(1,Math.ceil(dt/.012)); for(let i=0;i<k;i++)step(dt/k,fx,fy,keys.ShiftLeft||keys.ShiftRight||pad.run); catchUp(raw,dt); seat.look(!paused()&&ground&&WET===null&&!inCab()); hint(); glow(); sound.update(dt,{cam,L,zone,pos:window.T.pos(),ground,cab:inCab(),wet:WET!==null,gust:nature.gust(cam.position.x,cam.position.z)}); crowd.update(dt);
-    if(raw<.5){slow+=raw;if(++cnt===50){if(slow/50>.036&&(ratio>.7||Q.refl)){if(Q.refl)Q.refl=false; else{ratio=Math.max(.65,ratio*.82);fit()}} slow=0;cnt=0}} if(begun)report(raw)}
+    if(raw<.5){slow+=raw;if(++cnt===50){if(slow/50>.036&&(ratio>.7||Q.refl)){const B=document.body.classList; if(Q.refl)Q.refl=false; else if(!B.contains('plain'))B.add('plain'); else{ratio=Math.max(.65,ratio*.82);fit()}} slow=0;cnt=0}} if(begun)report(raw)}
   draw()}
 // what PostHog hears about the walk, see posthog.js. each thing counts once per visit
 const {watch,watchError}=window, told=new Set(), once=(name,about,id=name)=>{if(!told.has(id)){told.add(id);watch(name,about)}}; let secs=0, frames=0;
@@ -164,19 +166,19 @@ function render(){cam.updateMatrixWorld(); sc.userData.sky.position.copy(cam.pos
 function draw(){const y=me.end.y+r-.1; eye=eye===null||Math.abs(eye-y)>.6||L.go!==null&&inCab()?y:eye+(y-eye)*.35; cam.position.set(me.start.x,eye+Math.max(-.22,Math.min(.05,dip)),me.start.z); cam.rotation.set(pitch,yaw,0); render()}
 // the menu. it is the start, and later the pause. begun is true after the first start
 let begun=false, stale=false, held=false; const paused=()=>begun&&!$('#in').hidden;
-const go=()=>{if(ready&&!$('#in').hidden){$('#in').hidden=true; once('walk_started',{touch}); begun=true; document.body.classList.add('walking'); document.activeElement?.blur?.(); sound.rest(false); crowd.enter()}};
-const calm=()=>{for(const k in keys)keys[k]=false; for(const k in pts)delete pts[k]; sid=null; mv.x=mv.y=0; nb.style.transform=''; v.set(0,0,0)};
-const stop=()=>{if(!begun||paused()||seat.busy())return; calm(); document.body.classList.remove('walking'); $('#go').textContent='Keep walking'; $('#in').hidden=false; $('#in').scrollTop=0; $('#go').focus({preventScroll:true}); sound.rest(!crowd.live()); if(document.pointerLockElement)document.exitPointerLock()};
+const go=()=>{if(ready&&!$('#in').hidden){$('#in').hidden=true; once('walk_started',{touch}); begun=true; menu.walk(); document.body.classList.add('walking'); document.activeElement?.blur?.(); sound.rest(false); crowd.enter()}};
+const calm=()=>{menu.hide(false); for(const k in keys)keys[k]=false; for(const k in pts)delete pts[k]; sid=null; mv.x=mv.y=0; nb.style.transform=''; v.set(0,0,0)};
+const stop=()=>{if(!begun||paused()||seat.busy())return; calm(); document.body.classList.remove('walking'); menu.pause(); $('#in').hidden=false; $('#go').focus({preventScroll:true}); sound.rest(!crowd.live()); if(document.pointerLockElement)document.exitPointerLock()};
 addEventListener('resize',()=>stale=true);
 const look=(dx,dy,k)=>{yaw-=dx*k; pitch=Math.max(-1.45,Math.min(1.45,pitch-dy*k))};
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'){if(e.key==='Enter')$('#go').click(); else if(e.key==='Escape')e.target.blur(); return} if(e.code==='Space'&&e.target.tagName==='BUTTON'&&!$('#in').hidden)return; keys[e.code]=true; if(/Arrow|Space/.test(e.code))e.preventDefault(); if(e.repeat||!ready)return; if(e.code==='Escape')return stop(); if(paused()&&/^(KeyE|KeyG|Digit|Numpad)/.test(e.code))return; if(e.code==='Space'){if($('#in').hidden)jump(); else go()} if(/^(Key[WASD]|Arrow)/.test(e.code))go(); if(e.code==='KeyE')act(); const d=/^(?:Digit|Numpad)([0-3])$/.exec(e.code); if(d&&inCab()){L.used=true;call(+d[1])} if(e.code==='KeyG'&&inCab()){L.used=true;call(0)}}); addEventListener('keyup',e=>keys[e.code]=false); addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'){if(e.key==='Enter')$('#go').click(); else if(e.key==='Escape'){if($('#in').hidden)menu.hide(); e.target.blur()} return} if(e.code==='Space'&&e.target.tagName==='BUTTON'&&!$('#in').hidden)return; keys[e.code]=true; if(/Arrow|Space/.test(e.code))e.preventDefault(); if(e.repeat||!ready)return; if(e.code==='Escape'){if(!menu.esc())stop(); return} if(paused()&&/^(KeyE|KeyG|Digit|Numpad)/.test(e.code))return; if(e.code==='Space'){if($('#in').hidden)jump(); else go()} if(/^(Key[WASD]|Arrow)/.test(e.code))go(); if(e.code==='KeyE')act(); const d=/^(?:Digit|Numpad)([0-3])$/.exec(e.code); if(d&&inCab()){L.used=true;call(+d[1])} if(e.code==='KeyG'&&inCab()){L.used=true;call(0)}}); addEventListener('keyup',e=>keys[e.code]=false); addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 const cv=R.domElement, pts={}; const touch=matchMedia('(pointer:coarse)').matches; document.body.classList.toggle('touch',touch);
 // press the real buttons on the wall and in the cabin
 const ray=new THREE.Raycaster(), press=[]; function pick(nx,ny){ray.setFromCamera(new THREE.Vector2(nx,ny),cam); ray.far=2.6; const h=ray.intersectObjects(press.map(p=>p.o),true)[0]; if(!h)return null; let p=null,o=h.object; while(o&&!p){p=press.find(q=>q.o===o);o=o.parent} return {p,f:p.k==='panel'?3-Math.max(0,Math.min(3,Math.floor((L.z+1.86-h.point.y)/.27))):0}}
 function click(nx,ny){const h=pick(nx,ny); if(!h)return seat.click(nx,ny); if(h.p.k==='call')call(h.p.fl); else if(h.p.k==='door')handle(h.p.d); else {L.used=true;call(h.f)} return true}
 const rings=[]; function glow(){const h=touch?null:pick(document.pointerLockElement===cv?0:hov[0],document.pointerLockElement===cv?0:hov[1]); aimed=h; $('#x').classList.toggle('on',!!h||seat.aimed()); rings.forEach((r,k)=>{const lit=L.go===k||L.q.includes(k)||L.at===k&&L.go===null&&L.door>.05, over=h&&h.p.k==='panel'&&h.f===k; r.visible=lit||over; r.material.color.set(lit?'#ffb020':'#ffffff'); r.position.y=L.z+1.86-.135-.27*(3-k)})}
 const hov=[0,0];
-cv.addEventListener('pointerdown',e=>{if(seat.busy())return; go(); if(e.pointerType!=='mouse')try{cv.setPointerCapture(e.pointerId)}catch{} pts[e.pointerId]=[e.clientX,e.clientY,e.clientX,e.clientY]; if(e.pointerType==='mouse'){if(document.pointerLockElement===cv)click(0,0); else if(!click(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2)){try{cv.requestPointerLock?.()?.catch?.(()=>{})}catch{}}}});
+cv.addEventListener('pointerdown',e=>{if(seat.busy()||menu.done()||menu.esc())return; go(); if(e.pointerType!=='mouse')try{cv.setPointerCapture(e.pointerId)}catch{} pts[e.pointerId]=[e.clientX,e.clientY,e.clientX,e.clientY]; if(e.pointerType==='mouse'){if(document.pointerLockElement===cv)click(0,0); else if(!click(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2)){try{cv.requestPointerLock?.()?.catch?.(()=>{})}catch{}}}});
 cv.addEventListener('pointermove',e=>{hov[0]=e.clientX/innerWidth*2-1;hov[1]=1-e.clientY/innerHeight*2; if(seat.busy())return; if(document.pointerLockElement===cv)return look(e.movementX,e.movementY,.0022); const p=pts[e.pointerId]; if(p){look(e.clientX-p[0],e.clientY-p[1],.0045); p[0]=e.clientX;p[1]=e.clientY}});
 cv.addEventListener('pointerup',e=>{const p=pts[e.pointerId]; if(p&&e.pointerType!=='mouse'&&Math.hypot(e.clientX-p[2],e.clientY-p[3])<8)click(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2); delete pts[e.pointerId]}); cv.addEventListener('pointercancel',e=>delete pts[e.pointerId]);
 const st=$('#st'),nb=$('#nb'); let sid=null; const sm=e=>{const b=st.getBoundingClientRect(); let x=(e.clientX-b.left-b.width/2)/(b.width/2), y=(e.clientY-b.top-b.height/2)/(b.height/2); const m=Math.hypot(x,y); if(m>1){x/=m;y/=m} mv.x=x;mv.y=-y;nb.style.transform=`translate(${x*32}px,${y*32}px)`};
@@ -184,8 +186,10 @@ st.addEventListener('pointerdown',e=>{go();sid=e.pointerId;st.setPointerCapture(
 $('#hint').onclick=act;
 const jb=$('#jump'); jb.addEventListener('pointerdown',e=>{e.preventDefault();go();jump();jb.classList.add('on')}); for(const n of['pointerup','pointercancel','pointerleave'])jb.addEventListener(n,()=>jb.classList.remove('on')); jb.addEventListener('contextmenu',e=>e.preventDefault());
 // a browser keeps the Esc key for itself while the mouse is locked, so a freed mouse means pause too
-document.addEventListener('pointerlockchange',()=>{const on=document.pointerLockElement===cv; if(held&&!on)stop(); held=on; if(on)relock=true}); let relock=false;
-$('#go').onclick=()=>{go(); if(relock)try{cv.requestPointerLock()?.catch?.(()=>{})}catch{}}; $('#pause').onclick=stop;
+document.addEventListener('pointerlockchange',()=>{const on=document.pointerLockElement===cv; if(held&&!on){if(letGo)letGo=false; else stop()} held=on; if(on)relock=true}); let relock=false;
+$('#go').onclick=()=>{if(menu.done())return; go(); if(relock)try{cv.requestPointerLock()?.catch?.(()=>{})}catch{}}; $('#pause').onclick=stop;
+let letGo=false;   // the menu frees the mouse for a moment while you walk. that is no pause
+menu.init({walking:()=>begun&&!paused()&&!seat.busy(), free:()=>{const on=document.pointerLockElement===cv; if(on){letGo=true; document.exitPointerLock()} return on}, lock:()=>{try{cv.requestPointerLock()?.catch?.(()=>{})}catch{}}});
 // loading. LOAD is the drawing in page2.html. every stage lets the browser breathe, so the drawing keeps moving
 const LOAD=window.LOAD, breathe=()=>new Promise(ok=>{let d=0; const f=()=>{if(!d++)ok()}; requestAnimationFrame(()=>setTimeout(f,0)); setTimeout(f,60)}), stage=async(p,s)=>{LOAD.set(p,s); await breathe()};
 const oops=e=>{LOAD.fail('The campus did not load. Reload the page, or update your browser.'); watchError(e); console.error(e)};

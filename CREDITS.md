@@ -14,6 +14,8 @@ The other visitors in `source/people` are made from [MakeHuman](http://www.makeh
 
 Their steps come from the CMU Graphics Lab Motion Capture Database, by way of the npm package `ara3d` (MIT). The data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217. Do not sell the recordings themselves, in any form.
 
+The font is [Quicksand](https://github.com/andrew-paglinawan/QuicksandFamily) by The Quicksand Project Authors, under the [SIL Open Font License 1.1](source/font/LICENSE).
+
 The recordings in `source/audio` were generated with [ElevenLabs](https://elevenlabs.io) sound effects.
 
 Do not use this walkthrough commercially while it contains the iMac, the keyboard and the mouse.

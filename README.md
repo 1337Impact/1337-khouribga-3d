@@ -23,6 +23,7 @@ npx wrangler pages dev -c wrangler.jsonc -c rooms/wrangler.jsonc
 | Microphone | V turns it on or off, hold V to talk | | Microphone button |
 | Log in to an iMac | E or click | X or B, then A | Tap |
 | Stand up from an iMac | Stand up under the screen, a click on the room, Log Out in the menu, or Esc on the login | B | Stand up button |
+| People and login | Hold Tab | | People button |
 | Pause and menu | Esc | Start | Two bars button |
 
 The round map shows where you are and turns with you.
@@ -35,7 +36,7 @@ Walk up to an iMac and look at it. A popup shows above it. Click, and you sit do
 
 Every visitor gets a random character out of 20. They differ in height (1.52 to 1.95 m), skin, hair and clothes, and they walk and run with the recorded steps of real people. Everybody else sees the same character. You see your own in the elevator mirror. Characters nobody uses yet go first, so two people look alike only when more than 20 are here.
 
-Type your login in the first menu and everybody sees it above your head. Nothing checks it, so anybody can type any login. Without one you are `user_` and four random letters, such as `user_kdmt`. The page keeps your login in your browser. The menu also lists who is here, with a mute button for each person. The small map shows the others as coloured dots. Doors and the elevator are shared.
+Type your login in the first menu and everybody sees it above your head. Nothing checks it, so anybody can type any login. Without one you are `user_` and four random letters, such as `user_kdmt`. To change it while you walk, hold Tab, or tap the people icon on a phone. You see the login and the list of people, and the campus goes on behind it. The page keeps your login in your browser. The menu also lists who is here, with a mute button for each person. The small map shows the others as coloured dots. Doors and the elevator are shared.
 
 One campus holds 32 people. The next visitor starts a second one. For a meeting of your own, add a room to the link, such as `?room=friday`. Only people with the same link meet there. Anybody who guesses the word gets in.
 
@@ -158,7 +159,7 @@ bash pack2.sh --bake
 rm -rf ../site/a && cp -r out/site/. ../site/ && cp out/full.blend ../model/1337_khouribga.blend
 ```
 
-Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade` and `site`. Use `bash pack2.sh --page` after you change only `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `sit.js`, `mac.js`, `mac.css`, `crowd.js`, `people.js`, `voice.js`, `lift.js`, `posthog.js` or `page2.html`.
+Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade` and `site`. Use `bash pack2.sh --page` after you change only `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `mac.js`, `mac.css`, `crowd.js`, `people.js`, `voice.js`, `lift.js`, `posthog.js` or `page2.html`.
 
 1. `build.py` holds the main building's walls, floors, stairs and windows.
 2. `mk.py` patches it and joins all the parts into `full.py`.
@@ -175,6 +176,7 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 13. `crowd.js` shows the other visitors and talks to `server.js`. `people.js` draws and moves them, `voice.js` carries the voices, `lift.js` is the elevator that the page and the server share, and `looks.js` says how many characters there are.
 14. `humans.py` and `humans.mjs` made the characters in `people` from free MakeHuman bodies and recorded steps. `cast.py` lists who they are. You only need them to change somebody. The first lines of `humans.py` say what to download.
 15. `test_net.js` lets two visitors meet on a real server on your computer. They walk, talk, mute each other and share the elevator. Run it after `bash pack2.sh`.
+16. `page2.html` holds the look of the menu and the neon drawing of the campus that you see while it loads. `menu.js` opens the icons, the panel and the Tab view. The font in `font` is Quicksand.
 
 ## How it loads
 
