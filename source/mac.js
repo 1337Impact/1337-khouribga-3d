@@ -45,27 +45,27 @@ const printed=s=>{let o=''; for(const m of bare(s).matchAll(/\b(printf|puts|ft_p
 // ---------------------------------------------------------------- open the Mac
 // about: host is its name, wall the picture on the login, leave stands you up. gives back fit, guest and close
 export function open(box,about){
-  const root=box.attachShadow({mode:'open'}), all=el('div',{class:'ph-no-capture'}), screen=el('div',{id:'screen'}), upButton=el('button',{id:'up',type:'button',onclick:()=>about.leave()},'Stand up'); root.append(el('style',{},css),all); all.append(screen,upButton);
+  const root=box.attachShadow({mode:'open'}), all=el('div',{class:'ph-no-capture'}), screen=el('div',{id:'screen'}), upButton=el('button',{id:'up',type:'button','aria-label':'Stand up',title:'Stand up',onclick:()=>about.leave(),html:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>'}); root.append(el('style',{},css),all); all.append(screen,upButton);
   let area={w:800,h:500,small:false}, desk=null, enter=()=>{};
   // keys stay in here. the walkthrough must not hear them
   const keys=e=>{e.stopPropagation(); if(e.type==='keydown'&&e.key==='Escape'){if(desk)desk.esc(); else about.leave()}}; for(const n of ['keydown','keyup','keypress'])box.addEventListener(n,keys);
 
-  function login(){desk?.close(); desk=null; screen.replaceChildren(); screen.style.backgroundImage=`url(${about.wall})`; upButton.replaceChildren('Stand up',...about.touch?[]:[' ',el('kbd',{},'Esc')]);
+  function login(){screen.replaceChildren(); screen.style.backgroundImage=`url(${about.wall})`;
     const plain={type:'text',autocomplete:'off',autocapitalize:'none',autocorrect:'off',spellcheck:'false',placeholder:'guest','data-1p-ignore':true,'data-lpignore':'true'}, name=el('input',{...plain,id:'name'}), pw=el('input',{...plain,id:'pw'}), bad=el('p',{class:'bad',role:'alert'});
     const form=el('form',{autocomplete:'off',novalidate:true,onsubmit:e=>{e.preventDefault(); const v=[name,pw].map(i=>i.value.trim().toLowerCase()); if(v[0]&&!v[1]&&v[0]==='guest'&&document.activeElement===box&&root.activeElement===name)return pw.focus();
         if(v.every(x=>x==='guest'))return start(); bad.textContent='Use guest for both, not your real login.'; pw.value=''; (v[0]==='guest'?pw:name).focus(); form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake')}},
       el('h1',{},'Log in to '+about.host),el('p',{class:'note',id:'note',html:'Type <code>guest</code> as the login and <code>guest</code> as the password. Do not type your real 1337 login.'}),
       el('label',{},'Login',name),el('label',{},'Password',pw),el('button',{class:'go',type:'submit'},'Log in'),bad,el('small',{},'This Mac is a simulation. It sends and saves nothing.'));
     name.setAttribute('aria-describedby','note'); pw.setAttribute('aria-describedby','note'); screen.append(el('div',{id:'login'},form)); if(!about.touch)name.focus({preventScroll:true}); enter=()=>{name.value=pw.value='guest'; start()}}
-  function start(){enter=()=>{}; root.activeElement?.blur(); box.focus({preventScroll:true}); about.chime(); upButton.replaceChildren('Stand up'); desk=desktop(screen,about,()=>area,login)}
+  function start(){enter=()=>{}; root.activeElement?.blur(); box.focus({preventScroll:true}); about.chime(); desk=desktop(screen,about,()=>area)}
 
   login();
-  return {fit(a){area=a; const bar=a.small?44:0, s=screen.style, u=upButton.style; all.classList.toggle('small',a.small); s.left=a.x+'px'; s.top=a.y+'px'; s.width=a.w+'px'; s.height=a.h-bar+'px'; area={...a,h:a.h-bar};
-      if(a.small){u.left='0'; u.width='100%'; u.top=a.y+a.h-bar+'px'; u.transform=''} else {u.left='50%'; u.width=''; u.top=a.y+a.h+Math.max(4,(innerHeight-a.y-a.h-38)/2)+'px'; u.transform='translateX(-50%)'} desk?.fit()},
+  return {fit(a){area=a; const bar=a.small?60:0, s=screen.style, u=upButton.style; all.classList.toggle('small',a.small); s.left=a.x+'px'; s.top=a.y+'px'; s.width=a.w+'px'; s.height=a.h-bar+'px'; area={...a,h:a.h-bar};
+      u.left=(a.small?a.x+a.w/2-22:a.x+a.w-36)+'px'; u.top=(a.small?a.y+a.h-52:Math.max(2,(a.y-36)/2))+'px';   /* a round cross: above the right corner of the screen, or under it on a phone */ desk?.fit()},
     guest:()=>enter(), close(){desk?.close(); desk=null; for(const n of ['keydown','keyup','keypress'])box.removeEventListener(n,keys)}}}
 
 // ---------------------------------------------------------------- the desktop
-function desktop(screen,about,area,logout){
+function desktop(screen,about,area){
   const disk=files(), wins=new Map(); let top=10, front=null, menu=null, paper='Dawn', placed=0;
   const find=p=>{let n=disk; for(const s of p.split('/'))if(s){n=n?.d?.get(s); if(!n)return null} return n}, save=(p,t,more)=>{const d=find(up(p)); if(!d?.d||!base(p)||find(p)?.d)return false; d.d.set(base(p),{t,...more}); changed(); return true};
   const changed=()=>{for(const w of wins.values())w.app.refresh?.(); icons()};
@@ -77,7 +77,7 @@ function desktop(screen,about,area,logout){
   function drop(from,list){const was=menu?.from===from; shut(); if(was)return; const b=el('div',{class:'menu',role:'menu'},...list().map(item)); screen.append(b); b.style.left=Math.max(4,Math.min(from.offsetLeft,area().w-b.offsetWidth-4))+'px'; from.classList.add('on'); from.setAttribute('aria-expanded','true'); menu={box:b,from}}
   const title=(name,list,about={})=>{const b=el('button',{type:'button','aria-haspopup':'menu','aria-expanded':'false',onclick:()=>drop(b,list),onpointerenter:()=>{if(menu&&menu.from!==b)drop(b,list)},...about},...name?[name]:[]); return b};
   function bars(){const n=front?front.title:'Finder', w=front, small=area().small;
-    bar.replaceChildren(title('1337',()=>[['About This Mac',()=>run('about')],['-'],['Settings…',()=>run('settings')],['-'],['Log Out guest…',logout],['Stand Up',()=>about.leave()]],{class:'mark','aria-label':'1337 menu'}),
+    bar.replaceChildren(title('1337',()=>[['About This Mac',()=>run('about')],['-'],['Settings…',()=>run('settings')],['-'],['Log Out guest…',()=>about.leave()]],{class:'mark','aria-label':'1337 menu'}),
       title(n,()=>[['About '+n,()=>run('about')],['-'],['Quit '+n,w?()=>w.close():null]],{class:'b'}),
       ...small?[]:[title('File',()=>[['New Terminal',()=>run('terminal')],['New Code File',()=>run('code',fresh())],['Open Finder',()=>run('finder')],['-'],['Save',w?.app.save??null],['Close Window',w?()=>w.close():null]]),
         title('Edit',()=>[['Undo',null],['Redo',null],['-'],['Cut',null],['Copy',null],['Paste',null]]),

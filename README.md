@@ -19,7 +19,7 @@ npx wrangler pages dev
 | Jump | Space | A | Arrow button |
 | Doors and elevator | E or click | X or B | Tap |
 | Log in to an iMac | E or click | X or B, then A | Tap |
-| Stand up from an iMac | Esc on the login, or the button | B | Button |
+| Stand up from an iMac | The round cross, Log Out in the menu, or Esc on the login | B | Round cross |
 | Pause and menu | Esc | Start | Two bars button |
 
 The round map shows where you are and turns with you.
