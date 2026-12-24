@@ -40,7 +40,7 @@ Every floor has a coffee machine. The cantine and floor 1 also have a snack mach
 
 The coffee machine in the cantine and on floor 1 is a Necta Kikko, and the snack machine next to it is a Necta Snakky. Sizes and buttons of the Kikko come from the front view in [Necta's leaflet](https://newebcdn-necta.evocagroup.com/sites/necta/files/2020-02/KIKKO_FRA_0.pdf). The leaflet also gave the names of the sixteen drinks, translated into English. Only `Double espresso` replaces the long coffee, because the campus machine has it. The model of the coffee machine on floors 2 and 3 is unknown. It follows a video frame of floor 3 and sells the same drinks.
 
-What you buy goes into your bag. The browser keeps the bag in `localStorage`, on the visitor's own computer, so it is still full on the next visit. The bag itself is not sent anywhere. PostHog does count button clicks on the live site, so it sees when someone opens the bag or presses Eat or Drink, and on which product.
+What you buy goes into your bag. The browser keeps the bag in `localStorage`, on the visitor's own computer, so it is still full on the next visit. The bag itself is not sent anywhere. PostHog does count what people buy on the live site, and button clicks, so it sees when someone opens the bag or presses Eat or Drink, and on which product.
 
 If you buy something and reload while it still falls, it is in your bag.
 
@@ -154,6 +154,9 @@ To turn it on, put the project token (it starts with `phc_`) in `KEY` at the top
 | `level_reached` | First time on each level | Level |
 | `elevator_ridden` | First ride | |
 | `pool_entered` | First time in the water | |
+| `item_bought` | Every time a machine sells something | Product, price in DH, `eat`, `drink` or `coffee` |
+| `computer_opened` | Every time somebody sits down at an iMac | |
+| `computer_login` | Every time somebody logs in there as guest | |
 | `voice_on` | The microphone goes on | |
 | `frame_rate` | After 30 seconds of walking | Frames per second, sharpness, reflections |
 | `graphics_lost` | The browser drops the 3D picture | |

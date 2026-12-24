@@ -45,7 +45,7 @@ const dressUp=o=>{o.traverse(q=>{if(q.isMesh){q.receiveShadow=true; q.frustumCul
 const model=id=>{const o=by['T|item_'+id].clone(); o.position.set(0,0,0); return dressUp(new THREE.Group().add(o))};
 export function buy(hit=aimed){if(!hit||!by)return false; const {m,s}=hit, i=ITEMS[s.id]; if(m.work)return true;
   const at=place(m,m.d.x,s.y,s.z); if(!wallet.pay(i.price,i.name)){sound.treat('refuse',at); wallet.refuse(); say(`Not enough money. You have ${wallet.money(wallet.balance())}`); return true}
-  load(); bag[s.id]=(bag[s.id]||0)+1; save(); sound.treat('coin',at); if(i.kind==='coffee')brew(m,s,i); else drop(m,s); return true}
+  load(); bag[s.id]=(bag[s.id]||0)+1; save(); sound.treat('coin',at); window.watch('item_bought',{item:i.name,price:i.price,kind:i.kind}); if(i.kind==='coffee')brew(m,s,i); else drop(m,s); return true}
 // a snack: the spiral pushes it over the edge, it falls into the tray and you take it
 function drop(m,s){const o=model(s.id); o.traverse(q=>{if(q.isMesh)q.material=lit}); const a=ART[s.id], flat=s.w>.25, tall=a.size[0], up=!flat&&a.long==='x'; if(up)o.children[0].rotation.x=Math.PI/2; if(flat)o.scale.setScalar(1.3); const z0=s.floor+(flat?.107:tall/2); o.position.set(.27,z0,-s.y); m.at.add(o); sound.treat('spiral',place(m,.3,s.y,z0));
   flying.push({o,m,id:s.id,t:0,z:z0,v:0,phase:'push'})}
