@@ -4,6 +4,7 @@ const KINDS={pc:{viewport:{width:1280,height:760}},phone:{...devices['iPhone 13'
 async function test(b,kind){const c=await b.newContext(KINDS[kind]), p=await c.newPage(), bad=[], pc=kind==='pc'; p.setDefaultTimeout(12000); p.on('pageerror',e=>bad.push('error '+e.message)); p.on('console',m=>m.type()==='error'&&bad.push('console '+m.text()));
   const ok=(what,yes,more='')=>{console.log((yes?'ok   ':'FAIL ')+kind+' '+what+' '+more); if(!yes)bad.push(what)}, until=async(what,f,arg)=>{try{await p.waitForFunction(f,arg,{timeout:15000}); ok(what,true)}catch{ok(what,false)}}, shot=async n=>{await p.evaluate(()=>new Promise(r=>{see=true; dispatchEvent(new Event('resize')); requestAnimationFrame(()=>requestAnimationFrame(()=>{see=false; r()}))})); await p.screenshot({path:`${__dirname}/out/mac_${kind}_${n}.png`})}, frames=n=>p.evaluate(n=>new Promise(r=>{const f=()=>n--?requestAnimationFrame(f):r();f()}),n);
   let stars=1234;
+  await p.routeWebSocket(/^ws:\/\/localhost\/ws/,()=>{}); // Keep the multiplayer room offline in this fixture.
   await p.route('http://localhost/',r=>r.fulfill({path:__dirname+'/out/walk2.html'}));
   await p.route('http://localhost/stars',r=>r.fulfill({json:{stars}}));
   await p.goto('http://localhost/'); await p.waitForFunction('window.T&&T.ready&&T.furnished',null,{timeout:120000});
