@@ -55,7 +55,7 @@ export function open(box,about){
     const form=el('form',{autocomplete:'off',novalidate:true,onsubmit:e=>{e.preventDefault(); const v=[name,pw].map(i=>i.value.trim().toLowerCase()); if(v[0]&&!v[1]&&v[0]==='guest'&&document.activeElement===box&&root.activeElement===name)return pw.focus();
         if(v.every(x=>x==='guest'))return start(); bad.textContent='Use guest for both, not your real login.'; pw.value=''; (v[0]==='guest'?pw:name).focus(); form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake')}},
       el('h1',{},'Log in to '+about.host),el('p',{class:'note',id:'note',html:'Type <code>guest</code> as the login and <code>guest</code> as the password. Do not type your real 1337 login.'}),
-      el('label',{},'Login',name),el('label',{},'Password',pw),el('button',{class:'go',type:'submit'},'Log in'),bad,el('small',{},'This Mac is a simulation. It sends and saves nothing.'));
+      el('label',{},'Login',name),el('label',{},'Password',pw),el('button',{class:'go',type:'submit'},'Log in'),bad,el('small',{},'This Mac is a simulation. It never sends or saves what you type.'));
     name.setAttribute('aria-describedby','note'); pw.setAttribute('aria-describedby','note'); screen.append(el('div',{id:'login'},form)); if(!about.touch)name.focus({preventScroll:true}); enter=()=>{name.value=pw.value='guest'; start()}}
   function start(){enter=()=>{}; root.activeElement?.blur(); box.focus({preventScroll:true}); about.chime(); desk=desktop(screen,about,()=>area)}
 
