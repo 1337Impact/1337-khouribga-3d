@@ -45,7 +45,7 @@ def libparts(L,lo,swap={}):
             if not ps: continue
             ids=sorted({j for p in ps for j in p.vertices}); q={j:k for k,j in enumerate(ids)}; out.append((mn,[vs[j] for j in ids],[tuple(q[j] for j in p.vertices) for p in ps],None if mn in TEX else [tuple(uv[k].uv) for p in ps for k in p.loop_indices]))
     return out
-SOFT={'palm','tree','jet','snack','disc','discw','ring','tube','star','sqlamp','framelamp','spot','boxbaf','bafb','bafl','bafw','imac'}
+SOFT={'palm','tree','jet','snack','disc','discw','ring','tube','star','sqlamp','framelamp','spot','boxbaf','bafb','bafl','bafw','imac','snackc','coffee','coffeeart'}|{n for n in FOOT if n[:5]=='item_'}
 def soften(ps):   # small rounded edges, so light catches them
     out=[]
     for n,v,f,uv in ps:
