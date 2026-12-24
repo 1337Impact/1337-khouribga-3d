@@ -18,7 +18,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 **Main building agent.** The main building's walls, windows, doors and everything inside.
 
 * `source/build.py`, `source/furn.py`, `source/mk.py`, `source/parking.py`
-* `source/ride.js`, `source/drive.js`, `source/drive.css`, `source/engine.js`, `source/rides.py`, `source/rides.mjs`, `source/rides.js`, `source/test_drive.js`
+* `source/ride.js`, `source/drive.js`, `source/drive.css`, `source/engine.js`, `source/engines.py`, `source/rides.py`, `source/rides.mjs`, `source/rides.js`, `source/test_drive.js`
 * `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`, `source/tex5.py`, `source/tex6.py`
 * `source/light`, except the `light_site`, `light_around`, `light_town`, `light_home` and `light_yard` files
 * `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`, `source/vend.js`, `source/items.json`, `source/test_vend.js`, `source/wallet.js`, `source/test_wallet.js`
@@ -65,6 +65,8 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * `sit.js` finds the iMacs and chairs by their template names `imac`, `office` and `bluechair`, and measures the screen from the picture `img:imac`. The camera ends exactly in front of that screen, because `mac.js` lies over it as a normal page. `test_mac.js` checks the fit.
 * Never add a real login, a network call or storage to `mac.js`. It tells visitors that it never sends or saves what they type. `sit.js` counts that somebody logged in, and nothing more. The GitHub page is drawn locally. Only `sit.js` requests the public count from `/stars`, without credentials, referrer or user input.
 * `ride.js` finds the ground and the walls in the collision shape. A wall lower than 0.38 m does not stop a car, it drives over it. `soft` in `app2.js` reads the grip of the ground from the material names `o_soil`, `o_turf`, `lawn` and `o_gravel`.
+* The loops in `audio/engine_*.mp3` lie at fixed places. `LEN`, `PAD` and the speeds stand in `engines.py` and in `engine.js`. Change both.
+* `node test_drive.js view` checks that the camera stays calm after many turns with uneven frames. Keep it, it caught a real bug.
 * The stop P of the elevator is number 4 in `HZ` of `lift.js`, below number 0. The server takes every stop in that list.
 * The parked places in `drive.js` (`PARKED`) copy the bays of `parking.py`. Move both together.
 * Money goes through `pay` and `earn` in `wallet.js`. Never read or write the key `wallet` in `localStorage` anywhere else.

@@ -21,7 +21,18 @@ Their steps come from the CMU Graphics Lab Motion Capture Database, by way of th
 
 The font is [Quicksand](https://github.com/andrew-paglinawan/QuicksandFamily) by The Quicksand Project Authors, under the [SIL Open Font License 1.1](source/font/LICENSE).
 
-The recordings in `source/audio` were generated with [ElevenLabs](https://elevenlabs.io) sound effects. Only the squeal of the tyres is a recording among the vehicle sounds. The page makes the engines, horns, brakes and crashes with maths.
+The recordings in `source/audio` were generated with [ElevenLabs](https://elevenlabs.io) sound effects. The squeal of the tyres is one of them.
+
+The engines are recordings of real ones from Freesound, all in the public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). They were cut into loops.
+
+| Vehicle | Recording | Author |
+| --- | --- | --- |
+| BMW M4 | [AUDIO M4 WAV](https://freesound.org/s/335345/) | Andreabarata |
+| Golf | [BMW 320 1988](https://freesound.org/s/173005/), and the M4 at high revs | ninebilly |
+| Getz | [Car Starting and Accelerating](https://freesound.org/s/433584/) | jackthemurray |
+| Motorbike | [Single Cylinder Motorcycle](https://freesound.org/s/361407/) | richwise |
+
+The page makes the horns, brakes and crashes with maths.
 
 Do not use this walkthrough commercially while it contains the iMac, the keyboard and the mouse.
 
