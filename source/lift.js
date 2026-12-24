@@ -2,6 +2,13 @@
 // Positions are plan metres. z is the height of the cabin, at the floor it left last, go the floor it moves to, q the floors that wait.
 export const HZ=[0,5.3,8.55,11.8], CX=22.35;
 export const newLift=(at=0)=>({z:HZ[at],at,v:0,door:0,hold:0,go:null,q:[]});
+// Preview rooms can outlive a building layout. Repair obsolete floors before the first visitor joins.
+export async function restoreLift(storage){
+  const saved=await storage.get('at');
+  if(saved===undefined)return newLift();
+  if(Number.isInteger(saved)&&saved>=0&&saved<HZ.length)return newLift(saved);
+  await storage.put('at',0);
+  return newLift()}
 export function liftCall(L,k){if(L.go===null&&L.at===k){L.hold=3.2;return} if(!L.q.includes(k)&&L.go!==k)L.q.push(k)}
 // somebody between the doors keeps them open
 export const between=(L,x,y,z)=>Math.abs(x-CX)<.95&&y>14.15&&y<15.12&&Math.abs(z-L.z)<.6;

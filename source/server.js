@@ -3,7 +3,7 @@
 // One Campus object is one room. It hands every visitor a character, passes positions on about 12 times a second, runs the elevator and introduces browsers to each other for voice.
 // Voices never pass through this file: they go from browser to browser, see voice.js.
 import {DurableObject} from 'cloudflare:workers';
-import {newLift,liftCall,liftMove,between,busy} from './lift.js';
+import {newLift,restoreLift,liftCall,liftMove,between,busy} from './lift.js';
 import {LOOKS} from './looks.js';
 const MAX=32, TICK=80, POS=16, GONE=150e3, STUN=[{urls:'stun:stun.cloudflare.com:3478'}];
 const ANON=/^user_[a-z]{4}$/, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words
@@ -17,7 +17,7 @@ export class Campus extends DurableObject{
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
     // the object sleeps while nobody moves. each socket carries its visitor, so nothing is lost
     this.all=new Map(); for(const ws of ctx.getWebSockets()){const p=ws.deserializeAttachment(); if(p)this.all.set(ws,p)}
-    ctx.blockConcurrencyWhile(async()=>{this.lift=newLift(await ctx.storage.get('at')??0)})}
+    ctx.blockConcurrencyWhile(async()=>{this.lift=await restoreLift(ctx.storage)})}
   async fetch(){const {0:mine,1:ws}=new WebSocketPair(); this.sweep();
     if(this.ctx.getWebSockets().filter(w=>w.readyState===1).length>=MAX){ws.accept(); ws.close(4001,'full')} else this.ctx.acceptWebSocket(ws);
     return new Response(null,{status:101,webSocket:mine})}

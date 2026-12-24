@@ -5,6 +5,14 @@
 import * as THREE from 'three';
 import {get} from './files.js';
 import * as sound from './sound.js';
+// A fixed same-origin lookup, independent of the login and address fields.
+async function stars(){
+  if(location.protocol==='file:')return;
+  try{
+    const r=await fetch('/stars',{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
+    if(r.ok)return (await r.json()).stars;
+  }catch{} // offline
+}
 const D2R=Math.PI/180, REACH=1.9, EYE=.6, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), near=(a,to)=>to+Math.round((a-to)/(2*Math.PI))*2*Math.PI;   // near: the angle to, written so that it is less than half a turn from a
 let app=null, macs=[], shape=null, target=null, state='', seat=null, box=null, desk=null, wall='', code=null, size='';
 export const busy=()=>state!=='', moving=()=>state==='sit'||state==='stand', aimed=()=>target!==null, now=()=>state;
@@ -55,7 +63,7 @@ export function start(){if(!target||state)return; const m=target, e=app.cam.posi
   if(app.still){seat.t=seat.end}}
 // the screen wakes up. a press on Stand up while the program is still on its way wins
 async function wake(){const mine=seat, run=code??load(); let r; try{r=await run}catch(e){console.warn('no Mac',e); if(seat===mine)stand(); return} if(seat!==mine||state!=='use')return;
-  wall=URL.createObjectURL(new Blob([r[1]],{type:'image/avif'})); desk=r[0].open(box,{host:seat.m.host,wall,touch:app.touch,sound:{off:()=>sound.S.muted,toggle:sound.toggle},chime:()=>{sound.chime(); window.watch('computer_login')},leave:stand}); fit(); visualViewport?.addEventListener('resize',fit)}
+  wall=URL.createObjectURL(new Blob([r[1]],{type:'image/avif'})); desk=r[0].open(box,{host:seat.m.host,stars,wall,touch:app.touch,sound:{off:()=>sound.S.muted,toggle:sound.toggle},chime:()=>{sound.chime(); window.watch('computer_login')},leave:stand}); fit(); visualViewport?.addEventListener('resize',fit)}
 function fit(){if(!desk)return; const f=seat.frame, v=window.visualViewport, H=f.small&&v?v.height:innerHeight; desk.fit(f.small?{small:true,x:0,y:v?v.offsetTop:0,w:innerWidth,h:H}:{small:false,x:(innerWidth-f.w)/2,y:(innerHeight-f.h)/2,w:f.w,h:f.h})}
 export function stand(){if(state!=='sit'&&state!=='use')return; state='stand'; visualViewport?.removeEventListener('resize',fit); desk?.close(); desk=null; if(wall)URL.revokeObjectURL(wall); wall=''; const b=box; box=null; b.style.pointerEvents='none'; b.style.opacity=0; setTimeout(()=>b.remove(),260); if(seat.sat)sound.sit(false); app.lock(); if(app.still)seat.t=0}
 // one frame. says if the picture changed
