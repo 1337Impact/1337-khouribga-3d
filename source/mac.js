@@ -60,6 +60,10 @@ export function open(box,about){
   function start(){enter=()=>{}; root.activeElement?.blur(); box.focus({preventScroll:true}); about.chime(); desk=desktop(screen,about,()=>area)}
 
   login();
+  // a click on the room around the iMac stands you up. The black frame is .046 of the width beside the screen, .08 of the height above it and .09 below.
+  // It must start and end in the room, so dragging a window or marking text past the edge does nothing
+  let began=false; const room=e=>e.composedPath()[0]===box&&!!area&&!area.small&&(e.clientX<area.x-area.w*.046||e.clientX>area.x+area.w*1.046||e.clientY<area.y-area.h*.08||e.clientY>area.y+area.h*1.09);
+  box.addEventListener('pointerdown',e=>{began=room(e)}); box.addEventListener('pointermove',e=>{const c=!e.buttons&&room(e)?'pointer':''; if(box.style.cursor!==c)box.style.cursor=c}); box.addEventListener('click',e=>{if(began&&room(e))about.leave(); began=false});
   return {fit(a){area=a; const bar=a.small?60:0, s=screen.style, u=upButton.style; all.classList.toggle('small',a.small); s.left=a.x+'px'; s.top=a.y+'px'; s.width=a.w+'px'; s.height=a.h-bar+'px'; area={...a,h:a.h-bar};
       u.left=a.x+a.w/2+'px'; u.top=a.y+a.h+(a.small?-52:Math.max(2,a.h*.0445-18))+'px';   /* in the middle of the black frame under the screen, which is .089 of its height */ desk?.fit()},
     guest:()=>enter(), close(){desk?.close(); desk=null; for(const n of ['keydown','keyup','keypress'])box.removeEventListener(n,keys)}}}
