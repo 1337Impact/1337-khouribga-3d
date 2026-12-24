@@ -29,12 +29,14 @@ export function show(x,y,z,yaw){at=[x,y,z]; const now=performance.now(); if(!o||
   for(const [key,t] of tiles)if(key[0]!=='f'&&t.x1>x-R_&&t.x0<x+R_&&t.y1>y-R_&&t.y0<y+R_)put(t);
   if(!out){c.fillStyle='rgba(20,28,36,.62)'; c.fillRect(-R_*2,-R_*2,R_*4,R_*4); const t=tiles.get('f'+f); if(t)put(t)}
   // the other people. somebody on another floor is only a faint dot
-  for(const [px,py,pz,col] of o.dots?.()??[]){if(Math.hypot(px-x,py-y)>zoom*.94)continue; c.globalAlpha=Math.abs(pz-z)>2.2?.4:1; c.beginPath(); c.arc(px-x,y-py,4.2*S/132/k,0,7); c.fillStyle=col; c.fill(); c.lineWidth=1.6*S/132/k; c.strokeStyle='#fff'; c.stroke()} c.globalAlpha=1;
+  for(const [px,py,pz,col] of o.dots?.()??[]){if(Math.hypot(px-x,py-y)>reach())continue; c.globalAlpha=Math.abs(pz-z)>2.2?.4:1; c.beginPath(); c.arc(px-x,y-py,4.2*S/132/k,0,7); c.fillStyle=col; c.fill(); c.lineWidth=1.6*S/132/k; c.strokeStyle='#fff'; c.stroke()} c.globalAlpha=1;
   // north, then you: a cone of view and a dot
   c.setTransform(1,0,0,1,S/2,S/2); const u=S/132, a=yaw+Math.PI/2-.119, r=S/2-9*u; c.fillStyle='#fff'; c.font=`700 ${10.5*u}px system-ui,sans-serif`; c.textAlign='center'; c.textBaseline='middle'; c.lineWidth=3*u; c.strokeStyle='rgba(16,24,32,.75)'; c.strokeText('N',Math.sin(a)*r,-Math.cos(a)*r); c.fillText('N',Math.sin(a)*r,-Math.cos(a)*r);
   const g=c.createRadialGradient(0,0,0,0,0,34*u); g.addColorStop(0,'rgba(255,255,255,.75)'); g.addColorStop(1,'rgba(255,255,255,0)'); c.fillStyle=g; c.beginPath(); c.moveTo(0,0); c.arc(0,0,34*u,-Math.PI/2-.62,-Math.PI/2+.62); c.fill();
   c.beginPath(); c.arc(0,0,5.2*u,0,7); c.fillStyle='#e5482d'; c.fill(); c.lineWidth=2*u; c.strokeStyle='#fff'; c.stroke();
   const s='Map. You are '+(out&&z<2?'outside':'on: '+o.level(z)); if(s!==said){said=s; cv.setAttribute('aria-label',s)}}
+// how far the map shows other people, in metres. way.js points at everybody beyond that
+export const reach=()=>zoom*.94;
 // the pictures got sharper, so take them again
 export function again(){tiles.clear()}
 export const debug={tiles};
