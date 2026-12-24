@@ -9,7 +9,7 @@ const V=(x,y,z)=>new THREE.Vector3(x,y,z), Q=()=>new THREE.Quaternion(), UP=V(0,
 const mix=(a,b,k)=>a+(b-a)*k, around=a=>a-Math.PI*2*Math.round(a/(Math.PI*2)), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1); return t*t*(3-2*t)};
 
 // ---------------------------------------------------------------- the files
-let moving=null; const moves=()=>moving??=files.get('people:moves').then(files.unzip).then(b=>JSON.parse(new TextDecoder().decode(b)));
+let moving=null; const moves=()=>moving??=files.get('people:moves').then(files.unzip).then(b=>JSON.parse(new TextDecoder().decode(b))).catch(e=>{moving=null; throw e});
 // the way somebody moves depends on their bones, and those belong to the character. what they wear does not matter
 const walks=new Map(), walk=async(look,h)=>{const M=await moves(); if(!walks.has(look))walks.set(look,gait(h,M)); return walks.get(look)};
 
@@ -51,7 +51,9 @@ export class Person{
   layer(o){o.traverse(x=>x.layers.set(this.self?SELF:LAYER))}
   // change the character, the clothes or the colours. the old ones stay until the new ones are here, and only the last wish counts
   wear(look,style){this.look=look; this.style=style; const key=wear.shape(look,style), now=this.wish; if(now?.key===key){now.style=style; if(this.b?.key===key)wear.paint(this.b,look,style); return this.ready} const wish=this.wish={key,style};
-    return this.ready=wear.dress(look,style).then(async d=>this.dress({...d,...await walk(look,d.h),key},look,wish)).catch(e=>{if(this.wish===wish)this.wish=null; console.warn('no character '+look,e)})}
+    return this.ready=wear.dress(look,style).then(async d=>{
+      let motion; try{motion=await walk(look,d.h)}catch(e){d.free(); throw e}
+      return this.dress({...d,...motion,key},look,wish)}).catch(e=>{if(this.wish===wish)this.wish=null; console.warn('no character '+look,e)})}
   async dress(b,look,wish){const bones=b.rest.map(p=>{const o=new THREE.Bone(); o.position.copy(p); return o}); bones.forEach((o,i)=>{if(b.up[i]>=0)bones[b.up[i]].add(o)}); const m=new THREE.SkinnedMesh(b.lod[0],b.materials); m.boundingSphere=b.lod[0].boundingSphere.clone(); m.receiveShadow=true; m.add(bones[0]); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(bones)); m.rotation.y=Math.PI; this.layer(m); const old=()=>this.gone||this.wish!==wish, drop=()=>{m.skeleton.dispose(); b.free()};
     if(old())return drop(); if(this.prepare){const o=new THREE.Group(); o.add(m); await this.prepare(o)} if(old())return drop(); wear.paint(b,look,wish.style); this.undress(); this.W=bones.map(()=>Q()); this.bones=bones; this.height=b.h.height; this.b=b; this.mesh=m; this.root.add(m)}
   undress(){if(!this.mesh)return; this.root.remove(this.mesh); this.mesh.skeleton.dispose(); this.b.free(); this.mesh=this.b=null}

@@ -88,13 +88,13 @@ Amounts are whole dirhams. `START` in that file is what a new visitor gets. The 
 
 ## Other people
 
-Every visitor starts as a random character out of 20. They differ in height (1.52 to 1.95 m), skin, hair and clothes, and they walk and run with the recorded steps of real people. Everybody else sees the same character. You see your own in the elevator mirror. Characters nobody uses yet go first, so two people look alike only when more than 20 are here.
+Unless you choose a character, the server picks one of 20 at random, preferring characters nobody else is using. They differ in height (1.52 to 1.95 m), skin, hair and clothes, and they walk and run with the recorded steps of real people. Everybody else sees the same character. You see your own in the elevator mirror. You can also choose the same character as a friend.
 
 Type your login in the first menu and everybody sees it above your head. Nothing checks it, so anybody can type any login. Without one you are `user_` and four random letters, such as `user_kdmt`. To change it while you walk, hold Tab, or tap the people icon on a phone. You see the login and the list of people, and the campus goes on behind it. The page keeps your login in your browser. The menu also lists who is here, with a mute button for each person. The small map shows the others as coloured dots. Doors and the elevator are shared.
 
 ### Your character
 
-Press C or the shirt icon, also before you start walking. Your character stands beside the panel, and you can drag to turn it.
+Press C on foot or tap the shirt icon in the menu. You can also choose before you start walking. While driving, C switches cameras. Your character stands beside the panel, and you can drag to turn it.
 
 1. Person: one of the 20 characters.
 2. Skin: a skin colour.
@@ -234,7 +234,7 @@ bash pack2.sh --bake
 rm -rf ../site/a && cp -r out/site/. ../site/ && cp out/full.blend ../model/1337_khouribga.blend
 ```
 
-Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade`, `site`, `around`, `town`, `home`, `yard` and `park`. Use `bash pack2.sh --page` after you change only `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `crowd.js`, `people.js`, `voice.js`, `lift.js`, `posthog.js` or `page2.html`.
+Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade`, `site`, `around`, `town`, `home`, `yard` and `park`. Use `bash pack2.sh --page` after you change only `closet.js`, `looks.js`, `wear.js`, `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `crowd.js`, `people.js`, `voice.js`, `lift.js`, `posthog.js` or `page2.html`.
 
 1. `build.py` holds the main building's walls, floors, stairs and windows.
 2. `mk.py` patches it and joins all the parts into `full.py`.
@@ -259,7 +259,7 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 
 ## How it loads
 
-You can walk after about 1.4 MB. The rest follows while you look around.
+You can walk after about 1.5 MiB. The rest follows while you look around.
 
 1. The page, the program and the first pack arrive. The pack holds the buildings, the garden, the collision shape and a tiny stand in for every picture.
 2. The furniture, student residence and parking arrive. At `/dormitory`, the residence loads before you start walking.
