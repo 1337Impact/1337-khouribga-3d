@@ -50,7 +50,9 @@ Take the elevator to P, use the stairs, or walk down the ramp behind the buildin
 * **Drift.** Drive at 40 km/h or more, turn, tap the handbrake, then hold Shift and W and steer against the slide.
 * Press R twice to put the vehicle back in its place in the parking.
 
-The black marks of the tyres stay until you leave the page. After 9000 pieces, which is more than a kilometre, the oldest ones go.
+Everybody online shares the same vehicles. You see and hear the others drive, with their tyre marks, lamps and horns. One person can sit in a vehicle, and the first one gets the seat. You can hit each other, and push parked cars away. They stay where you leave them until the last visitor has gone, then every car stands in its place again.
+
+The black marks of the tyres stay until you leave the page. Whoever comes later does not see the old ones. After 9000 pieces, which is more than a kilometre, the oldest ones go.
 
 ## Sit down at an iMac
 
@@ -121,7 +123,7 @@ npx wrangler secret put TURN_KEY_TOKEN -c rooms/wrangler.jsonc
 
 ### The server
 
-`source/server.js` is a small Cloudflare Worker of its own, named `1337-campus-rooms` in `rooms/wrangler.jsonc`. A Pages site cannot hold rooms itself, so `functions/ws.js` passes visitors on to it. It passes on positions, doors and the elevator, and introduces the browsers to each other for voice. It stores only the floor of the elevator. The free Cloudflare plan runs it, up to a daily limit. See the [current limits](https://developers.cloudflare.com/durable-objects/platform/pricing). Without a connection the walkthrough still works and you walk alone.
+`source/server.js` is a small Cloudflare Worker of its own, named `1337-campus-rooms` in `rooms/wrangler.jsonc`. A Pages site cannot hold rooms itself, so `functions/ws.js` passes visitors on to it. It passes on positions, doors, the elevator and the vehicles, and introduces the browsers to each other for voice. It stores only the floor of the elevator and where the vehicles stand. The free Cloudflare plan runs it, up to a daily limit. See the [current limits](https://developers.cloudflare.com/durable-objects/platform/pricing). Without a connection the walkthrough still works and you walk alone.
 
 ## Deploy to Cloudflare
 
@@ -249,10 +251,10 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 13. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `test_mac.js` sits down at an iMac, uses the desktop and checks that it leaves no memory behind. `test_vend.js` buys, eats and drinks. `shot.js` takes pictures. All of them need Playwright. `test_wallet.js` checks the wallet and needs only Node.
 14. `crowd.js` shows the other visitors and talks to `server.js`. `people.js` draws and moves them, `voice.js` carries the voices, `lift.js` is the elevator that the page and the server share, `closet.js` is the panel where you change your character, `wear.js` puts the clothes on a body, and `looks.js` checks what somebody may wear. The server uses `looks.js` too. `wear.json` lists every garment and colour, and what each character wears first.
 15. `humans.py` and `humans.mjs` made the characters in `people` from free MakeHuman bodies and recorded steps. `cast.py` lists their bodies and faces. A garment hangs on the skin, so each one exists once and fits everybody. `node thumbs.js` draws the small pictures for the panel. You only need these files to change a body or a garment. The first lines of `humans.py` say what to download.
-16. `test_net.js` lets two visitors meet on a real server on your computer. They walk, talk, mute each other, share the elevator, drive and change their clothes. Run it after `bash pack2.sh`.
+16. `test_net.js` lets two visitors meet on a real server on your computer. They walk, talk, mute each other, share the elevator, change their clothes, drive, hit each other and lose the line. Run it after `bash pack2.sh`.
 17. `page2.html` holds the look of the menu and the drawing of the campus that you see while it loads. `menu.js` opens the icons, the panel and the Tab view. The font in `font` is Quicksand.
 18. `rides.py` and `rides.mjs` made `lib/rides.bin`, the vehicles, from the downloaded models. You only need them to change a vehicle. `rides.js` reads it.
-19. `ride.js` holds the physics of the vehicles, without any pictures. `drive.js` with `drive.css` holds the cars you see, the camera, the dials, the marks and the smoke. `engine.js` plays their sounds. `engines.py` cut the engine loops in `audio` from real recordings. You only need it to change them, and you have to download the recordings named in `CREDITS.md` first. `test_drive.js` drives every vehicle, crashes them, makes donuts and checks the marks. `node test_drive.js road` runs one part.
+19. `ride.js` holds the physics of the vehicles, without any pictures. `drive.js` with `drive.css` holds the cars you see, the camera, the dials, the marks and the smoke. `engine.js` plays their sounds. `engines.py` cut the engine loops in `audio` from real recordings. You only need it to change them, and you have to download the recordings named in `CREDITS.md` first. `test_drive.js` drives every vehicle, crashes them, makes donuts and checks the marks. `node test_drive.js road` runs one part. `fleet.js` shares the vehicles with everybody online and runs in the page and on the server. `test_fleet.mjs` checks it over a slow line in a second, and needs only Node.
 20. `tex6.py` made the pictures of the parking. `tex5.py` made those of the vending machines.
 
 ## How it loads
