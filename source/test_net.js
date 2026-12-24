@@ -1,7 +1,7 @@
-// node test_net.js [meet|voice|lift|menu|drive|look]   two visitors meet in out/site, on a real server on this computer. they walk, talk, ride and leave. pictures go to out/n_*.png
-// without a name all six parts run one after the other. each part has its own server, so they can run side by side.
+// node test_net.js [meet|voice|chat|lift|menu|drive|look]   two visitors meet in out/site, on a real server on this computer. they walk, talk, chat, ride and leave. pictures go to out/n_*.png
+// without a name all seven parts run one after the other. each part has its own server, so they can run side by side.
 // a computer without a graphics card draws only a few pictures a second, so the pages draw nothing except for a screenshot. everything else runs at full speed
-const {chromium}=require('playwright'), {spawn}=require('child_process'), http=require('http'), PART=process.argv[2], PORT=8799+['meet','voice','lift','menu','drive','look'].indexOf(PART), AT=`http://localhost:${PORT}`;
+const {chromium}=require('playwright'), {spawn}=require('child_process'), http=require('http'), PART=process.argv[2], PORT=8799+['meet','voice','chat','lift','menu','drive','look'].indexOf(PART), AT=`http://localhost:${PORT}`;
 const nap=ms=>new Promise(ok=>setTimeout(ok,ms)); let bad=0; const say=(ok,what,more='')=>{if(!ok)bad++; console.log((ok?'ok   ':'FAIL ')+what,more)};
 const knock=(headers,path='/ws')=>new Promise(ok=>{const q=http.request(AT+path,{headers:{Connection:'Upgrade',Upgrade:'websocket','Sec-WebSocket-Version':'13','Sec-WebSocket-Key':'dGhlIHNhbXBsZSBub25jZQ==',...headers}}); q.on('response',r=>{r.resume(); ok(r.statusCode)}); q.on('upgrade',(r,s)=>{s.destroy(); ok(101)}); q.on('error',()=>ok(0)); q.end()});
 (async()=>{const srv=spawn(process.env.WRANGLER||'npx',[...(process.env.WRANGLER?[]:['wrangler']),'pages','dev','source/out/site','--port',PORT,'--inspector-port',PORT+100,'-c','wrangler.jsonc','-c','rooms/wrangler.jsonc','--persist-to','source/out/net_'+(PART??'all')],{cwd:__dirname+'/..',env:{...process.env,CI:'1',WRANGLER_SEND_METRICS:'false',CLOUDFLARE_CF_FETCH_ENABLED:'false'},detached:true}); let log=''; srv.stdout.on('data',d=>log+=d); srv.stderr.on('data',d=>log+=d); let b;
@@ -41,6 +41,71 @@ try{for(let i=0;i<90;i++){if(await fetch(AT).then(r=>r.ok,()=>false))break; awai
  await B.keyboard.press('Escape'); await wait(B,'the menu lists A',()=>[...document.querySelectorAll('#here .p')].some(e=>e.textContent.includes('west wind'))); await B.click('[data-t=people]'); await B.waitForTimeout(400); say(await B.evaluate(()=>/^\d+ m$/.test(document.querySelector('#here small').parentNode.nextSibling.querySelector('small').textContent)),'and how far away A is'); await B.click('#here button'); await nap(600); say(await level()<.01,'mute works'); await shot(B,'list'); const t0=await B.evaluate(()=>T.nature.time.value); await nap(500); say(await B.evaluate(()=>T.nature.time.value)!==t0&&await B.evaluate(()=>T.sound.ctx.state)==='running','the world goes on behind the menu'); await B.click('#here button'); await B.click('#go'); await nap(600); say(await level()>1,'unmute works');
  await B.evaluate(()=>T.put([24,-55,0,180])); await wait(B,'far away the line closes',()=>T.crowd.debug.voice.S.links.size===0,null,45000);
  await tap(); await wait(A,'a second press turns it off',()=>!T.crowd.debug.voice.S.on); await A.keyboard.down('v'); await wait(A,'V held down talks',()=>T.crowd.debug.voice.S.on); await nap(500); await A.keyboard.up('v'); await wait(A,'and stops when you let go',()=>!T.crowd.debug.voice.S.on);},
+ chat:async(A,B)=>{
+ // global text chat in the bottom-right corner on desktop, opened by Enter
+ const box=await A.evaluate(()=>{const r=s=>document.querySelector(s).getBoundingClientRect(), c=r('#chat'), m=r('#map'); return {c:{l:c.left,r:c.right,t:c.top,b:c.bottom,w:c.width},m:{r:m.right},W:innerWidth,H:innerHeight}});
+ say(box.c.w>150&&box.c.r>box.W-40&&box.c.l>box.m.r&&box.c.b>box.H-40,'chat sits in the bottom-right corner on desktop',JSON.stringify(box));
+ // stand far apart on different floors to verify global reach
+ await A.evaluate(()=>T.put([21.5,-59,0,0])); await B.evaluate(()=>T.put([22,12,8.55,0])); await nap(400);
+ await A.keyboard.press('Enter'); await wait(A,'Enter opens chat and focuses the input without pausing',()=>T.chat.on()&&document.activeElement?.id==='chat-in'&&!T.paused()&&!document.pointerLockElement);
+ const p0=await A.evaluate(()=>T.pos()); await A.keyboard.type('wasd v m c hello global'); await nap(300);
+ say(await A.evaluate(p=>T.pos().every((v,i)=>Math.abs(v-p[i])<.05)&&!T.crowd.debug.voice.S.on&&!T.sound.muted&&!T.closet.on(),p0),'typing shortcut keys in chat does not walk, talk, mute or open the closet');
+ await A.keyboard.press('Enter'); await wait(A,'Enter sends and closes chat',()=>!T.chat.on()&&document.activeElement?.id!=='chat-in'&&document.querySelector('#chat-in').value==='');
+ await wait(A,'A sees its own message',()=>[...document.querySelectorAll('#chat-log .m')].some(e=>e.querySelector('b')?.textContent==='west wind'&&e.querySelector('span')?.textContent==='wasd v m c hello global'));
+ await wait(B,'B hears it globally across the campus',()=>[...document.querySelectorAll('#chat-log .m')].some(e=>e.querySelector('b')?.textContent==='west wind'&&e.querySelector('span')?.textContent==='wasd v m c hello global'));
+ // HTML characters in names and messages stay plain text
+ await B.keyboard.press('Enter'); await wait(B,'B opens chat with Enter',()=>T.chat.on()&&document.activeElement?.id==='chat-in');
+ await B.keyboard.type('<img src=x onerror=1> hi from floor 2'); await B.keyboard.press('Enter');
+ await wait(A,'A receives B message safely as plain text',()=>!document.querySelector('#chat-log img')&&[...document.querySelectorAll('#chat-log .m')].some(e=>e.querySelector('b')?.textContent==='<b>Bilal</b>'&&e.querySelector('span')?.textContent==='<img src=x onerror=1> hi from floor 2'));
+ // Escape closes without sending or pausing; clicking canvas closes; empty Enter closes
+ await A.keyboard.press('Enter'); await wait(A,'chat opens again',()=>T.chat.on()); await A.keyboard.type('typing here');
+ await A.keyboard.press('Escape'); await wait(A,'Esc closes chat without pausing',()=>!T.chat.on()&&!T.paused());
+ say(await A.evaluate(()=>document.querySelectorAll('#chat-log .m').length)===2,'Esc did not send the draft');
+ await A.evaluate(()=>{document.querySelector('#chat-in').value=''}); await A.keyboard.press('Enter'); await wait(A,'Enter re-opens empty chat',()=>T.chat.on()); await A.keyboard.press('Enter'); await wait(A,'Enter on empty input closes chat',()=>!T.chat.on());
+ await A.keyboard.press('Enter'); await wait(A,'open chat before canvas click',()=>T.chat.on()); await A.mouse.click(400,250); await wait(A,'clicking the canvas closes chat',()=>!T.chat.on());
+ // server ignores empty messages and caps length at 200
+ await A.evaluate(()=>{T.crowd.debug.ws.send(JSON.stringify({t:'chat',text:'   '})); T.crowd.debug.ws.send(JSON.stringify({t:'chat',text:'x'.repeat(260)}))});
+ await wait(B,'server ignores empty messages and caps length at 200',()=>{const rows=[...document.querySelectorAll('#chat-log .m span')]; return rows.length===3&&rows[2].textContent.length===200});
+ // collapsed desktop HUD stays on the latest message after closing from scrolled-up and after resuming from pause
+ const bSend=t=>B.evaluate(s=>T.crowd.debug.ws.send(JSON.stringify({t:'chat',text:s})),t);
+ const seesLast=()=>A.evaluate(()=>{const l=document.querySelector('#chat-log'), last=l.lastElementChild; if(!last)return false; const lr=l.getBoundingClientRect(), rr=last.getBoundingClientRect(); return l.scrollHeight>l.clientHeight&&lr.height>0&&rr.top>=lr.top-1&&rr.bottom<=lr.bottom+1});
+ await bSend('overflow 1 '+'word '.repeat(24)); await bSend('overflow 2 '+'word '.repeat(24));
+ await wait(A,'chat log overflows',()=>{const l=document.querySelector('#chat-log'); return l.children.length>=5&&l.scrollHeight>l.clientHeight+40});
+ // while chat is open and scrolled up, incoming messages preserve the reader position
+ await A.keyboard.press('Enter'); await wait(A,'open chat before scrolling up',()=>T.chat.on());
+ await A.evaluate(()=>{document.querySelector('#chat-log').scrollTop=0});
+ await bSend('while reading'); await wait(A,'message arrives while scrolled up',()=>[...document.querySelectorAll('#chat-log .m span')].some(e=>e.textContent==='while reading'));
+ say(await A.evaluate(()=>document.querySelector('#chat-log').scrollTop<10),'open scrolled-up chat preserves reader position');
+ // case 1: close with Esc from top, then receive a message without reopening chat
+ await A.keyboard.press('Escape'); await wait(A,'Esc closes scrolled-up chat',()=>!T.chat.on()&&!T.paused());
+ await wait(A,'closing desktop chat scrolls back to the newest row',()=>{const l=document.querySelector('#chat-log'), last=l.lastElementChild; if(!last)return false; const lr=l.getBoundingClientRect(), rr=last.getBoundingClientRect(); return l.scrollHeight>l.clientHeight&&lr.height>0&&rr.top>=lr.top-1&&rr.bottom<=lr.bottom+1});
+ await nap(750); await bSend('after close '+'tail '.repeat(10));
+ await wait(A,'incoming message arrives while collapsed',()=>[...document.querySelectorAll('#chat-log .m span')].at(-1)?.textContent.startsWith('after close '));
+ say(await seesLast()&&await A.evaluate(()=>!T.chat.on()),'newest row is visible after close and incoming message without reopening chat');
+ // case 2: pause while at bottom, receive several messages while paused, then resume without opening chat
+ await A.keyboard.press('Escape'); await wait(A,'A pauses walkthrough',()=>T.paused());
+ for(const i of [1,2,3]){await nap(750); await bSend(`paused ${i} `+'msg '.repeat(24))}
+ await wait(A,'messages arrive while paused',()=>[...document.querySelectorAll('#chat-log .m span')].at(-1)?.textContent.startsWith('paused 3 '));
+ await A.click('#go'); await wait(A,'A resumes without opening chat',()=>!T.paused()&&!T.chat.on());
+ await wait(A,'newest row is visible immediately after resuming from pause',()=>{const l=document.querySelector('#chat-log'), last=l.lastElementChild; if(!last)return false; const lr=l.getBoundingClientRect(), rr=last.getBoundingClientRect(); return l.scrollHeight>l.clientHeight&&lr.height>0&&rr.top>=lr.top-1&&rr.bottom<=lr.bottom+1});
+ // chat works while driving without triggering car keys
+ for(const p of [A,B])await p.waitForFunction(()=>T.full&&T.drive,null,{timeout:120000});
+ await A.evaluate(()=>{const v=T.drive.all[0]; T.getIn(v); v.r.place(-17.5,.05,-17.5,0)}); await nap(300);
+ await A.keyboard.press('Enter'); await wait(A,'Enter opens chat while driving',()=>T.chat.on()&&T.drive.busy());
+ await A.keyboard.type('wehc driving'); await A.keyboard.press('Enter');
+ await wait(B,'chat message from a car arrives globally',()=>[...document.querySelectorAll('#chat-log .m span')].some(e=>e.textContent==='wehc driving'));
+ say(await A.evaluate(()=>T.drive.busy()&&T.drive.all[0].r.speed<.5),'typing in a car does not drive or eject you');
+ await A.keyboard.press('e'); await wait(A,'A gets out after chatting',()=>!T.drive.busy());
+ await B.context().close();
+ // on mobile, chat is hidden on screen and only accessible via the menu
+ {const mc=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,permissions:['microphone']}), M=await mc.newPage(); M.on('pageerror',e=>er.push('phone: '+e.message)); await M.goto(AT+'/?room='+room,{timeout:60000}); await M.waitForFunction('window.T&&T.ready',null,{timeout:120000}); await M.waitForTimeout(1200); await M.evaluate(()=>{const R=T.R, real=R.render; T.Q.refl=false; window.still=yes=>{R.render=yes?(s,c)=>{if(c!==T.cam)real.call(R,s,c)}:real}; still(true)}); await M.fill('#name','phone'); await M.tap('#go'); await wait(M,'phone visitor is on line',()=>T.crowd.live());
+  say(await M.evaluate(()=>document.querySelector('#mchat').hidden&&document.querySelector('#chat').getBoundingClientRect().height===0),'on mobile chat is hidden while walking');
+  await A.keyboard.press('Enter'); await wait(A,'A opens chat for phone unread test',()=>T.chat.on()); await A.keyboard.type('ping phone'); await A.keyboard.press('Enter');
+  await wait(M,'phone menu button shows unread count',()=>document.querySelector('#chat-n')?.textContent==='1');
+  await M.tap('[data-t=mchat]'); await wait(M,'tapping Chat in menu opens chat panel and clears unread',()=>!document.querySelector('#mchat').hidden&&document.querySelector('#chat').getBoundingClientRect().height>80&&document.querySelector('#chat-n').textContent==='');
+  await M.fill('#chat-in','hi from phone'); await M.tap('#chat-send');
+  await wait(A,'desktop receives message sent from mobile menu',()=>[...document.querySelectorAll('#chat-log .m')].some(e=>e.querySelector('b')?.textContent==='phone'&&e.querySelector('span')?.textContent==='hi from phone'));
+  await mc.close()}},
  menu:async(A,B)=>{
  for(const p of [A,B])await p.waitForFunction(()=>T.full&&T.drive,null,{timeout:120000}); await quiet(A,B);   // a page that loads stands still for seconds here
  // hold Tab. A sees the login and the people, and the world goes on
