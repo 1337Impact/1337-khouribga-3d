@@ -25,7 +25,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/menu.js`, `source/font`
 * `source/sit.js`, `source/mac.js`, `source/mac.css`, `source/test_mac.js`
 * `source/audio.py`, `source/audio`
-* The other visitors: `source/crowd.js`, `source/chat.js`, `source/people.js`, `source/voice.js`, `source/lift.js`, `source/looks.js`, `source/wear.js`, `source/wear.json`, `source/closet.js`, `source/thumbs.js`, `source/server.js`, `source/humans.py`, `source/humans.mjs`, `source/cast.py`, `source/people`, `source/test_net.js`
+* The other visitors: `source/crowd.js`, `source/chat.js`, `source/people.js`, `source/voice.js`, `source/lift.js`, `source/looks.js`, `source/wear.js`, `source/wear.json`, `source/closet.js`, `source/thumbs.js`, `source/server.js`, `source/humans.py`, `source/humans.mjs`, `source/cast.py`, `source/people`, `source/test_net.js`, `source/test_chat.mjs`
 * `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`, `redirect`, `functions`, `rooms`, `.github`
 
 **Outside agent.** The ground, pool, fountains, trees, sky, louvres, tower and all other buildings.

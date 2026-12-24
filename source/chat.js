@@ -11,6 +11,8 @@ function sync(){if(!btn||!input)return; const has=input.value.trim().length>0; b
 
 function mark(){if(!badge)return; badge.textContent=unread?unread>99?'99+':String(unread):''}
 
+function bottom(){if(log)log.scrollTop=log.scrollHeight}
+
 function poke(){if(mobile)return; clearTimeout(dim); box?.classList.remove('dim'); if(!opened&&log?.children.length)dim=setTimeout(()=>{if(!opened)box?.classList.add('dim')},12000)}
 
 export function panel(yes){
@@ -18,7 +20,8 @@ export function panel(yes){
   B.toggle('chat-panel',mobile&&panelOpen);
   if(panelOpen){
     unread=0; mark();
-    if(log)log.scrollTop=log.scrollHeight;
+    bottom();
+    requestAnimationFrame(()=>{if(panelOpen)bottom()});
   } else if(mobile&&opened){
     close(false);
   }
@@ -28,7 +31,7 @@ export function open(focus=true){
   if(!h||!input)return false;
   if(mobile){
     if(!panelOpen)return false;
-    if(!opened){opened=true; h.stop(); B.add('chatting'); box.classList.add('open'); log.scrollTop=log.scrollHeight}
+    if(!opened){opened=true; h.stop(); B.add('chatting'); box.classList.add('open'); bottom()}
     if(focus&&document.activeElement!==input)input.focus({preventScroll:true});
     return true;
   }
@@ -36,7 +39,7 @@ export function open(focus=true){
     if(!h.can()){if(document.activeElement===input)input.blur(); return false}
     opened=true; back=h.free(); h.stop();
     B.add('chatting'); box.classList.add('open'); clearTimeout(dim); box.classList.remove('dim');
-    log.scrollTop=log.scrollHeight;
+    bottom();
   }
   if(focus&&document.activeElement!==input)input.focus({preventScroll:true});
   return true;
@@ -47,6 +50,7 @@ export function close(again=true){
   opened=false; const relock=back; back=false;
   B.remove('chatting'); box.classList.remove('open');
   if(document.activeElement===input)input.blur();
+  if(!mobile){bottom(); requestAnimationFrame(()=>{if(!opened)bottom()})}
   if(!mobile&&again&&relock)h.lock();
   poke();
   return true;
@@ -59,11 +63,12 @@ function note(text){
 }
 
 function append(row,force){
-  const near=log.scrollHeight-log.scrollTop-log.clientHeight<28;
+  const reading=mobile?panelOpen:opened;
+  const near=!reading||log.scrollHeight-log.scrollTop-log.clientHeight<28;
   log.append(row);
   while(log.children.length>MAX)log.firstChild.remove();
   box.classList.add('filled');
-  if(near||force)log.scrollTop=log.scrollHeight;
+  if(near||force)bottom();
   poke();
 }
 
@@ -113,6 +118,14 @@ export function init(hooks){
     const slot=$('#mchat');
     if(slot)slot.append(box);
     input.placeholder='Write a message';
+  }
+  if(typeof ResizeObserver!=='undefined'){
+    let wasHidden=true;
+    new ResizeObserver(()=>{
+      const shown=log.clientHeight>0;
+      if(shown&&(!mobile&&!opened||mobile&&panelOpen&&wasHidden))bottom();
+      wasHidden=!shown;
+    }).observe(log);
   }
   input.addEventListener('focus',()=>{if(!opened)open(false)});
   input.addEventListener('blur',()=>{if(opened)close(false)});

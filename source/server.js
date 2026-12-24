@@ -47,7 +47,7 @@ export class Campus extends DurableObject{
   // a visitor may send 40 messages a second, with some room for a start
   allow(ws){const now=Date.now(), b=this.budget.get(ws)??{n:300,t:now}; b.n=Math.min(300,b.n+(now-b.t)*.04)-1; b.t=now; this.budget.set(ws,b); return b.n>0}
   // up to five chat messages in a burst, then about one every 0.7 s
-  chatOk(ws){const now=Date.now(), b=this.chat.get(ws)??{n:5,t:now}; b.n=Math.min(5,b.n+(now-b.t)/700); if(b.n<1)return false; b.n-=1; b.t=now; this.chat.set(ws,b); return true}
+  chatOk(ws){const now=Date.now(), b=this.chat.get(ws)??{n:5,t:now}; b.n=Math.min(5,b.n+Math.max(0,now-b.t)/700); b.t=now; this.chat.set(ws,b); if(b.n<1)return false; b.n-=1; return true}
   async webSocketMessage(ws,m){
     if(!this.allow(ws))return this.drop(ws,4002,'too fast');
     const p=this.all.get(ws);

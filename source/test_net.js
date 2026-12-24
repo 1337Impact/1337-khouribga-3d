@@ -66,6 +66,28 @@ try{for(let i=0;i<90;i++){if(await fetch(AT).then(r=>r.ok,()=>false))break; awai
  // server ignores empty messages and caps length at 200
  await A.evaluate(()=>{T.crowd.debug.ws.send(JSON.stringify({t:'chat',text:'   '})); T.crowd.debug.ws.send(JSON.stringify({t:'chat',text:'x'.repeat(260)}))});
  await wait(B,'server ignores empty messages and caps length at 200',()=>{const rows=[...document.querySelectorAll('#chat-log .m span')]; return rows.length===3&&rows[2].textContent.length===200});
+ // collapsed desktop HUD stays on the latest message after closing from scrolled-up and after resuming from pause
+ const bSend=t=>B.evaluate(s=>T.crowd.debug.ws.send(JSON.stringify({t:'chat',text:s})),t);
+ const seesLast=()=>A.evaluate(()=>{const l=document.querySelector('#chat-log'), last=l.lastElementChild; if(!last)return false; const lr=l.getBoundingClientRect(), rr=last.getBoundingClientRect(); return l.scrollHeight>l.clientHeight&&lr.height>0&&rr.top>=lr.top-1&&rr.bottom<=lr.bottom+1});
+ await bSend('overflow 1 '+'word '.repeat(24)); await bSend('overflow 2 '+'word '.repeat(24));
+ await wait(A,'chat log overflows',()=>{const l=document.querySelector('#chat-log'); return l.children.length>=5&&l.scrollHeight>l.clientHeight+40});
+ // while chat is open and scrolled up, incoming messages preserve the reader position
+ await A.keyboard.press('Enter'); await wait(A,'open chat before scrolling up',()=>T.chat.on());
+ await A.evaluate(()=>{document.querySelector('#chat-log').scrollTop=0});
+ await bSend('while reading'); await wait(A,'message arrives while scrolled up',()=>[...document.querySelectorAll('#chat-log .m span')].some(e=>e.textContent==='while reading'));
+ say(await A.evaluate(()=>document.querySelector('#chat-log').scrollTop<10),'open scrolled-up chat preserves reader position');
+ // case 1: close with Esc from top, then receive a message without reopening chat
+ await A.keyboard.press('Escape'); await wait(A,'Esc closes scrolled-up chat',()=>!T.chat.on()&&!T.paused());
+ await wait(A,'closing desktop chat scrolls back to the newest row',()=>{const l=document.querySelector('#chat-log'), last=l.lastElementChild; if(!last)return false; const lr=l.getBoundingClientRect(), rr=last.getBoundingClientRect(); return l.scrollHeight>l.clientHeight&&lr.height>0&&rr.top>=lr.top-1&&rr.bottom<=lr.bottom+1});
+ await nap(750); await bSend('after close '+'tail '.repeat(10));
+ await wait(A,'incoming message arrives while collapsed',()=>[...document.querySelectorAll('#chat-log .m span')].at(-1)?.textContent.startsWith('after close '));
+ say(await seesLast()&&await A.evaluate(()=>!T.chat.on()),'newest row is visible after close and incoming message without reopening chat');
+ // case 2: pause while at bottom, receive several messages while paused, then resume without opening chat
+ await A.keyboard.press('Escape'); await wait(A,'A pauses walkthrough',()=>T.paused());
+ for(const i of [1,2,3]){await nap(750); await bSend(`paused ${i} `+'msg '.repeat(24))}
+ await wait(A,'messages arrive while paused',()=>[...document.querySelectorAll('#chat-log .m span')].at(-1)?.textContent.startsWith('paused 3 '));
+ await A.click('#go'); await wait(A,'A resumes without opening chat',()=>!T.paused()&&!T.chat.on());
+ await wait(A,'newest row is visible immediately after resuming from pause',()=>{const l=document.querySelector('#chat-log'), last=l.lastElementChild; if(!last)return false; const lr=l.getBoundingClientRect(), rr=last.getBoundingClientRect(); return l.scrollHeight>l.clientHeight&&lr.height>0&&rr.top>=lr.top-1&&rr.bottom<=lr.bottom+1});
  // chat works while driving without triggering car keys
  for(const p of [A,B])await p.waitForFunction(()=>T.full&&T.drive,null,{timeout:120000});
  await A.evaluate(()=>{const v=T.drive.all[0]; T.getIn(v); v.r.place(-17.5,.05,-17.5,0)}); await nap(300);
