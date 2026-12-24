@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>1337 Khouribga walkthrough</title><meta name="claude:search" content="A first person 3D walkthrough of a coding school building with four levels, a fountain pool you can jump into, computer clusters, a cantine, playgrounds, stairs and a working elevator. The visitor walks with the keyboard, mouse, a game controller or a touch stick, and a small map shows where they are. Also a virtual tour or 3D building model.">
-<meta name="theme-color" content="#06231b"><link rel="preload" href="a/core.0fe4d616.bin" as="fetch" crossorigin><link rel="preload" href="a/app.a090c5b3.js" as="script">
+<meta name="theme-color" content="#06231b"><link rel="preload" href="a/core.6323b6f0.bin" as="fetch" crossorigin><link rel="preload" href="a/app.79e541c1.js" as="script">
 <script>// PostHog counts visits, crashes and what people do in the walkthrough. page.py puts this file in the head, so it already runs while the model arrives.
 // KEY is the project token from PostHog, Settings, Project. It starts with phc_ and is public: it can only send events, not read them. Never put a personal key (phx_) here.
 // Without a KEY, on file:// and on localhost nothing is sent, so the tests do not count as visits. For a project in the EU use https://eu.i.posthog.com
@@ -45,9 +45,24 @@ window.watch=(name,about)=>posthog.capture(name,about); window.watchError=e=>pos
 <script>
 // The loading screen. It draws the front of the school line by line while the page arrives, seen from the same spot and with the same lens as the first real picture.
 // Points are plan metres (x to the right, y to the building, z up), copied from build.py, geo.py and plant.py.
+// /dormitory is the same page with another start, in front of the student residence. the tests open the file and add #dormitory
+window.AWAY=/\/dormitory(\.html)?\/?$/.test(location.pathname)||location.hash==='#dormitory';
 window.LOAD=(()=>{const $=s=>document.querySelector(s), box=$('#load'), cv=$('#draw'), g=cv.getContext('2d'), N=0, W='#ffffff', L=[], calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const add=(when,color,width,...P)=>L.push({when,color,width,P}), loop=(w,c,k,z,A)=>add(w,c,k,...A.map(p=>[p[0],p[1],z]),[A[0][0],A[0][1],z]), fy=x=>-2.6+.0121*x;
 const PN=[[37.7,-15.9],[33.8,-57.15],[26.4,-58],[30.35,-16.8]], PS=[[27.7,-16.4],[25.1,-55.7],[20.1,-55.6],[7.4,-16.6]], J=[[34.3,-19.4],[33.5,-28.5],[32.8,-36.2],[31.9,-45.2],[31,-54.6],[24.7,-19.1],[21,-19],[17.4,-18.8],[13.9,-18.8],[10.2,-18.7],[24.1,-27.9],[20.6,-27.6],[16.9,-27.5],[13.3,-27.2],[23.7,-36],[20,-36],[16.4,-35.8],[23,-44.5],[19.5,-44.5],[22.4,-52.9]].map((p,i)=>[...p,.95+1.9*((i*.618+.13)%1)]);
+
+// the five residence buildings: where the plan starts, then along and across. site_plan/home.py has the plan
+if(AWAY){add(.0,W,1,[-300,-900,0],[600,-900,0]); add(.03,'#e9cfa4',1.2,[169.5,-317.9,0],[173.3,-341.2,0],[176,-352,0]); add(.03,'#e9cfa4',1.2,[165.2,-325,0],[165.7,-333.4,0],[160.8,-370.3,0],[152,-420,0]);
+  for(const [i,[x,y,u,v]] of [[170,-363.1,.9888,-.1492],[126.3,-378.9,-.1406,-.99],[126.8,-299.9,-.1406,-.99],[184.4,-458.9,.1423,.9898]].entries()){const at=(a,b,z)=>[x+u*a-v*b,y+v*a+u*b,z];
+    for(const [n,a,b,c,d,boxes,f0,f1] of [[0,0,-.1,69.2,-.1,[[5,3],[9.2,1],[19,2],[30,1],[51,2],[62,3],[65,1]],35.2,46.4],[1,69.2,-.1,69.2,17.2],[2,69.2,17.2,0,17.2,[[7.5,3],[16.8,1],[38.8,2],[49,1],[53.8,3],[61.2,2]],23.8,34.3],[3,0,17.2,0,-.1]]){
+      const p=at(a,b,0), q=at(c,d,0); if((q[0]-p[0])*(-321.9-p[1])-(q[1]-p[1])*(169.9-p[0])>0)continue; const w=.08+i*.1, s=n==0?-1.6:1.6;   // only the sides you can see
+      add(w,W,1.6,p,at(a,b,14.5),at(c,d,14.5),q); add(w+.05,W,1,p,q); if(!boxes)continue; for(const z of [3.4,6.8,10.2])add(w+.06,W,.9,at(a,b,z),at(c,d,z));
+      for(let k=f0;k<=f1+.1;k+=(f1-f0)/4)add(w+.14,'#f0a078',1.5,at(k,b+s*.3,0),at(k,b+s*.3,15)); add(w+.14,'#f0a078',1.5,at(f0,b+s*.3,15),at(f1,b+s*.3,15));
+      for(let k=2;k<68;k+=1)if((k<f0-1||k>f1+1)&&k%9<6)add(w+.12+k*.002,'#e9cfa4',.7,at(k,b,3.2),at(k,b,13.6));
+      for(const [k,l] of boxes){const z=[0,3.34,6.74,10.14][l]; add(w+.2,'#74bcff',1.7,at(k-1.7,b+s,z),at(k+1.7,b+s,z),at(k+1.7,b+s,z+3.4),at(k-1.7,b+s,z+3.4),at(k-1.7,b+s,z))}}}
+  J.length=0;
+  const P=[175.8,-336.9]; add(.6,W,1.4,[P[0]-.2,P[1],0],[P[0]-.15,P[1],4]); add(.6,W,1.4,[P[0]+.2,P[1],0],[P[0]+.15,P[1],4]); for(let k=0;k<13;k++){const a=k/12*Math.PI*1.25-.4, Q=[]; for(let t=0;t<=6;t++){const r=t/6*1.5; Q.push([P[0]+Math.cos(a)*r,P[1],4+Math.sin(a)*r*.9-r*r*.16])} add(.64,'#bfe6b4',1,...Q)}
+}else{
 loop(.02,'#9fd2ff',1.6,-.02,PS); loop(.06,'#9fd2ff',1.6,-.02,PN); add(.0,W,1,[-300,560,0],[340,560,0]); add(.08,W,1,[-3,-59,0],[-3,-15,0]); add(.09,W,1,[-1.2,-13.5,0],[42.3,-13.5,0]);
 [0,4.57,9.54,14.71,19.76,24.93,29.74,34.9,40.05].forEach((x,i)=>add(.14+i*.01,W,1.2,[x-.37,-.4,0],[x-.37,-.4,5],[x+.37,-.4,5],[x+.37,-.4,0]));
 add(.24,W,1.6,[-1.6,fy(-1.6),5.4],[42.6,fy(42),5.4],[42.6,fy(42),16.95],[-1.6,fy(-1.6),16.95],[-1.6,fy(-1.6),5.4]);
@@ -55,9 +70,10 @@ for(let i=0;i<31;i++){const z=5.75+i*.36, gaps=[[20.9,23.35]]; if(z>8.3)gaps.pus
 const bx=(w,c,x0,x1,z0,z1,y)=>add(w,c,1.8,[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1],[x0,y,z0]); bx(.46,'#74bcff',9.4,13.3,8.4,14.9,-3.2); bx(.50,'#86dcab',29.9,33.7,5.2,11.8,-3); bx(.42,'#f0a078',21,23.25,5.9,25,-4.4); add(.47,'#f0a078',1,[21,-4.4,17.4],[23.25,-4.4,17.4]);
 for(const [a,b,c,s] of [[[-18.7,-2.1],[-26.1,17.3],[-132.6,-2.5],1],[[6.4,-73],[14,-94],[-117,-51],0]])if(s){add(.54,W,1.3,[...a,0],[...a,16.2],[...c,16.2]); add(.55,W,1.3,[...a,16.2],[...b,16.2],[...b,0]); add(.56,W,.8,[...a,5.2],[...c,5.2]); for(let k=1;k<9;k++){const t=k/9; add(.56,W,.7,[a[0]+(c[0]-a[0])*t,a[1]+(c[1]-a[1])*t,0],[a[0]+(c[0]-a[0])*t,a[1]+(c[1]-a[1])*t,16.2])}}
 [[45.9,-25.5],[45,-34.7],[44,-43.3],[9.5,-47.3],[3.5,-24.5],[-.5,-25],[-5.9,-17.6],[42.8,-50]].forEach(([x,y],i)=>{const w=.60+i*.02, H=6.6; add(w,W,1.4,[x-.25,y,0],[x-.2,y,H]); add(w,W,1.4,[x+.25,y,0],[x+.2,y,H]); for(let k=0;k<13;k++){const a=k/12*Math.PI*1.25-.4, P=[]; for(let t=0;t<=6;t++){const r=t/6*2.1; P.push([x+Math.cos(a)*r,y,H+Math.sin(a)*r*.9-r*r*.16])} add(w+.02,'#bfe6b4',1,...P)}});
-[3,8.4,13.8,19.2,24.6,30,35.4,40.8].forEach((x,i)=>{const P=[]; for(let k=0;k<=18;k++){const a=k/18*6.2832; P.push([x+Math.cos(a)*(1.05+.08*Math.sin(a*5)),-11.3,2.35+Math.sin(a)*(.8+.07*Math.sin(a*6))])} add(.70+i*.012,'#bfe6b4',1.1,...P); add(.70+i*.012,W,1,[x,-11.3,0],[x,-11.3,1.6])});
+[3,8.4,13.8,19.2,24.6,30,35.4,40.8].forEach((x,i)=>{const P=[]; for(let k=0;k<=18;k++){const a=k/18*6.2832; P.push([x+Math.cos(a)*(1.05+.08*Math.sin(a*5)),-11.3,2.35+Math.sin(a)*(.8+.07*Math.sin(a*6))])} add(.70+i*.012,'#bfe6b4',1.1,...P); add(.70+i*.012,W,1,[x,-11.3,0],[x,-11.3,1.6])})}
+const EX=AWAY?169.9:21.5, EY=AWAY?-321.9:-59, HX=Math.cos(AWAY?-179*Math.PI/180:0), HY=Math.sin(AWAY?-179*Math.PI/180:0);   // where you stand and where you look
 let goal=0, now=0, real=0, w=0, h=0, f=1, dead=false, pr=()=>null;
-function fit(){const d=Math.min(devicePixelRatio||1,2); w=innerWidth;h=innerHeight;cv.width=w*d;cv.height=h*d;g.setTransform(d,0,0,d,0,0); const a=4*Math.PI/180, c=Math.cos(a), s=Math.sin(a); f=h/2/Math.tan((w<h?84:72)*Math.PI/360); pr=([x,y,z])=>{const D=y+59, U=z-1.6, d_=D*c+U*s; return d_<.4?null:[w/2+f*(x-21.5)/d_,h/2-f*(U*c-D*s)/d_]}; box.style.setProperty('--hz',(h/2+f*s/c).toFixed(1)+'px')}
+function fit(){const d=Math.min(devicePixelRatio||1,2); w=innerWidth;h=innerHeight;cv.width=w*d;cv.height=h*d;g.setTransform(d,0,0,d,0,0); const a=4*Math.PI/180, c=Math.cos(a), s=Math.sin(a); f=h/2/Math.tan((w<h?84:72)*Math.PI/360); pr=([x,y,z])=>{const D=HX*(y-EY)-HY*(x-EX), A=HX*(x-EX)+HY*(y-EY), U=z-1.6, d_=D*c+U*s; return d_<.4?null:[w/2+f*A/d_,h/2-f*(U*c-D*s)/d_]}; box.style.setProperty('--hz',(h/2+f*s/c).toFixed(1)+'px')}
 addEventListener('resize',fit); fit();
 function picture(t){g.clearRect(0,0,w,h); const p=Math.min(1,now/.82); g.lineJoin=g.lineCap='round';
   for(const l of L){const k=Math.min(1,(p-l.when)/.16); if(k<=0)continue; const Q=l.P.map(pr); let len=0; const S=[]; for(let i=1;i<Q.length;i++){const s=Q[i]&&Q[i-1]?Math.hypot(Q[i][0]-Q[i-1][0],Q[i][1]-Q[i-1][1]):0; S.push(s);len+=s} let left=len*(1-(1-k)**3); g.beginPath(); for(let i=0;i<S.length&&left>0;i++){if(!S[i])continue; const q=Math.min(1,left/S[i]),a=Q[i],b=Q[i+1]; g.moveTo(...a); g.lineTo(a[0]+(b[0]-a[0])*q,a[1]+(b[1]-a[1])*q); left-=S[i]} g.strokeStyle=l.color; g.lineWidth=l.width; g.globalAlpha=.88; g.stroke()}
@@ -67,4 +83,4 @@ function count(){if(real>=.6||!N)return; const n=document.querySelectorAll('.pac
 let was=0; function show(t){if(dead)return; requestAnimationFrame(show); const dt=Math.min(.1,(t-was)/1000||0); was=t; count(); now+=(goal-now)*(1-Math.exp(-dt*5)); if(now<goal+.012)now+=dt*.002; $('#line i').style.transform=`scaleX(${Math.min(1,now)})`; const n=Math.min(100,Math.floor(now*100)); if($('#pct').textContent!==String(n)){$('#pct').textContent=n; box.setAttribute('aria-valuenow',n)} box.style.setProperty('--day',(now*.55).toFixed(3)); picture(t)} requestAnimationFrame(show);
 return {get seen(){return now}, set(p,s){real=p;goal=Math.max(goal,p);$('#say').textContent=s}, fail(s){$('#say').textContent=s;box.classList.add('fail')}, done(){goal=now=1;$('#pct').textContent=100;$('#line i').style.transform='none';picture(was);document.body.classList.add('loaded');box.classList.add('done');setTimeout(()=>{dead=true;box.remove()},2200)}}})();
 </script>
-<script>window.FILES={"core": ["a/core.0fe4d616.bin", 1171187]}</script><script src="a/app.a090c5b3.js"></script></body></html>
+<script>window.FILES={"core": ["a/core.6323b6f0.bin", 1224880]}</script><script src="a/app.79e541c1.js"></script></body></html>
