@@ -4,5 +4,11 @@
   "compatibility_date": "2026-01-01",
   "workers_dev": false,
   "durable_objects": { "bindings": [{ "name": "CAMPUS", "class_name": "Campus" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Campus"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Campus"] }],
+  // the rooms of the test links, a Worker of its own named 1337-campus-rooms-test
+  "env": {
+    "test": {
+      "durable_objects": { "bindings": [{ "name": "CAMPUS", "class_name": "Campus" }] }
+    }
+  }
 }

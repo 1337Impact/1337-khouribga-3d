@@ -71,6 +71,16 @@ Then deploy the site from the repository root. This updates https://1337-campus.
 npx wrangler pages deploy --branch main
 ```
 
+To try a change without touching the real site, deploy a test link. It has its own rooms. Any branch name except `main` works, and Wrangler prints the link.
+
+```bash
+npx wrangler deploy -c rooms/wrangler.jsonc --env test
+```
+
+```bash
+npx wrangler pages deploy --branch test
+```
+
 `wrangler.jsonc` names the Cloudflare Pages project, `1337-campus`. The DNS of `benkhattab.com` is on Namecheap, with a CNAME from `1337-campus` to `1337-campus.pages.dev`.
 
 The old link, https://khouribga-3d.mouser1269.workers.dev, only redirects to the new one. The Worker in `redirect` does that, and you do not need to deploy it again. Never deploy the site to it.
