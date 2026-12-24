@@ -21,9 +21,15 @@ npx wrangler pages dev -c wrangler.jsonc -c rooms/wrangler.jsonc
 | Jump | Space | A | Arrow button |
 | Doors and elevator | E or click | X or B | Tap |
 | Microphone | V turns it on or off, hold V to talk | | Microphone button |
+| Log in to an iMac | E or click | X or B, then A | Tap |
+| Stand up from an iMac | Stand up under the screen, a click on the room, Log Out in the menu, or Esc on the login | B | Stand up button |
 | Pause and menu | Esc | Start | Two bars button |
 
 The round map shows where you are and turns with you.
+
+## Sit down at an iMac
+
+Walk up to an iMac and look at it. A popup shows above it. Click, and you sit down on the chair and see the login. Type `guest` as the login and `guest` as the password, never your real one. Then you get a small desktop with a terminal, a code editor, a browser, a Finder, notes and a wallpaper setting. All of it is a simulation. It sends nothing, saves nothing and forgets everything when you stand up.
 
 ## Other people
 
@@ -53,19 +59,30 @@ npx wrangler secret put TURN_KEY_TOKEN -c rooms/wrangler.jsonc
 
 ## Deploy to Cloudflare
 
-Sign in once.
+GitHub does this for you. `.github/workflows/deploy.yml` uploads the `site` folder with Wrangler.
 
-```bash
-npx wrangler login
-```
+* Every pull request gets its own test link, such as `https://pr-4.1337-campus.pages.dev`. A comment on the pull request shows it. New commits update the same link.
+* Every merge into main goes live at https://1337-campus.benkhattab.com. There is no second approval.
+* Pull requests from forks get no link, because they cannot read the secrets.
 
-Deploy the rooms where visitors meet. Do this before the first deploy of the site, and again after a change in `source/server.js`, `source/lift.js` or `source/looks.js`.
+It uploads `site` as it is in the branch. It does not build the model or the page, so commit a new `site` first or the link shows the old one.
+
+The workflow needs two repository secrets, under Settings, Secrets and variables, Actions.
+
+| Secret | What to put in it |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | A Cloudflare API token for this account with the permission Cloudflare Pages, Edit |
+| `CLOUDFLARE_ACCOUNT_ID` | The account ID from the Cloudflare dashboard |
+
+To go back to an earlier version, open the project `1337-campus` in Cloudflare, find the deployment and choose Rollback.
+
+The workflow does not deploy the rooms where visitors meet. Do that by hand before the first deploy of the site, and again after a change in `source/server.js`, `source/lift.js` or `source/looks.js`.
 
 ```bash
 npx wrangler deploy -c rooms/wrangler.jsonc
 ```
 
-Then deploy the site from the repository root. This updates https://1337-campus.benkhattab.com.
+To deploy the site by hand, sign in once with `npx wrangler login`, then run this from the repository root. It changes the live site.
 
 ```bash
 npx wrangler pages deploy --branch main
@@ -141,7 +158,7 @@ bash pack2.sh --bake
 rm -rf ../site/a && cp -r out/site/. ../site/ && cp out/full.blend ../model/1337_khouribga.blend
 ```
 
-Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade` and `site`. Use `bash pack2.sh --page` after you change only `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `crowd.js`, `people.js`, `voice.js`, `lift.js`, `posthog.js` or `page2.html`.
+Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade` and `site`. Use `bash pack2.sh --page` after you change only `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `sit.js`, `mac.js`, `mac.css`, `crowd.js`, `people.js`, `voice.js`, `lift.js`, `posthog.js` or `page2.html`.
 
 1. `build.py` holds the main building's walls, floors, stairs and windows.
 2. `mk.py` patches it and joins all the parts into `full.py`.
@@ -150,11 +167,11 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 5. `mats.py` holds the colors, textures and surface relief.
 6. `export.py` turns it all into a Blender file and a web model.
 7. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise and saves the result in `light`.
-8. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `sound.js` plays the sounds. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
+8. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `sit.js` holds the popup, the chair and the way to an iMac, and `mac.js` with `mac.css` is the login and the desktop. `sound.js` plays the sounds. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
 9. `assets.py` made `lib/lib.blend` from the downloaded models. You only need it to change them.
 10. `pics.py`, `squeeze.mjs`, `page.py` and `files.js` keep the site small and quick. See below.
 11. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural.
-12. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `shot.js` takes pictures. All three need Playwright.
+12. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `test_mac.js` sits down at an iMac, uses the desktop and checks that it leaves no memory behind. `shot.js` takes pictures. All of them need Playwright.
 13. `crowd.js` shows the other visitors and talks to `server.js`. `people.js` draws and moves them, `voice.js` carries the voices, `lift.js` is the elevator that the page and the server share, and `looks.js` says how many characters there are.
 14. `humans.py` and `humans.mjs` made the characters in `people` from free MakeHuman bodies and recorded steps. `cast.py` lists who they are. You only need them to change somebody. The first lines of `humans.py` say what to download.
 15. `test_net.js` lets two visitors meet on a real server on your computer. They walk, talk, mute each other and share the elevator. Run it after `bash pack2.sh`.
@@ -168,6 +185,7 @@ You can walk after about 1.3 MB. The rest follows while you look around.
 3. The full pictures replace the stand ins, first the ones you see from the start.
 4. The sounds arrive after the first click.
 5. A character arrives when somebody with it is there, about 180 KB each.
+6. The desktop of the iMacs, about 15 KB, arrives when you first come close to one. While you use it the page draws no 3D.
 
 `pics.py` makes the web pictures from `tex` and `light`. `squeeze.mjs` packs the shapes and makes a very light model of each piece of furniture for far away. `page.py` writes `out/site`, which goes online, and `out/walk2.html`, the same walkthrough in one file for the tests. The name of every file in `site/a` changes with its contents, so browsers keep them for a year.
 

@@ -90,6 +90,9 @@ export function slosh(force){const side=foot*.15, to=spot(ear.x+ear.rx*side,ear.
 let place='out'; const floor=()=>place==='out'?'stepsout':place==='cab'?'stepscab':'stepsin';
 export function hop(wet){if(wet)return slosh(.8); const to=spot(ear.x,ear.y,ear.z-1.4,.4,3,place==='out',.5); if(!to)return; count('jump'); play(to,floor(),{v:.55,rate:1.15})}
 export function land(force){const to=spot(ear.x,ear.y,ear.z-1.5,.75,3,place==='out',.8); if(!to)return; const t=ctx.currentTime; count('land'); tone(to,t,.13,{f:105,f1:48,v:.5*force}); play(to,floor(),{v:.9+.5*force,rate:.88}); play(to,floor(),{v:.6,rate:.95,t:t+.035})}
+// a chair takes your weight or lets it go, and an iMac lets you in
+export function sit(down){const to=spot(ear.x,ear.y,ear.z-.8,.6,3,false,.4); if(!to)return; const t=ctx.currentTime; count('sit'); puff(to,t,.3,{type:'lowpass',f:down?700:420,f1:down?240:620,q:.5,v:.5,att:.05}); tone(to,t+.05,.16,{f:down?150:190,f1:down?95:240,v:.12,type:'triangle',att:.03}); puff(to,t+.3,.5,{f:900,f1:600,q:2,v:.09,att:.12})}
+export function chime(){const to=spot(ear.x,ear.y,ear.z,.3,3,false,.3); if(!to)return; const t=ctx.currentTime; count('login'); [392,587.3,784].forEach((f,i)=>tone(to,t+i*.07,.9,{f,v:.16,att:.012}))}
 // a bulbul, common in Khouribga
 function bird(){const p=A.trees.length?A.trees[Math.floor(rnd(A.trees.length))]:null; if(!p)return; const to=spot(p[0],p[1],p[2],.5,13,true); if(to&&play(to,'bulbul',{v:.3,rate:rnd(.95,1.04)}))count('bird')}
 

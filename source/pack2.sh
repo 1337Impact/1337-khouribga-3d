@@ -14,4 +14,5 @@ if [ "$1" = "--bake" ]; then
 fi
 [ "$1" = "--page" ] && [ -f out/shell.glb ] || { $PY -I pics.py; node squeeze.mjs; }
 npx esbuild app2.js --bundle --minify --format=iife --outfile=out/app2.min.js --log-level=error
+npx esbuild mac.js --bundle --minify --format=esm --loader:.css=text --outfile=out/mac.min.js --log-level=error   # the desktop of the iMacs, which loads when you come close to one
 $PY -I page.py
