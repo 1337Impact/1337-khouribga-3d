@@ -2,6 +2,7 @@
 #   v/bin/python audio.py takes [name ...]      asks for three takes of each sound, into out/takes. this costs credits
 #   v/bin/python audio.py use name take         turns one take into audio/name.mp3. sound.js hides the seam of a loop
 #   v/bin/python audio.py use                   does that for the takes in USED
+# audio/tyres.mp3 is the one sound this file did not make. ElevenLabs made it in its own app. engine.js plays it when tyres slide.
 # In a cloud session the proxy adds the key. Anywhere else, put it in ELEVENLABS_API_KEY.
 import sys,os,json,subprocess,urllib.request,urllib.error
 from concurrent.futures import ThreadPoolExecutor

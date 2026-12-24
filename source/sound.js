@@ -113,7 +113,7 @@ function bird(){const p=A.trees.length?A.trees[Math.floor(rnd(A.trees.length))]:
 
 // ---------------------------------------------------------------- every frame
 // how much of the outside you hear, and how much the room rings. zones come from app2.js
-function room(zone){const k=zone[0], o=zone==='out'||zone==='roof'; if(o)return {open:1,cut:18000,wet:0,air:0}; if(zone==='cab')return {open:.03,cut:350,wet:.12,air:.5}; if(zone==='hall')return {open:.32,cut:1500,wet:.5,air:.3}; if(zone==='cantine'||zone==='nurse')return {open:.26,cut:1200,wet:.32,air:.35}; if(k==='s'||zone==='lobby')return {open:.07,cut:600,wet:.8,air:.16}; if(k==='w')return {open:.05,cut:500,wet:.65,air:.3}; if(zone==='deck')return {open:.12,cut:900,wet:.35,air:.35}; return {open:.14,cut:900,wet:.3,air:.4}}
+function room(zone){const k=zone[0], o=zone==='out'||zone==='roof'; if(o)return {open:1,cut:18000,wet:0,air:0}; if(zone==='park')return {open:.08,cut:600,wet:.75,air:.4}; if(zone==='tunnel')return {open:.45,cut:3000,wet:.8,air:.1}; if(zone==='cab')return {open:.03,cut:350,wet:.12,air:.5}; if(zone==='hall')return {open:.32,cut:1500,wet:.5,air:.3}; if(zone==='cantine'||zone==='nurse')return {open:.26,cut:1200,wet:.32,air:.35}; if(k==='s'||zone==='lobby')return {open:.07,cut:600,wet:.8,air:.16}; if(k==='w')return {open:.05,cut:500,wet:.65,air:.3}; if(zone==='deck')return {open:.12,cut:900,wet:.35,air:.35}; return {open:.14,cut:900,wet:.3,air:.4}}
 export function update(dt,s){
   place=s.zone==='out'||s.zone==='roof'?'out':s.cab?'cab':'in';
   const c=s.cam.position, e=s.cam.matrixWorld.elements; ear.x=c.x; ear.y=-c.z; ear.z=c.y; {const n=Math.hypot(e[0],e[2])||1; ear.rx=e[0]/n; ear.ry=-e[2]/n}
@@ -158,4 +158,6 @@ export function setup(data,dyn,button){
   // M sits somewhere else on a French keyboard, so ask for the letter. other alphabets fall back to the place of the key
   addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||/^(SELECT|INPUT)$/.test(e.target.tagName))return; if(e.key.toLowerCase()==='m'||e.code==='KeyM'&&e.key.charCodeAt(0)>127)toggle()});
   setTimeout(()=>{if(!ctx)raw??=build()},400)} // ready before the first click, so the click does not stutter
+// what engine.js needs to play the vehicles into the same rooms
+export const kit=()=>ctx&&{ctx,inn,wet,puff,tone,live,bufs};
 export const S={log:{},get muted(){return muted},get ctx(){return ctx},get master(){return master},get beds(){return N},get pieces(){return CLIPS.filter(k=>bufs[k]).length}};

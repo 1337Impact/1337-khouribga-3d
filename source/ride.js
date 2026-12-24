@@ -1,0 +1,148 @@
+// How the cars, the motorbike and the bicycle move. No pictures in here, so test_drive.js can check the numbers without a browser.
+// Every vehicle is a solid body on springs. Each tyre pushes with a grip that rises with slip, reaches its best and then falls when the tyre slides. Drifts and donuts come out of that by themselves.
+// Metres, seconds, kilograms. Axes are those of three.js: x right, y up, and a vehicle looks along -z. Steering is positive to the left.
+const G=9.81, TAU=Math.PI*2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), D2R=Math.PI/180;
+// torque: [turns per minute, newton metres]. rear is the part of the engine's push that goes to the rear wheels. half: half the width and length of the body
+export const SPEC={
+  m4:{name:'BMW M4',mass:1610,half:[.9,2.33],cg:.47,back:.02,torque:[[800,280],[1800,520],[5500,550],[7300,415],[7600,330]],idle:850,red:7400,gears:[4.4,2.59,1.70,1.28,1,.84],final:3.46,rear:1,lsd:260,brake:5200,grip:[1.12,1.04],drag:.42,spin:.22,lock:38,cyl:6},
+  golf:{name:'Volkswagen Golf R32',mass:1480,half:[.86,2.07],cg:.5,back:-.08,torque:[[800,200],[2800,320],[5200,305],[6250,270],[6700,200]],idle:800,red:6500,gears:[3.36,2.09,1.47,1.1,.87],final:3.94,rear:.86,lsd:200,brake:4400,grip:[1.06,.97],drag:.41,spin:.2,lock:37,cyl:6},
+  getz:{name:'Hyundai Getz',mass:1090,half:[.83,1.9],cg:.5,back:-.04,torque:[[800,130],[2400,205],[4800,215],[6200,175],[6700,120]],idle:850,red:6500,gears:[3.55,1.95,1.37,1.03,.82],final:4.1,rear:1,lsd:130,brake:3200,grip:[1.0,.92],drag:.39,spin:.14,lock:38,cyl:4},
+  moto:{name:'Sanya motorbike',two:true,mass:215,half:[.34,1.0],cg:.62,back:.04,torque:[[1400,11],[5000,18],[7500,18.5],[9000,14],[9800,7]],idle:1400,red:9400,gears:[25,16.6,12.6,10.2,8.8],final:1,rear:1,lsd:0,brake:760,grip:[1.08,1.0],drag:.36,spin:.012,lock:34,lean:46,cyl:1},
+  bike:{name:'mountain bike',two:true,legs:true,mass:90,half:[.3,.88],cg:.85,back:.06,power:520,push:210,brake:300,grip:[.98,.92],drag:.3,spin:.002,lock:40,lean:36,gears:[1],final:1,rear:1,lsd:0,cyl:0}};
+const curve=(P,x)=>{if(x<=P[0][0])return P[0][1]; for(let i=1;i<P.length;i++)if(x<=P[i][0]){const [a,b]=P[i-1],[c,d]=P[i]; return b+(d-b)*(x-a)/(c-a)} return P[P.length-1][1]};
+// ground: 0 hard, 1 earth, 2 grass, 3 gravel. grip and how much it holds you back
+const SOFT=[[1,.012],[.62,.05],[.56,.06],[.66,.055]], WET=.09;
+
+export class Ride{
+  // shape comes from lib/rides.bin: front and rear are the axles in front of the middle, track is half the distance between the wheels, r the wheel, w the tyre
+  constructor(kind,shape){const s=this.s=SPEC[kind]; this.kind=kind; this.shape=shape; const m=s.mass; this.at=[0,0,0]; this.q=[0,0,0,1]; this.v=[0,0,0]; this.w=[0,0,0]; this.M=new Float64Array(9);
+    const L=s.half[1]*2,W=s.half[0]*2,H=1.2; this.I=s.two?[m*.35,m*.32,m*.12]:[m*(L*L+H*H)/12*1.05,m*(L*L+W*W)/12*.98,m*(W*W+H*H)/12*1.25];
+    const zc=(shape.front+shape.rear)/2-s.back, xs=s.two?[0]:[-1,1]; this.zc=-zc; this.wheels=[];
+    for(const [i,z] of [[0,shape.front],[1,shape.rear]])for(const x of xs){const share=(i?shape.front-zc:zc-shape.rear)/(shape.front-shape.rear)/xs.length, N=m*G*share, f=i?1.75:1.6, k=m*share*(TAU*f)**2; this.wheels.push({rear:!!i,x:x*(shape.track??0),z:-z,N0:N,k,c:2*.38*Math.sqrt(k*m*share),rest:N/k,spin:0,turn:0,N,lift:0,slip:0,skid:0,ground:null,hit:[0,0,0],side:x})}
+    this.spinI=s.two?(s.legs?.12:.5):1.15; this.engine=s.idle??0; this.gear=1; this.shift=0; this.steer=0; this.lean=0; this.hold=0; this.free=9; this.awake=false; this.still=0; this.load=0; this.pedal=0; this.air=0; this.wetness=0; this.bang=0; this.last={bump:0}; this.matrix()}
+  place(x,y,z,yaw){this.q=[0,Math.sin(yaw/2),0,Math.cos(yaw/2)]; this.matrix(); this.at=[x,y+this.s.cg,z]; const o=this.dir(0,0,this.zc); this.at[0]+=o[0]; this.at[2]+=o[2]; this.v=[0,0,0]; this.w=[0,0,0]; this.lean=0; this.steer=0; this.gear=1; for(const w of this.wheels)w.spin=0; return this}
+  matrix(){const [x,y,z,w]=this.q, M=this.M; M[0]=1-2*(y*y+z*z); M[1]=2*(x*y+z*w); M[2]=2*(x*z-y*w); M[3]=2*(x*y-z*w); M[4]=1-2*(x*x+z*z); M[5]=2*(y*z+x*w); M[6]=2*(x*z+y*w); M[7]=2*(y*z-x*w); M[8]=1-2*(x*x+y*y)}
+  dir(x,y,z){const M=this.M; return [M[0]*x+M[3]*y+M[6]*z,M[1]*x+M[4]*y+M[7]*z,M[2]*x+M[5]*y+M[8]*z]}
+  point(x,y,z){const d=this.dir(x,y-this.s.cg,z-this.zc); return [this.at[0]+d[0],this.at[1]+d[1],this.at[2]+d[2]]}   // a point of the model, in the world
+  get yaw(){return Math.atan2(this.M[6],this.M[8])}
+  get speed(){const M=this.M,v=this.v; return -(v[0]*M[6]+v[1]*M[7]+v[2]*M[8])}   // forward
+  get side(){const M=this.M,v=this.v; return v[0]*M[0]+v[1]*M[1]+v[2]*M[2]}
+  get drift(){const f=this.speed; return Math.hypot(f,this.side)<2.5?0:Math.atan2(this.side,Math.abs(f))}
+  push(F,p,h){const m=this.s.mass, x=p[0]-this.at[0],y=p[1]-this.at[1],z=p[2]-this.at[2]; for(let i=0;i<3;i++)this.v[i]+=F[i]*h/m; this.twist([y*F[2]-z*F[1],z*F[0]-x*F[2],x*F[1]-y*F[0]],h)}
+  twist(T,h){const M=this.M,I=this.I; const a=(M[0]*T[0]+M[1]*T[1]+M[2]*T[2])*h/I[0], b=(M[3]*T[0]+M[4]*T[1]+M[5]*T[2])*h/I[1], c=(M[6]*T[0]+M[7]*T[1]+M[8]*T[2])*h/I[2]; for(let i=0;i<3;i++)this.w[i]+=M[i]*a+M[3+i]*b+M[6+i]*c}
+  velocityAt(p){const x=p[0]-this.at[0],y=p[1]-this.at[1],z=p[2]-this.at[2],w=this.w,v=this.v; return [v[0]+w[1]*z-w[2]*y,v[1]+w[2]*x-w[0]*z,v[2]+w[0]*y-w[1]*x]}
+
+  // go: 0 to 1 gas, stop: 0 to 1 brake, turn: -1 to 1 (left is 1), hand: handbrake, full: no help from the electronics, so the wheels may spin
+  step(h,{go=0,stop=0,turn=0,hand=false,full=false,park=false}={},world){
+    const s=this.s, f=this.speed, vel=Math.hypot(f,this.side), W=this.wheels; this.free+=h; if(hand||full)this.free=0;
+    // forward or back. the brake turns into reverse once you stand, and the other way round
+    let gas=go, brake=stop; if(this.gear>0){if(stop>.05&&go<.05&&f<.6&&!s.legs)this.gear=-1; else if(s.legs&&stop>.05&&f<.3){this.gear=-1}} else if(go>.05&&stop<.05&&f>-.6)this.gear=1; if(this.gear<0){gas=stop;brake=go}
+    if(park){gas=0;brake=1;hand=true}
+    if(!gas&&!brake&&vel<.5)brake=.6;   // stands still on a slope
+    this.steering(h,turn,f,vel,hand);
+    const pin=this.pin=full&&!s.two&&gas>.5&&Math.abs(turn)>.7&&vel<8.5&&this.gear===1?clamp((vel-4)*.3,0,.45):0;   // a donut: hold the front with the brake while the back spins
+    const T=this.motor(h,gas,f,vel,full,hand), M=this.M; let grounded=0, wet=0; this.load+=(gas-this.load)*Math.min(1,h*9);
+    const X=[]; for(const w of W){const p=this.point(w.x,0,w.z), g=world.ground(p[0],p[1]+.42,p[2],w); w.ground=g; w.lift=0; let x=g?w.rest+(g.y-p[1])*g.n[1]:-1; X.push({p,g,x})}
+    const bars=s.two?0:.35;   // the bars that keep a car flat in a corner
+    for(let i=0;i<W.length;i++){const w=W[i],{p,g}=X[i]; let x=X[i].x; w.N=0; w.slip=0; w.skid=0; w.comp=clamp(x-w.rest,-.11,.085); const dr=T*(w.rear?s.rear:1-s.rear)/(s.two?1:2); let drive=dr;
+      const mate=s.two?null:W[i^1]; if(mate&&w.rear&&s.lsd)drive+=clamp((mate.spin-w.spin)*90,-s.lsd,s.lsd);
+      const stopT=brake*s.brake*(w.rear?.36:.64)/(s.two?1:2)+(w.rear?0:pin*s.brake*.32)+(hand&&w.rear?s.brake*(s.two?.7:.62):0)+(s.legs?.3:1.5);
+      const inertia=this.spinI+(w.rear?s.spin*(this.ratio||0)**2/(s.two?1:2)*(this.shift>0?0:1):0);
+      if(!g||x<=0){w.spin+=drive*h/inertia; this.grab(w,stopT,h,inertia); continue}
+      grounded++; const n=g.n, v=this.velocityAt(p), vn=v[0]*n[0]+v[1]*n[1]+v[2]*n[2]; let N=w.k*x-w.c*vn; if(mate)N+=w.k*bars*(x-Math.max(0,X[i^1].x)); if(x>w.rest+.075)N+=w.k*7*(x-w.rest-.075); N=clamp(N,0,w.N0*7); w.N=N; const hit=w.hit=[p[0],g.y,p[2]];
+      // where the wheel points, along the ground
+      const a=w.rear?0:this.steer, c=Math.cos(a), sn=Math.sin(a); let F=this.dir(-sn,0,-c), d=F[0]*n[0]+F[1]*n[1]+F[2]*n[2]; F=[F[0]-n[0]*d,F[1]-n[1]*d,F[2]-n[2]*d]; const l=Math.hypot(...F)||1; F=[F[0]/l,F[1]/l,F[2]/l]; const S=[F[1]*n[2]-F[2]*n[1],F[2]*n[0]-F[0]*n[2],F[0]*n[1]-F[1]*n[0]];
+      const vx=v[0]*F[0]+v[1]*F[1]+v[2]*F[2], vy=v[0]*S[0]+v[1]*S[1]+v[2]*S[2], r=this.shape.r, [mu0,roll]=SOFT[g.soft||0], mu=mu0*s.grip[w.rear?1:0]*(1-.06*(N/w.N0-1)), V=Math.max(Math.abs(vx),2.4);
+      let sx=(w.spin*r-vx)/V/.11, sy=-vy/V/.15; const q=Math.hypot(sx,sy), k=q>1e-6?mu*N*Math.sin(1.4*Math.atan(2.08*q))/q:mu*N*2.9; let Fx=sx*k, Fy=sy*k;
+      // the wheel itself, solved together with the grip, or it would shake at small steps
+      const stiff=k/V/.11*r*r; w.spin+=(drive-Fx*r)*h/(inertia+stiff*h); this.grab(w,stopT,h,inertia+stiff*h);
+      const drag=roll*N*clamp(vx/.5,-1,1); Fx-=drag; if(g.wet)Fx-=N*.16*clamp(vx,-1,1)*(1+Math.abs(vx)*.25),wet++;
+      const slide=Math.hypot(w.spin*r-vx,vy); w.slip=q; w.slide=slide; w.skid=q>1.25&&slide>1.4?clamp((slide-1.2)/5,.15,1)*clamp(N/w.N0,0,1.3):0; w.soft=g.soft||0;
+      const at=s.two?[hit[0],hit[1],hit[2]]:[hit[0],hit[1]+.12,hit[2]];   // a little above the ground, so a car leans but does not fall over
+      this.push([n[0]*N+F[0]*Fx+S[0]*Fy,n[1]*N+F[1]*Fx+S[1]*Fy,n[2]*N+F[2]*Fx+S[2]*Fy],at,h)}
+    this.air=grounded?0:this.air+h; this.wetness=wet;
+    for(const w of W)w.turn+=w.spin*h;
+    // air, weight, and hands that calm the car unless you ask for a slide
+    const u=Math.hypot(...this.v), D=s.drag*u*h/s.mass; this.v[0]-=this.v[0]*D; this.v[1]+=-G*h-this.v[1]*D; this.v[2]-=this.v[2]*D;
+    if(grounded){const want=s.two?0:clamp(f*Math.tan(this.steer)/(this.shape.front-this.shape.rear),-8/Math.max(vel,2),8/Math.max(vel,2)), calm=(this.free>.9?3.2*clamp(vel/6,0,1):.25); if(!s.two)this.w[1]+=(want-this.w[1])*Math.min(1,calm*h)*(this.free>.9?1:clamp(Math.abs(this.drift)-1.05,0,1))}
+    if(!s.two&&grounded&&this.free<.9){const d=this.drift, w=this.w[1], over=Math.abs(d)-.72, loose=W.some(w=>w.rear&&w.slip>1.2);
+      if(vel>4.5&&over>0&&d*w>0)this.w[1]-=w*Math.min(1,over*9*h);   // a slide past forty degrees or so is a spin. good hands stop it there
+      if(full&&loose&&gas>.5&&vel<9&&Math.abs(turn)>.6)this.w[1]+=(turn*2.7-w)*Math.min(1,h*3.6)}
+    if(s.two)this.balance(h,f,grounded);
+    const e=1-.35*h; this.w[0]*=e; this.w[1]*=e; this.w[2]*=e;
+    for(let i=0;i<3;i++)this.at[i]+=this.v[i]*h; const [x,y,z,w]=this.q,[a,b,c]=this.w, k=h/2; const Q=[x+k*(a*w+b*z-c*y),y+k*(b*w+c*x-a*z),z+k*(c*w+a*y-b*x),w-k*(a*x+b*y+c*z)], l=Math.hypot(...Q); this.q=Q.map(v=>v/l); this.matrix();
+    // the roof and the corners must not sink into the ground after a roll
+    if(!s.two&&this.M[4]<.75){const g=world.ground(this.at[0],this.at[1]+.5,this.at[2]); if(g)for(const [px,py,pz] of [[-1,1.35,-.4],[1,1.35,-.4],[-1,1.35,.5],[1,1.35,.5],[-1,.4,-.95],[1,.4,-.95],[-1,.4,.95],[1,.4,.95]]){const P=this.point(px*s.half[0]*(py>1?.75:1),py,pz*s.half[1]), deep=g.y-P[1]; if(deep>0){const v=this.velocityAt(P); this.push([-v[0]*s.mass*.8,Math.max(0,deep*s.mass*120-v[1]*s.mass*6),-v[2]*s.mass*.8],P,h)}}}
+    this.still=vel<.12&&Math.abs(this.w[1])<.05&&!go&&!stop?this.still+h:0}
+  // a brake can stop a wheel, never turn it back
+  grab(w,T,h,I){const d=T*h/I; w.spin=Math.abs(w.spin)<=d?0:w.spin-Math.sign(w.spin)*d}
+  steering(h,turn,f,vel,hand){const s=this.s, base=this.shape.front-this.shape.rear;
+    if(s.two){   // a bike turns as far as it dares to lean
+      const most=Math.tan(s.lean*D2R*Math.min(1,.42+vel/13))*G*.93, wide=s.lock*D2R, max=Math.min(wide,Math.atan(most*base/Math.max(vel*vel,.01))), want=turn*max; this.steer+=(want-this.steer)*Math.min(1,h*(vel<3?6:4.2)); return}
+    const max=s.lock*D2R/(1+(Math.max(0,vel-3)/15)**1.5*1.25), slide=vel>3.5&&f>0?-Math.atan2(this.side+this.w[1]*0,Math.max(f,.5)):0;   // the front wheels want to roll the way the car moves. that catches a slide
+    const free=clamp((Math.abs(slide)-.05)/.12,0,1), want=clamp(turn*(max+(s.lock*D2R*.55-max)*free*(max<s.lock*D2R*.55?1:0))+slide*free*(turn*this.w[1]>0?.86-.62*Math.abs(turn):.86),-s.lock*D2R,s.lock*D2R), rate=turn||free?7.5:9; this.steer+=clamp((want-this.steer)*Math.min(1,h*rate*1.6),-h*5.2,h*5.2)}
+  motor(h,gas,f,vel,full,hand){const s=this.s, W=this.wheels.filter(w=>w.rear), spin=W.reduce((a,w)=>a+w.spin,0)/W.length, r=this.shape.r;
+    if(s.legs){this.ratio=0; const v=Math.abs(spin*r), tired=this.gear<0?.25:1; if(this.gear<0&&v>1.3)gas=0; this.cadence=gas?clamp(v*2.2,2,10.5):0; this.pedal+=this.cadence*h; return gas*Math.min(s.push,s.power/Math.max(v,1.2))*r*tired*(this.gear<0?-1:1)}
+    const R=(this.gear<0?-s.gears[0]*.95:s.gears[this.gear-1])*s.final, wheel=Math.abs(spin*R)*60/TAU; this.ratio=Math.abs(R);
+    // the clutch slips while you pull away
+    const start=s.idle+(gas?(s.red-s.idle)*(s.two?.38:.30)*gas:0), target=this.shift>0?this.engine*.86:Math.max(wheel,Math.abs(vel)<9&&this.gear*this.gear===1?start*clamp(1.15-vel/9,0,1):s.idle,s.idle); this.engine+=(target-this.engine)*Math.min(1,h*(target>this.engine?16:11)); this.engine=Math.min(this.engine,s.red*1.03);
+    if(this.shift>0){this.shift-=h; return 0}
+    const slip=W.reduce((a,w)=>Math.max(a,w.N?Math.abs(w.spin*r-f):0),0), sliding=!full&&this.free<.9||full;
+    if(this.gear>0){const up=s.red*(gas>.6?.955:.5+.4*gas), n=s.gears.length; if(wheel>up&&this.gear<n&&!(sliding&&slip>3.2&&(this.gear>=2||this.pin||full&&Math.abs(this.steer)>.3&&vel<9))){this.gear++; this.shift=s.two?.16:.13} else if(this.gear>1){const lower=wheel*s.gears[this.gear-2]/s.gears[this.gear-1]; if(lower<s.red*(gas>.7?.80:.42)){this.gear--; this.shift=.08}}}
+    let T=wheel>s.red?-20:gas?curve(s.torque,Math.max(this.engine,wheel))*gas:0; if(!gas)T=-s.torque[1][1]*.11*clamp(wheel/2500,0,1)*Math.sign(spin*R||1);
+    if(gas&&!full&&this.free>.9){const over=(slip-Math.max(1.5,Math.abs(f)*.16))/2; T*=clamp(1-over,.08,1); T*=1-.55*clamp(Math.abs(this.steer)/.6,0,1)*clamp(Math.abs(this.gear)===1?1:.4,0,1)}   // traction control
+    return T*R*(gas?.9:1)}
+  // two wheels stay up because you lean into the turn. the lean follows the turn, not the other way round
+  balance(h,f,grounded){const s=this.s, M=this.M, yaw=this.yaw, want=grounded?clamp(Math.atan(this.w[1]*f/G),-s.lean*D2R,s.lean*D2R):this.lean*.5; this.lean+=(want-this.lean)*Math.min(1,h*6.5);
+    const F=[-M[6],-M[7],-M[8]]; let pitch=Math.asin(clamp(F[1],-1,1)); pitch=clamp(pitch,-.55,.6); const roll=this.lean, cy=Math.cos(yaw/2),sy=Math.sin(yaw/2),cp=Math.cos(pitch/2),sp=Math.sin(pitch/2),cr=Math.cos(roll/2),sr=Math.sin(roll/2);
+    // turn, then nose up, then lean
+    const q1=[cy*sp,sy*cp,-sy*sp,cy*cp]; this.tilt=roll; this.q=q1; this.matrix(); const u=this.w[1]; const R0=[M[0],M[1],M[2]], along=this.w[0]*R0[0]+this.w[2]*R0[2]; this.w=[R0[0]*along*.98,u,R0[2]*along*.98]; void cr; void sr}
+}
+
+// ---------------------------------------------------------------- bumps
+// a hit at a point, along n which points away from what you hit. other is a vehicle, or null for a wall. returns how hard it was, in metres per second
+export function bounce(a,b,p,n,deep,h){
+  const ma=1/a.s.mass, mb=b?1/b.s.mass:0, ya=1/a.I[1], yb=b?1/b.I[1]:0, ra=[p[0]-a.at[0],p[1]-a.at[2]], rb=b?[p[0]-b.at[0],p[1]-b.at[2]]:[0,0];
+  const at=(o,r)=>o?[o.v[0]+o.w[1]*r[1],o.v[2]-o.w[1]*r[0]]:[0,0], A=at(a,ra), B=at(b,rb), v=[A[0]-B[0],A[1]-B[1]], vn=v[0]*n[0]+v[1]*n[1], t=[-n[1],n[0]], vt=v[0]*t[0]+v[1]*t[1];
+  const cross=(r,d)=>r[1]*d[0]-r[0]*d[1], can=cross(ra,n), cbn=cross(rb,n), cat=cross(ra,t), cbt=cross(rb,t);
+  if(vn<0){const J=-(1+(vn<-1.2?.22:0))*vn/(ma+mb+can*can*ya+cbn*cbn*yb), K=clamp(-vt/(ma+mb+cat*cat*ya+cbt*cbt*yb),-J*.32,J*.32), I=[n[0]*J+t[0]*K,n[1]*J+t[1]*K];
+    a.v[0]+=I[0]*ma; a.v[2]+=I[1]*ma; a.w[1]+=cross(ra,I)*ya; if(b){b.v[0]-=I[0]*mb; b.v[2]-=I[1]*mb; b.w[1]-=cross(rb,I)*yb; b.awake=true; b.still=0}}
+  const fix=Math.max(0,deep-.004)*.55, k=ma+mb; a.at[0]+=n[0]*fix*ma/k; a.at[2]+=n[1]*fix*ma/k; if(b){b.at[0]-=n[0]*fix*mb/k; b.at[2]-=n[1]*fix*mb/k}
+  return Math.max(0,-vn)}
+// the outline of a vehicle from above: middle, forward, right
+export function plan(o){const M=o.M, l=Math.hypot(M[6],M[8])||1, f=[-M[6]/l,-M[8]/l], c=o.point(0,0,0); return {c:[c[0],c[2]],f,r:[-f[1],f[0]],w:o.s.half[0],l:o.s.half[1],y:c[1]}}
+// does a wall from P to Q touch the outline? n is the side of the wall you can stand on. returns the spot, the way out and the depth
+export function touch(o,P,Q,n){
+  const loc=p=>{const x=p[0]-o.c[0],y=p[1]-o.c[1]; return [x*o.r[0]+y*o.r[1],x*o.f[0]+y*o.f[1]]}; if((o.c[0]-P[0])*n[0]+(o.c[1]-P[1])*n[1]<-.02)return null;
+  const a=loc(P),b=loc(Q), x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]); if(x0>o.w||x1<-o.w||y0>o.l||y1<-o.l)return null;
+  const N=[n[0]*o.r[0]+n[1]*o.r[1],n[0]*o.f[0]+n[1]*o.f[1]], reach=o.w*Math.abs(N[0])+o.l*Math.abs(N[1]), dn=reach+(a[0]*N[0]+a[1]*N[1]); if(dn<=0)return null;   // how far the outline goes through the wall
+  const dx=[[x1+o.w,[1,0]],[o.w-x0,[-1,0]]].sort((p,q)=>p[0]-q[0])[0], dy=[[y1+o.l,[0,1]],[o.l-y0,[0,-1]]].sort((p,q)=>p[0]-q[0])[0]; let best=[dn,N], pt;
+  if(dx[0]<best[0]*.98)best=dx; if(dy[0]<best[0]*.98)best=dy; const u=best[1];
+  if(best[1]===N){const cx=-Math.sign(N[0])*o.w*(Math.abs(N[0])>.06?1:0), cy=-Math.sign(N[1])*o.l*(Math.abs(N[1])>.06?1:0), e=[b[0]-a[0],b[1]-a[1]], L=e[0]*e[0]+e[1]*e[1]||1; let t0=((cx||-1e9)-a[0])*e[0]+((cy||-1e9)-a[1])*e[1]; void t0;
+    // the part of the wall that lies along the outline. a flat hit pushes at its middle, a corner at the corner
+    const S=[]; for(const [x,y] of [[-o.w,-o.l],[o.w,-o.l],[-o.w,o.l],[o.w,o.l]])if(x*N[0]+y*N[1]<a[0]*N[0]+a[1]*N[1]+.02)S.push(clamp(((x-a[0])*e[0]+(y-a[1])*e[1])/L,0,1)); if(!S.length)return null; const t=S.reduce((p,q)=>p+q,0)/S.length; pt=[a[0]+e[0]*t,a[1]+e[1]*t]}
+  else {const inx=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]; let sx=0,k=0; for(let i=0;i<=8;i++){const p=inx(i/8); if(Math.abs(p[0])<=o.w+.01&&Math.abs(p[1])<=o.l+.01){sx+=i/8;k++}} if(!k)return null; pt=inx(sx/k)}
+  const out=(p)=>[p[0]*o.r[0]+p[1]*o.f[0],p[0]*o.r[1]+p[1]*o.f[1]], w=out(pt), m=out(u); return {p:[o.c[0]+w[0],o.c[1]+w[1]],n:m,deep:best[0]}}
+// two vehicles
+export function meet(A,B){if(Math.abs(A.y-B.y)>1.4||Math.hypot(A.c[0]-B.c[0],A.c[1]-B.c[1])>A.l+B.l+A.w+B.w)return null; const d=[B.c[0]-A.c[0],B.c[1]-A.c[1]]; let best=null;
+  for(const u of [A.r,A.f,B.r,B.f]){const s=o=>o.w*Math.abs(u[0]*o.r[0]+u[1]*o.r[1])+o.l*Math.abs(u[0]*o.f[0]+u[1]*o.f[1]), t=d[0]*u[0]+d[1]*u[1], deep=s(A)+s(B)-Math.abs(t); if(deep<=0)return null; if(!best||deep<best.deep)best={deep,n:t>0?[-u[0],-u[1]]:[u[0],u[1]]}}
+  const P=[]; const inside=(o,p)=>{const x=p[0]-o.c[0],y=p[1]-o.c[1]; return Math.abs(x*o.r[0]+y*o.r[1])<=o.w+.02&&Math.abs(x*o.f[0]+y*o.f[1])<=o.l+.02}, corners=o=>[[-1,-1],[1,-1],[-1,1],[1,1]].map(([i,j])=>[o.c[0]+o.r[0]*o.w*i+o.f[0]*o.l*j,o.c[1]+o.r[1]*o.w*i+o.f[1]*o.l*j]);
+  for(const p of corners(A))if(inside(B,p))P.push(p); for(const p of corners(B))if(inside(A,p))P.push(p); best.p=P.length?[P.reduce((s,p)=>s+p[0],0)/P.length,P.reduce((s,p)=>s+p[1],0)/P.length]:[(A.c[0]+B.c[0])/2,(A.c[1]+B.c[1])/2]; return best}
+
+// ---------------------------------------------------------------- the world as a list of triangles
+// solid is the tree from solid.js. soft(x,z) says what the ground is made of, water(x,z) how high water stands, boxes(x,z) closed doors as [x0,z0,y0,x1,z1,y1]
+export class World{
+  constructor({solid,soft=()=>0,water=()=>null,boxes=()=>[]}){Object.assign(this,{solid,softAt:soft,waterAt:water,boxes}); this.near=[]; this.walls=[]}
+  // all that a vehicle can touch during this frame
+  gather(o,reach){const c={start:{x:o.at[0]-reach,y:o.at[1]-1.6,z:o.at[2]-reach},end:{x:o.at[0]+reach,y:o.at[1]+1.2,z:o.at[2]+reach},radius:.1}, T=[]; this.solid.getCapsuleTriangles(c,T); this.near.length=this.walls.length=0;
+    for(const t of T){const {a,b,c:d}=t, ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,vx=d.x-a.x,vy=d.y-a.y,vz=d.z-a.z; let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx; const l=Math.hypot(nx,ny,nz); if(l<1e-9)continue; nx/=l;ny/=l;nz/=l; if(ny>.35)this.near.push([a,b,d,nx,ny,nz]); else if(Math.abs(ny)<.6)this.walls.push([a,b,d,nx,nz])}
+    this.shut=this.boxes(o.at[0],o.at[2])}
+  // the highest ground below y
+  ground(x,y,z){let best=null; for(const t of this.near){const [a,b,c,nx,ny,nz]=t; const d1=(b.x-a.x)*(z-a.z)-(b.z-a.z)*(x-a.x), d2=(c.x-b.x)*(z-b.z)-(c.z-b.z)*(x-b.x), d3=(a.x-c.x)*(z-c.z)-(a.z-c.z)*(x-c.x); if(!(d1<=1e-6&&d2<=1e-6&&d3<=1e-6||d1>=-1e-6&&d2>=-1e-6&&d3>=-1e-6))continue; const h=a.y-(nx*(x-a.x)+nz*(z-a.z))/ny; if(h<=y&&(!best||h>best.y))best={y:h,n:[nx,ny,nz]}}
+    if(best){best.soft=best.y>-.05&&best.y<.03?this.softAt(x,z):0; const w=best.y<.1?this.waterAt(x,z):null; best.wet=w!==null&&w>best.y+.03} return best}
+  // push a vehicle out of walls. returns the hardest hit and where
+  bump(o,h){let hard=0, at=null; const y=plan(o).y, lines=[], two=o.s.two;
+    for(const level of [.38,.85])for(const [a,b,c,nx,nz] of this.walls){const Y=y+level, l=Math.hypot(nx,nz); if(l<.3)continue; const P=[]; for(const [p,q] of [[a,b],[b,c],[c,a]])if((p.y-Y)*(q.y-Y)<0){const t=(Y-p.y)/(q.y-p.y); P.push([p.x+(q.x-p.x)*t,p.z+(q.z-p.z)*t])} if(P.length===2)lines.push([P[0],P[1],[nx/l,nz/l]])}
+    for(const [x0,z0,y0,x1,z1,y1] of this.shut)if(y+.6>y0&&y+.4<y1)lines.push([[x0,z0],[x1,z0],[0,-1]],[[x0,z1],[x1,z1],[0,1]],[[x0,z0],[x0,z1],[-1,0]],[[x1,z0],[x1,z1],[1,0]]);
+    for(let i=0;i<3;i++){let any=false; for(const [P,Q,n] of lines){const c=touch(plan(o),P,Q,n); if(!c||c.deep>1.2)continue; const v=bounce(o,null,c.p,c.n,c.deep,h); if(v>hard){hard=v;at=c.p} any=true} if(!any)break} void two; return {hard,at}}
+}

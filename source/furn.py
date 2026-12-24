@@ -381,8 +381,8 @@ dyn('cabpanel',lambda:quad([(CX+1.04,14.816,.78),(CX+.68,14.816,.78),(CX+.68,14.
 dyn('mirror',lambda:quad([(CX-1.1,CY+hd-.052,1.0),(CX+1.1,CY+hd-.052,1.0),(CX+1.1,CY+hd-.052,2.22),(CX-1.1,CY+hd-.052,2.22)],'ind',0),(CX,CY,0),0,(0,)*6)
 dyn('cabind',lambda:quad([(CX+.2,14.815,2.13),(CX-.2,14.815,2.13),(CX-.2,14.815,2.27),(CX+.2,14.815,2.27)],'ind',1),(CX,CY,0),0,(0,)*6)
 for s in(-1,1): dyn('cabdoor',lambda s=s:box(CX-.553 if s<0 else CX+.003,14.70,CX-.003 if s<0 else CX+.553,14.74,.012,2.1,'steel'),(CX,14.72,0),0,(min(CX,CX+s*.553),14.70,0,max(CX,CX+s*.553),14.74,2.1),d=(s*.53,0,0))
-for k,z in enumerate((0,5.3,8.55,11.8)):
-    LV=f'{k} Core'
+for k,z in enumerate((0,5.3,8.55,11.8,-3.5)):   # stop 4 is the parking
+    LV=f'{k} Core' if k<4 else '5 Parking'
     dyn('call',lambda z=z:quad([(CX+.78,Y0-.085,z+1.02),(CX+.93,Y0-.085,z+1.02),(CX+.93,Y0-.085,z+1.25),(CX+.78,Y0-.085,z+1.25)],'call',.3),(CX,Y0-.5,z),0,(0,)*6,fl=k)
     dyn('ind',lambda z=z:quad([(CX-.2,Y0-.1,z+2.17),(CX+.2,Y0-.1,z+2.17),(CX+.2,Y0-.1,z+2.31),(CX-.2,Y0-.1,z+2.31)],'ind',1),(CX,Y0,z),0,(0,)*6)
 
@@ -502,7 +502,10 @@ put('koran',35.05,15,DK); put('koran',35.05,16.6,DK); put('koran',35.05,18.2,DK)
 LV='0 Stuff'
 # ---------------------------------------------------------------- stairs and lobby graphics
 LV='0 Core'; pic((C0,11.3),(C0,14.6),0,2.44,'shard1',.09); pic((C1,14.6),(C1,11.3),0,2.44,'shard2',.09)
-pic((S0+.075,Y0),(21.70,Y0),0,2.44,'shard3',.082); pic((23.03,Y0),(C1-.09,Y0),0,2.44,'shard3',.082); [put('spot',x,13,2.43) for x in(20.6,22.35,24.1)]
+pic((S0+.075,Y0),(21.70,Y0),0,2.44,'shard3',.082);
+def _(x0,x1,z0,z1,a=23.03,b_=C1-.09): m='img:shard3:0:0'; u=lambda x:(x-a)/(b_-a); UV.setdefault((LV,m),[]).extend([(u(x0),z0/2.44),(u(x1),z0/2.44),(u(x1),z1/2.44),(u(x0),z1/2.44)]); add([(x0,Y0-.082,z0),(x1,Y0-.082,z0),(x1,Y0-.082,z1),(x0,Y0-.082,z1)],[(0,1,2,3)],m)
+_(23.03,23.87,0,2.44); _(23.87,25.08,2.17,2.44); pic((23.2,Y0),(23.78,Y0),1.42,2.0,'p_down',.09)   # the mural goes round the door to the parking
+[put('spot',x,13,2.43) for x in(20.6,22.35,24.1)]
 pic((25.05,11.3),(22.3,11.3),2.75,4.95,'cap',.1); pic((22.2,11.3),(19.65,11.3),2.75,4.95,'shard2',.1); pic((C0,14.6),(C0,17.3),2.4,4.9,'shard2',.09); pic((C1,17.3),(C1,14.6),2.0,4.9,'shard1',.09)
 for x in(21,23.7): put('spot',x,13,4.96)
 box(C0+.08,11.38,C1-.08,Y0-.08,mid-.212,mid-.2,'slab',False)

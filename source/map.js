@@ -1,12 +1,12 @@
 // The small round map. It is a real picture of the campus from straight above: the site in tiles, and one cut through the building for every floor.
 // A picture is only taken when you come near it, at most one before each frame, and then kept. The spot you stand on never waits. The way you look is always up.
 import * as THREE from 'three';
-const TILE=48, PX=640, PLAN={x0:-8.5,x1:48.5,y0:-4,y1:22}, CUT=[0,2.75,5.3,8.55,11.8];   // plan metres. CUT holds the floor heights
+const TILE=48, PX=640, PLAN={x0:-8.5,x1:48.5,y0:-4,y1:22}, CUT=[0,2.75,5.3,8.55,11.8,-3.5];   // plan metres. CUT holds the floor heights, the parking comes last
 const tiles=new Map(), camera=new THREE.OrthographicCamera(), INK='#24303a';
 const capMat=new THREE.MeshBasicMaterial({color:INK,side:THREE.BackSide,toneMapped:false,fog:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-400});
 let o=null, ctx, cv, at=[0,0,0], wait=0, zoom=0, said='', last=0;
 export function init(options){o=options; cv=o.canvas; ctx=cv.getContext('2d')}
-const floorOf=z=>{let k=0; CUT.forEach((h,i)=>{if(z>h-1.2)k=i}); return k};
+const floorOf=z=>{let k=0; if(z<-1.2)return 5; CUT.forEach((h,i)=>{if(i<5&&z>h-1.2)k=i}); return k};
 // take one picture. the main canvas is used as paper, the real frame is drawn over it a moment later
 function shoot(key,x0,y0,x1,y1,top,near,far,cap){
   const {R,sc}=o, buf=R.getDrawingBufferSize(new THREE.Vector2()), ratio=R.getPixelRatio(), k=Math.min((x1-x0)/(y1-y0)*PX*(cap?1.1:1),buf.x), w=Math.floor(Math.min(k,buf.y*(x1-x0)/(y1-y0))), h=Math.floor(w*(y1-y0)/(x1-x0));

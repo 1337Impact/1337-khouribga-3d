@@ -18,9 +18,11 @@ def oinset(P_,ds):   # move every side of a convex shape inward by its own dista
 OG0=osp(og.GARDEN); OG1=oinset(OG0,og.STEPW); OZ1,OZ2=-.02-og.STEPH,-.02-2*og.STEPH   # the garden: edge, foot of the first step, and the heights of the step and of the floor
 def oz(p): return OZ2 if op.inside(p,OG1) else OZ1 if op.inside(p,OG0) else -.02
 def oput(name,p,z=None,rot=None,s=1):   # like put, with a size. only things you can reach stop you, and only with their sides
-    z=oz(p) if z is None else z; rot=ORN.uniform(0,360) if rot is None else rot; put(name,p[0],p[1],z,rot,False); INST[-1]=(*INST[-1],round(s,3)); f=FOOT[name]
+    z=oz(p) if z is None else z; rot=ORN.uniform(0,360) if rot is None else rot
+    if proad(p) and abs(p[0]-7)<11 and p[1]>PPO-1.5 or oinside(p,PGATE): return   # nothing grows on the ramp or in the gatehouse
+    put(name,p[0],p[1],z,rot,False); INST[-1]=(*INST[-1],round(s,3)); f=FOOT[name]
     if f and (oinside(p,OEDGE) or oinside(p,OWALK)): c,s_=math.cos(math.radians(rot)),math.sin(math.radians(rot)); q=[(p[0]+c*a-s_*e,p[1]+s_*a+c*e) for a,e in((-f[0]/2,-f[1]/2),(f[0]/2,-f[1]/2),(f[0]/2,f[1]/2),(-f[0]/2,f[1]/2))]; addc([(*i,z) for i in q]+[(*i,z+f[2]) for i in q],[(i,(i+1)%4,4+(i+1)%4,4+i) for i in range(4)])
-oinside=op.inside; OEDGE=osp([(-88,70),(150,14),(172,5),(190,-118),(49,-156),(-34,-172),(-66,-55)]); OWALK=osp(hm.WALK)   # you can walk up to here, and through the gap in the east to the student residence
+oinside=op.inside; OEDGE=osp([(-97,72),(150,14),(172,5),(190,-118),(49,-156),(-34,-172),(-74,-57)]); OWALK=osp(hm.WALK)   # you can walk up to here, and through the gap in the east to the student residence
 
 # ---------------------------------------------------------------- pieces that repeat
 def tube(pts,r0,r1,mat,k=6):   # bent branch or stalk, one smooth skin
@@ -305,6 +307,11 @@ def oground():
     for P_ in(OPN,OPS): A('HOLE',ooff(P_,.48),False)
     A('HOLE',[(FL[0]+.2,FL[1]+.2),(FR[0]-.2,FR[1]+.2),(BR[0]-.3,BR[1]-.3),(BL[0]+.3,BL[1]-.3)],False)
     A('o_soil',hm.ZONE); A('DEEP',ooff(hm.ZONE,-2.5))   # the residence brings its own ground, see residence.py. until it is there you see this one, a little lower
+    for k in range(len(PRO)-1):   # the road to the parking, then the open cut of its ramp. parking.py draws the rest
+        if PS[k]<_s0-1e-6: A('o_kerb',[pside(k,-PW-.3),pside(k,PW+.3),pside(k+1,PW+.3),pside(k+1,-PW-.3)],False)
+    for k in range(len(PRO)-1):
+        if PS[k]<_s0-1e-6: A('o_road',[pside(k,-PW),pside(k,PW),pside(k+1,PW),pside(k+1,-PW)],False)
+    for P_ in PHOLE[:-2]: A('HOLE',P_,False)
     A('CUT',ONEAR,False); A('CUT',OMID,False)
     vs=[];fs=[]
     for m,P_ in G1:
@@ -322,7 +329,7 @@ def oground():
     for k in range(n): a=osp(oband(lerp2(p,q,k/n),lerp2(p,q,(k+1)/n),.62)); ouv([(*c,-.022) for c in a],[(0,1,2,3)],[(0,0),(2,0),(2,1),(0,1)],'o_drain',0)
     # what you walk on: flat ground with holes for the garden and the pools, a ramp in place of the two steps, and the garden floor with holes for the channel
     ccw=lambda P_:P_ if sum(a[0]*b_[1]-b_[0]*a[1] for a,b_ in zip(P_,P_[1:]+P_[:1]))>0 else P_[::-1]
-    for z,L_ in((-.02,[[(-600,-600),(600,-600),(600,600),(-600,600)],OG0,OPN,OPS]),(OZ2,[OG1]+[ooff(osp(P_),0) for P_ in og.RILLS])):   # the first shape is ground, the others are holes
+    for z,L_ in((-.02,[[(-600,-600),(600,-600),(600,600),(-600,600)],OG0,OPN,OPS]+PHOLE),(OZ2,[OG1]+[ooff(osp(P_),0) for P_ in og.RILLS])):   # the first shape is ground, the others are holes
         L_=[ccw(P_) for P_ in L_]; V,_,F,_,_,W=ogeo.delaunay_2d_cdt([OV(p) for P_ in L_ for p in P_],[],[list(range(4*i,4*i+4)) for i in range(len(L_))],1,1e-3)
         for f,w in zip(F,W):
             if set(w)=={0}: addc([(*p,z) for p in ccw([tuple(V[i]) for i in f])],[tuple(range(len(f)))])

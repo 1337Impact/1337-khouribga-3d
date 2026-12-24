@@ -8,7 +8,7 @@ S='out/site'; shutil.rmtree(S,ignore_errors=True); os.makedirs(S+'/a'); FILES={}
 def add(name,b,ext):   # the name changes with the contents, so a browser can keep every file for good
     f=f'a/{name.replace(":","_").replace("/","_")}.{hashlib.md5(b).hexdigest()[:8]}.{ext}'; open(f'{S}/{f}','wb').write(b); FILES[name]=[f,len(b)]; RAW[name]=b; return f
 # what comes after the start: furniture, full pictures, sounds
-add('mac',rd('out/mac.min.js'),'js'); add('furn',gzip.compress(rd('out/furn.glb'),9,mtime=0),'bin')
+add('mac',rd('out/mac.min.js'),'js'); add('drive',rd('out/drive.min.js'),'js'); add('rides',gzip.compress(rd('lib/rides.bin'),9,mtime=0),'bin'); add('furn',gzip.compress(rd('out/furn.glb'),9,mtime=0),'bin'); add('park',gzip.compress(rd('out/park.glb'),9,mtime=0),'bin')
 for n,p in PICS.items(): add(n,rd(p['full']),'avif')
 for f in sorted(os.listdir('audio')): add('audio/'+f[:-4],rd('audio/'+f),'mp3')
 # the other visitors. people.js asks for one when somebody with that character is here
@@ -19,7 +19,8 @@ parts=[]; at=0
 def blob(b):
     global at
     parts.append(b); at+=len(b); return [at-len(b),len(b)]
-head={'shell':blob(rd('out/shell.glb')),'data':json.load(open('out/full.json')),'files':dict(FILES),'small':{n:blob(rd(p['small'])) for n,p in PICS.items() if 'small' in p},'light':{k:PICS['light:'+k]['range'] for k in LAY},'order':['light:'+k for k in('0','site','town','around','arcade','yard','home','1','2','3') if k in LAY]+ORDER}
+PARK=[k for k in PICS if k=='light:park' or k.startswith('p_')]   # the pictures of the parking come with the parking
+head={'park':PARK,'shell':blob(rd('out/shell.glb')),'data':json.load(open('out/full.json')),'files':dict(FILES),'small':{n:blob(rd(p['small'])) for n,p in PICS.items() if 'small' in p and n not in PARK},'light':{k:PICS['light:'+k]['range'] for k in LAY},'order':['light:'+k for k in('0','site','town','around','arcade','yard','home','1','2','3') if k in LAY]+[n for n in ORDER if n not in PARK]}
 h=json.dumps(head,separators=(',',':')).encode(); core=add('core',gzip.compress(struct.pack('<I',len(h))+h+b''.join(parts),9,mtime=0),'bin')
 js=rd('out/app2.min.js'); app=add('app',js,'js'); t=open('page2.html').read().replace('@@POSTHOG@@',open('posthog.js').read()); fill=lambda v:__import__('functools').reduce(lambda s,q:s.replace(f'@@{q[0]}@@',q[1]),v,t)
 font=rd('font/quicksand.woff2'); face=add('font',font,'woff2'); del FILES['font']; web=fill([('N','0'),('FONT',face),('PRELOAD',f'<link rel="preload" href="{core}" as="fetch" crossorigin><link rel="preload" href="{app}" as="script">'),('PACKS',f'<script>window.FILES={json.dumps({"core":FILES["core"]})}</script>'),('APP',f'<script src="{app}"></script>')]); [open(f'{S}/{n}.html','w').write(web) for n in('index','dormitory')]   # /dormitory is the same page. it starts at the student residence

@@ -1,6 +1,6 @@
 # 1337 Khouribga in 3D
 
-A first person walkthrough of the 1337 Khouribga campus. It has four levels, furniture, murals, the pool, stairs, a working elevator and sound. The wind moves the trees and the spray, and you can jump into the pool. Press M to turn the sound off or on.
+A first person walkthrough of the 1337 Khouribga campus. It has four levels, furniture, murals, the pool, stairs, a working elevator, sound, and a parking under the building with cars, a motorbike and a bicycle you can drive. The wind moves the trees and the spray, and you can jump into the pool. Press M to turn the sound off or on.
 
 You are not alone. Everybody who opens the link walks on the same campus. You see each other, and you talk to whoever stands close.
 
@@ -23,12 +23,33 @@ npx wrangler pages dev -c wrangler.jsonc -c rooms/wrangler.jsonc
 | Microphone | V turns it on or off, hold V to talk | | Microphone button |
 | Log in to an iMac | E or click | X or B, then A | Tap |
 | Stand up from an iMac | Stand up under the screen, a click on the room, Log Out in the menu, or Esc on the login | B | Stand up button |
+| Get into a vehicle | E beside it | X or B | Tap the hint |
 | People and login | Hold Tab | | People button |
 | Buy a snack, a drink or a coffee | Look at it, then E or click | Look at it, then X or B | Tap it |
 | Open your bag to eat or drink | I | Y | Bag button |
 | Pause and menu | Esc | Start | Two bars button |
 
 The round map shows where you are and turns with you.
+
+## Drive
+
+Take the elevator to P, use the stairs, or walk down the ramp behind the building. The parking holds nine cars, a motorbike and a bicycle. You can drive all of them, up the ramp and over the whole campus.
+
+| Action | Keyboard | Game controller | Phone |
+| --- | --- | --- | --- |
+| Gas, brake and reverse | W and S, or arrows | Triggers | Gas and Brake buttons |
+| Steer | A and D, or arrows | Left stick | Round stick |
+| Handbrake | Space | A or right bumper | Hand brake button |
+| Full power, the wheels may spin | Shift | X or left bumper | Drift button |
+| Look around | Mouse | Right stick | Drag |
+| Camera, reset, lights, horn | C, R, L, H | Pad up, pad down, none, B | Camera and Reset buttons |
+| Get out | E | Y | Get out button |
+
+* **Donut.** Stand still, turn the wheel all the way, hold Shift and W.
+* **Drift.** Drive at 40 km/h or more, turn, tap the handbrake, then hold Shift and W and steer against the slide.
+* Press R twice to put the vehicle back in its place in the parking.
+
+The black marks of the tyres stay until you leave the page. After 9000 pieces, which is more than a kilometre, the oldest ones go.
 
 ## Sit down at an iMac
 
@@ -157,6 +178,7 @@ To turn it on, put the project token (it starts with `phc_`) in `KEY` at the top
 | `item_bought` | Every time a machine sells something | Product, price in DH, `eat`, `drink` or `coffee` |
 | `computer_opened` | Every time somebody sits down at an iMac | |
 | `computer_login` | Every time somebody logs in there as guest | |
+| `vehicle_driven` | First time in each kind of vehicle | Vehicle |
 | `voice_on` | The microphone goes on | |
 | `frame_rate` | After 30 seconds of walking | Frames per second, sharpness, reflections |
 | `graphics_lost` | The browser drops the 3D picture | |
@@ -196,42 +218,47 @@ bash pack2.sh --bake
 rm -rf ../site/a && cp -r out/site/. ../site/ && cp out/full.blend ../model/1337_khouribga.blend
 ```
 
-Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade` and `site`. Use `bash pack2.sh --page` after you change only `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `crowd.js`, `people.js`, `voice.js`, `lift.js`, `posthog.js` or `page2.html`.
+Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade`, `site`, `around`, `town`, `home`, `yard` and `park`. Use `bash pack2.sh --page` after you change only `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `crowd.js`, `people.js`, `voice.js`, `lift.js`, `posthog.js` or `page2.html`.
 
 1. `build.py` holds the main building's walls, floors, stairs and windows.
 2. `mk.py` patches it and joins all the parts into `full.py`.
 3. `furn.py` holds the furniture, murals, lights and elevator.
 4. `outside.py` holds everything outside the main building. See `docs/OUTSIDE.md`.
-5. `mats.py` holds the colors, textures and surface relief.
-6. `export.py` turns it all into a Blender file and a web model.
-7. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise and saves the result in `light`.
-8. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `sit.js` holds the popup, the chair and the way to an iMac, and `mac.js` with `mac.css` is the login and the desktop. `wallet.js` holds the visitor's money. `vend.js` runs the vending machines and the bag, and `items.json` says what they sell. `sound.js` plays the sounds. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
-9. `assets.py` made `lib/lib.blend` from the downloaded models. You only need it to change them.
-10. `pics.py`, `squeeze.mjs`, `page.py` and `files.js` keep the site small and quick. See below.
-11. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural. `tex5.py` cuts the products out of photos and draws the fronts of the machines. The product photos are not in this repository, and without them it only draws the fronts. `lib/artofbreak.jpg` holds the two posters and `lib/hand.woff` the font of the buttons.
-12. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `test_mac.js` sits down at an iMac, uses the desktop and checks that it leaves no memory behind. `test_vend.js` buys, eats and drinks. `shot.js` takes pictures. All of them need Playwright. `test_wallet.js` checks the wallet and needs only Node.
-13. `crowd.js` shows the other visitors and talks to `server.js`. `people.js` draws and moves them, `voice.js` carries the voices, `lift.js` is the elevator that the page and the server share, and `looks.js` says how many characters there are.
-14. `humans.py` and `humans.mjs` made the characters in `people` from free MakeHuman bodies and recorded steps. `cast.py` lists who they are. You only need them to change somebody. The first lines of `humans.py` say what to download.
-15. `test_net.js` lets two visitors meet on a real server on your computer. They walk, talk, mute each other and share the elevator. Run it after `bash pack2.sh`.
-16. `page2.html` holds the look of the menu and the drawing of the campus that you see while it loads. `menu.js` opens the icons, the panel and the Tab view. The font in `font` is Quicksand.
+5. `parking.py` holds the parking, its tunnel, the ramp and the gate. `mk.py` puts it between the furniture and the outside.
+6. `mats.py` holds the colors, textures and surface relief.
+7. `export.py` turns it all into a Blender file and a web model.
+8. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise and saves the result in `light`.
+9. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `sit.js` holds the popup, the chair and the way to an iMac, and `mac.js` with `mac.css` is the login and the desktop. `wallet.js` holds the visitor's money. `vend.js` runs the vending machines and the bag, and `items.json` says what they sell. `sound.js` plays the sounds. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
+10. `assets.py` made `lib/lib.blend` from the downloaded models. You only need it to change them.
+11. `pics.py`, `squeeze.mjs`, `page.py` and `files.js` keep the site small and quick. See below.
+12. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural. `tex5.py` cuts the products out of photos and draws the fronts of the machines. The product photos are not in this repository, and without them it only draws the fronts. `lib/artofbreak.jpg` holds the two posters and `lib/hand.woff` the font of the buttons.
+13. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `test_mac.js` sits down at an iMac, uses the desktop and checks that it leaves no memory behind. `test_vend.js` buys, eats and drinks. `shot.js` takes pictures. All of them need Playwright. `test_wallet.js` checks the wallet and needs only Node.
+14. `crowd.js` shows the other visitors and talks to `server.js`. `people.js` draws and moves them, `voice.js` carries the voices, `lift.js` is the elevator that the page and the server share, and `looks.js` says how many characters there are.
+15. `humans.py` and `humans.mjs` made the characters in `people` from free MakeHuman bodies and recorded steps. `cast.py` lists who they are. You only need them to change somebody. The first lines of `humans.py` say what to download.
+16. `test_net.js` lets two visitors meet on a real server on your computer. They walk, talk, mute each other, share the elevator and drive. Run it after `bash pack2.sh`.
+17. `page2.html` holds the look of the menu and the drawing of the campus that you see while it loads. `menu.js` opens the icons, the panel and the Tab view. The font in `font` is Quicksand.
+18. `rides.py` and `rides.mjs` made `lib/rides.bin`, the vehicles, from the downloaded models. You only need them to change a vehicle. `rides.js` reads it.
+19. `ride.js` holds the physics of the vehicles, without any pictures. `drive.js` with `drive.css` holds the cars you see, the camera, the dials, the marks and the smoke. `engine.js` holds their sounds. `test_drive.js` drives every vehicle, crashes them, makes donuts and checks the marks. `node test_drive.js road` runs one part.
+20. `tex6.py` made the pictures of the parking. `tex5.py` made those of the vending machines.
 
 ## How it loads
 
-You can walk after about 1.3 MB. The rest follows while you look around.
+You can walk after about 1.4 MB. The rest follows while you look around.
 
 1. The page, the program and the first pack arrive. The pack holds the buildings, the garden, the collision shape and a tiny stand in for every picture.
-2. The furniture arrives.
-3. The full pictures replace the stand ins, first the ones you see from the start.
-4. The sounds arrive after the first click.
-5. A character arrives when somebody with it is there, about 180 KB each.
+2. The furniture, student residence and parking arrive. At `/dormitory`, the residence loads before you start walking.
+3. The vehicles arrive, about 1.4 MB. A light model takes over when a car is more than 13 m away.
+4. The full pictures replace the stand ins, first the ones you see from the start.
+5. The sounds arrive after the first click.
+6. A character arrives when somebody with it is there, about 180 KB each.
 6. The desktop of the iMacs, about 15 KB, arrives when you first come close to one. While you use it the page draws no 3D.
 
 `pics.py` makes the web pictures from `tex` and `light`. `squeeze.mjs` packs the shapes and makes a very light model of each piece of furniture for far away. `page.py` writes `out/site`, which goes online, and `out/walk2.html`, the same walkthrough in one file for the tests. The name of every file in `site/a` changes with its contents, so browsers keep them for a year.
 
 ## What is guessed
 
-Room sizes and the pool's size are estimates. The kitchen, the ground floor toilets, the order of the cubicles and showers, the room over the stairs on the roof, and the furniture in the nurse room and prayer room are made up. The dark room is empty. The size of the second room on the cantine deck and its furniture are guesses too. The room behind the screens on floor 1 is empty and stays locked. The furniture in the last meeting room on floors 1 and 2 is a guess. Some mural positions need checking.
+Room sizes and the pool's size are estimates. The layout of the parking, its cars and the exact line of the ramp are guesses. The satellite pictures show the road behind the building, but trees hide the place where it goes under it. The kitchen, the ground floor toilets, the order of the cubicles and showers, the room over the stairs on the roof, and the furniture in the nurse room and prayer room are made up. The dark room is empty. The size of the second room on the cantine deck and its furniture are guesses too. The room behind the screens on floor 1 is empty and stays locked. The furniture in the last meeting room on floors 1 and 2 is a guess. Some mural positions need checking.
 
 ## Credits
 
-The iMac, keyboard, mouse, yucca and office chair come from BlendSwap. See [CREDITS.md](CREDITS.md). Some of them do not allow commercial use. The characters come from MakeHuman and the CMU motion capture recordings.
+The iMac, keyboard, mouse, yucca, office chair, cars, motorbike and bicycle come from BlendSwap. See [CREDITS.md](CREDITS.md). Some of them do not allow commercial use. The characters come from MakeHuman and the CMU motion capture recordings.

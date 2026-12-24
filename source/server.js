@@ -3,7 +3,7 @@
 // One Campus object is one room. It hands every visitor a character, passes positions on about 12 times a second, runs the elevator and introduces browsers to each other for voice.
 // Voices never pass through this file: they go from browser to browser, see voice.js.
 import {DurableObject} from 'cloudflare:workers';
-import {newLift,restoreLift,liftCall,liftMove,between,busy} from './lift.js';
+import {HZ,newLift,restoreLift,liftCall,liftMove,between,busy} from './lift.js';
 import {LOOKS} from './looks.js';
 const MAX=32, TICK=80, POS=16, GONE=150e3, STUN=[{urls:'stun:stun.cloudflare.com:3478'}];
 const ANON=/^user_[a-z]{4}$/, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words
@@ -38,7 +38,7 @@ export class Campus extends DurableObject{
     if(o.t==='name'){const n=clean(o.name)||(ANON.test(p.name)?p.name:this.anon()); if(n!==p.name){p.name=n; this.keep(ws,p); this.tell({t:'name',id:p.id,name:n})}}
     else if(o.t==='mic'){p.mic=o.on===true; this.keep(ws,p); this.tell({t:'mic',id:p.id,on:p.mic},ws)}
     else if(o.t==='door'){if(Number.isInteger(o.i)&&o.i>=0&&o.i<1000)this.tell({t:'door',i:o.i,on:o.on===true},ws)}
-    else if(o.t==='lift'){if([0,1,2,3].includes(o.k)){liftCall(this.lift,o.k); this.sayLift(); this.wake()}}
+    else if(o.t==='lift'){if(Number.isInteger(o.k)&&HZ[o.k]!==undefined){liftCall(this.lift,o.k); this.sayLift(); this.wake()}}
     else if(o.t==='rtc'){const to=this.find(o.to); if(to)try{to.send(JSON.stringify({t:'rtc',from:p.id,n:o.n,kind:o.kind,data:o.data}))}catch{}}
     else if(o.t==='ice')ws.send(JSON.stringify({t:'ice',servers:await this.servers()}))}
   hello(ws,o){const used=[...this.all.values()]; let id; do id=1+Math.floor(Math.random()*65535); while(used.some(p=>p.id===id));

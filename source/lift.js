@@ -1,6 +1,6 @@
 // The elevator as plain numbers. The page and the server run the same code, so everybody sees the cabin in the same place.
-// Positions are plan metres. z is the height of the cabin, at the floor it left last, go the floor it moves to, q the floors that wait.
-export const HZ=[0,5.3,8.55,11.8], CX=22.35;
+// HZ holds the floors 0 to 3 and then P, the parking under the building. Positions are plan metres. z is the height of the cabin, at the floor it left last, go the floor it moves to, q the floors that wait.
+export const HZ=[0,5.3,8.55,11.8,-3.5], CX=22.35;
 export const newLift=(at=0)=>({z:HZ[at],at,v:0,door:0,hold:0,go:null,q:[]});
 // Preview rooms can outlive a building layout. Repair obsolete floors before the first visitor joins.
 export async function restoreLift(storage){

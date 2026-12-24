@@ -1,0 +1,165 @@
+// Getting into the cars, the motorbike and the bicycle, and all you see and hear of them. ride.js works out how they move.
+// This is a program of its own, like mac.js: app2.js loads it after the furniture, hands over what it needs in open(), and calls tick() while you drive.
+// Everything is in the axes of three.js: x right, y up, z = minus the y of the plan.
+import {Ride,World,bounce,plan,meet,SPEC} from './ride.js';
+import {readRides,rideSkin} from './rides.js';
+import css from './drive.css';
+import {Voice} from './engine.js';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), D2R=Math.PI/180, H=1/240, near=(a,to)=>to+Math.round((a-to)/(2*Math.PI))*2*Math.PI;
+// what stands where: kind, colour, plan x and y, the way it looks (0 is the back of the building), number on the plate
+const PARKED=[['m4',0x123a86,24.05,1.6,0,42],['golf',0xc4c9ce,19.05,1.7,0,13],['getz',0x74131a,31.55,1.6,180,37],['m4',0x1b1d21,36.55,1.6,0,99],['golf',0x1d3d33,9.05,1.7,180,404],['getz',0x9aa3aa,4.05,1.7,0,21],['golf',0x20242b,3.35,17.1,0,64],['getz',0x20507a,8.35,17.1,180,7],['m4',0xb9bcc0,34.75,17.0,180,80],['moto',0x9d0b0f,27.35,16.6,180,33],['bike',0x12356e,26.2,17.3,180,0]];
+let app, X, G, world, all=[], me=null, view=0, t=0, box=null, ui={}, voice, marks, smoke, flash=0;
+const V=(x=0,y=0,z=0)=>new X.Vector3(x,y,z);
+
+// ---------------------------------------------------------------- pictures made here
+function canvas(w,h,draw){const c=document.createElement('canvas'); c.width=w;c.height=h; draw(c.getContext('2d'),w,h); const x=new X.CanvasTexture(c); x.colorSpace=X.SRGBColorSpace; x.anisotropy=4; return x}
+const plate=n=>canvas(512,112,(c,w,h)=>{c.fillStyle='#f4f4f0';c.fillRect(0,0,w,h);c.strokeStyle='#17181a';c.lineWidth=7;c.strokeRect(5,5,w-10,h-10);c.fillStyle='#17181a';c.font='bold 78px Arial, sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('1337',128,h/2+5);c.fillText('ب',308,h/2-6);c.fillText(String(n),428,h/2+5);c.fillRect(246,14,5,h-28);c.fillRect(362,14,5,h-28)});
+function drop(two){return canvas(64,128,(c,w,h)=>{const d=c.createImageData(w,h); for(let y=0;y<h;y++)for(let x=0;x<w;x++){const a=Math.max(0,Math.abs(x/w*2-1)-.55)/.45,b=Math.max(0,Math.abs(y/h*2-1)-.72)/.28, e=clamp(1-Math.hypot(a,b),0,1); d.data[(y*w+x)*4+3]=255*(two?.5:.78)*e*e*(3-2*e)} c.putImageData(d,0,0)})}
+
+// ---------------------------------------------------------------- the ground: hard, earth, grass or gravel
+function softness(list){const x0=-170,z0=-150,w=290,h=370,A=new Uint8Array(w*h); const p=[V(),V(),V()];
+  for(const [mesh,kind] of list){const g=mesh.geometry,P=g.attributes.position,I=g.index; mesh.updateWorldMatrix(true,false); for(let i=0;i<I.count;i+=3){for(let k=0;k<3;k++)p[k].fromBufferAttribute(P,I.getX(i+k)).applyMatrix4(mesh.matrixWorld); const [a,b,c]=p;
+    const u0=Math.max(0,Math.floor(Math.min(a.x,b.x,c.x)-x0)),u1=Math.min(w-1,Math.ceil(Math.max(a.x,b.x,c.x)-x0)),v0=Math.max(0,Math.floor(Math.min(a.z,b.z,c.z)-z0)),v1=Math.min(h-1,Math.ceil(Math.max(a.z,b.z,c.z)-z0));
+    for(let v=v0;v<=v1;v++)for(let u=u0;u<=u1;u++){const x=u+x0+.5,z=v+z0+.5, d1=(b.x-a.x)*(z-a.z)-(b.z-a.z)*(x-a.x),d2=(c.x-b.x)*(z-b.z)-(c.z-b.z)*(x-b.x),d3=(a.x-c.x)*(z-c.z)-(a.z-c.z)*(x-c.x); if(d1<=0&&d2<=0&&d3<=0||d1>=0&&d2>=0&&d3>=0)A[v*w+u]=kind}}}
+  return (x,z)=>{const u=Math.floor(x-x0),v=Math.floor(z-z0); return u<0||v<0||u>=w||v>=h?0:A[v*w+u]}}
+
+// ---------------------------------------------------------------- black marks. they stay. after 9000 pieces the oldest ones go
+class Marks{
+  constructor(){const n=this.n=9000; this.i=0; this.used=0; const g=this.g=new X.BufferGeometry(), at=(k,w,A=Float32Array,nm=false)=>{const a=new X.BufferAttribute(new A(n*4*w),w,nm); a.setUsage(35048); a.onUpload(()=>{a.whole=false}); g.setAttribute(k,a); return a}; this.p=at('position',3); this.c=at('color',4,Uint8Array,true); this.u=at('uv',2);
+    const I=new Uint32Array(n*6); for(let i=0;i<n;i++)I.set([0,1,2,2,1,3].map(k=>k+i*4),i*6); g.setIndex(new X.BufferAttribute(I,1)); g.setDrawRange(0,0);
+    const map=canvas(64,64,(c,w,h)=>{const d=c.createImageData(w,h); for(let x=0;x<w;x++){const e=clamp(Math.min(x,w-1-x)/9,0,1), r=.72+.28*Math.sin(x*1.7)*Math.sin(x*.61+1); for(let y=0;y<h;y++){const o=(y*w+x)*4; d.data[o]=d.data[o+1]=d.data[o+2]=255; d.data[o+3]=255*e*r*(.8+.2*Math.random())}} c.putImageData(d,0,0)}); map.wrapT=1000;
+    const m=new X.MeshBasicMaterial({map,vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6}); this.o=new X.Mesh(g,m); this.o.frustumCulled=false; this.o.renderOrder=2; app.sc.add(this.o)}
+  // from one row across the tyre to the next
+  add(a,b,s0,s1,soft){const i=this.i, P=this.p.array, C=this.c.array, U=this.u.array, col=soft?[52,36,22]:[5,5,6]; [a.l,a.r,b.l,b.r].forEach((q,k)=>{P.set(q,(i*4+k)*3); C.set([...col,Math.round(255*(k<2?s0:s1)*(soft?.55:.9))],(i*4+k)*4); U.set([k&1,k<2?a.d:b.d],(i*4+k)*2)});
+    for(const [x,w] of [[this.p,12],[this.c,16],[this.u,8]]){if(!x.whole){if(x.updateRanges.length<200)x.addUpdateRange(i*w,w); else{x.clearUpdateRanges(); x.whole=true}} x.needsUpdate=true} this.i=(i+1)%this.n; this.used=Math.min(this.n,this.used+1); this.g.setDrawRange(0,this.used*6)}
+  wheel(o,w,width){const g=w.ground, k=w.N>0&&g&&!g.wet?w.skid*(w.soft?1.3:1):0, was=w.mark; if(k<.12){if(was){const e=this.row(o,w,width,was.d); if(was.k>.05)this.add(was,e,was.k,0,was.soft)} w.mark=null; return} const d=was?Math.hypot(w.hit[0]-was.x,w.hit[2]-was.z):1; if(d<.14)return; const row=this.row(o,w,width,(was?.d??0)+d*2); row.k=was?clamp(k*.9,0,.92):0; row.soft=w.soft; if(was&&d<2.5)this.add(was,row,was.k,row.k,w.soft); w.mark=row}
+  row(o,w,width,d){const a=w.rear?0:o.steer, c=Math.cos(a),s=Math.sin(a); let r=o.dir(c,0,-s); const n=w.ground?.n??[0,1,0], q=r[0]*n[0]+r[1]*n[1]+r[2]*n[2]; r=[r[0]-n[0]*q,r[1]-n[1]*q,r[2]-n[2]*q]; const e=width/2,[x,y,z]=w.hit; return {x,z,d,l:[x-r[0]*e,y-r[1]*e+.011,z-r[2]*e],r:[x+r[0]*e,y+r[1]*e+.011,z+r[2]*e]}}
+}
+// ---------------------------------------------------------------- smoke from the tyres, dust from the earth
+class Smoke{
+  constructor(){const n=this.n=260; this.i=0; this.P=Array.from({length:n},()=>({life:0})); const g=this.g=new X.BufferGeometry(); this.p=new X.BufferAttribute(new Float32Array(n*3),3); this.a=new X.BufferAttribute(new Float32Array(n*4),4); g.setAttribute('position',this.p); g.setAttribute('look',this.a);
+    this.m=new X.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{px:{value:600},light:{value:1}},vertexShader:'attribute vec4 look; varying vec4 vL; uniform float px; void main(){vL=look; vec4 p=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(420.,look.x*px/max(.2,-p.z));}',
+      fragmentShader:`varying vec4 vL; uniform float light; float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);} float n(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+      void main(){vec2 p=gl_PointCoord*2.-1.; float r=length(p); if(r>1.)discard; float q=n(p*2.2+vL.w*17.)*.65+n(p*5.+vL.w*31.)*.35; float a=vL.y*smoothstep(1.,.15,r+(.5-q)*.75); if(a<.004)discard; vec3 c=mix(vec3(.80,.82,.85),vec3(.62,.50,.35),vL.z)*light*(.82+.3*q); gl_FragColor=vec4(c,a);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      }`}); this.o=new X.Points(g,this.m); this.o.frustumCulled=false; this.o.renderOrder=6; this.o.visible=false; app.sc.add(this.o)}
+  puff(x,y,z,vx,vy,vz,size,alpha,dust){const p=this.P[this.i]; this.i=(this.i+1)%this.n; Object.assign(p,{x,y,z,vx,vy,vz,size,alpha,dust,life:1,age:0,seed:Math.random(),long:dust?1.3:2.1})}
+  tick(dt){let any=0; const A=this.p.array,L=this.a.array; this.P.forEach((p,i)=>{if(p.life>0){p.age+=dt; p.life=1-p.age/p.long; const k=Math.exp(-dt*1.6); p.vx*=k;p.vz*=k; p.vy=p.vy*k+(p.dust?-.1:.32)*dt; p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt; any++} const l=Math.max(0,p.life||0); A.set([p.x||0,p.y||0,p.z||0],i*3); L.set([(p.size||0)*(.5+(1-l)*2.3),(p.alpha||0)*l*Math.min(1,(1-l)*9),p.dust?1:0,p.seed||0],i*4)});
+    this.o.visible=any>0; if(any){this.p.needsUpdate=this.a.needsUpdate=true; this.m.uniforms.px.value=app.R.domElement.height*app.cam.projectionMatrix.elements[5]/2; this.m.uniforms.light.value=app.zone()==='out'?1.25:app.zone()==='park'?.62:.8}}
+}
+
+// ---------------------------------------------------------------- the things themselves
+const skins=new Map(); let glass, dark={};
+const skin=c=>rideSkin(X,c);
+function pair(name){const g=G[name], far=new X.BufferGeometry(); for(const k in g.attributes)far.setAttribute(k,g.attributes[k]); far.setIndex(g.userData.far??g.index); far.boundingSphere=g.boundingSphere; far.boundingBox=g.boundingBox; return [g,far]}
+const pairs={}; const part=(name,m)=>{const o=new X.Mesh((pairs[name]??=pair(name))[0],m); o.userData.pair=pairs[name]; o.receiveShadow=true; return o};
+function build([kind,color,x,y,look,num]){const s=G[kind], r=new Ride(kind,s), o=new X.Group(), m=skin(color), v={r,o,m,kind,name:SPEC[kind].name,home:[x,app.floor,-y,look*D2R],wheels:[],parts:[],num}; const own=(n,to=o,mt=m)=>{const p=part(n,mt); to.add(p); v.parts.push(p); return p};
+  if(r.s.two){own(kind+':frame'); const st=s.steer, A=V(0,st[1],-st[0]), B=V(0,st[3],-st[2]); v.fork=new X.Group(); v.fork.position.copy(A); const turn=new X.Group(); turn.position.copy(A).negate(); v.fork.add(turn); v.axis=A.clone().sub(B).normalize(); own(kind+':fork',turn); o.add(v.fork);
+    for(const [n,z,to] of [['front',s.front,turn],['rear',s.rear,o]]){const w=own(kind+':'+n,to); w.position.set(0,s.r,-z); v.wheels.push(w)}
+    if(s.bb){v.crank=own('bike:crank'); v.crank.position.set(0,s.bb[1],-s.bb[0])}
+    const R=v.rider=new X.Group(); R.visible=false; o.add(R); own('rider:'+kind,R); v.legs=[-1,1].map(q=>({q,parts:['thigh','shin','foot'].map(n=>own('rider:'+n,R))}));}
+  else{own(kind+':body'); const g=part(kind+':glass',glass); g.renderOrder=3; o.add(g); v.parts.push(g);
+    for(const q of r.wheels){const h=new X.Group(), w=own(kind+':wheel',h); h.position.set(q.x,s.r,q.z); if(q.side<0)w.rotation.y=Math.PI; o.add(h); v.wheels.push(h); h.userData.w=w}
+    const mt=new X.MeshStandardMaterial({map:plate(num),roughness:.5}), pg=new X.PlaneGeometry(.5,.11); (s.plates??[]).forEach(([py,pz,tilt],i)=>{const p=new X.Mesh(pg,mt); p.position.set(0,pz,-py-(i?-.012:.012)); p.rotation.order='YXZ'; p.rotation.y=i?0:Math.PI; p.rotation.x=Math.abs(tilt)>.4?0:-Math.abs(tilt); o.add(p)})}
+  const k=r.s.two; dark[k]??=new X.MeshBasicMaterial({map:drop(k),color:0,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}); v.shade=new X.Mesh(new X.PlaneGeometry(r.s.half[0]*2*(k?1.3:1.3),r.s.half[1]*2*1.13).rotateX(-Math.PI/2),dark[k]); v.shade.renderOrder=1; app.sc.add(v.shade,o);
+  home(v); return v}
+function home(v){const [x,y,z,a]=v.home; v.r.place(x,y,z,a); v.r.awake=false; for(const w of v.r.wheels){w.mark=null;w.comp=0} if(v.kind==='bike')v.r.lean=-.09; v.safe=[x,y,z,a]; pose(v,true)}
+const q1=()=>new X.Quaternion(); let Q,E,A3;
+// two bones from the hip to the foot, the knee to the front
+function leg(l,hip,foot,side){const [T,S,F]=l.parts, a=.43,b=.40, d=foot.clone().sub(hip), L=Math.min(a+b-.004,d.length()); d.normalize(); const k=Math.acos(clamp((a*a+L*L-b*b)/(2*a*L),-1,1)), ax=V(1,0,0), up=d.clone().applyAxisAngle(ax,k), knee=hip.clone().addScaledVector(up,a), low=foot.clone().sub(knee).normalize(); const set=(m,p,dir)=>{const y=dir.clone().negate(), z=ax.clone().cross(y).normalize(), x=y.clone().cross(z); m.position.copy(p); m.quaternion.setFromRotationMatrix(A3.makeBasis(x,y,z))}; set(T,hip,up); set(S,knee,low); F.position.copy(foot); F.rotation.set(l.tip||0,0,0); void side}
+function pose(v,still){const {r,o}=v, s=G[v.kind]; const p=r.point(0,0,0); o.position.set(...p); o.quaternion.set(...r.q); if(r.s.two)o.quaternion.multiply(Q.setFromAxisAngle(V(0,0,1),r.lean));
+  if(r.s.two){v.fork.quaternion.setFromAxisAngle(v.axis,r.steer); v.wheels[0].rotation.x=-r.wheels[0].turn; v.wheels[1].rotation.x=-r.wheels[1].turn; if(v.crank)v.crank.rotation.x=-r.pedal;
+    if(v.rider.visible)for(const l of v.legs){const q=l.q; if(v.kind==='bike'){const a=r.pedal+(q>0?0:Math.PI), c=V(q*.135,s.bb[1]+Math.cos(a)*.172+.075,-s.bb[0]-Math.sin(a)*.172+.045); leg(l,V(q*.1,.93,.52),c)} else {const down=clamp(1.6-Math.abs(r.speed),0,1)*(q<0?1:0); leg(l,V(q*.115,.80,.31),V(q*(.23+.09*down),.40-.31*down,.0+.02*down))}}}
+  else r.wheels.forEach((w,i)=>{const h=v.wheels[i]; h.position.y=s.r+clamp(w.comp??0,-.1,.085); h.rotation.y=w.rear?0:r.steer; h.userData.w.rotation.set(w.side<0?w.turn:-w.turn,w.side<0?Math.PI:0,0,'YXZ')});
+  // the shadow under it lies on the ground
+  let n=[0,0,0],y=0,c=0; for(const w of r.wheels)if(w.ground){n=n.map((q,i)=>q+w.ground.n[i]);y+=w.ground.y;c++} if(!c){n=[0,1,0];y=p[1];c=1} const up=V(...n).normalize(), M=r.M; v.shade.position.set(p[0]+r.lean*-.2*M[0],y/c+.016,p[2]+r.lean*-.2*M[2]); const b=V(M[6],M[7],M[8]); b.addScaledVector(up,-b.dot(up)).normalize(); v.shade.quaternion.setFromRotationMatrix(A3.makeBasis(up.clone().cross(b),up,b)); v.shade.visible=p[1]-y/c<1.2; void still}
+
+// ---------------------------------------------------------------- start
+export async function open(a){app=a; X=a.X; Q=q1(); E=q1(); A3=new X.Matrix4(); G=await readRides(X,a.bytes); G.m4.track=.755; glass=new X.MeshStandardMaterial({color:0x0a0d0f,roughness:.04,metalness:.1,transparent:true,opacity:.66});
+  marks=new Marks(); smoke=new Smoke(); voice=new Voice(a.sound,a.screech); all=PARKED.map(build); world=()=>new World({solid:a.solid,soft,water:a.water,boxes:a.boxes}); const soft=softness(a.soft);
+  const st=document.createElement('style'); st.textContent=css; document.head.append(st); dash(); for(const v of all)settle(v); see(); return api}
+function settle(v){const w=v.w??=world(); w.gather(v.r,3.2); for(let i=0;i<200;i++)v.r.step(H,{park:true},w); v.r.v=[0,0,0]; v.r.w=[0,0,0]; if(v.kind==='bike')v.r.lean=-.09; pose(v)}
+
+// ---------------------------------------------------------------- the dashboard and the buttons for fingers
+function dash(){box=document.createElement('div'); box.id='dash'; box.hidden=true; box.innerHTML=`<div class="top"><b></b><span></span></div><div class="score" aria-live="off"><b>0</b><span>Drift</span></div>
+<div class="dial"><svg viewBox="0 0 200 200" aria-hidden="true"><path class="bg" d="M42 158A82 82 0 1 1 158 158" pathLength="100"/><path class="red" d="M42 158A82 82 0 1 1 158 158" pathLength="100"/><path class="now" d="M42 158A82 82 0 1 1 158 158" pathLength="100"/></svg><b class="kmh">0</b><i>km/h</i><em class="gear">1</em></div>
+<div class="keys"></div>
+<div class="pads"><button data-k="hand" aria-label="Handbrake">Hand<br>brake</button><button data-k="full" aria-label="Full power">Drift</button><button data-k="stop" aria-label="Brake and reverse">Brake</button><button data-k="go" aria-label="Accelerate">Gas</button></div><div class="pick"><button data-a="leave">Get out</button><button data-a="cam">Camera</button><button data-a="reset">Reset</button></div>`;
+  document.body.append(box); const $=s=>box.querySelector(s); ui={name:$('.top b'),sub:$('.top span'),kmh:$('.kmh'),gear:$('.gear'),now:$('.now'),red:$('.red'),score:$('.score'),pts:$('.score b'),word:$('.score span'),keys:$('.keys'),press:{}};
+  for(const b of box.querySelectorAll('.pads button')){const k=b.dataset.k, on=q=>{ui.press[k]=q; b.classList.toggle('on',q)}; b.addEventListener('pointerdown',e=>{e.preventDefault(); try{b.setPointerCapture(e.pointerId)}catch{} on(true)}); for(const n of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,()=>on(false)); b.addEventListener('contextmenu',e=>e.preventDefault())}
+  for(const b of box.querySelectorAll('.pick button'))b.onclick=()=>{b.blur(); ({leave,cam:next,reset}[b.dataset.a])()}}
+const KEYS=k=>k==='bike'?[['W S','Pedal, brake'],['A D','Steer'],['Space','Rear brake'],['H','Bell'],['C','Camera'],['R','Reset'],['E','Get off']]:[['W S','Gas, brake, reverse'],['A D','Steer'],['Space','Handbrake'],['Shift','Full power for drifts and donuts'],['H','Horn'],['L','Lights'],['C','Camera'],['R','Reset'],['E',k==='moto'?'Get off':'Get out']];
+
+// ---------------------------------------------------------------- in and out
+const busy=()=>me!==null, tell=s=>{ui.sub.textContent=s; ui.till=t+2.5};
+// the vehicle beside you, or null. x and z of three.js, y is the height of your feet
+function nearby(x,y,z){let best=null,m=1.35; for(const v of all){const o=plan(v.r); if(Math.abs(o.y-y)>1)continue; const dx=x-o.c[0],dz=z-o.c[1], a=Math.max(0,Math.abs(dx*o.r[0]+dz*o.r[1])-o.w), b=Math.max(0,Math.abs(dx*o.f[0]+dz*o.f[1])-o.l), d=Math.hypot(a,b); if(d<m){m=d;best=v}} return best}
+function enter(v){if(me||!v)return false; me=v; v.r.awake=true; v.r.still=0; v.r.free=9; const c=app.cam; ride.from={p:c.position.clone(),q:c.quaternion.clone(),fov:c.fov}; ride.blend=0; const e=c.rotation; ride.yaw=near(v.r.yaw,v.r.yaw); ride.orbit=[0,.0]; ride.idle=9; ride.pts=0; ride.run=0; ride.go=ride.stop=ride.turn=0; ride.lights=null; ride.shake=0; ride.swing=ride.goal=0; ride.look=1; ride.up=undefined; t=0; void e;
+  if(v.rider)v.rider.visible=true; if(v.r.s.two)v.r.lean=0; document.body.classList.add('driving'); box.hidden=false; box.classList.toggle('two',!!v.r.s.two); box.classList.toggle('legs',!!v.r.s.legs); ui.name.textContent=v.name; ui.about=v.num?`Plate 1337 | \u200eب\u200e | ${v.num}`:'Pedal hard'; ui.sub.textContent=ui.about; ui.till=0; ui.keys.innerHTML=KEYS(v.kind).map(([k,s])=>`<span><kbd>${k.replace(' ','</kbd><kbd>')}</kbd>${s}</span>`).join(''); ui.keys.classList.remove('off');
+  ui.red.style.strokeDasharray=`${v.r.s.legs?0:9} 200`; voice.start(v.kind,v.r.s); app.told('vehicle_driven',{vehicle:v.name}); return true}
+const ride={from:null,blend:1,yaw:0,orbit:[0,0],idle:9,pts:0,best:0,run:0,go:0,stop:0,turn:0,lights:null,shake:0,fov:72};
+// a free spot beside the door, then the other side, then behind
+function leave(){if(!me)return false; const r=me.r; if(Math.hypot(...r.v)>4){tell('Stop first'); return false} const s=r.s, o=plan(r), w=me.w; w.gather(r,5); let spot=null;
+  for(const [a,b] of [[-s.half[0]-.55,-.2],[s.half[0]+.55,-.2],[-s.half[0]-.55,1.2],[s.half[0]+.55,1.2],[0,s.half[1]+.6],[0,-s.half[1]-.6],[-s.half[0]-.55,-1.4],[s.half[0]+.55,-1.4]]){const x=o.c[0]+o.r[0]*a-o.f[0]*b, z=o.c[1]+o.r[1]*a-o.f[1]*b, g=w.ground(x,o.y+.6,z); if(!g||Math.abs(g.y-o.y)>.7||!app.free(x,g.y,z,o.c[0],o.y,o.c[1])||all.some(v=>v!==me&&inside(v,x,z,.3)))continue; spot=[x,g.y,z]; break}
+  spot??=[o.c[0],o.y+1.6,o.c[1]]; if(me.rider)me.rider.visible=false; me.m.userData.u.lamps.value.set(0,.12); voice.stop(); const v=me; me=null; box.hidden=true; document.body.classList.remove('driving'); beam.visible=false; app.out(spot,ride.yaw+ride.orbit[0]); void v; return true}
+const inside=(v,x,z,e)=>{const o=plan(v.r),dx=x-o.c[0],dz=z-o.c[1]; return Math.abs(dx*o.r[0]+dz*o.r[1])<o.w+e&&Math.abs(dx*o.f[0]+dz*o.f[1])<o.l+e};
+// you cannot walk through a car. returns how far to push you
+function block(x,y,z,e){let X_=0,Z_=0; for(const v of all){if(v===me)continue; const o=plan(v.r); if(y>o.y+1.3||y<o.y-1.6)continue; const dx=x+X_-o.c[0],dz=z+Z_-o.c[1]; if(dx*dx+dz*dz>12)continue; const w=o.w-(v.r.s.two?.12:0),a=dx*o.r[0]+dz*o.r[1],b=dx*o.f[0]+dz*o.f[1], na=clamp(a,-w,w),nb=clamp(b,-o.l,o.l), d=Math.hypot(a-na,b-nb); if(d>=e)continue; let pa,pb; if(d>1e-5){pa=(a-na)*(e-d)/d;pb=(b-nb)*(e-d)/d} else if(w-Math.abs(a)<o.l-Math.abs(b)){pa=Math.sign(a||1)*(w-Math.abs(a)+e);pb=0} else {pb=Math.sign(b||1)*(o.l-Math.abs(b)+e);pa=0} X_+=pa*o.r[0]+pb*o.f[0]; Z_+=pa*o.r[1]+pb*o.f[1]} return X_||Z_?[X_,Z_]:null}
+const next=()=>{view=(view+1)%3; ride.orbit=[0,0]};
+let twice=0; function reset(){if(!me)return; const again=t-twice<2; twice=t; if(again){home(me); me.r.awake=true} else {const [x,y,z,a]=me.safe; me.r.place(x,y+.05,z,a)} for(const w of me.r.wheels)w.mark=null}
+function key(c){if(!me)return false; if(c==='KeyE'||c==='KeyF')leave(); else if(c==='KeyC')next(); else if(c==='KeyR')reset(); else if(c==='KeyH')voice.horn(me.kind); else if(c==='KeyL')ride.lights=!(ride.lights??lit()); else return /^(Space|Key[GP]|Digit|Numpad)/.test(c); return true}
+const lit=()=>app.zone()==='park'||app.zone()==='tunnel';
+
+// ---------------------------------------------------------------- one frame while you drive
+function tick(dt,pad){t+=dt; const k=app.keys, touch=ui.press, r=me.r, s=r.s;
+  const go=Math.max(k.KeyW||k.ArrowUp||touch.go?1:0,pad.go||0), stop=Math.max(k.KeyS||k.ArrowDown||touch.stop?1:0,pad.stop||0), side=clamp((k.KeyA||k.ArrowLeft?1:0)-(k.KeyD||k.ArrowRight?1:0)-(app.mv.x||0)*1.1-(pad.x||0),-1,1), full=!!(k.ShiftLeft||k.ShiftRight||touch.full||pad.full), hand=!!(k.Space||touch.hand||pad.hand);
+  const to=(a,b,up,down)=>a+clamp(b-a,-down*dt,up*dt); ride.go=to(ride.go,go,full?9:4.5,9); ride.stop=to(ride.stop,stop,6,10); ride.turn=to(ride.turn,side,4.6,6.5);
+  if(k.pick)k.pick=0; if(pad.leave)return leave(),true; if(pad.cam)next(); if(pad.reset)reset(); if(pad.horn)voice.horn(me.kind);
+  if(go||stop||side)ui.keys.classList.toggle('off',t>9);
+  move(dt,{go:ride.go,stop:ride.stop,turn:ride.turn,hand,full}); if(!me)return true;
+  if(r.at[1]<app.floor-15)home(me),me.r.awake=true;
+  // stuck in the water or on the roof
+  ride.lost=r.wetness||r.M[4]<.35?(ride.lost||0)+dt:0; if(ride.lost>2)tell(document.body.classList.contains('touch')?'Tap Reset to get back':'Press R to get back'); else if(ui.till&&t>ui.till){ui.till=0; ui.sub.textContent=ui.about}
+  // a good place to come back to
+  if(r.M[4]>.97&&Math.abs(r.drift)<.2&&r.speed>1&&t-(me.kept||0)>1.2&&t-(me.hit||-9)>1.5&&r.wheels.every(w=>w.ground&&!w.ground.wet)){me.kept=t; const p=r.point(0,0,0); me.safe=[p[0],p[1],p[2],r.yaw]}
+  const u=me.m.userData.u.lamps.value, on=ride.lights??lit(), brake=r.gear>0?ride.stop:ride.go; if(!s.legs)u.set(on?3.2:.25,(on?.45:.12)+(brake>.1||hand?3:0)); glow(on&&!s.legs);
+  camera(dt); score(dt); see(); smoke.tick(dt); voice.tick(dt,r,ride,app.zone(),side); gauge(); return true}
+// physics for you and for everything you have pushed
+function move(dt,input){const n=Math.max(1,Math.ceil(dt/H)), h=dt/n, act=all.filter(v=>v===me||v.r.awake); for(const v of act)v.w??=world(); let hard=0;
+  for(let i=0;i<n;i++){for(const v of act){if(i%6===0)v.w.gather(v.r,3.2); v.r.step(h,v===me?input:{park:true},v.w); if(i%2===0){const b=v.w.bump(v.r,h); if(b.hard>1.1&&b.at)hard=Math.max(hard,clash(v,null,b.hard,b.at))}}
+    if(i%2===0)for(const a of act)for(const b of all){if(a===b||b.r.awake&&all.indexOf(b)<all.indexOf(a)&&act.includes(b))continue; const c=meet(plan(a.r),plan(b.r)); if(!c)continue; const v=bounce(a.r,b.r,c.p,c.n,c.deep,h); if(!act.includes(b)){act.push(b); b.w??=world(); b.w.gather(b.r,3.2)} if(v>.8)hard=Math.max(hard,clash(a,b,v,[c.p[0],c.p[1]]))}}
+  for(const v of act){rubber(v,dt); wade(v); pose(v); if(v!==me&&v.r.still>.6){v.r.awake=false; v.r.v=[0,0,0]; v.r.w=[0,0,0]}}
+  if(hard)ride.shake=Math.max(ride.shake,Math.min(1,hard/9))}
+function clash(a,b,v,p){if(t-(a.rang??-9)>.16){a.rang=t; voice.crash(v,p,!!b,a.r.s.two); api.log.crash++; if(v>4)for(let i=0;i<5;i++)smoke.puff(p[0],a.r.at[1]+.1,p[1],(Math.random()-.5)*2,.6,(Math.random()-.5)*2,.5,.16,true)} if(a===me){a.hit=t; ride.run=0; api.hard=Math.max(api.hard,v)} return v}
+function rubber(v,dt){const r=v.r, width=G[v.kind].w*(r.s.two?.7:1); for(const w of r.wheels){marks.wheel(r,w,width); if(!w.N||!w.ground)continue; const rough=w.soft>0, sp=Math.hypot(r.v[0],r.v[2]), k=rough?(w.skid*1.2+(sp>4?.16:0)):w.skid; w.fog=(w.fog||0)+k*dt*(rough?22:30)*(r.s.two?.5:1); while(w.fog>1){w.fog-=1; const [x,y,z]=w.hit, R=()=>Math.random()-.5; if(!w.ground.wet)smoke.puff(x+R()*.2,y+.1,z+R()*.2,r.v[0]*.25+R()*.9,.35+Math.random()*.5,r.v[2]*.25+R()*.9,rough?.5:.6,(rough?.2:.24)*Math.min(1.2,.5+k),rough)}}}
+function wade(v){const wet=v.r.wetness>0, sp=Math.hypot(...v.r.v); if(wet&&!v.was)app.splash(v.r.at[0],v.r.at[2],Math.max(1.2,sp),v.r.v[0],v.r.v[2]); else if(wet&&sp>1.5&&Math.random()<.12)app.splash(v.r.at[0],v.r.at[2],sp*.35,v.r.v[0],v.r.v[2]); v.was=wet}
+// how much of each thing to draw
+function see(){const c=app.cam.position; for(const v of all){const p=v.o.position, d=Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z), on=v===me||(p.y<-1.2?app.deep():d<160); v.o.visible=on; if(!on)v.shade.visible=false; else if(!v.r.awake)v.shade.visible=true; const far=d>(v.r.s.two?9:13)?1:0; if(v.far!==far){v.far=far; for(const m of v.parts)m.geometry=m.userData.pair[far]}}}
+
+// light of the lamps on the ground in front
+let beam={visible:false}; function glow(on){if(!on){beam.visible=false;return} if(!beam.isMesh){const map=canvas(64,128,(c,w,h)=>{const d=c.createImageData(w,h); for(let y=0;y<h;y++)for(let x=0;x<w;x++){const f=1-y/h,a=(x/w*2-1)/(.35+.65*f), e=Math.max(0,1-a*a)*Math.min(1,f*7)*(1-f)**1.3; d.data.set([255*e,248*e,228*e,255],(y*w+x)*4)} c.putImageData(d,0,0)}); beam=new X.Mesh(new X.PlaneGeometry(6.5,11).rotateX(-Math.PI/2).translate(0,0,-5.6),new X.MeshBasicMaterial({map,color:new X.Color(.34,.34,.34),transparent:true,blending:X.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-8})); beam.renderOrder=2; beam.frustumCulled=false; app.sc.add(beam)}
+  const v=me, s=v.shade; beam.visible=s.visible; beam.position.copy(s.position); beam.position.y+=.012; beam.quaternion.copy(s.quaternion); beam.translateZ(-v.r.s.half[1]*.9)}
+
+// ---------------------------------------------------------------- the camera
+const RIG={car:[[5.3,1.75,.95],[3.9,1.45,.95]],two:[[3.7,1.75,1.1],[2.7,1.6,1.15]]}, EYES={m4:[0,1.13,-.55],golf:[0,1.3,-.5],getz:[0,1.33,-.5],moto:[0,1.52,.02],bike:[0,1.58,.03]};
+function hitAt(a,b){const T=[]; app.solid.getCapsuleTriangles({start:a,end:b,radius:.05},T); const d=b.clone().sub(a), L=d.length(); d.divideScalar(L); let best=L; for(const {a:p,b:q,c:s} of T){const e1=q.clone().sub(p),e2=s.clone().sub(p),h=d.clone().cross(e2),det=e1.dot(h); if(Math.abs(det)<1e-8)continue; const f=1/det,o=a.clone().sub(p),u=f*o.dot(h); if(u<0||u>1)continue; const g=o.cross(e1),v=f*d.dot(g); if(v<0||u+v>1)continue; const n=f*e2.dot(g); if(n>.02&&n<best)best=n} return best/L}
+// with your back to a wall there is no room behind the car, so the camera looks from the side until there is
+function aside(r,dt,d,h,ty){ride.look=(ride.look??1)+dt; if(ride.look>.12){ride.look=0; const base=V(r.at[0],r.at[1]-r.s.cg+ty,r.at[2]), room=a=>{const y=ride.yaw+ride.orbit[0]+a; return hitAt(base,V(base.x+Math.sin(y)*d,base.y+h-ty,base.z+Math.cos(y)*d))}, now=Math.sign(ride.goal||1); let best=0,m=room(0); if(m<.72)for(const a of [.45,.85,1.25,1.65,2.1])for(const q of [now,-now]){const k=room(a*q); if(best===0&&m<.72&&k>.9||best===0&&k>m+.45){best=a*q;m=k}} ride.goal=best} ride.swing=(ride.swing||0)+((ride.goal||0)-(ride.swing||0))*(1-Math.exp(-dt*2.8))}
+function camera(dt){const v=me,r=v.r,c=app.cam, sp=Math.hypot(r.v[0],r.v[2]), kind=r.s.two?'two':'car'; ride.idle+=dt; if(ride.idle>1.4&&sp>1.5){const k=Math.exp(-dt*2.6); ride.orbit[0]*=k; ride.orbit[1]*=k}
+  const aim=r.yaw-(r.speed>3?clamp(r.drift,-1.1,1.1)*.55:0); ride.yaw=near(ride.yaw,aim); ride.yaw+=(aim-ride.yaw)*(1-Math.exp(-dt*(view===2?30:5.2))); ride.shake*=Math.exp(-dt*5); const j=()=>(Math.random()-.5)*(app.calm_?0:1)*(ride.shake*.22+(sp>25?(sp-25)*.0006:0));
+  let pos,look; ride.up=(ride.up??r.at[1])+(r.at[1]-(ride.up??r.at[1]))*(1-Math.exp(-dt*(Math.abs(r.at[1]-(ride.up??0))>2?99:9)));
+  if(view===2){const [x,y,z]=EYES[v.kind], a=V(x,y,z).applyQuaternion(v.o.quaternion).add(v.o.position), f=V(Math.sin(-ride.orbit[0])*1,-.09+Math.sin(ride.orbit[1]),-Math.cos(ride.orbit[0])).applyQuaternion(v.o.quaternion); pos=a; look=a.clone().add(f)}
+  else{const [d,h,ty]=RIG[kind][view]; aside(r,dt,d,h,ty); const yaw=ride.yaw+ride.orbit[0]+ride.swing, pit=clamp(.0+ride.orbit[1],-.5,1.1), D=d+Math.min(1.2,sp*.035), base=V(r.at[0],ride.up-r.s.cg+ty,r.at[2]); look=base.clone(); pos=V(base.x+Math.sin(yaw)*Math.cos(pit)*D,base.y+(h-ty)+Math.sin(pit)*D,base.z+Math.cos(yaw)*Math.cos(pit)*D); const f=hitAt(look,pos); if(f<1)pos.lerpVectors(look,pos,Math.max(.12,f-.25/D)); look.addScaledVector(V(-Math.sin(yaw),0,-Math.cos(yaw)),1.2)}
+  pos.x+=j();pos.y+=j();pos.z+=j(); const q=E.setFromRotationMatrix(A3.lookAt(pos,look,c.up)); if(view===2&&r.s.two)q.multiply(Q.setFromAxisAngle(V(0,0,1),r.lean*.45));
+  ride.blend=Math.min(1,ride.blend+dt/.75); const b=ride.blend*ride.blend*(3-2*ride.blend), base=innerWidth<innerHeight?78:62, fov=(view===2?72:base)+Math.min(17,sp*.55); ride.fov=fov;
+  if(b<1){c.position.lerpVectors(ride.from.p,pos,b); c.quaternion.slerpQuaternions(ride.from.q,q,b); c.fov=ride.from.fov+(fov-ride.from.fov)*b} else {c.position.copy(pos); c.quaternion.copy(q); c.fov+=(fov-c.fov)*(1-Math.exp(-dt*5))} if(v.rider)v.rider.visible=view!==2||b<.8; c.updateProjectionMatrix(); c.updateMatrixWorld()}
+function look(dx,dy){ride.idle=0; ride.orbit[0]=clamp(ride.orbit[0]-dx,-3.1,3.1); ride.orbit[1]=clamp(ride.orbit[1]+dy,-.45,1.1)}
+
+// ---------------------------------------------------------------- numbers on the screen
+function score(dt){const r=me.r, sp=Math.hypot(r.v[0],r.v[2]), a=Math.abs(r.drift), on=!r.s.two&&!r.air&&(a>.2&&sp>3.2||Math.abs(r.w[1])>1.5&&r.wheels.some(w=>w.rear&&w.skid>.2)); if(on){ride.run+=dt*(40+Math.min(1,a)*sp*22+Math.abs(r.w[1])*30); ride.cool=0} else ride.cool=(ride.cool||0)+dt;
+  if(ride.cool>1.1&&ride.run){const p=Math.round(ride.run); ride.pts+=p; ride.best=Math.max(ride.best,p); ride.run=0; ui.word.textContent=p>=ride.best?'Best drift':'Drift'; ui.end=t} const show=ride.run>60||t-(ui.end??-9)<1.8; ui.score.classList.toggle('on',show); if(ride.run>60){ui.pts.textContent=Math.round(ride.run/10)*10; ui.word.textContent=Math.abs(r.w[1])>1.7&&sp<7?'Donut':'Drift'}}
+let shown=[]; function gauge(){const r=me.r, k=Math.round(Math.hypot(r.v[0],r.v[2])*3.6), g=r.s.legs?'':r.gear<0?'R':k<1&&!ride.go?'N':String(r.gear), e=r.s.legs?Math.min(1,k/45):clamp(r.engine/r.s.red*.91,0,1); if(shown[0]!==k)ui.kmh.textContent=k; if(shown[1]!==g)ui.gear.textContent=g; shown=[k,g]; ui.now.style.strokeDasharray=`${(e*100).toFixed(1)} 200`; ui.now.classList.toggle('hot',e>.88)}
+// standing beside them: pushed cars roll out, smoke drifts away
+function idle(dt){if(all.some(v=>v.r.awake)){t+=dt; const act=all.filter(v=>v.r.awake), n=Math.max(1,Math.ceil(dt/H)); for(let i=0;i<n;i++)for(const v of act){if(i%6===0)v.w.gather(v.r,3.2); v.r.step(dt/n,{park:true},v.w); if(i%2===0)v.w.bump(v.r,dt/n)} for(const v of act){rubber(v,dt); pose(v); if(v.r.still>.5||!v.r.s.two&&Math.hypot(...v.r.v)<.05){v.r.awake=false; v.r.v=[0,0,0];v.r.w=[0,0,0]; if(v.kind==='bike'){v.r.lean=-.09;pose(v)}}}} smoke.tick(dt); see()}
+const api={busy,near:nearby,enter,leave,block,key,tick,look,idle,reset,next,rest:()=>voice.rest(),where:()=>{const p=me.r.point(0,0,0); return [p[0],-p[2],p[1]]},yaw:()=>me?me.r.yaw:0,log:{crash:0},hard:0,get all(){return all},get me(){return me},get marks(){return marks},get smoke(){return smoke},get ride(){return ride},get voice(){return voice},get view(){return view},set view(v){view=v},move,camera,see,gauge};

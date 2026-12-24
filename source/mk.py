@@ -46,7 +46,7 @@ r("            seg(p,q,a,b,t+.06,zt-.06,zt,c,False)\n","""            seg(p,q,a,
 r("        for d in(d0,d1): seg(p,q,d-.05,d+.05,.12,0,2.5,'frame',False)\n","        for d in(d0,d1): seg(p,q,d-.05,d+.05,.12,0,2.5,'frame',False)\n        m=(d0+d1)/2; out=-1 if a<XM<b else 1; leaf(p,q,d0+.05,m-.004,0,2.46,'glass',0,out,rad=1.9); leaf(p,q,m+.004,d1-.05,0,2.46,'glass',1,out,rad=1.9)\n")
 r("(5.1-G,7-G,0,2.4,'steel')","(5.1-G,7-G,0,2.4,'steel','slide')"); r("(6.4-y,9-y,z,z+2.35,'steel')","(6.4-y,9-y,z,z+2.35,'steel','slideopen' if k==1 and x==C0 else 'slide')")
 r("(XM-.8-18.6,XM+.8-18.6,0,2.35,'door')","(XM-.8-18.6,XM+.8-18.6,0,2.35,'door','open')"); r("(sy(5.6),sy(7.4),0,2.3,'door')","(sy(5.6),sy(7.4),0,2.3,'door','double')")
-r("        for a,b in((.85,1.395),(1.405,1.95)): seg((S0,Y0),(S1,Y0),a,b,.05,zdoor,zdoor+2.1,'steel')\n","        slide((S0,Y0),(S1,Y0),.85,1.95,zdoor,zdoor+2.1,'steel',grp=f'lift{[0,5.3,8.55,11.8].index(zdoor)}')\n        for a,b in((.79,.85),(1.95,2.01)): seg((S0,Y0),(S1,Y0),a,b,.19,zdoor,zdoor+2.16,'steelD',False)\n        seg((S0,Y0),(S1,Y0),.79,2.01,.19,zdoor+2.1,zdoor+2.16,'steelD',False)\n")
+r("        for a,b in((.85,1.395),(1.405,1.95)): seg((S0,Y0),(S1,Y0),a,b,.05,zdoor,zdoor+2.1,'steel')\n","        slide((S0,Y0),(S1,Y0),.85,1.95,zdoor,zdoor+2.1,'steel',grp=f'lift{[0,5.3,8.55,11.8,-3.5].index(zdoor)}')\n        for a,b in((.79,.85),(1.95,2.01)): seg((S0,Y0),(S1,Y0),a,b,.19,zdoor,zdoor+2.16,'steelD',False)\n        seg((S0,Y0),(S1,Y0),.79,2.01,.19,zdoor+2.1,zdoor+2.16,'steelD',False)\n")
 r("a+.6,a+1.4 if b>8 else a+1.5","0.8,a+1.4 if b>8 else 1.65")
 r("'black' if k<3 else 'wall')","'mesh' if k<3 else ('circuit' if x>26 else 'wall'))")
 r("prism(q,z-T-.012,z-T,'slab',False)","prism(q,z-T-.012,z-T,'slab' if k==1 or q[0][0]==C0 else 'dark',False)")
@@ -80,4 +80,4 @@ r("wall(FR,BR,z-T,top,'stone',ww,t=.3)","wall(FR,BR,z-T,top,'stone',ww,t=.3); li
 r("box(C0,11.3,C1,Y0,mid-.2,mid,'floor')","box(C0,11.3,C1,Y0,mid-.2,mid,'tile')"); r("m-.2,m,'floor')","m-.2,m,'tile')")
 i=t.index("P=[0.0,"); t=t[:i]+open('mats.py').read()+t[i:]
 a=t.index("MATS={'stone'"); b=t.index("M={}; UV={}"); t=t[:a]+t[b:]
-open('full.py','w').write(t+open('furn.py').read()+open('outside.py').read()+open('export.py').read())
+open('full.py','w').write(t+open('furn.py').read()+open('parking.py').read()+open('outside.py').read()+open('export.py').read())
