@@ -9,6 +9,11 @@ These models come from BlendSwap. They were made lighter for the browser and giv
 | [Magic Mouse](https://blendswap.com/blend/6371) | matpompili | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | The file says "Fan Art, no commercial use" |
 | [Yucca](https://blendswap.com/blend/9925) | YellowPanda, betomo16 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | |
 | [Office chair](https://blendswap.com/blend/26539) | bloknayrb | CC BY | |
+| [BMW M4 F82](https://blendswap.com/blend/16463) | CuRvEmAsTeR | CC BY | In the parking |
+| [VW Golf MK4](https://blendswap.com/blend/3976) | Jay-Artist | CC BY | In the parking |
+| [Hyundai Getz](https://blendswap.com/blend/30498) | Centurion_1705541 | CC BY | In the parking |
+| [Chinese motorcycle baotian sanya](https://blendswap.com/blend/31250) | salamota | CC BY | In the parking |
+| [Mountain Bike, Unibike Mission 2010](https://blendswap.com/blend/11678) | hilux | CC BY | In the parking |
 
 The other visitors in `source/people` are made from [MakeHuman](http://www.makehumancommunity.org) bodies, skins, hair and clothes by Data Collection AB, Joel Palmius and Jonas Hauquier, with a few clothes and haircuts by Margaret Toigo, Elvaerwyn, culturalibre and RehmanPolanski. All of it is [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). It was read from the npm package `ara3d-data`.
 
@@ -16,7 +21,18 @@ Their steps come from the CMU Graphics Lab Motion Capture Database, by way of th
 
 The font is [Quicksand](https://github.com/andrew-paglinawan/QuicksandFamily) by The Quicksand Project Authors, under the [SIL Open Font License 1.1](source/font/LICENSE).
 
-The recordings in `source/audio` were generated with [ElevenLabs](https://elevenlabs.io) sound effects.
+The recordings in `source/audio` were generated with [ElevenLabs](https://elevenlabs.io) sound effects. The squeal of the tyres is one of them.
+
+The engines are recordings of real ones from Freesound, all in the public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). They were cut into loops.
+
+| Vehicle | Recording | Author |
+| --- | --- | --- |
+| BMW M4 | [AUDIO M4 WAV](https://freesound.org/s/335345/) | Andreabarata |
+| Golf | [BMW 320 1988](https://freesound.org/s/173005/), and the M4 at high revs | ninebilly |
+| Getz | [Car Starting and Accelerating](https://freesound.org/s/433584/) | jackthemurray |
+| Motorbike | [Single Cylinder Motorcycle](https://freesound.org/s/361407/) | richwise |
+
+The page makes the horns, brakes and crashes with maths.
 
 Do not use this walkthrough commercially while it contains the iMac, the keyboard and the mouse.
 
@@ -24,6 +40,6 @@ The murals come from photos of other artists' work. They belong to those artists
 
 The two "Art of the Break" posters on the coffee machine come from the [Kikko leaflet](https://newebcdn-necta.evocagroup.com/sites/necta/files/2020-02/KIKKO_FRA_0.pdf) of Necta. The posters, the photo in them and the names Necta, Kikko and Snakky belong to Evoca Group. The buttons use the font [Architects Daughter](https://fonts.google.com/specimen/Architects+Daughter) by Kimberly Geswein, under the SIL Open Font License.
 
-The Apple and 1337 names and logos belong to their owners.
+The Apple, BMW, Volkswagen, Hyundai and 1337 names and logos belong to their owners. The number plates are made up.
 
 The places of the roads, the pools and the neighbouring buildings use data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL. Tree positions were measured on satellite pictures. Those pictures are not in this repository.

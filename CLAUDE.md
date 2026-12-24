@@ -17,8 +17,9 @@ Two agents work on this repository. One owns the main building. The other owns t
 
 **Main building agent.** The main building's walls, windows, doors and everything inside.
 
-* `source/build.py`, `source/furn.py`, `source/mk.py`
-* `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`, `source/tex5.py`
+* `source/build.py`, `source/furn.py`, `source/mk.py`, `source/parking.py`
+* `source/ride.js`, `source/drive.js`, `source/drive.css`, `source/engine.js`, `source/engines.py`, `source/rides.py`, `source/rides.mjs`, `source/rides.js`, `source/test_drive.js`
+* `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`, `source/tex5.py`, `source/tex6.py`
 * `source/light`, except the `light_site`, `light_around`, `light_town`, `light_home` and `light_yard` files
 * `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`, `source/vend.js`, `source/items.json`, `source/test_vend.js`, `source/wallet.js`, `source/test_wallet.js`
 * `source/menu.js`, `source/font`
@@ -48,12 +49,12 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 
 * The baked light must match the shapes. `bash pack2.sh` prints a warning with the name of every part that needs a new bake. Never merge into main with that warning.
 * Furniture uses the random generator `RN`. The outside uses `ORN`. Never mix them, or furniture moves.
-* Keep `LV` at `0 Outside`, `0 Around` or `0 Town` in `outside.py`, at `0 Home` or `0 Yard` in `residence.py` and `LV='0 Arcade'` for the arcade. The name decides which light picture a shape uses.
+* The parking uses `LV='5 Parking'`. Keep `LV` at `0 Outside`, `0 Around` or `0 Town` in `outside.py`, at `0 Home` or `0 Yard` in `residence.py` and `LV='0 Arcade'` for the arcade. The name decides which light picture a shape uses.
 * `nature.js` holds the wind twice, once for the graphics card and once in JavaScript. Change both, or the sound no longer fits the trees.
 * The loading drawing in `page2.html` copies positions from the model and the lens from `app2.js`. If you move the start, the front or the pools, change it there too. `/dormitory` has its own start and its own drawing in the same two files.
 * On a slow computer `app2.js` first turns off the reflections, then the glass (class `plain` on the body), then the sharpness.
-* No file in `site` may pass 25 MiB. `pack2.sh` prints what is left. It also prints how much a visitor needs before walking. Keep that near 1.3 MiB.
-* `squeeze.mjs` sorts models into the first pack or the furniture by name. Outside models start with `o_`, `palm`, `tree` or `jet`. Anything else arrives later, and so do the parts `0 Home` and `0 Yard`.
+* No file in `site` may pass 25 MiB. `pack2.sh` prints what is left. It also prints how much a visitor needs before walking. Keep that near 1.4 MiB.
+* `squeeze.mjs` sorts models into the first pack or the furniture by name. Outside models start with `o_`, `palm`, `tree` or `jet`. Anything else arrives later, and so do the parts `0 Home` and `0 Yard`. Shapes on level `5 Parking` go into a third pack, `park`.
 * The tests open `out/walk2.html`. `T.ready` means you can walk, `T.full` means every picture is there.
 
 * `lift.js` runs in the page and on the server. Test both after a change.
@@ -63,14 +64,19 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * `vend.js` finds the machines by the names in `items.json`, `snack`, `snackc`, `coffee` and `coffeeart`, and the products by `item_`. The 3D shelves and the places you click both come from `items.json`, so never move a shelf in `furn.py` alone. The shapes of the machines in `furn.py` read their pictures from `tex/fronts.json`, which `tex5.py` writes.
 * `sit.js` finds the iMacs and chairs by their template names `imac`, `office` and `bluechair`, and measures the screen from the picture `img:imac`. The camera ends exactly in front of that screen, because `mac.js` lies over it as a normal page. `test_mac.js` checks the fit.
 * Never add a real login, a network call or storage to `mac.js`. It tells visitors that it never sends or saves what they type. `sit.js` counts that somebody logged in, and nothing more. The GitHub page is drawn locally. Only `sit.js` requests the public count from `/stars`, without credentials, referrer or user input.
+* `ride.js` finds the ground and the walls in the collision shape. A wall lower than 0.38 m does not stop a car, it drives over it. `soft` in `app2.js` reads the grip of the ground from the material names `o_soil`, `o_turf`, `lawn` and `o_gravel`.
+* The loops in `audio/engine_*.mp3` lie at fixed places. `LEN`, `PAD` and the speeds stand in `engines.py` and in `engine.js`. Change both.
+* `node test_drive.js view` checks that the camera stays calm after many turns with uneven frames. Keep it, it caught a real bug.
+* The stop P of the elevator is number 4 in `HZ` of `lift.js`, below number 0. The server takes every stop in that list.
+* The parked places in `drive.js` (`PARKED`) copy the bays of `parking.py`. Move both together.
 * Money goes through `pay` and `earn` in `wallet.js`. Never read or write the key `wallet` in `localStorage` anywhere else.
 
 ## Before you merge
 
-Run these inside `source`. Every route must say ok, `ui2.js` and `test_mac.js` must show no errors, and `test_net.js` must end with all ok.
+Run these inside `source`. Every route must say ok, `ui2.js`, `test_mac.js` and `test_drive.js` must show no errors, and `test_net.js` must end with all ok.
 
 ```bash
-bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js && node test_net.js && node test_wallet.js && node test_vend.js
+bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js && node test_drive.js && node test_net.js && node test_wallet.js && node test_vend.js
 ```
 
 Do not commit the videos, `source/out`, keys or tokens.

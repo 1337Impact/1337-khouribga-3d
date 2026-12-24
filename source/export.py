@@ -104,7 +104,7 @@ def inside(x,y): return (y-ff(x))>-.05 and (rf(x)-y)>-.05 and x-eL(y)>-.05 and e
 NOLM={'glass','frost','water','o_water','lamp','glow','led','scr','o_hnet','o_spoil'}; ATL={}; HX={}; SIZE=2048; GRD=[[],[],[],[],[]]
 for lv,n,o in STAT:
     if n in NOLM or n.startswith('img:') and float(n.split(':')[2])>0: continue
-    a={'0 Outside':'site','0 Around':'around','0 Town':'town','0 Home':'home','0 Yard':'yard'}[lv] if lv in('0 Outside','0 Around','0 Town','0 Home','0 Yard') else 'arcade' if lv in('0 Arcade','4 Roof') else lv[0]; me=o.data; me.uv_layers.new(name='Light'); o['atlas']=a
+    a={'0 Outside':'site','0 Around':'around','0 Town':'town','0 Home':'home','0 Yard':'yard'}[lv] if lv in('0 Outside','0 Around','0 Town','0 Home','0 Yard') else 'arcade' if lv in('0 Arcade','4 Roof') else 'park' if lv[0]=='5' else lv[0]; me=o.data; me.uv_layers.new(name='Light'); o['atlas']=a
     if a=='yard':   # the ground of the student residence, and the land beyond everything
         for p in me.polygons: GRD[4 if p.area>9e3 else 3].extend((me,i,*me.vertices[me.loops[i].vertex_index].co[:2]) for i in p.loop_indices)
         continue
@@ -118,6 +118,7 @@ for lv,n,o in STAT:
         if a=='town': m=.12 if n.startswith('o_lou') else .3 if n in('o_soffit','o_grille','o_sand','o_cream2','o_rust') or not(-142<p.center.x<20 and -100<p.center.y<22) else 1
         elif a=='home': m=.15 if n in('o_slat','o_hbox','o_lou3','steel','steelD','alu','grey','o_hgrey','o_hblue') else .4 if n in('o_hroof','o_conc','o_pane') or N_.z<-.5 or c.z>14.6 else .1 if hfarp(p.center) else 1
         elif a in('site','arcade'): m=.12 if n.startswith('o_lou') else .6 if n!='plaza' or -30<p.center.x<72 and -62<p.center.y<30 else .01
+        elif a=='park': m=.02 if N_.z<-.9 and n=='p_floor' or n in('p_wall','p_floor') and (c.x<PX0-.1 or c.x>PX1+.1 or c.y<PY0-.1 or c.y>PY1+.3 and not PT0-.1<c.x<PT1+.1) else .3 if N_.z<-.5 or n in('steel','steelD','red','dark') else 1
         elif not inside(c.x,c.y): m=.45
         elif abs(N_.z)<.1 and A_<.02: m=.6
         if n=='plaza' and N_.z<.9 or lv[2:]=='Floor' and N_.z<-.5 and n not in('slab','dark'): m=.02
@@ -167,8 +168,8 @@ bpy.data.collections.remove(cols.pop('Library'))
 for k,(n,lv,x,y,z,r,*s_) in enumerate(INST): o=bpy.data.objects.new(n,T_[n][0]); o.location=(x,y,z); o.scale=(s_[0] if s_ else 1,)*3; o.rotation_euler=(0,0,math.radians(r)); link(o,f'{lv} Furniture')
 co.hide_render=True; co.hide_viewport=True
 # elevator run on the timeline: every stop, doors open and close
-FPS=24; sc.render.fps=FPS; t=1; stops=[0,1,2,3,2,1,0]; H=[0,5.3,8.55,11.8]
-cabs=[DO[d['n']] for d in DYN if d['k'].startswith('cab')]; cd=[(DO[d['n']],d) for d in DYN if d['k']=='cabdoor']; ld={k:[(DO[d['n']],d) for d in DYN if d['g']==f'lift{k}'] for k in range(4)}
+FPS=24; sc.render.fps=FPS; t=1; stops=[0,1,2,3,2,1,0,4,0]; H=[0,5.3,8.55,11.8,-3.5]
+cabs=[DO[d['n']] for d in DYN if d['k'].startswith('cab')]; cd=[(DO[d['n']],d) for d in DYN if d['k']=='cabdoor']; ld={k:[(DO[d['n']],d) for d in DYN if d['g']==f'lift{k}'] for k in range(5)}
 def key(o,f): o.keyframe_insert('location',frame=f)
 def doors(k,f,op,z):
     for o,d in cd+ld[k]: q=z if d['k']=='cabdoor' else 0; o.location=(d['o'][0]+d['d'][0]*op,d['o'][1],d['o'][2]+q); key(o,f)

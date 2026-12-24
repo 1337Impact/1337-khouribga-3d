@@ -70,7 +70,7 @@ prism([FL,FR,CR,(P[8],G),(P[0],G),CL],-.02,0,'tile')
 for x in P: pillar(x,0,0,5.0); pillar(x,4.1,0,5.0)
 # ---------------------------------------------------------------- ground floor
 LV='0 Ground'; TOP=Z[1]-T
-prism([CL,(P[0],G),(P[3],G),(P[3],rf(P[3])),BL],-.02,0,'floor'); box(P[3],G,pa,rf(P[3]),-.02,0,'floorB'); prism([(P[3],rf(P[3])),(pa,rf(P[3])),(pa,rf(pa))],-.02,0,'floorB'); prism([(pa,G),(pb,G),(pb,rf(pb)),(pa,rf(pa))],-.02,0,'tile'); prism([(pb,G),(P[8],G),CR,BR,(pb,rf(pb))],-.02,0,'floor')
+prism([CL,(P[0],G),(P[3],G),(P[3],rf(P[3])),BL],-.02,0,'floor'); [box(*a,-.02,0,'floorB') for a in((P[3],G,pa,14.6),(P[3],14.6,C0,rf(P[3])),(C1,14.6,pa,rf(P[3])),(C0,14.6,20.95,15.8))]; prism([(P[3],rf(P[3])),(pa,rf(P[3])),(pa,rf(pa))],-.02,0,'floorB'); prism([(pa,G),(pb,G),(pb,rf(pb)),(pa,rf(pa))],-.02,0,'tile'); prism([(pb,G),(P[8],G),CR,BR,(pb,rf(pb))],-.02,0,'floor')
 def glazing(a,b,door=None):
     p,q=(a,G),(b,G); L=b-a
     if door:
@@ -155,7 +155,7 @@ def shaft(z0,z1,zdoor):
     wall((S0,Y0),(S0,Y1),z0,z1); wall((S1,Y0),(S1,Y1),z0,z1); wall((S0,Y1),(S1,Y1),z0,z1)
 def turn(z0,z1,n):
     m=(z0+z1)/2; flight(((C0+S0)/2,Y0),((C0+S0)/2,Y1),S0-C0-.15,z0,m,n); box(C0,Y1,C1,rf(XM)-.1,m-.2,m,'floor'); flight(((C1+S1)/2,Y1),((C1+S1)/2,Y0),C1-S1-.15,m,z1,n)
-wall((S1+.075,Y0),(C1-.075,Y0),0,mid-.2)
+wall((S1+.075,Y0),(C1-.075,Y0),0,mid-.2,'wall',[(.1,1.2,0,2.12,'door','')])   # the stairs down to the parking
 shaft(0,mid,0); shaft(mid,Z[1],None); turn(0,mid,8); turn(mid,Z[1],8)
 for k in(1,2,3):
     LV=f'{k} Core'; shaft(Z[k],Z[k+1]-(T if k==3 else 0),Z[k])

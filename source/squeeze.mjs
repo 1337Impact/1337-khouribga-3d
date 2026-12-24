@@ -52,9 +52,10 @@ for(const n of J.nodes){
   const m=mats[mesh[0].mat], key=mesh.length===1&&!n.translation&&n.name.includes('|')&&!/^\d_Stuff\||water$/.test(n.name)&&m.alphaMode!=='BLEND'&&n.extras?.atlas+'|'+mesh[0].mat+'|'+!!mesh[0].uv1;
   if(key&&same.has(key)){same.get(key).mesh.push(mesh[0]);joined++;continue} const o={name:n.name,mesh,node}; if(key)same.set(key,o); (LATE.test(n.name)?furn:shell).push(o)}
 for(const o of same.values())if(o.mesh.length>1)o.mesh=[join(o.mesh,o.mesh[0].mat)];
-const a=write('out/shell.glb',shell), c=write('out/furn.glb',furn), size=f=>(fs.statSync(f).size/1024).toFixed(0)+' KiB';
+const park=shell.filter(o=>/^5 /.test(o.name)), first=shell.filter(o=>!/^5 /.test(o.name));   // the parking arrives after the start
+const pk=write('out/park.glb',park), a=write('out/shell.glb',first), c=write('out/furn.glb',furn), size=f=>(fs.statSync(f).size/1024).toFixed(0)+' KiB';
 // the order the pictures arrive in: first what you see from the start, then the rest of the buildings, then the furniture
 const order=[], want=(o,f)=>{for(const n of o.nodes)if(f.test(n.name))for(const p of o.meshes[n.mesh].primitives){const x=o.materials[p.material]?.extras?.pic; for(const k of ['map','emissive','normal'])if(x?.[k]&&!order.includes(x[k]))order.push(x[k])}};
-want(a,/^0 (Outside|Around|Arcade)|Facade/); want(a,/^(T\||0 )/); want(a,/./); want(c,/./); fs.writeFileSync('out/order.json',JSON.stringify(order));
+want(a,/^0 (Outside|Around|Arcade)|Facade/); want(a,/^(T\||0 )/); want(a,/./); want(c,/./); want(pk,/./); fs.writeFileSync('out/order.json',JSON.stringify(order));
 const tri=o=>o.accessors.reduce((s,x)=>s+(x.type==='SCALAR'?x.count/3:0),0); console.log(`buildings ${size('out/shell.glb')} in ${a.nodes.length} pieces (${joined} joined), furniture ${size('out/furn.glb')}`);
 for(const n of c.nodes)if(/~far/.test(n.name)&&/imac|office|bagsa|shelf|yucca/.test(n.name))console.log(n.name,c.meshes[n.mesh].primitives.map(p=>c.accessors[p.indices].count/3).join('+'),'triangles');

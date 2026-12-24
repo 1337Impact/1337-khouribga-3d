@@ -90,7 +90,7 @@ def steel(w,h): n=np.repeat(R.normal(0,1,(h,1)),w,1)*4+np.repeat(R.normal(0,1,(1
 im=steel(512,1536); d=ImageDraw.Draw(im); d.rectangle([6,6,505,1529],outline='#6f747a',width=5)
 def btn(d,cx,cy,r,t,s):
     d.ellipse([cx-r-10,cy-r-10,cx+r+10,cy+r+10],fill='#767b81'); d.ellipse([cx-r-4,cy-r-4,cx+r+4,cy+r+4],fill='#2f3338'); d.ellipse([cx-r,cy-r,cx+r,cy+r],fill='#dfe3e6'); d.ellipse([cx-r+9,cy-r+9,cx+r-9,cy+r-9],fill='#c9ced3'); d.text((cx,cy-2),t,font=F(s),fill='#16181b',anchor='mm')
-for i,t in enumerate('321G'): btn(d,256,192+i*384,104,t,112)
+for i,t in enumerate('321GP'): btn(d,256,154+i*307,100,t,108)   # P is the parking
 im.resize((384,1152),Image.LANCZOS).save(T+'panel.jpg',quality=88)
 im=steel(256,384); d=ImageDraw.Draw(im); d.rectangle([4,4,251,379],outline='#6f747a',width=4); btn(d,128,192,66,'',10); d.polygon([(128,152),(164,214),(92,214)],fill='#1b1d20'); im.save(T+'call.jpg',quality=88)
 # coffee machine front
