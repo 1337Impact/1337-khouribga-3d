@@ -26,7 +26,7 @@ const dir=o=>({d:new Map(Object.entries(o))}), text=t=>({t});
 const HELLO='#include <stdio.h>\n\nint\tmain(void)\n{\n\tprintf("Hello from 1337 Khouribga!\\n");\n\treturn (0);\n}\n';
 const files=()=>dir({Users:dir({guest:dir({
   Desktop:dir({'readme.txt':text('Welcome!\n\nThis Mac is part of the campus walkthrough. Open the apps, type in the terminal and write some code.\nNothing here is real, and it is all gone when you stand up.\n')}),
-  Documents:dir({'notes.txt':text('Things to do\n\n1. Finish libft\n2. Ask a neighbour for help\n3. Jump into the pool\n')}),
+  Documents:dir({'notes.txt':text('Things to do\n\n1. Finish libft\n2. Ask a neighbour for help\n3. Find an internship\n')}),
   Projects:dir({'hello.c':text(HELLO),libft:dir({'ft_strlen.c':text('#include "libft.h"\n\nsize_t\tft_strlen(const char *s)\n{\n\tsize_t\ti;\n\n\ti = 0;\n\twhile (s[i])\n\t\ti++;\n\treturn (i);\n}\n'),'libft.h':text('#ifndef LIBFT_H\n# define LIBFT_H\n\n# include <stddef.h>\n\nsize_t\tft_strlen(const char *s);\n\n#endif\n')})})})})});
 const HOME='/Users/guest';
 const full=(cwd,p='')=>{const out=[]; for(const s of (p[0]==='~'?HOME+p.slice(1):p[0]==='/'?p:cwd+'/'+p).split('/'))if(s==='..')out.pop(); else if(s&&s!=='.')out.push(s); return '/'+out.join('/')};
@@ -45,7 +45,7 @@ const printed=s=>{let o=''; for(const m of bare(s).matchAll(/\b(printf|puts|ft_p
 // ---------------------------------------------------------------- open the Mac
 // about: host is its name, wall the picture on the login, leave stands you up. gives back fit, guest and close
 export function open(box,about){
-  const root=box.attachShadow({mode:'open'}), all=el('div',{class:'ph-no-capture'}), screen=el('div',{id:'screen'}), upButton=el('button',{id:'up',type:'button','aria-label':'Stand up',title:'Stand up',onclick:()=>about.leave(),html:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>'}); root.append(el('style',{},css),all); all.append(screen,upButton);
+  const root=box.attachShadow({mode:'open'}), all=el('div',{class:'ph-no-capture'}), screen=el('div',{id:'screen'}), upButton=el('button',{id:'up',type:'button',onclick:()=>about.leave(),html:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v10h10M7 13l-1 8M17 13l1 8M7 17h10"/></svg>Stand up'}); root.append(el('style',{},css),all); all.append(screen,upButton);
   let area={w:800,h:500,small:false}, desk=null, enter=()=>{};
   // keys stay in here. the walkthrough must not hear them
   const keys=e=>{e.stopPropagation(); if(e.type==='keydown'&&e.key==='Escape'){if(desk)desk.esc(); else about.leave()}}; for(const n of ['keydown','keyup','keypress'])box.addEventListener(n,keys);
@@ -61,7 +61,7 @@ export function open(box,about){
 
   login();
   return {fit(a){area=a; const bar=a.small?60:0, s=screen.style, u=upButton.style; all.classList.toggle('small',a.small); s.left=a.x+'px'; s.top=a.y+'px'; s.width=a.w+'px'; s.height=a.h-bar+'px'; area={...a,h:a.h-bar};
-      u.left=(a.small?a.x+a.w/2-22:a.x+a.w-36)+'px'; u.top=(a.small?a.y+a.h-52:Math.max(2,(a.y-36)/2))+'px';   /* a round cross: above the right corner of the screen, or under it on a phone */ desk?.fit()},
+      u.left=a.x+a.w/2+'px'; u.top=a.y+a.h+(a.small?-52:Math.max(2,a.h*.0445-18))+'px';   /* in the middle of the black frame under the screen, which is .089 of its height */ desk?.fit()},
     guest:()=>enter(), close(){desk?.close(); desk=null; for(const n of ['keydown','keyup','keypress'])box.removeEventListener(n,keys)}}}
 
 // ---------------------------------------------------------------- the desktop

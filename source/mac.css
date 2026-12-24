@@ -5,8 +5,8 @@ button,input,textarea{font:inherit;color:inherit;margin:0}button{border:0;backgr
 #screen{position:absolute;overflow:hidden;background:#000 center/100% 100%;animation:wake .45s ease both;user-select:none;-webkit-user-select:none}
 @keyframes wake{from{opacity:0}}
 .small #screen{background-size:cover}
-#up{position:absolute;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#fff;color:#1c1c1a;cursor:pointer;box-shadow:0 2px 10px #0006;animation:wake .4s .2s ease both}#up:hover{background:#e4e6e8}
-.small #up{width:44px;height:44px}.small{background:#0b0b0d;position:absolute;inset:0}
+#up{position:absolute;display:flex;align-items:center;gap:8px;height:36px;padding:0 16px;border-radius:18px;color:#a3a5aa;font-size:14px;font-weight:500;white-space:nowrap;cursor:pointer;transform:translateX(-50%);transition:color .2s,background .2s;animation:wake .4s .2s ease both}#up:hover,#up:focus-visible{color:#fff;background:#ffffff1c}
+.small #up{height:44px;font-size:15px;color:#c9cbd0}.small{background:#0b0b0d;position:absolute;inset:0}
 
 /* login */
 #login{position:absolute;inset:0;display:grid;place-items:end center;padding:0 16px 5%;overflow:auto}
