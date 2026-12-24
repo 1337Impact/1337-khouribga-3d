@@ -1,21 +1,17 @@
-// The other visitors: realistic humans from people/, made by humans.py. Each one arrives only when somebody with that character is here, about 200 KiB.
+// The other visitors: realistic humans from people/, made by humans.py and dressed by wear.js. Bodies and clothes arrive only when somebody here wears them.
 // They walk and run with the recorded steps of real people. crowd.js adds and removes them and says where everybody is. The model looks along +z, so it stands turned around in here.
 import * as THREE from 'three';
 import * as files from './files.js';
+import * as wear from './wear.js';
 // people sit on their own layer, so the small map and the pictures of the surroundings never catch one. SELF is you, and only the mirror shows it
 export const LAYER=2, SELF=3;
 const V=(x,y,z)=>new THREE.Vector3(x,y,z), Q=()=>new THREE.Quaternion(), UP=V(0,1,0), SIDE=V(1,0,0), FRONT=V(0,0,1), IDLE=0, WALK=1, RUN=2, AIR=3;
 const mix=(a,b,k)=>a+(b-a)*k, around=a=>a-Math.PI*2*Math.round(a/(Math.PI*2)), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1); return t*t*(3-2*t)};
 
 // ---------------------------------------------------------------- the files
-let moving=null; const moves=()=>moving??=files.get('people:moves').then(files.unzip).then(b=>JSON.parse(new TextDecoder().decode(b))), bodies=new Map();
-export const body=look=>{if(!bodies.has(look))bodies.set(look,load(look).catch(e=>{bodies.delete(look); throw e})); return bodies.get(look)};
-async function load(look){const [b,picture,M]=await Promise.all([files.get('people:'+look).then(files.unzip),files.image('people:'+look+':skin'),moves()]);
-  const n=new DataView(b.buffer,b.byteOffset).getUint32(0,true), h=JSON.parse(new TextDecoder().decode(b.subarray(4,4+n))), v=h.v; let at=4+n; const planes=(count,w)=>{const d=new Uint8Array(count*w); for(let k=0;k<w;k++)for(let i=0;i<count;i++)d[i*w+k]=b[at+k*count+i]; at+=count*w; return d.buffer};
-  const q=new Uint16Array(planes(v,6)), P=new Float32Array(v*3); for(let i=0;i<v*3;i++)P[i]=h.lo[i%3]+(h.hi[i%3]-h.lo[i%3])*q[i]/65535; const A={position:new THREE.BufferAttribute(P,3),normal:new THREE.BufferAttribute(new Int8Array(planes(v,3)),3,true),uv:new THREE.BufferAttribute(new Uint16Array(planes(v,4)),2,true),skinIndex:new THREE.BufferAttribute(new Uint8Array(planes(v,4)),4),skinWeight:new THREE.BufferAttribute(new Uint8Array(planes(v,4)),4,true)};
-  const I=new Uint16Array(planes(h.lod.reduce((s,x)=>s+x,0),2)); let from=0; const lod=h.lod.map(c=>{const g=new THREE.BufferGeometry(); for(const k in A)g.setAttribute(k,A[k]); g.setIndex(new THREE.BufferAttribute(I.slice(from,from+=c),1)); g.boundingSphere=new THREE.Sphere(V(0,h.height/2,0),h.height*.75); return g});
-  const map=new THREE.Texture(picture); map.colorSpace=THREE.SRGBColorSpace; map.flipY=false; map.anisotropy=4; map.needsUpdate=true; const material=new THREE.MeshStandardMaterial({map,roughness:.78,alphaTest:.42,alphaToCoverage:true,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor});   // the edges of hair stay soft, and the page never shines through them
-  return {h,lod,material,...gait(h,M)}}
+let moving=null; const moves=()=>moving??=files.get('people:moves').then(files.unzip).then(b=>JSON.parse(new TextDecoder().decode(b))).catch(e=>{moving=null; throw e});
+// the way somebody moves depends on their bones, and those belong to the character. what they wear does not matter
+const walks=new Map(), walk=async(look,h)=>{const M=await moves(); if(!walks.has(look))walks.set(look,gait(h,M)); return walks.get(look)};
 
 // ---------------------------------------------------------------- how they move
 // a pose holds one turn for each bone, in the axes of the body and counted from the way the model stands in its file
@@ -49,12 +45,18 @@ function label(s,name,on){const c=s.userData.c, g=c.getContext('2d'), F='600 44p
 const SEAT={m4:[-.37,.42,.12]};
 const v=V(0,0,0), qa=Q(), qb=Q(), qc=Q(), hipA=V(0,0,0);
 export class Person{
-  constructor(look,name,self=false,prepare=null){const g=this.root=new THREE.Group(); this.look=look; this.self=self; this.gone=false; this.height=1.75; const [p,q]=shade(); this.blob=new THREE.Mesh(p,q); this.blob.position.y=.02; g.add(this.blob);
+  constructor(look,name,self=false,prepare=null,style=null){const g=this.root=new THREE.Group(); this.prepare=prepare; this.self=self; this.gone=false; this.height=1.75; const [p,q]=shade(); this.blob=new THREE.Mesh(p,q); this.blob.position.y=.02; g.add(this.blob);
     if(!self){const s=this.tag=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,fog:false,toneMapped:false})); s.userData.c=document.createElement('canvas'); g.add(s); this.say(name,false)}
-    this.t=Math.random()*60; this.odd=Math.random()*7; this.phase=0; this.w=[1,0,0,0]; this.turn=null; this.last=null; this.sp=0; this.look_=0; this.layer(g); this.ready=body(look).then(b=>this.dress(b,prepare)).catch(e=>console.warn('no character '+look,e))}
+    this.t=Math.random()*60; this.odd=Math.random()*7; this.phase=0; this.w=[1,0,0,0]; this.turn=null; this.last=null; this.sp=0; this.look_=0; this.layer(g); this.wear(look,style)}
   layer(o){o.traverse(x=>x.layers.set(this.self?SELF:LAYER))}
-  async dress(b,prepare){const bones=b.rest.map(p=>{const o=new THREE.Bone(); o.position.copy(p); return o}); bones.forEach((o,i)=>{if(b.up[i]>=0)bones[b.up[i]].add(o)}); const m=new THREE.SkinnedMesh(b.lod[0],b.material); m.boundingSphere=b.lod[0].boundingSphere.clone(); m.receiveShadow=true; m.add(bones[0]); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(bones)); m.rotation.y=Math.PI; this.W=bones.map(()=>Q()); this.bones=bones; this.height=b.h.height; this.layer(m);
-    if(prepare){const o=new THREE.Group(); o.add(m); await prepare(o)} if(this.gone){m.skeleton.dispose(); return} this.b=b; this.mesh=m; this.root.add(m)}
+  // change the character, the clothes or the colours. the old ones stay until the new ones are here, and only the last wish counts
+  wear(look,style){this.look=look; this.style=style; const key=wear.shape(look,style), now=this.wish; if(now?.key===key){now.style=style; if(this.b?.key===key)wear.paint(this.b,look,style); return this.ready} const wish=this.wish={key,style};
+    return this.ready=wear.dress(look,style).then(async d=>{
+      let motion; try{motion=await walk(look,d.h)}catch(e){d.free(); throw e}
+      return this.dress({...d,...motion,key},look,wish)}).catch(e=>{if(this.wish===wish)this.wish=null; console.warn('no character '+look,e)})}
+  async dress(b,look,wish){const bones=b.rest.map(p=>{const o=new THREE.Bone(); o.position.copy(p); return o}); bones.forEach((o,i)=>{if(b.up[i]>=0)bones[b.up[i]].add(o)}); const m=new THREE.SkinnedMesh(b.lod[0],b.materials); m.boundingSphere=b.lod[0].boundingSphere.clone(); m.receiveShadow=true; m.add(bones[0]); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(bones)); m.rotation.y=Math.PI; this.layer(m); const old=()=>this.gone||this.wish!==wish, drop=()=>{m.skeleton.dispose(); b.free()};
+    if(old())return drop(); if(this.prepare){const o=new THREE.Group(); o.add(m); await this.prepare(o)} if(old())return drop(); wear.paint(b,look,wish.style); this.undress(); this.W=bones.map(()=>Q()); this.bones=bones; this.height=b.h.height; this.b=b; this.mesh=m; this.root.add(m)}
+  undress(){if(!this.mesh)return; this.root.remove(this.mesh); this.mesh.skeleton.dispose(); this.b.free(); this.mesh=this.b=null}
   say(name,on){if(this.name===name&&this.on===on)return; this.name=name; this.on=on; label(this.tag,name,on)}
   // where somebody stands and looks. s: x y z in plan metres, yaw and pitch in radians, ground, wet. returns true when a foot comes down
   pose(dt,s,cam){if(this.seat){this.seat=false; this.w=[1,0,0,0]; this.mesh.position.set(0,0,0)} const g=this.root, L=this.last; let dx=0, dy=0; if(L){dx=s.x-L[0]; dy=s.y-L[1]} const go=Math.hypot(dx,dy), far=go>1.5; this.last=[s.x,s.y]; g.position.set(s.x,s.z,-s.y);
@@ -80,5 +82,5 @@ export class Person{
     const y=this.look_, turnBy=[[id.Spine,.12],[id.Spine1,.26],[id.Spine2,.42],...arms.map(i=>[i,.42]),[id.Neck,.7],[id.Head,1]]; if(Math.abs(y)>.003)for(const [i,f] of turnBy)tilt(i,UP,y*f);
     qb.setFromAxisAngle(UP,y); const nod=(i,r)=>{qa.setFromAxisAngle(v.copy(SIDE).applyQuaternion(qb),r); W[i].premultiply(qa)}, pitch=-s.pitch; nod(id.Spine2,pitch*.1); nod(id.Neck,pitch*.35); nod(id.Head,pitch*.72+(this.on?Math.sin(t*8.3)*.022+Math.sin(t*5.1)*.018:0));
     bones[0].position.copy(hipA); for(let i=0;i<N;i++){const p=b.up[i]; if(p<0)bones[i].quaternion.copy(W[i]); else bones[i].quaternion.copy(qc.copy(W[p]).conjugate().multiply(W[i]))}}
-  free(){this.gone=true; this.tag?.material.map.dispose(); this.tag?.material.dispose(); this.mesh?.skeleton.dispose()}
+  free(){this.gone=true; this.tag?.material.map.dispose(); this.tag?.material.dispose(); this.undress()}
 }

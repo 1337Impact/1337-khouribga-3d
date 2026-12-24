@@ -25,6 +25,7 @@ npx wrangler pages dev -c wrangler.jsonc -c rooms/wrangler.jsonc
 | Stand up from an iMac | Stand up under the screen, a click on the room, Log Out in the menu, or Esc on the login | B | Stand up button |
 | Get into a vehicle | E beside it | X or B | Tap the hint |
 | People and login | Hold Tab | | People button |
+| Your character | C | | Shirt button |
 | Buy a snack, a drink or a coffee | Look at it, then E or click | Look at it, then X or B | Tap it |
 | Open your bag to eat or drink | I | Y | Bag button |
 | Pause and menu | Esc | Start | Two bars button |
@@ -87,9 +88,22 @@ Amounts are whole dirhams. `START` in that file is what a new visitor gets. The 
 
 ## Other people
 
-Every visitor gets a random character out of 20. They differ in height (1.52 to 1.95 m), skin, hair and clothes, and they walk and run with the recorded steps of real people. Everybody else sees the same character. You see your own in the elevator mirror. Characters nobody uses yet go first, so two people look alike only when more than 20 are here.
+Unless you choose a character, the server picks one of 20 at random, preferring characters nobody else is using. They differ in height (1.52 to 1.95 m), skin, hair and clothes, and they walk and run with the recorded steps of real people. Everybody else sees the same character. You see your own in the elevator mirror. You can also choose the same character as a friend.
 
 Type your login in the first menu and everybody sees it above your head. Nothing checks it, so anybody can type any login. Without one you are `user_` and four random letters, such as `user_kdmt`. To change it while you walk, hold Tab, or tap the people icon on a phone. You see the login and the list of people, and the campus goes on behind it. The page keeps your login in your browser. The menu also lists who is here, with a mute button for each person. The small map shows the others as coloured dots. Doors and the elevator are shared.
+
+### Your character
+
+Press C on foot or tap the shirt icon in the menu. You can also choose before you start walking. While driving, C switches cameras. Your character stands beside the panel, and you can drag to turn it.
+
+1. Person: one of the 20 characters.
+2. Skin: a skin colour.
+3. Hair: 20 cuts or none, and a hair colour.
+4. Clothes: 16 tops and outfits, 5 kinds of trousers and skirts, 6 pairs of shoes. Each one takes any colour. The staff hoodie has STAFF in green on the back.
+
+Everybody online sees a change after about half a second. The page keeps your choice in your browser. Reset gives the character its first look back. Anybody can wear the staff hoodie, so it does not prove that somebody works here.
+
+### Rooms
 
 One campus holds 32 people. The next visitor starts a second one. For a meeting of your own, add a room to the link, such as `?room=friday`. Only people with the same link meet there. Anybody who guesses the word gets in.
 
@@ -220,7 +234,7 @@ bash pack2.sh --bake
 rm -rf ../site/a && cp -r out/site/. ../site/ && cp out/full.blend ../model/1337_khouribga.blend
 ```
 
-Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade`, `site`, `around`, `town`, `home`, `yard` and `park`. Use `bash pack2.sh --page` after you change only `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `crowd.js`, `people.js`, `voice.js`, `lift.js`, `posthog.js` or `page2.html`.
+Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade`, `site`, `around`, `town`, `home`, `yard` and `park`. Use `bash pack2.sh --page` after you change only `closet.js`, `looks.js`, `wear.js`, `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `crowd.js`, `people.js`, `voice.js`, `lift.js`, `posthog.js` or `page2.html`.
 
 1. `build.py` holds the main building's walls, floors, stairs and windows.
 2. `mk.py` patches it and joins all the parts into `full.py`.
@@ -235,9 +249,9 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 11. `pics.py`, `squeeze.mjs`, `page.py` and `files.js` keep the site small and quick. See below.
 12. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural. `tex5.py` cuts the products out of photos and draws the fronts of the machines. The product photos are not in this repository, and without them it only draws the fronts. `lib/artofbreak.jpg` holds the two posters and `lib/hand.woff` the font of the buttons.
 13. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `test_mac.js` sits down at an iMac, uses the desktop and checks that it leaves no memory behind. `test_vend.js` buys, eats and drinks. `shot.js` takes pictures. All of them need Playwright. `test_wallet.js` checks the wallet and needs only Node.
-14. `crowd.js` shows the other visitors and talks to `server.js`. `people.js` draws and moves them, `voice.js` carries the voices, `lift.js` is the elevator that the page and the server share, and `looks.js` says how many characters there are.
-15. `humans.py` and `humans.mjs` made the characters in `people` from free MakeHuman bodies and recorded steps. `cast.py` lists who they are. You only need them to change somebody. The first lines of `humans.py` say what to download.
-16. `test_net.js` lets two visitors meet on a real server on your computer. They walk, talk, mute each other, share the elevator, drive, hit each other and lose the line. Run it after `bash pack2.sh`.
+14. `crowd.js` shows the other visitors and talks to `server.js`. `people.js` draws and moves them, `voice.js` carries the voices, `lift.js` is the elevator that the page and the server share, `closet.js` is the panel where you change your character, `wear.js` puts the clothes on a body, and `looks.js` checks what somebody may wear. The server uses `looks.js` too. `wear.json` lists every garment and colour, and what each character wears first.
+15. `humans.py` and `humans.mjs` made the characters in `people` from free MakeHuman bodies and recorded steps. `cast.py` lists their bodies and faces. A garment hangs on the skin, so each one exists once and fits everybody. `node thumbs.js` draws the small pictures for the panel. You only need these files to change a body or a garment. The first lines of `humans.py` say what to download.
+16. `test_net.js` lets two visitors meet on a real server on your computer. They walk, talk, mute each other, share the elevator, change their clothes, drive, hit each other and lose the line. Run it after `bash pack2.sh`.
 17. `page2.html` holds the look of the menu and the drawing of the campus that you see while it loads. `menu.js` opens the icons, the panel and the Tab view. The font in `font` is Quicksand.
 18. `rides.py` and `rides.mjs` made `lib/rides.bin`, the vehicles, from the downloaded models. You only need them to change a vehicle. `rides.js` reads it.
 19. `ride.js` holds the physics of the vehicles, without any pictures. `drive.js` with `drive.css` holds the cars you see, the camera, the dials, the marks and the smoke. `engine.js` plays their sounds. `engines.py` cut the engine loops in `audio` from real recordings. You only need it to change them, and you have to download the recordings named in `CREDITS.md` first. `test_drive.js` drives every vehicle, crashes them, makes donuts and checks the marks. `node test_drive.js road` runs one part. `fleet.js` shares the vehicles with everybody online and runs in the page and on the server. `test_fleet.mjs` checks it over a slow line in a second, and needs only Node.
@@ -245,15 +259,16 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 
 ## How it loads
 
-You can walk after about 1.4 MB. The rest follows while you look around.
+You can walk after about 1.5 MiB. The rest follows while you look around.
 
 1. The page, the program and the first pack arrive. The pack holds the buildings, the garden, the collision shape and a tiny stand in for every picture.
 2. The furniture, student residence and parking arrive. At `/dormitory`, the residence loads before you start walking.
 3. The vehicles arrive, about 1.4 MB. A light model takes over when a car is more than 13 m away.
 4. The full pictures replace the stand ins, first the ones you see from the start.
 5. The sounds arrive after the first click.
-6. A character arrives when somebody with it is there, about 180 KB each.
-6. The desktop of the iMacs, about 15 KB, arrives when you first come close to one. While you use it the page draws no 3D.
+6. A character arrives when somebody with it is there, about 400 KB for the first one. Everybody shares the clothes, so the next ones need less.
+7. The small pictures of the closet, about 110 KB, arrive when you open it.
+8. The desktop of the iMacs, about 15 KB, arrives when you first come close to one. While you use it the page draws no 3D.
 
 `pics.py` makes the web pictures from `tex` and `light`. `squeeze.mjs` packs the shapes and makes a very light model of each piece of furniture for far away. `page.py` writes `out/site`, which goes online, and `out/walk2.html`, the same walkthrough in one file for the tests. The name of every file in `site/a` changes with its contents, so browsers keep them for a year.
 

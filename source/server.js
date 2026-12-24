@@ -4,10 +4,10 @@
 // Voices never pass through this file: they go from browser to browser, see voice.js.
 import {DurableObject} from 'cloudflare:workers';
 import {HZ,newLift,restoreLift,liftCall,liftMove,between,busy} from './lift.js';
-import {LOOKS} from './looks.js';
+import {LOOKS,tidy} from './looks.js';
 import {Garage} from './fleet.js';
 const MAX=32, TICK=80, POS=16, GONE=150e3, STUN=[{urls:'stun:stun.cloudflare.com:3478'}];
-const ANON=/^user_[a-z]{4}$/, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words
+const ANON=/^user_[a-z]{4}$/, known=n=>Number.isInteger(n)&&n>=0&&n<LOOKS, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words
 const clean=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,18).trim();
 
 // nobody reaches this Worker from outside. only functions/ws.js of the website does
@@ -39,6 +39,7 @@ export class Campus extends DurableObject{
     if(m.length>16e3)return; let o; try{o=JSON.parse(m)}catch{return} if(!o||typeof o!=='object')return;
     if(o.t==='hello')return p||this.hello(ws,o); if(!p)return;
     if(o.t==='name'){const n=clean(o.name)||(ANON.test(p.name)?p.name:this.anon()); if(n!==p.name){p.name=n; this.keep(ws,p); this.tell({t:'name',id:p.id,name:n})}}
+    else if(o.t==='look'){if(known(o.look)){p.look=o.look; p.style=tidy(o.style); this.keep(ws,p); this.tell({t:'look',id:p.id,look:p.look,style:p.style},ws)}}   // somebody changed
     else if(o.t==='mic'){p.mic=o.on===true; this.keep(ws,p); this.tell({t:'mic',id:p.id,on:p.mic},ws)}
     else if(o.t==='door'){if(Number.isInteger(o.i)&&o.i>=0&&o.i<1000)this.tell({t:'door',i:o.i,on:o.on===true},ws)}
     else if(o.t==='lift'){if(Number.isInteger(o.k)&&HZ[o.k]!==undefined){liftCall(this.lift,o.k); this.sayLift(); this.wake()}}
@@ -50,11 +51,11 @@ export class Campus extends DurableObject{
     else if(o.t==='ice')ws.send(JSON.stringify({t:'ice',servers:await this.servers()}))}
   hello(ws,o){const key=typeof o.key==='string'&&/^[\w-]{16,40}$/.test(o.key)?o.key:''; if(key)for(const [old,q] of this.all)if(q.key===key)this.drop(old,4004,'again');   // the same page after a lost connection. its old self would sit in the car for minutes
     const used=[...this.all.values()]; let id; do id=1+Math.floor(Math.random()*65535); while(used.some(p=>p.id===id));
-    // a random character, and nobody gets a twin while other characters are free. after a lost connection you keep yours
+    // a random character, and nobody gets a twin while other characters are free. whoever chose one, or lost the connection, says which
     const count=Array(LOOKS).fill(0); for(const p of used)count[p.look]++; const least=Math.min(...count), free=count.flatMap((n,i)=>n===least?[i]:[]);
-    const look=Number.isInteger(o.look)&&o.look>=0&&o.look<LOOKS?o.look:free[Math.floor(Math.random()*free.length)];
-    const p={id,look,name:clean(o.name)||this.anon(),mic:false,at:null}, open=({key,...q})=>q;
-    ws.send(JSON.stringify({t:'welcome',id,look,name:p.name,people:used.map(open),lift:this.news(),cars:this.cars.list()})); this.keep(ws,{...p,key}); this.tell({t:'join',p},ws)}
+    const look=known(o.look)?o.look:free[Math.floor(Math.random()*free.length)];
+    const p={id,look,style:known(o.look)?tidy(o.style):null,name:clean(o.name)||this.anon(),mic:false,at:null}, open=({key,...q})=>q;
+    ws.send(JSON.stringify({t:'welcome',id,look,style:p.style,name:p.name,people:used.map(open),lift:this.news(),cars:this.cars.list()})); this.keep(ws,{...p,key}); this.tell({t:'join',p},ws)}
   move(ws,p,b){const d=new DataView(b), at=[d.getFloat32(0,true),d.getFloat32(4,true),d.getFloat32(8,true),d.getInt16(12,true),d.getInt8(14),d.getUint8(15)]; if(!at.slice(0,3).every(v=>Math.abs(v)<2000))return; p.at=at; this.moved.add(ws); this.wake()}
   wake(){if(this.timer===null){this.last=Date.now(); this.timer=setTimeout(()=>this.tick(),TICK)}}
   tick(){const now=Date.now(), L=this.lift; let dt=Math.min(1,(now-this.last)/1000); this.last=now;
