@@ -70,7 +70,7 @@ function biscuit(id,left){const g=new THREE.Group(), add=(q,c,r,x=0,y=0,z=0)=>{c
     if(coat){for(const y of [-1,1])add(new THREE.BoxGeometry(w,.003,.032),'#5a2b16',.3,x,y*(H/2+.0015),0); for(const z of [-1,1])add(new THREE.BoxGeometry(w,H+.006,.003),'#5a2b16',.3,x,0,z*.0145); add(new THREE.BoxGeometry(.003,H+.006,.032),'#5a2b16',.3,-.0425,0,0)}}
   g.rotation.set(.3,/eyoo|king|betop/.test(id)?.35:-.6,.1); return dressUp(g)}
 const spill=(c,p)=>{for(let i=0;i<9;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.003,.003,.003),mat(c,.8)); m.scale.setScalar(.5+Math.random()); m.position.copy(p); sc.add(m); crumbs.push({m,t:0,v:new THREE.Vector3((Math.random()-.5)*.5,Math.random()*.35,(Math.random()-.5)*.5)})}};
-export const using=()=>busy?.id??null;
+export const using=()=>busy?.id??null, active=()=>!!(busy||flying.length||crumbs.length);   // active: something of ours still moves
 export function use(id){const i=ITEMS[id]; load(); if(!count(id)||!by)return false; if(busy){say(`Finish your ${ITEMS[busy.id].name} first`); return false}
   if(--bag[id]<=0)delete bag[id]; save(); badge(); close(); const g=new THREE.Group(), o=i.kind==='coffee'?cup(id,i.fill):model(id); if(i.kind==='coffee')o.position.y=-CUP.h/2; else o.rotation.y=-Math.PI/2; g.add(o); sc.add(g); busy={id,i,g,o,t:0,n:0,mouth:0,tilt:0}; return true}
 const TINT={eyoo:'#1d1512',king:'#c78a45',betop:'#4a2212',capri:'#e0b36d',genova:'#eec95f',bono:'#46200f'};

@@ -8,7 +8,7 @@ S='out/site'; shutil.rmtree(S,ignore_errors=True); os.makedirs(S+'/a'); FILES={}
 def add(name,b,ext):   # the name changes with the contents, so a browser can keep every file for good
     f=f'a/{name.replace(":","_").replace("/","_")}.{hashlib.md5(b).hexdigest()[:8]}.{ext}'; open(f'{S}/{f}','wb').write(b); FILES[name]=[f,len(b)]; RAW[name]=b; return f
 # what comes after the start: furniture, full pictures, sounds
-add('furn',gzip.compress(rd('out/furn.glb'),9,mtime=0),'bin')
+add('mac',rd('out/mac.min.js'),'js'); add('furn',gzip.compress(rd('out/furn.glb'),9,mtime=0),'bin')
 for n,p in PICS.items(): add(n,rd(p['full']),'avif')
 for f in sorted(os.listdir('audio')): add('audio/'+f[:-4],rd('audio/'+f),'mp3')
 # the first pack: a list in front, then the buildings and the stand-ins
