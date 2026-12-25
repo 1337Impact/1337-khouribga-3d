@@ -238,6 +238,29 @@ def _():
     for k,(x,y,c) in enumerate(((0,-.5,'white'),(.1,.5,'red'),(-.12,.62,'yellow'),(.02,.62,'yellow'),(.16,.62,'red'),(-.2,.74,'red'),(-.06,.74,'yellow'),(.08,.74,'black'),(.3,.1,'red'))): sq(x,y,.857,.027,.027,.027,c,1,1,8,6)
 @tpl('smalltable',(.6,.6,.45))
 def _(): B(0,0,.6,.6,.41,.46,'white'); [B(x,y,.05,.05,0,.41,'white') for x in(-.27,.27) for y in(-.27,.27)]
+# a chess set that stands on a table. white sits at -x and black at +x, like the two chairs. board.js finds the tables by this name, so never rename it
+@tpl('chess')
+def _():
+    S=.045; at=lambda f,r:((r-3.5)*S,(3.5-f)*S); T=.018   # file and rank from 0, seen by white. T is the top of the board
+    b(-.2,-.2,.2,.2,0,T-.002,'dwood')
+    for f in range(8):
+        for r in range(8): x,y=at(f,r); add([(x-S/2,y-S/2,T),(x+S/2,y-S/2,T),(x+S/2,y+S/2,T),(x-S/2,y+S/2,T)],[(0,1,2,3)],'cream' if (f+r)%2 else 'brown')
+    foot=[(.0165,0),(.0165,.004),(.012,.008)]
+    body={'p':[(.0065,.014),(.0055,.021),(.0085,.0235),(.0055,.025),(.0088,.030),(.0088,.034),(.0055,.0385),(.001,.040)],
+          'r':[(.0095,.014),(.0085,.032),(.0125,.035),(.0125,.046),(.0085,.046),(.0085,.042),(.001,.042)],
+          'b':[(.0075,.014),(.006,.034),(.0105,.037),(.006,.039),(.0095,.046),(.0085,.052),(.004,.058),(.0035,.0595),(.001,.063)],
+          'q':[(.0085,.014),(.0065,.044),(.0115,.047),(.0075,.049),(.0125,.064),(.009,.0645),(.004,.067),(.0045,.070),(.001,.073)],
+          'k':[(.009,.014),(.007,.046),(.0125,.049),(.008,.051),(.0125,.066),(.0095,.069),(.001,.071)]}
+    head=[(-.010,.006),(.011,.006),(.008,.018),(.002,.026),(.006,.029),(.013,.027),(.016,.032),(.011,.042),(.004,.049),(.001,.054),(-.003,.048),(-.010,.040),(-.012,.026)]   # a horse from the side, looking at +x
+    for m,s,back,front in(('white',1,0,1),('black',-1,7,6)):
+        for f in range(8):
+            x,y=at(f,front); lathe(x,y,[(q,T+z) for q,z in foot+body['p']],m,10)
+            x,y=at(f,back); k='rnbqkbnr'[f]
+            if k=='n':
+                lathe(x,y,[(q,T+z) for q,z in foot],m,10); n=len(head); w=.0058
+                add([(x+s*u,y+e*w,T+z) for e in(-1,1) for u,z in head],[tuple(range(n))[::s],tuple(range(n,2*n))[::-s]]+[(j,n+j,n+(j+1)%n,(j+1)%n)[::s] for j in range(n)],m)
+            else: lathe(x,y,[(q,T+z) for q,z in foot+body[k]],m,10)
+            if k=='k': B(x,y,.004,.004,T+.069,T+.085,m); B(x,y,.004,.012,T+.076,T+.080,m)
 @tpl('pingpong',(1.5,2.7,.76))
 def _(): b(-.76,-1.37,.76,1.37,.72,.76,'navy'); b(-.01,-1.37,.01,1.37,.761,.764,'white'); b(-.8,-.01,.8,.01,.76,.91,'white'); [B(x,y,.06,.06,0,.72,'plastic') for x in(-.6,.6) for y in(-1,1)]
 # plants
@@ -586,10 +609,10 @@ for k in(1,2):
     for x,y,c in((38.3,6.4,'pink'),(38.6,7.6,'pink'),(38.3,9.4,'pink'),(37.7,10.3,'teal'),(32.0,12.0,'pink'),(33.3,3.4,'pink'),(41.6,4.2,'yel')) if k==1 else ((36.4,4.6,'pink'),(37.2,4.9,'teal'),(38.9,10.4,'pink'),(37.9,10.7,'yel'),(32.0,12.0,'pink')): put('cube'+c,x,y,z,RN.uniform(0,40))
     put('beanred',38.9,8.5 if k==1 else 4.7,z); put('beanlime',37.8 if k==1 else 36.2,5.6 if k==1 else 10.4,z,20)
     for x,y in((32.6,12.6),(36.0,12.4),(33.4,2.2),(36.2,16.6),(33.0,17.2)):
-        put('smalltable',x,y,z); [put('chairw',x+c,y+s,z,r) for c,s,r in((-.65,0,0),(.65,0,180))]
+        put('smalltable',x,y,z); put('chess',x,y,z+.46); [put('chairw',x+c,y+s,z,r) for c,s,r in((-.65,0,0),(.65,0,180))]
     for x,y in((42.2,3),(42.4,7),(42.6,11),(42.9,15)):
         if 5<y<FW: continue   # the locked room
-        put('table4',x,y,z); [put(c,x+s*.62,y,z,180 if s>0 else 0) for s,c in((-1,'chairy'),(1,'chairg'))]
+        put('table4',x,y,z); put('chess',x,y,z+.74); [put(c,x+s*.62,y,z,180 if s>0 else 0) for s,c in((-1,'chairy'),(1,'chairg'))]
     for a in range(8):
         for e in range(12):
             x,y=31.4+a*1.75,-.9+e*1.75

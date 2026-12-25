@@ -23,7 +23,7 @@ const SOURCE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SOURCE, '..');
 const PY = process.env.PY || (existsSync(path.join(SOURCE, 'v/bin/python')) ? 'v/bin/python' : 'python3');
 
-const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius'];
+const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess'];
 
 // All runnable test tasks.
 const TASKS = {
@@ -34,6 +34,7 @@ const TASKS = {
   'unit:fleet':  {cmd: ['node', 'test_fleet.mjs'], type: 'unit'},
   'unit:shake':  {cmd: ['node', 'test_shake.mjs'], type: 'unit'},
   'unit:pet':    {cmd: ['node', 'test_pet.mjs'], type: 'unit'},
+  'unit:chess':  {cmd: ['node', 'test_chess.mjs'], type: 'unit'},
 
   // Python geometry check (needs out/full.glb)
   'cats:way':    {cmd: [PY, '-I', 'cats_way.py'], type: 'py', needsFull: true},
@@ -88,6 +89,7 @@ const GROUPS = {
   chat: ['unit:chat', 'net:chat'],
   lift: ['unit:lift', 'walk:0', 'net:lift'],
   shake: ['unit:shake', 'net:shake'],
+  chess: ['unit:chess', 'net:chess'],
   pet: ['unit:pet', 'cats:sim', 'net:pet'],
   sit: ['mac:pc', 'net:sit'],
   voice: ['voice:sim', 'net:voice', 'net:radius'],
@@ -124,7 +126,7 @@ const RULES = [
   [/^source\/test_lost\.js$/, ['lost']],
   [/^source\/test_net\.js$/, ALL_NET_IDS],
   [/^source\/cats_way\.py$/, ['cats:way']],
-  [/^source\/test_(wallet|lift|chat|fleet|shake|pet)\.(m?js)$/, []], // covered by always-on unit tests
+  [/^source\/test_(wallet|lift|chat|fleet|shake|pet|chess)\.(m?js)$/, []], // covered by always-on unit tests
   [/^source\/test\.mjs$/, []],
 
   // Indoor geometry & lighting
@@ -166,6 +168,7 @@ const RULES = [
   [/^source\/chat\.js$/, ['net:chat']],
   [/^source\/voice\.js$/, ['voice:sim', 'net:voice', 'net:radius']],
   [/^source\/lift\.js$/, ['walk:0', 'drive:routes', 'net:lift']],
+  [/^source\/(chess|board)\.js$/, ['net:chess', 'net:sit']],
   [/^source\/(shake|greet|hand)\.js$/, ['net:shake']],
   [/^source\/(closet|wear|looks|thumbs)\.js$|^source\/wear\.json$|^source\/(humans|santa|cast)\.(py|mjs)$|^source\/people\//, ['closet:ui', 'net:look']],
   [/^source\/(people|crowd)\.js$/, ['net:meet', 'net:sit', 'net:shake', 'net:pet', 'net:look']],
