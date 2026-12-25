@@ -12,6 +12,11 @@ def add(name,b,ext):   # the name changes with the contents, so a browser can ke
 add('mac',rd('out/mac.min.js'),'js'); add('drive',rd('out/drive.min.js'),'js'); add('rides',gzip.compress(rd('lib/rides.bin'),9,mtime=0),'bin'); add('furn',gzip.compress(rd('out/furn.glb'),9,mtime=0),'bin'); add('park',gzip.compress(rd('out/park.glb'),9,mtime=0),'bin')
 for n,p in PICS.items(): add(n,rd(p['full']),'avif')
 for f in sorted(os.listdir('audio')): add('audio/'+f[:-4],rd('audio/'+f),'mp3')
+# the cats, see cats.py
+add('cats',rd('out/cats.min.js'),'js')
+for f in sorted(os.listdir('cats')):
+    n,ext=f.rsplit('.',1)
+    if ext!='json': add('cats:'+n+(':pic' if ext=='avif' else ''),rd('cats/'+f),ext)
 # the characters and their clothes. wear.js asks for a file when somebody here wears it
 add('people:moves',gzip.compress(rd('people/moves.json'),9,mtime=0),'bin')
 for f in sorted(os.listdir('people')):
