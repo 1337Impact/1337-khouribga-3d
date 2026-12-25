@@ -61,7 +61,7 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 
 * A phone has little graphics memory. `card.lean` in `files.js` says when to save it. Load a big picture with `files.best`, so a phone gets the half one. `test_lost.js` fails when a phone holds more than 330 MB.
 * The browser can throw the 3D picture away at any moment. Whatever you draw into a render target yourself is empty afterwards, and a picture whose bitmap you closed cannot come back alone. Fill both again in `webglcontextrestored` in `app2.js`. Wait for `back()` before you use the graphics card outside `render`.
-* Until `simple` in `app2.js` is false, the first picture has no mirrors, no surroundings and no map. `warm` prepares only the shaders for the screen before that.
+* Until `simple` in `app2.js` is false, the picture has no mirrors and no surroundings. That ends after the furniture arrives. New shapes go through `warm`, one after the other, so the page keeps moving. Copying a picture from a busy graphics card stops the page, so wait for `files.drained` first.
 * `lift.js` runs in the page and on the server. Test both after a change.
 * `cast` in `wear.json` and the list in `cast.py` hold the same characters in the same order. After a change of a garment or a character run `humans.py`, then `node thumbs.js`. The small pictures count through `wear.json`, so a new line there without a new `thumbs.avif` shows the wrong ones.
 * Browsers keep the names from `wear.json` and send them to others. Never rename an `id`. Whatever `tidy` in `looks.js` does not know, it drops, and the page and the server both use it.
