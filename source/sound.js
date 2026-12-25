@@ -93,6 +93,9 @@ export function land(force){const to=spot(ear.x,ear.y,ear.z-1.5,.75,3,place==='o
 // a chair takes your weight or lets it go, and an iMac lets you in
 export function sit(down){const to=spot(ear.x,ear.y,ear.z-.8,.6,3,false,.4); if(!to)return; const t=ctx.currentTime; count('sit'); puff(to,t,.3,{type:'lowpass',f:down?700:420,f1:down?240:620,q:.5,v:.5,att:.05}); tone(to,t+.05,.16,{f:down?150:190,f1:down?95:240,v:.12,type:'triangle',att:.03}); puff(to,t+.3,.5,{f:900,f1:600,q:2,v:.09,att:.12})}
 export function chime(){const to=spot(ear.x,ear.y,ear.z,.3,3,false,.3); if(!to)return; const t=ctx.currentTime; count('login'); [392,587.3,784].forEach((f,i)=>tone(to,t+i*.07,.9,{f,v:.16,att:.012}))}
+// your fist, and somebody who falls over, see npc.js
+export function punch(x,y,z,kind){const to=spot(x,y,z,kind==='swing'?.5:.9,3,false,.4); if(!to)return; const t=ctx.currentTime; count('punch '+kind); if(kind==='swing')return puff(to,t,.13,{f:500,f1:1500,q:1.2,v:.5,att:.05});
+  tone(to,t,.14,{f:150,f1:58,v:.8}); puff(to,t,.07,{f:1300,f1:500,q:.8,v:.9}); tone(to,t+.05,.2,{f:rnd(300,360),f1:190,v:.10,type:'sawtooth',att:.02}); if(kind==='fall'){tone(to,t+.55,.22,{f:95,f1:42,v:.9}); puff(to,t+.55,.18,{type:'lowpass',f:700,f1:200,q:.6,v:.9})}}
 // the vending machines, and what you eat and drink. p is a place in plan metres, without one it happens in your hand
 const by_=(p,v)=>p?spot(p[0],p[1],p[2],v,2):spot(ear.x+ear.rx*.1,ear.y+ear.ry*.1,ear.z-.15,v,2,false,.25);
 const TREAT={

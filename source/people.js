@@ -38,7 +38,7 @@ function gait(h,M){const id=Object.fromEntries(M.bones.map((b,i)=>[b[0],i])), up
   // on a chair of that height, with the hands on the legs or at a keyboard. the legs reach down until the feet stand on the floor. on a high stool they hang
   const chairs=new Map(), thigh=J[id.LeftLeg].distanceTo(J[id.LeftUpLeg]), seated=(high,desk)=>{const key=high.toFixed(2)+desk; if(chairs.has(key))return chairs.get(key); const hip=high+.09, at=down=>pose({Shoulder:[.985,-.15,.05],...desk?{Arm:[.2,-.86,.46],ForeArm:[-.14,.02,.99],Hand:[-.05,-.06,1]}:{Arm:[.2,-.93,.3],ForeArm:[-.12,-.42,.9],Hand:[-.08,-.25,.96]},UpLeg:[.13,-down,Math.sqrt(1-down*down)],Leg:[.02,-1,.04]});
     const p=at(clamp((hip-at(0).hips.y)/thigh,-.35,.45)); p.hips.set(0,hip,0); chairs.set(key,p); return p};
-  return {id,up,rest,sit,seated,walk:take(M.moves.walk),run:take(M.moves.run),idle,air,legs}}
+  return {id,up,rest,swing,sit,seated,walk:take(M.moves.walk),run:take(M.moves.run),idle,air,legs}}
 
 let dark=null; function shade(){if(dark)return dark; const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d'), q=g.createRadialGradient(32,32,2,32,32,32); q.addColorStop(0,'rgba(0,0,0,.5)'); q.addColorStop(.5,'rgba(0,0,0,.22)'); q.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=q; g.fillRect(0,0,64,64); const m=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6}); const p=new THREE.PlaneGeometry(.85,.85); p.rotateX(-Math.PI/2); return dark=[p,m]}
 // the name over the head
@@ -73,7 +73,7 @@ export class Person{
     const ahead=-Math.sin(s.yaw)*dx+Math.cos(s.yaw)*dy, side=Math.cos(s.yaw)*dx+Math.sin(s.yaw)*dy, back=ahead<-Math.abs(side)*.35; let goal=on?.yaw??s.yaw; if(on&&on.yaw!==null)this.turning=true; if(!on&&moving&&!far&&go>1e-4)goal-=clamp(Math.atan2(back?-side:side,Math.abs(ahead)),-1.05,1.05); this.turn??=s.yaw; const off=around(goal-this.turn); if(!on&&moving||Math.abs(around(goal-this.turn))>.8)this.turning=true; if(this.turning){this.turn+=off*(1-Math.exp(-dt*(moving?9:5))); if(!moving&&Math.abs(off)<.04)this.turning=false} g.rotation.set(0,this.turn,0); this.look_=mix(this.look_,clamp(around(s.yaw-this.turn),-1.25,1.25),1-Math.exp(-dt*14)); this.t+=dt;
     const w=this.w, k=1-Math.exp(-dt*9), a=s.ground?0:1, up=on?0:1, step=smooth(.12,1.0,sp), fast=smooth(1.5,5.4,sp); [(1-step)*(1-a)*up,step*(1-fast)*(1-a)*up,step*fast*(1-a)*up,a*up,1-up].forEach((x,i)=>w[i]=mix(w[i],x,i===AIR?1-Math.exp(-dt*13):on||w[SIT]>.02?1-Math.exp(-dt*7):k));
     this.blob.visible=!s.wet&&s.ground&&!this.self; const seen=!cam||(v.copy(cam.position).sub(g.position),!(Math.hypot(v.x,v.z)<.42&&v.y>-.3&&v.y<2.2)), d=cam?v.length():2; let foot=false;
-    if(this.b){const b=this.b, sum=w[WALK]+w[RUN], fr=sum>.001?w[RUN]/sum:0, stride=mix(b.walk.stride,b.run.stride,fr), was=this.phase; if(!far&&s.ground)this.phase+=(back?-1:1)*go/stride; foot=moving&&!on&&s.ground&&!s.wet&&!far&&Math.floor(was*2+.5)!==Math.floor(this.phase*2+.5); this.phase%=1e3;
+    if(this.b){const b=this.b, sum=w[WALK]+w[RUN], fr=sum>.001?w[RUN]/sum:0, stride=mix(b.walk.stride,b.run.stride,fr), was=this.phase; if(!far&&s.ground)this.phase+=(back?-1:1)*go/(stride*g.scale.x); foot=moving&&!on&&s.ground&&!s.wet&&!far&&Math.floor(was*2+.5)!==Math.floor(this.phase*2+.5); this.phase%=1e3;
       this.mesh.visible=seen; if(seen){this.mesh.geometry=b.lod[d<9?0:d<28?1:2]; this.move(b,w,s,d)}}
     if(cam){const t=this.tag; t.visible=d<45&&seen; const q=clamp(d*.026,.115,.62); t.scale.set(q*t.userData.ratio,q,1); t.position.y=this.height+.1+q*.62-(this.b&&this.chair?w[SIT]*(this.b.idle.hips.y-this.chair.h-.09):0)}
     return foot}
@@ -90,6 +90,7 @@ export class Person{
     if(sits>.02){tilt(id.Spine2,SIDE,-breath*.011*sits); tilt(id.Head,UP,Math.sin(t*.31+e*3)*.05*sits); if(this.chair.desk){tilt(id.LeftHand,SIDE,Math.sin(t*9+e)*.07*sits); tilt(id.RightHand,SIDE,Math.sin(t*7.3+e*2)*.07*sits)}}
     const y=this.look_, turnBy=[[id.Spine,.12],[id.Spine1,.26],[id.Spine2,.42],...arms.map(i=>[i,.42*(1-sits*.85)]),[id.Neck,.7],[id.Head,1]]; if(Math.abs(y)>.003)for(const [i,f] of turnBy)tilt(i,UP,y*f);
     qb.setFromAxisAngle(UP,y); const nod=(i,r)=>{qa.setFromAxisAngle(v.copy(SIDE).applyQuaternion(qb),r); W[i].premultiply(qa)}, pitch=-s.pitch; nod(id.Spine2,pitch*.1); nod(id.Neck,pitch*.35); nod(id.Head,pitch*.72+(this.on?Math.sin(t*8.3)*.022+Math.sin(t*5.1)*.018:0));
+    this.act?.(W,id,b,tilt);   // npc.js adds its own poses here
     bones[0].position.copy(hipA); for(let i=0;i<N;i++){const p=b.up[i]; if(p<0)bones[i].quaternion.copy(W[i]); else bones[i].quaternion.copy(qc.copy(W[p]).conjugate().multiply(W[i]))}}
   free(){this.gone=true; this.tag?.material.map.dispose(); this.tag?.material.dispose(); this.undress()}
 }
