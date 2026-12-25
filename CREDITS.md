@@ -19,6 +19,16 @@ The other visitors in `source/people` are made from [MakeHuman](http://www.makeh
 
 Their steps come from the CMU Graphics Lab Motion Capture Database, by way of the npm package `ara3d` (MIT). The data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217. Do not sell the recordings themselves, in any form.
 
+The cats come from Sketchfab. All three are by [Nyilonelycompany](https://sketchfab.com/Nyilonelycompany), under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). They were made lighter, got four new coats and learned to walk and trot.
+
+| Model | Cats made from it |
+| --- | --- |
+| [Kitten (Non-Commercial)](https://sketchfab.com/3d-models/885a6d7ea3d940c082caf9ee946c8602) | Ginger, and in new colours the tabby and the tuxedo |
+| [The Cat (Non-Commercial)](https://sketchfab.com/3d-models/2c8311cb172241a9b25568b29e009907) | Black, and in a new colour the blue |
+| [Scottish Fold (Non-Commercial)](https://sketchfab.com/3d-models/dbfd8690d23a421c971153937bbbebc8) | Silver, and in a new colour the cream |
+
+They look like the animals that Google shows in its search, so the uploader may not be the author. That is not confirmed. Ask before you use them anywhere else.
+
 The font is [Quicksand](https://github.com/andrew-paglinawan/QuicksandFamily) by The Quicksand Project Authors, under the [SIL Open Font License 1.1](source/font/LICENSE).
 
 The recordings in `source/audio` were generated with [ElevenLabs](https://elevenlabs.io) sound effects. The squeal of the tyres is one of them.
@@ -34,7 +44,7 @@ The engines are recordings of real ones from Freesound, all in the public domain
 
 The page makes the horns, brakes and crashes with maths. The disco music is made with maths too, by `source/disco.py`. Videos on the stage belong to whoever published them on YouTube.
 
-Do not use this walkthrough commercially while it contains the iMac, the keyboard and the mouse.
+Do not use this walkthrough commercially while it contains the iMac, the keyboard, the mouse and the cats.
 
 The murals come from photos of other artists' work. They belong to those artists. The snack and drink packs in the vending machines come from advertising pictures. Their names, logos and designs belong to Excelo, Be, The Coca-Cola Company and the other brands.
 

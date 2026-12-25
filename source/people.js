@@ -7,7 +7,7 @@ import * as hand from './hand.js';
 const GRIP=hand.GRIP;
 // people sit on their own layer, so the small map and the pictures of the surroundings never catch one. SELF is you, and only the mirror shows it
 export const LAYER=2, SELF=3, ARM=4;   // ARM: your own arm in front of your eyes, during a handshake
-export const groove={on:0,beat:0};   // disco.js sets it: how much everybody who stands still dances, and to which beat
+export const groove={on:0,beat:0,for:null};   // disco.js sets it: how much everybody who stands still dances, to which beat, and how many seconds the disco goes on already, for the cats
 const V=(x,y,z)=>new THREE.Vector3(x,y,z), Q=()=>new THREE.Quaternion(), UP=V(0,1,0), SIDE=V(1,0,0), FRONT=V(0,0,1), IDLE=0, WALK=1, RUN=2, AIR=3, SIT=4;
 const mix=(a,b,k)=>a+(b-a)*k, around=a=>a-Math.PI*2*Math.round(a/(Math.PI*2)), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1); return t*t*(3-2*t)};
 
