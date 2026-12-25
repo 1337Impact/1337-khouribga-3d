@@ -6,6 +6,7 @@ import {DurableObject} from 'cloudflare:workers';
 import {HZ,newLift,restoreLift,liftCall,liftMove,between,busy} from './lift.js';
 import {LOOKS,tidy} from './looks.js';
 import {Garage} from './fleet.js';
+import {Hands} from './shake.js';
 import {mix,news} from './show.js';
 const MAX=32, TICK=80, POS=16, GONE=150e3, STUN=[{urls:'stun:stun.cloudflare.com:3478'}];
 const ANON=/^user_[a-z]{4}$/, known=n=>Number.isInteger(n)&&n>=0&&n<LOOKS, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words
@@ -16,7 +17,7 @@ const say=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').
 export default {fetch:()=>new Response('Not found',{status:404})};
 
 export class Campus extends DurableObject{
-  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null;
+  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null;
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
     // the object sleeps while nobody moves. each socket carries its visitor, so nothing is lost
     this.all=new Map(); for(const ws of ctx.getWebSockets()){const p=ws.deserializeAttachment(); if(p)this.all.set(ws,p)}
@@ -45,6 +46,9 @@ export class Campus extends DurableObject{
     for(const i of this.cars.expired(Date.now()))this.tell({t:'park',i});
     this.nextPark=null; this.cars.dirty=true; this.park()
   }
+  // where somebody stands, for the handshakes in shake.js. nobody shakes hands at the wheel
+  spot(id){const a=this.all.get(this.find(id))?.at; return !a||Object.values(this.cars.c).some(c=>c.by===id)?null:{x:a[0],y:a[1],z:a[5]&4?this.lift.z+a[2]:a[2],yaw:a[3]/1e4,f:a[5]}}
+  shake(list){for(const m of list)this.tell(m)}
   find(id){for(const [ws,p] of this.all)if(p.id===id)return ws; return null}
   // whoever has no login is user_ and four random letters, different for everybody in the room
   anon(){let n; do n='user_'+Array.from({length:4},()=>LETTERS[Math.floor(Math.random()*LETTERS.length)]).join(''); while([...this.all.values()].some(p=>p.name===n)); return n}
@@ -67,6 +71,7 @@ export class Campus extends DurableObject{
     else if(o.t==='seat'){const [all,one]=this.cars.seat(p.id,o,Date.now()); if(all)this.tell(all); if(one)ws.send(JSON.stringify(one)); this.park()}
     else if(o.t==='hit'){const m=this.cars.hit(o,Date.now()), to=m&&m[0]!==p.id&&this.find(m[0]); if(to)try{to.send(JSON.stringify(m[1]))}catch{}}
     else if(o.t==='noise'){const m=this.cars.noise(p.id,o,Date.now()); if(m)this.tell(m,ws)}
+    else if(o.t==='shake'){if(Number.isInteger(o.to)&&this.find(o.to))this.shake(o.no===true?this.hands.stop(p.id,o.to,Date.now()):this.hands.want(p.id,o.to,id=>this.spot(id),Date.now()))}
     else if(o.t==='chat'){const text=say(o.text); if(text&&this.chatOk(ws))this.tell({t:'chat',id:p.id,name:p.name,text})}
     else if(o.t==='rtc'){const to=this.find(o.to); if(to)try{to.send(JSON.stringify({t:'rtc',from:p.id,n:o.n,kind:o.kind,data:o.data}))}catch{}}
     else if(o.t==='ice')ws.send(JSON.stringify({t:'ice',servers:await this.servers()}))}
@@ -81,7 +86,7 @@ export class Campus extends DurableObject{
   wake(){if(this.timer===null){this.last=Date.now(); this.timer=setTimeout(()=>this.tick(),TICK)}}
   tick(){const now=Date.now(), L=this.lift; let dt=Math.min(1,(now-this.last)/1000); this.last=now;
     const who=[...this.moved].filter(ws=>this.all.has(ws)); this.moved.clear();
-    if(who.length){const b=new ArrayBuffer(4+who.length*18), d=new DataView(b); d.setUint32(0,now%2**32,true); who.forEach((ws,i)=>{const p=this.all.get(ws), o=4+i*18, a=p.at; ws.serializeAttachment(p); d.setUint16(o,p.id,true); for(let k=0;k<3;k++)d.setFloat32(o+2+k*4,a[k],true); d.setInt16(o+14,a[3],true); d.setInt8(o+16,a[4]); d.setUint8(o+17,a[5])}); this.tell(b)}
+    if(who.length){const b=new ArrayBuffer(4+who.length*18), d=new DataView(b); d.setUint32(0,now%2**32,true); who.forEach((ws,i)=>{const p=this.all.get(ws), o=4+i*18, a=p.at; ws.serializeAttachment(p); d.setUint16(o,p.id,true); for(let k=0;k<3;k++)d.setFloat32(o+2+k*4,a[k],true); d.setInt16(o+14,a[3],true); d.setInt8(o+16,a[4]); d.setUint8(o+17,a[5])}); this.tell(b); this.shake(this.hands.moved(id=>this.spot(id),now))}
     if(busy(L)){const held=()=>[...this.all.values()].some(p=>p.at&&between(L,p.at[0],p.at[1],p.at[5]&4?L.z+p.at[2]:p.at[2])); while(dt>0){liftMove(L,Math.min(dt,.02),held); dt-=.02}
       const f=[L.go,L.at,L.hold>0,L.q].join('|'); if(f!==this.phase||now-this.told>400){this.phase=f; this.sayLift(now)} if(!busy(L))this.ctx.storage.put('at',L.at)}
     this.timer=null; if(this.moved.size||who.length||busy(L))this.timer=setTimeout(()=>this.tick(),TICK); if(now-(this.swept??0)>30e3)this.sweep()}
@@ -90,7 +95,7 @@ export class Campus extends DurableObject{
   // a laptop that went to sleep never says goodbye. every page sends a ping, so silence means it is gone
   sweep(){const now=this.swept=Date.now(); for(const ws of this.ctx.getWebSockets()){const a=this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime()??0, b=this.budget.get(ws)?.t??0, t=Math.max(a,b); if(t&&now-t>GONE)this.drop(ws,4003,'silent')}}
   drop(ws,code,why){this.left(ws); try{ws.close(code,why)}catch{}}
-  left(ws){const p=this.all.get(ws); this.all.delete(ws); this.moved.delete(ws); this.budget.delete(ws); this.chat.delete(ws); if(!p)return; this.tell({t:'leave',id:p.id}); for(const m of this.cars.left(p.id,Date.now()))this.tell(m); if(!this.all.size)this.cars.empty(); this.park()}
+  left(ws){const p=this.all.get(ws); this.all.delete(ws); this.moved.delete(ws); this.budget.delete(ws); this.chat.delete(ws); if(!p)return; this.hands.left(p.id); this.tell({t:'leave',id:p.id}); for(const m of this.cars.left(p.id,Date.now()))this.tell(m); if(!this.all.size)this.cars.empty(); this.park()}
   webSocketClose(ws,code){this.left(ws); try{ws.close(code===1005||code===1006?1000:code)}catch{}}
   webSocketError(ws){this.left(ws)}
   // some networks, like a school or a phone provider, block voices between browsers. a TURN key from Cloudflare helps there. without one, most people still hear each other
