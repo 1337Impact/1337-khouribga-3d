@@ -23,7 +23,7 @@ export class Voice{
   rubber(){if(!this.squeal||this.N.t1)return; this.N.t1=this.loop(this.squeal,this.out,7000); this.N.t2=this.loop(this.squeal,this.out,5200)}
   start(kind,s){this.kind=kind; this.spec=s; this.on=true; this.begin()}
   // the browser may allow sound only later, so this can run again
-  begin(){const k=this.k; if(!k||this.N||!this.on)return; const c=k.ctx, E=ENGINE[this.kind]; this.live=[]; this.e=0; this.L=0; this.out=c.createGain(); this.out.gain.value=0; this.out.gain.setTargetAtTime(1,c.currentTime+.05,.15); this.out.connect(k.inn); this.send=c.createGain(); this.send.gain.value=.55; this.out.connect(this.send); this.send.connect(k.wet); const N=this.N={}; this.rubber(); this.tyres();
+  begin(){const k=this.k; if(!k||this.N||!this.on)return; const c=k.ctx, E=ENGINE[this.kind]; this.live=[]; this.e=0; this.L=0; this.out=c.createGain(); this.out.gain.value=0; this.out.gain.setTargetAtTime(1,c.currentTime+.05,.15); this.out.connect(this.door(k)); this.send=c.createGain(); this.send.gain.value=.55; this.out.connect(this.send); this.send.connect(this.echo(k)); const N=this.N={}; this.rubber(); this.tyres();
     if(E){if(this.bag[this.kind])this.run(); else this.motor(this.kind)}
     const noise=k.bufs.noise; N.wind=this.loop(noise,this.out,500); N.road=this.loop(noise,this.out,300); N.grit=this.loop(noise,this.out,2600); N.skid=this.loop(noise,this.out,1800);
     this.doorBang(false); this.count('start')}
@@ -31,24 +31,38 @@ export class Voice{
   run(){const N=this.N, k=this.k, M=this.bag[this.kind], E=ENGINE[this.kind]; if(!N||N.on||!M)return; const c=k.ctx, t=c.currentTime; this.box(); this.body=c.createGain(); this.body.gain.value=0; this.body.gain.setTargetAtTime(1,t+.95,.16); this.muffle.connect(this.body); this.body.connect(this.out);
     const s=c.createBufferSource(), g=c.createGain(); g.gain.value=E.v*.28; s.buffer=M.start; s.connect(g); g.connect(this.out); s.start(t+.25); this.live.push(s); const L=M.loops.map(b=>this.loop(b,this.muffle,18000,0)); N.on=L.slice(0,5); N.off=[L[0],...L.slice(5)]; this.count('engine')}
   box(){const c=this.k.ctx; this.muffle=c.createBiquadFilter(); this.muffle.frequency.value=2500; this.muffle.Q.value=.5; return this.muffle}
+  // where the sound goes: right to your ears
+  door(k){return k.inn}
+  echo(k){return k.wet}
   // a place right beside the ear, for short sounds
-  near(v=1){const c=this.k.ctx,g=c.createGain(); g.gain.value=v; g.connect(this.k.inn); const w=c.createGain(); w.gain.value=.6; g.connect(w); w.connect(this.k.wet); return g}
+  near(v=1){const c=this.k.ctx,g=c.createGain(); g.gain.value=v; g.connect(this.door(this.k)); const w=c.createGain(); w.gain.value=.6; g.connect(w); w.connect(this.echo(this.k)); return g}
   doorBang(out){const k=this.k; if(!k||!k.live())return; const t=k.ctx.currentTime, two=this.spec.two; if(two){k.puff(this.near(.35),t,.1,{type:'lowpass',f:900,f1:300,v:.6}); return} const to=this.near(out?.36:.42); k.puff(to,t,.05,{f:1900,q:2,v:.35}); k.tone(to,t+.22,.16,{f:115,f1:58,v:.7}); k.puff(to,t+.22,.12,{type:'lowpass',f:1400,f1:260,v:.7})}
   stop(){this.on=null; if(!this.N)return; const c=this.k.ctx, t=c.currentTime; this.out.gain.setTargetAtTime(0,t,.09); for(const s of this.live)s.stop(t+.6); this.N=null; this.doorBang(true)}
   rest(){}
-  tick(dt,r,ride,zone){if(!this.k)return; this.begin(); const N=this.N, c=this.k.ctx, t=c.currentTime, set=(p,v,s=.05)=>p.setTargetAtTime(v,t,s), sp=Math.hypot(r.v[0],r.v[2]), E=ENGINE[this.kind]; if(!N)return;
+  // bend: how much the sound of somebody who drives past you goes up or down
+  tick(dt,r,ride,zone,bend=1){if(!this.k)return; this.begin(); const N=this.N, c=this.k.ctx, t=c.currentTime, set=(p,v,s=.05)=>p.setTargetAtTime(v,t,s), sp=Math.hypot(r.v[0],r.v[2]), E=ENGINE[this.kind]; if(!N)return; const air=this.far?0:1;
+    if(E&&!N.on&&this.bag[this.kind])this.run();   // the recording came for another one of the same kind
     if(E){if(N.on){   // an engine has weight, so what you hear follows a moment later. it breathes out while the gears change
       const want=r.engine; this.e=this.e?this.e+(want-this.e)*(1-Math.exp(-dt/(want>this.e?.07:.11))):want; const l=clamp(r.load,0,1)*(r.shift>0?.1:1); this.L+=(l-this.L)*(1-Math.exp(-dt/.06)); const e=this.e, L=this.L, a=mix(E.on,e), b=mix(E.off,e), top=E.on[4], v=E.v*(.40+.60*L)*(.55+.45*Math.min(1.1,e/top)), up=Math.sqrt(L), down=Math.sqrt(1-L)*.8;
-      N.on.forEach((n,i)=>{set(n.r,clamp(e/E.on[i],.3,2.5),.03); set(n.v,i?v*a[i]*up:v*Math.hypot(a[0]*up,b[0]*down))}); N.off.forEach((n,i)=>{if(i){set(n.r,clamp(e/E.off[i],.3,2.5),.03); set(n.v,v*b[i]*down)}}); set(this.muffle.frequency,ride.inside?900+1500*L:3200+8000*L,.08)}}
+      N.on.forEach((n,i)=>{set(n.r,clamp(e/E.on[i],.3,2.5)*bend,.03); set(n.v,i?v*a[i]*up:v*Math.hypot(a[0]*up,b[0]*down))}); N.off.forEach((n,i)=>{if(i){set(n.r,clamp(e/E.off[i],.3,2.5)*bend,.03); set(n.v,v*b[i]*down)}}); set(this.muffle.frequency,ride.inside?900+1500*L:3200+8000*L,.08)}}
     else{   // the bicycle: the free wheel ticks while you roll, the chain runs while you pedal
       this.tk=(this.tk||0)+Math.abs(r.wheels[1].spin)*dt*(ride.go>.1?0:4.4); if(this.tk>1){this.tk%=1; const d=this.near(.07); this.k.puff(d,t,.012,{f:4200,q:4,v:.7,att:.001})} if(ride.go>.1&&r.cadence){this.ch=(this.ch||0)+r.cadence*dt; if(this.ch>.8){this.ch=0; this.k.puff(this.near(.10),t,.09,{f:2400,f1:1900,q:1.5,v:.25,att:.03})}}}
     let hard=0,soft=0,slide=0; for(const w of r.wheels)if(w.N>0){if(w.soft)soft=Math.max(soft,w.skid+(sp>1?Math.min(.5,sp/22):0)); else if(w.skid>hard){hard=w.skid;slide=w.slide}} hard=clamp(hard,0,1); const thin=r.s.two?.55:1, pitch=clamp(.82+slide*.018,.8,1.18)*(r.s.two?1.25:1);
     if(N.t1){set(N.t1.v,hard**.8*.15*thin,.04); set(N.t2.v,hard**1.4*.10*thin,.05); set(N.t1.r,pitch,.08); set(N.t2.r,pitch*.83,.1)} set(N.skid.v,hard*.05*thin,.04); set(N.grit.v,clamp(soft,0,1)*.07,.06); set(N.grit.f,1200+sp*90);
-    set(N.road.v,Math.min(.09,sp*.0036),.1); set(N.road.f,160+sp*14,.1); set(N.wind.v,Math.min(.13,sp*sp*.0002)*(r.s.two?1.7:1),.15); set(N.wind.f,350+sp*22,.15); set(this.send.gain,zone==='park'||zone==='tunnel'?.8:.15,.2);
+    set(N.road.v,Math.min(.09,sp*.0036),.1); set(N.road.f,160+sp*14,.1); set(N.wind.v,air*Math.min(.13,sp*sp*.0002)*(r.s.two?1.7:1),.15); set(N.wind.f,350+sp*22,.15); set(this.send.gain,zone==='park'||zone==='tunnel'?.8:.15,.2);
     const brake=r.gear>0?ride.stop:ride.go; if(brake>.4&&sp>.6&&sp<3&&this.was>3&&!E)this.k.tone(this.near(.05),t,.35,{f:1950,f1:1820,v:.6,att:.05}); this.was=sp>3?sp:Math.max(0,(this.was||0)-dt*8); if(E&&r.shift>0&&!this.sh)this.k.puff(this.near(.08),t,.05,{type:'lowpass',f:700,f1:300,v:.6}); this.sh=r.shift>0}
   horn(kind){const k=this.k; if(!k||!k.live())return; const t=k.ctx.currentTime; this.count('horn'); if(kind==='bike'){for(const d of [0,.16]){const to=this.near(.3); k.puff(to,t+d,.01,{f:5000,q:1,v:.4}); for(const [f,v] of [[2350,.5],[3580,.22],[5210,.12]])k.tone(to,t+d,.75,{f,v,att:.002})} return}
     const to=this.near(.13); for(const f of kind==='moto'?[465]:kind==='getz'?[430,520]:[392,494])for(const [m,v] of [[1,.5],[2,.32],[3,.24],[4,.14],[5,.1]])k.tone(to,t,.46,{f:f*m,v:v*(kind==='moto'?.9:.55),type:'triangle',att:.012,hold:.38})}
   // v: how hard, in metres per second. car: against another vehicle, which rings more
   crash(v,p,car,small){const k=this.k; this.count('crash'); if(!k||!k.live())return; const t=k.ctx.currentTime, f=clamp(v/9,.12,1), to=this.near(Math.min(.6,.12+.6*f)*(small?.55:1)); k.tone(to,t,.12+.2*f,{f:95+40*(1-f),f1:42,v:.9*f+.15,att:.002}); k.puff(to,t,.09+.2*f,{type:'lowpass',f:900+2600*f,f1:240,v:.9,att:.002}); k.puff(to,t+.01,.16+.34*f,{f:1700,f1:800,q:1.4,v:.55*f+.08,att:.004});
     for(const [q,d] of car?[[310,.5],[547,.36],[890,.3],[1460,.2]]:[[230,.35],[415,.26],[700,.2]])k.tone(to,t+.004,d*(.4+f),{f:q*(.95+Math.random()*.1),v:.13*f,att:.002}); if(v>6.5&&!small)for(let i=0;i<14;i++)k.tone(to,t+.05+Math.random()*.5,.05+Math.random()*.08,{f:2600+Math.random()*4200,v:.05,att:.001})}
+}
+// the vehicle of somebody else. it sounds from where it is, and shares the recordings
+export class Far extends Voice{
+  constructor(v){super(v.s,v.clip); this.bag=v.bag; this.raw=v.raw; this.far=true; this.p={g:0,pan:0,tone:9000}}
+  spot(k){if(this.S)return this.S; const c=k.ctx, low=c.createBiquadFilter(), g=c.createGain(), wet=c.createGain(), pan=c.createStereoPanner?c.createStereoPanner():c.createGain(); low.Q.value=.3; low.connect(g); g.connect(pan); pan.connect(k.inn); wet.connect(k.wet); this.S={low,g,wet,pan}; this.set(0); return this.S}
+  door(k){return this.spot(k).low}
+  echo(k){return this.spot(k).wet}
+  set(s){const {low,g,wet,pan}=this.S, t=this.k.ctx.currentTime, to=(p,v)=>s?p.setTargetAtTime(v,t,s):p.setValueAtTime(v,t); to(low.frequency,this.p.tone); to(g.gain,this.p.g*1.5); to(wet.gain,this.p.g*.9); if(pan.pan)to(pan.pan,this.p.pan)}
+  put(p){this.p=p; if(this.S)this.set(.06)}
 }

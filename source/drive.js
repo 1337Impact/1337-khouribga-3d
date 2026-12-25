@@ -4,11 +4,11 @@
 import {Ride,World,bounce,plan,meet,SPEC} from './ride.js';
 import {readRides,rideSkin} from './rides.js';
 import css from './drive.css';
-import {Voice} from './engine.js';
+import {Voice,Far} from './engine.js';
+import {Fleet,PARKED,LAMPS,BRAKE} from './fleet.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), D2R=Math.PI/180, H=1/240, near=(a,to)=>to+Math.round((a-to)/(2*Math.PI))*2*Math.PI;
 // what stands where: kind, colour, plan x and y, the way it looks (0 is the back of the building), number on the plate
-const PARKED=[['m4',0x123a86,24.05,1.6,0,42],['golf',0xc4c9ce,19.05,1.7,0,13],['getz',0x74131a,31.55,1.6,180,37],['m4',0x1b1d21,36.55,1.6,0,99],['golf',0x1d3d33,9.05,1.7,180,404],['getz',0x9aa3aa,4.05,1.7,0,21],['golf',0x20242b,3.35,17.1,0,64],['getz',0x20507a,8.35,17.1,180,7],['m4',0xb9bcc0,34.75,17.0,180,80],['moto',0x9d0b0f,27.35,16.6,180,33],['bike',0x12356e,26.2,17.3,180,0]];
-let app, X, G, world, all=[], me=null, view=0, t=0, box=null, ui={}, voice, marks, smoke, flash=0;
+let app, X, G, world, all=[], me=null, view=0, t=0, box=null, ui={}, voice, marks, smoke, fleet, flash=0;
 const V=(x=0,y=0,z=0)=>new X.Vector3(x,y,z);
 
 // ---------------------------------------------------------------- pictures made here
@@ -16,8 +16,8 @@ function canvas(w,h,draw){const c=document.createElement('canvas'); c.width=w;c.
 const plate=n=>canvas(512,112,(c,w,h)=>{c.fillStyle='#f4f4f0';c.fillRect(0,0,w,h);c.strokeStyle='#17181a';c.lineWidth=7;c.strokeRect(5,5,w-10,h-10);c.fillStyle='#17181a';c.font='bold 78px Arial, sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('1337',128,h/2+5);c.fillText('ب',308,h/2-6);c.fillText(String(n),428,h/2+5);c.fillRect(246,14,5,h-28);c.fillRect(362,14,5,h-28)});
 function drop(two){return canvas(64,128,(c,w,h)=>{const d=c.createImageData(w,h); for(let y=0;y<h;y++)for(let x=0;x<w;x++){const a=Math.max(0,Math.abs(x/w*2-1)-.55)/.45,b=Math.max(0,Math.abs(y/h*2-1)-.72)/.28, e=clamp(1-Math.hypot(a,b),0,1); d.data[(y*w+x)*4+3]=255*(two?.5:.78)*e*e*(3-2*e)} c.putImageData(d,0,0)})}
 
-// ---------------------------------------------------------------- the ground: hard, earth, grass or gravel
-function softness(list){const x0=-170,z0=-150,w=290,h=370,A=new Uint8Array(w*h); const p=[V(),V(),V()];
+// ---------------------------------------------------------------- the ground: hard, earth, grass or gravel. the grid reaches from the school to the far end of the student residence
+function softness(list){const x0=-170,z0=-150,w=440,h=760,A=new Uint8Array(w*h); const p=[V(),V(),V()];
   for(const [mesh,kind] of list){const g=mesh.geometry,P=g.attributes.position,I=g.index; mesh.updateWorldMatrix(true,false); for(let i=0;i<I.count;i+=3){for(let k=0;k<3;k++)p[k].fromBufferAttribute(P,I.getX(i+k)).applyMatrix4(mesh.matrixWorld); const [a,b,c]=p;
     const u0=Math.max(0,Math.floor(Math.min(a.x,b.x,c.x)-x0)),u1=Math.min(w-1,Math.ceil(Math.max(a.x,b.x,c.x)-x0)),v0=Math.max(0,Math.floor(Math.min(a.z,b.z,c.z)-z0)),v1=Math.min(h-1,Math.ceil(Math.max(a.z,b.z,c.z)-z0));
     for(let v=v0;v<=v1;v++)for(let u=u0;u<=u1;u++){const x=u+x0+.5,z=v+z0+.5, d1=(b.x-a.x)*(z-a.z)-(b.z-a.z)*(x-a.x),d2=(c.x-b.x)*(z-b.z)-(c.z-b.z)*(x-b.x),d3=(a.x-c.x)*(z-c.z)-(a.z-c.z)*(x-c.x); if(d1<=0&&d2<=0&&d3<=0||d1>=0&&d2>=0&&d3>=0)A[v*w+u]=kind}}}
@@ -78,7 +78,8 @@ function pose(v,still){const {r,o}=v, s=G[v.kind]; const p=r.point(0,0,0); o.pos
 // ---------------------------------------------------------------- start
 export async function open(a){app=a; X=a.X; Q=q1(); E=q1(); A3=new X.Matrix4(); G=await readRides(X,a.bytes); G.m4.track=.755; glass=new X.MeshStandardMaterial({color:0x0a0d0f,roughness:.04,metalness:.1,transparent:true,opacity:.66});
   marks=new Marks(); smoke=new Smoke(); voice=new Voice(a.sound,a.clip); all=PARKED.map(build); world=()=>new World({solid:a.solid,soft,water:a.water,boxes:a.boxes}); const soft=softness(a.soft);
-  const st=document.createElement('style'); st.textContent=css; document.head.append(st); dash(); for(const v of all)settle(v); see(); return api}
+  const st=document.createElement('style'); st.textContent=css; document.head.append(st); dash(); for(const v of all)settle(v);
+  const net=a.net??{id:()=>0,ids:()=>[],time:()=>0,now:()=>0,send(){}}; fleet=new Fleet(all,net,{mine:()=>me,home,rider:seated,kick:v=>{leave(true); void v},noise:heard,felt:(v,k)=>{if(v===me)ride.shake=Math.max(ride.shake,Math.min(1,k/9)); voice.crash(k,null,true,v.r.s.two)}}); net.join?.(fleet); see(); return api}
 function settle(v){const w=v.w??=world(); w.gather(v.r,3.2); for(let i=0;i<200;i++)v.r.step(H,{park:true},w); v.r.v=[0,0,0]; v.r.w=[0,0,0]; if(v.kind==='bike')v.r.lean=-.09; pose(v)}
 
 // ---------------------------------------------------------------- the dashboard and the buttons for fingers
@@ -94,28 +95,29 @@ const KEYS=k=>k==='bike'?[['W S','Pedal, brake'],['A D','Steer'],['Space','Rear 
 // ---------------------------------------------------------------- in and out
 const busy=()=>me!==null, tell=s=>{ui.sub.textContent=s; ui.till=t+2.5};
 // the vehicle beside you, or null. x and z of three.js, y is the height of your feet
-function nearby(x,y,z){let best=null,m=1.35; for(const v of all){const o=plan(v.r); if(Math.abs(o.y-y)>1)continue; const dx=x-o.c[0],dz=z-o.c[1], a=Math.max(0,Math.abs(dx*o.r[0]+dz*o.r[1])-o.w), b=Math.max(0,Math.abs(dx*o.f[0]+dz*o.f[1])-o.l), d=Math.hypot(a,b); if(d<m){m=d;best=v}} if(best)voice.ready(best.kind); return best}
-function enter(v){if(me||!v)return false; me=v; v.r.awake=true; v.r.still=0; v.r.free=9; const c=app.cam; ride.from={p:c.position.clone(),q:c.quaternion.clone(),fov:c.fov}; ride.blend=0; const e=c.rotation; ride.yaw=v.r.yaw; ride.orbit=[0,.0]; ride.idle=9; ride.pts=0; ride.run=0; ride.go=ride.stop=ride.turn=0; ride.lights=null; ride.shake=0; ride.swing=ride.goal=ride.sway=0; ride.look=1; ride.up=ride.room=undefined; ride.slide=0; t=0; void e;
+function nearby(x,y,z){let best=null,m=1.35; for(const v of all){if(fleet.driven(v))continue; const o=plan(v.r); if(Math.abs(o.y-y)>1)continue; const dx=x-o.c[0],dz=z-o.c[1], a=Math.max(0,Math.abs(dx*o.r[0]+dz*o.r[1])-o.w), b=Math.max(0,Math.abs(dx*o.f[0]+dz*o.f[1])-o.l), d=Math.hypot(a,b); if(d<m){m=d;best=v}} if(best)voice.ready(best.kind); return best}
+function enter(v){if(me||!v||fleet.driven(v))return false; me=v; fleet.take(v); v.sat=false; v.far_?.stop(); v.r.awake=true; v.r.still=0; v.r.free=9; const c=app.cam; ride.from={p:c.position.clone(),q:c.quaternion.clone(),fov:c.fov}; ride.blend=0; const e=c.rotation; ride.yaw=v.r.yaw; ride.orbit=[0,.0]; ride.idle=9; ride.pts=0; ride.run=0; ride.go=ride.stop=ride.turn=0; ride.lights=null; ride.shake=0; ride.swing=ride.goal=ride.sway=0; ride.look=1; ride.up=ride.room=undefined; ride.slide=0; t=0; void e;
   if(v.rider)v.rider.visible=true; if(v.r.s.two)v.r.lean=0; document.body.classList.add('driving'); box.hidden=false; box.classList.toggle('two',!!v.r.s.two); box.classList.toggle('legs',!!v.r.s.legs); ui.name.textContent=v.name; ui.about=v.num?`Plate 1337 | \u200eب\u200e | ${v.num}`:'Pedal hard'; ui.sub.textContent=ui.about; ui.till=0; ui.keys.innerHTML=KEYS(v.kind).map(([k,s])=>`<span><kbd>${k.replace(' ','</kbd><kbd>')}</kbd>${s}</span>`).join(''); ui.keys.classList.remove('off');
   ui.red.style.strokeDasharray=`${v.r.s.legs?0:9} 200`; voice.start(v.kind,v.r.s); app.told('vehicle_driven',{vehicle:v.name}); return true}
 const ride={from:null,blend:1,yaw:0,orbit:[0,0],idle:9,pts:0,best:0,run:0,go:0,stop:0,turn:0,lights:null,shake:0,fov:72};
 // a free spot beside the door, then the other side, then behind
-function leave(){if(!me)return false; const r=me.r; if(Math.hypot(...r.v)>4){tell('Stop first'); return false} const s=r.s, o=plan(r), w=me.w; w.gather(r,5); let spot=null;
+// thrown: somebody else had the seat first
+function leave(thrown){if(!me)return false; const r=me.r; if(thrown!==true&&Math.hypot(...r.v)>4){tell('Stop first'); return false} const s=r.s, o=plan(r), w=me.w; w.gather(r,5); let spot=null;
   for(const [a,b] of [[-s.half[0]-.55,-.2],[s.half[0]+.55,-.2],[-s.half[0]-.55,1.2],[s.half[0]+.55,1.2],[0,s.half[1]+.6],[0,-s.half[1]-.6],[-s.half[0]-.55,-1.4],[s.half[0]+.55,-1.4]]){const x=o.c[0]+o.r[0]*a-o.f[0]*b, z=o.c[1]+o.r[1]*a-o.f[1]*b, g=w.ground(x,o.y+.6,z); if(!g||Math.abs(g.y-o.y)>.7||!app.free(x,g.y,z,o.c[0],o.y,o.c[1])||all.some(v=>v!==me&&inside(v,x,z,.3)))continue; spot=[x,g.y,z]; break}
-  spot??=[o.c[0],o.y+1.6,o.c[1]]; if(me.rider)me.rider.visible=false; me.m.userData.u.lamps.value.set(0,.12); voice.stop(); const v=me; me=null; box.hidden=true; document.body.classList.remove('driving'); beam.visible=false; app.out(spot,ride.yaw+ride.orbit[0]); void v; return true}
+  spot??=[o.c[0],o.y+1.6,o.c[1]]; if(me.rider)me.rider.visible=false; me.m.userData.u.lamps.value.set(0,.12); voice.stop(); const v=me; me=null; if(thrown===true)seated(v); else fleet.give(v); box.hidden=true; document.body.classList.remove('driving'); if(v.beam)v.beam.visible=false; app.out(spot,ride.yaw+ride.orbit[0]); return true}
 const inside=(v,x,z,e)=>{const o=plan(v.r),dx=x-o.c[0],dz=z-o.c[1]; return Math.abs(dx*o.r[0]+dz*o.r[1])<o.w+e&&Math.abs(dx*o.f[0]+dz*o.f[1])<o.l+e};
 // you cannot walk through a car. returns how far to push you
 function block(x,y,z,e){let X_=0,Z_=0; for(const v of all){if(v===me)continue; const o=plan(v.r); if(y>o.y+1.3||y<o.y-1.6)continue; const dx=x+X_-o.c[0],dz=z+Z_-o.c[1]; if(dx*dx+dz*dz>12)continue; const w=o.w-(v.r.s.two?.12:0),a=dx*o.r[0]+dz*o.r[1],b=dx*o.f[0]+dz*o.f[1], na=clamp(a,-w,w),nb=clamp(b,-o.l,o.l), d=Math.hypot(a-na,b-nb); if(d>=e)continue; let pa,pb; if(d>1e-5){pa=(a-na)*(e-d)/d;pb=(b-nb)*(e-d)/d} else if(w-Math.abs(a)<o.l-Math.abs(b)){pa=Math.sign(a||1)*(w-Math.abs(a)+e);pb=0} else {pb=Math.sign(b||1)*(o.l-Math.abs(b)+e);pa=0} X_+=pa*o.r[0]+pb*o.f[0]; Z_+=pa*o.r[1]+pb*o.f[1]} return X_||Z_?[X_,Z_]:null}
 const next=()=>{view=(view+1)%3; ride.orbit=[0,0]};
 let twice=0; function reset(){if(!me)return; const again=t-twice<2; twice=t; if(again){home(me); me.r.awake=true} else {const [x,y,z,a]=me.safe; me.r.place(x,y+.05,z,a)} for(const w of me.r.wheels)w.mark=null}
-function key(c){if(!me)return false; if(c==='KeyE'||c==='KeyF')leave(); else if(c==='KeyC')next(); else if(c==='KeyR')reset(); else if(c==='KeyH')voice.horn(me.kind); else if(c==='KeyL')ride.lights=!(ride.lights??lit()); else return /^(Space|Key[GP]|Digit|Numpad)/.test(c); return true}
-const lit=()=>app.zone()==='park'||app.zone()==='tunnel';
+function key(c){if(!me)return false; if(c==='KeyE'||c==='KeyF')leave(); else if(c==='KeyC')next(); else if(c==='KeyR')reset(); else if(c==='KeyH')honk(); else if(c==='KeyL')ride.lights=!(ride.lights??lit()); else return /^(Space|Key[GP]|Digit|Numpad)/.test(c); return true}
+const honk=()=>{voice.horn(me.kind); fleet.loud(me,0)}, lit=()=>app.zone()==='park'||app.zone()==='tunnel';
 
 // ---------------------------------------------------------------- one frame while you drive
-function tick(dt,pad){t+=dt; const k=app.keys, touch=ui.press, r=me.r, s=r.s;
+function tick(dt,pad){t+=dt; others(dt); const k=app.keys, touch=ui.press, r=me.r, s=r.s;
   const go=Math.max(k.KeyW||k.ArrowUp||touch.go?1:0,pad.go||0), stop=Math.max(k.KeyS||k.ArrowDown||touch.stop?1:0,pad.stop||0), side=clamp((k.KeyA||k.ArrowLeft?1:0)-(k.KeyD||k.ArrowRight?1:0)-(app.mv.x||0)*1.1-(pad.x||0),-1,1), full=!!(k.ShiftLeft||k.ShiftRight||touch.full||pad.full), hand=!!(k.Space||touch.hand||pad.hand);
   const to=(a,b,up,down)=>a+clamp(b-a,-down*dt,up*dt); ride.go=to(ride.go,go,full?9:4.5,9); ride.stop=to(ride.stop,stop,6,10); ride.turn=to(ride.turn,side,4.6,6.5);
-  if(k.pick)k.pick=0; if(pad.leave)return leave(),true; if(pad.cam)next(); if(pad.reset)reset(); if(pad.horn)voice.horn(me.kind);
+  if(k.pick)k.pick=0; if(pad.leave)return leave(),true; if(pad.cam)next(); if(pad.reset)reset(); if(pad.horn)honk();
   if(go||stop||side)ui.keys.classList.toggle('off',t>9);
   move(dt,{go:ride.go,stop:ride.stop,turn:ride.turn,hand,full}); if(!me)return true;
   if(r.at[1]<app.floor-15)home(me),me.r.awake=true;
@@ -123,23 +125,36 @@ function tick(dt,pad){t+=dt; const k=app.keys, touch=ui.press, r=me.r, s=r.s;
   ride.lost=r.wetness||r.M[4]<.35?(ride.lost||0)+dt:0; if(ride.lost>2)tell(document.body.classList.contains('touch')?'Tap Reset to get back':'Press R to get back'); else if(ui.till&&t>ui.till){ui.till=0; ui.sub.textContent=ui.about}
   // a good place to come back to
   if(r.M[4]>.97&&Math.abs(r.drift)<.2&&r.speed>1&&t-(me.kept||0)>1.2&&t-(me.hit||-9)>1.5&&r.wheels.every(w=>w.ground&&!w.ground.wet)){me.kept=t; const p=r.point(0,0,0); me.safe=[p[0],p[1],p[2],r.yaw]}
-  const u=me.m.userData.u.lamps.value, on=ride.lights??lit(), brake=r.gear>0?ride.stop:ride.go; if(!s.legs)u.set(on?3.2:.25,(on?.45:.12)+(brake>.1||hand?3:0)); glow(on&&!s.legs);
+  const u=me.m.userData.u.lamps.value, on=ride.lights??lit(), brake=r.gear>0?ride.stop:ride.go; if(!s.legs)u.set(on?3.2:.25,(on?.45:.12)+(brake>.1||hand?3:0)); glow(me,on&&!s.legs); fleet.tell((on?LAMPS:0)|(brake>.1||hand?BRAKE:0));
   camera(dt); score(dt); see(); smoke.tick(dt); voice.tick(dt,r,ride,app.zone(),side); gauge(); return true}
 // physics for you and for everything you have pushed
-function move(dt,input){const n=Math.max(1,Math.ceil(dt/H)), h=dt/n, act=all.filter(v=>v===me||v.r.awake); for(const v of act)v.w??=world(); let hard=0;
+function move(dt,input){const n=Math.max(1,Math.ceil(dt/H)), h=dt/n, act=all.filter(v=>v===me||v.r.awake&&!fleet.theirs(v)); for(const v of act)v.w??=world(); let hard=0;
   for(let i=0;i<n;i++){for(const v of act){if(i%6===0)v.w.gather(v.r,3.2); v.r.step(h,v===me?input:{park:true},v.w); if(i%2===0){const b=v.w.bump(v.r,h); if(b.hard>1.1&&b.at)hard=Math.max(hard,clash(v,null,b.hard,b.at))}}
-    if(i%2===0)for(const a of act)for(const b of all){if(a===b||b.r.awake&&all.indexOf(b)<all.indexOf(a)&&act.includes(b))continue; const c=meet(plan(a.r),plan(b.r)); if(!c)continue; const v=bounce(a.r,b.r,c.p,c.n,c.deep,h); if(!act.includes(b)){act.push(b); b.w??=world(); b.w.gather(b.r,3.2)} if(v>.8)hard=Math.max(hard,clash(a,b,v,[c.p[0],c.p[1]]))}}
+    if(i%2===0)for(const a of act)for(const b of all){if(a===b||b.r.awake&&all.indexOf(b)<all.indexOf(a)&&act.includes(b))continue; const c=meet(plan(a.r),plan(b.r)); if(!c)continue; const v=fleet.touch(a,b,()=>bounce(a.r,b.r,c.p,c.n,c.deep,h)); if(!act.includes(b)&&!fleet.theirs(b)){act.push(b); b.w??=world(); b.w.gather(b.r,3.2)} if(v>.8)hard=Math.max(hard,clash(a,b,v,[c.p[0],c.p[1]]))}}
   for(const v of act){rubber(v,dt); wade(v); pose(v); if(v!==me&&v.r.still>.6){v.r.awake=false; v.r.v=[0,0,0]; v.r.w=[0,0,0]}}
   if(hard)ride.shake=Math.max(ride.shake,Math.min(1,hard/9))}
-function clash(a,b,v,p){if(t-(a.rang??-9)>.16){a.rang=t; voice.crash(v,p,!!b,a.r.s.two); api.log.crash++; if(v>4)for(let i=0;i<5;i++)smoke.puff(p[0],a.r.at[1]+.1,p[1],(Math.random()-.5)*2,.6,(Math.random()-.5)*2,.5,.16,true)} if(a===me){a.hit=t; ride.run=0; api.hard=Math.max(api.hard,v)} return v}
+function clash(a,b,v,p){if(t-(a.rang??-9)>.16){a.rang=t; voice.crash(v,p,!!b,a.r.s.two); if(v>2.5)fleet.loud(a,v); api.log.crash++; if(v>4)for(let i=0;i<5;i++)smoke.puff(p[0],a.r.at[1]+.1,p[1],(Math.random()-.5)*2,.6,(Math.random()-.5)*2,.5,.16,true)} if(a===me){a.hit=t; ride.run=0; api.hard=Math.max(api.hard,v)} return v}
 function rubber(v,dt){const r=v.r, width=G[v.kind].w*(r.s.two?.7:1); for(const w of r.wheels){marks.wheel(r,w,width); if(!w.N||!w.ground)continue; const rough=w.soft>0, sp=Math.hypot(r.v[0],r.v[2]), k=rough?(w.skid*1.2+(sp>4?.16:0)):w.skid; w.fog=(w.fog||0)+k*dt*(rough?22:30)*(r.s.two?.5:1); while(w.fog>1){w.fog-=1; const [x,y,z]=w.hit, R=()=>Math.random()-.5; if(!w.ground.wet)smoke.puff(x+R()*.2,y+.1,z+R()*.2,r.v[0]*.25+R()*.9,.35+Math.random()*.5,r.v[2]*.25+R()*.9,rough?.5:.6,(rough?.2:.24)*Math.min(1.2,.5+k),rough)}}}
 function wade(v){const wet=v.r.wetness>0, sp=Math.hypot(...v.r.v); if(wet&&!v.was)app.splash(v.r.at[0],v.r.at[2],Math.max(1.2,sp),v.r.v[0],v.r.v[2]); else if(wet&&sp>1.5&&Math.random()<.12)app.splash(v.r.at[0],v.r.at[2],sp*.35,v.r.v[0],v.r.v[2]); v.was=wet}
+// ---------------------------------------------------------------- the others at the wheel. fleet.js says where their vehicles are, here they touch the ground, mark it and sound
+function others(dt){const L=all.filter(v=>fleet.theirs(v)), c=app.cam, near=[]; fleet.play(dt); for(const v of L){const r=v.r, p=r.at, d=Math.hypot(p[0]-c.position.x,p[1]-c.position.y,p[2]-c.position.z), look=[...p,...r.q,r.steer,r.lean], run=r.wheels.some(w=>Math.abs(w.spin)>.05)||!v.drawn||look.some((x,i)=>Math.abs(x-v.drawn[i])>2e-4); if(run||!v.sat){v.drawn=look; ground(v,d<90); if(d<90){rubber(v,dt); wade(v)} pose(v)} v.sat=!run;
+    if(!r.s.legs){const f=v.n.f, on=!!(f&LAMPS); v.m.userData.u.lamps.value.set(on?3.2:.25,(on?.45:.12)+(f&BRAKE?3:0)); glow(v,on)} if(fleet.driven(v)&&d<75)near.push([d,v])}
+  near.sort((a,b)=>a[0]-b[0]); near.forEach(([d,v],i)=>{if(i<3)hum(v,dt,d)}); const ok=new Set(near.slice(0,3).map(x=>x[1])); for(const v of all)if(v.far_?.on&&!ok.has(v))v.far_.stop()}
+// where the wheels stand. the news leaves that out, because every page has the same ground
+function ground(v,on){const r=v.r, w=v.w??=world(); if(on)w.gather(r,3.2); let wet=0; for(const q of r.wheels){const p=r.point(q.x,0,q.z), g=on?w.ground(p[0],p[1]+.42,p[2],q):null; q.ground=g; q.comp=g?clamp((g.y-p[1])*g.n[1],-.11,.085):0; q.N=g&&(g.y-p[1])*g.n[1]>-q.rest?q.N0:0; q.soft=g?.soft||0; if(g){q.hit=[p[0],g.y,p[2]]; if(g.wet)wet++} else q.mark=null} r.wetness=wet}
+// somebody sat down, got out or left
+function seated(v){if(v===me)return; const on=fleet.driven(v); if(v.rider)v.rider.visible=on; if(!on){v.m.userData.u.lamps.value.set(0,.12); glow(v,false)} v.sat=false; ground(v,true); pose(v)}
+// what you hear of them: loud beside you, softer and duller far away, higher as they come and lower as they go
+const ear=(v,d)=>{const p=V(...v.r.at).applyMatrix4(app.cam.matrixWorldInverse), l=Math.max(.5,p.length()), q=app.cam.position, wall=Math.abs(q.y-v.r.at[1]-1)>2.8?.25:1; void d; return {g:wall/(1+(l/6)**1.5),pan:clamp(p.x/l,-1,1)*.75,tone:clamp(15000-l*230,wall<1?700:2200,15000)*(wall<1?.3:1)}};
+const farVoice=v=>v.far_??=new Far(voice);
+function hum(v,dt,d){const f=farVoice(v), r=v.r, c=app.cam.position, l=Math.max(1,d), to=((c.x-r.at[0])*r.v[0]+(c.y-r.at[1])*r.v[1]+(c.z-r.at[2])*r.v[2])/l; f.put(ear(v,d)); if(!f.on)f.start(v.kind,r.s); f.tick(dt,r,{inside:false,go:r.s.legs?(r.cadence>0?1:0):r.load,stop:0},app.zone(),1+clamp(to/343,-.12,.12))}
+function heard(v,x){const f=farVoice(v), c=app.cam.position, d=Math.hypot(v.r.at[0]-c.x,v.r.at[1]-c.y,v.r.at[2]-c.z); if(d>120)return; f.put(ear(v,d)); if(x>0)f.crash(x,null,false,v.r.s.two); else f.horn(v.kind)}
 // how much of each thing to draw
-function see(){const c=app.cam.position; for(const v of all){const p=v.o.position, d=Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z), on=v===me||(p.y<-1.2?app.deep():d<160); v.o.visible=on; if(!on)v.shade.visible=false; else if(!v.r.awake)v.shade.visible=true; const far=d>(v.r.s.two?9:13)?1:0; if(v.far!==far){v.far=far; for(const m of v.parts)m.geometry=m.userData.pair[far]}}}
+function see(){const c=app.cam.position; for(const v of all){const p=v.o.position, d=Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z), on=v===me||(p.y<-1.2?app.deep():d<160); v.o.visible=on; if(!on)v.shade.visible=false; else if(!v.r.awake&&!fleet.theirs(v))v.shade.visible=true; const far=d>(v.r.s.two?9:13)?1:0; if(v.far!==far){v.far=far; for(const m of v.parts)m.geometry=m.userData.pair[far]}}}
 
 // light of the lamps on the ground in front
-let beam={visible:false}; function glow(on){if(!on){beam.visible=false;return} if(!beam.isMesh){const map=canvas(64,128,(c,w,h)=>{const d=c.createImageData(w,h); for(let y=0;y<h;y++)for(let x=0;x<w;x++){const f=1-y/h,a=(x/w*2-1)/(.35+.65*f), e=Math.max(0,1-a*a)*Math.min(1,f*7)*(1-f)**1.3; d.data.set([255*e,248*e,228*e,255],(y*w+x)*4)} c.putImageData(d,0,0)}); beam=new X.Mesh(new X.PlaneGeometry(6.5,11).rotateX(-Math.PI/2).translate(0,0,-5.6),new X.MeshBasicMaterial({map,color:new X.Color(.34,.34,.34),transparent:true,blending:X.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-8})); beam.renderOrder=2; beam.frustumCulled=false; app.sc.add(beam)}
-  const v=me, s=v.shade; beam.visible=s.visible; beam.position.copy(s.position); beam.position.y+=.012; beam.quaternion.copy(s.quaternion); beam.translateZ(-v.r.s.half[1]*.9)}
+let beam=null; function glow(v,on){if(!on){if(v.beam)v.beam.visible=false;return} if(!beam){const map=canvas(64,128,(c,w,h)=>{const d=c.createImageData(w,h); for(let y=0;y<h;y++)for(let x=0;x<w;x++){const f=1-y/h,a=(x/w*2-1)/(.35+.65*f), e=Math.max(0,1-a*a)*Math.min(1,f*7)*(1-f)**1.3; d.data.set([255*e,248*e,228*e,255],(y*w+x)*4)} c.putImageData(d,0,0)}); beam=new X.Mesh(new X.PlaneGeometry(6.5,11).rotateX(-Math.PI/2).translate(0,0,-5.6),new X.MeshBasicMaterial({map,color:new X.Color(.34,.34,.34),transparent:true,blending:X.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-8})); } if(!v.beam){v.beam=new X.Mesh(beam.geometry,beam.material); v.beam.renderOrder=2; v.beam.frustumCulled=false; app.sc.add(v.beam)}
+  const s=v.shade, b=v.beam; b.visible=s.visible&&v.o.visible; b.position.copy(s.position); b.position.y+=.012; b.quaternion.copy(s.quaternion); b.translateZ(-v.r.s.half[1]*.9)}
 
 // ---------------------------------------------------------------- the camera
 const RIG={car:[[5.3,1.75,.95],[3.9,1.45,.95]],two:[[3.7,1.75,1.1],[2.7,1.6,1.15]]}, EYES={m4:[0,1.13,-.55],golf:[0,1.3,-.5],getz:[0,1.33,-.5],moto:[0,1.52,.02],bike:[0,1.58,.03]};
@@ -164,5 +179,5 @@ function score(dt){const r=me.r, sp=Math.hypot(r.v[0],r.v[2]), a=Math.abs(r.drif
   if(ride.cool>1.1&&ride.run){const p=Math.round(ride.run); ride.pts+=p; ride.best=Math.max(ride.best,p); ride.run=0; ui.word.textContent=p>=ride.best?'Best drift':'Drift'; ui.end=t} const show=ride.run>60||t-(ui.end??-9)<1.8; ui.score.classList.toggle('on',show); if(ride.run>60){ui.pts.textContent=Math.round(ride.run/10)*10; ui.word.textContent=Math.abs(r.w[1])>1.7&&sp<7?'Donut':'Drift'}}
 let shown=[]; function gauge(){const r=me.r, k=Math.round(Math.hypot(r.v[0],r.v[2])*3.6), g=r.s.legs?'':r.gear<0?'R':k<1&&!ride.go?'N':String(r.gear), e=r.s.legs?Math.min(1,k/45):clamp(r.engine/r.s.red*.91,0,1); if(shown[0]!==k)ui.kmh.textContent=k; if(shown[1]!==g)ui.gear.textContent=g; shown=[k,g]; ui.now.style.strokeDasharray=`${(e*100).toFixed(1)} 200`; ui.now.classList.toggle('hot',e>.88)}
 // standing beside them: pushed cars roll out, smoke drifts away
-function idle(dt){if(all.some(v=>v.r.awake)){t+=dt; const act=all.filter(v=>v.r.awake), n=Math.max(1,Math.ceil(dt/H)); for(let i=0;i<n;i++)for(const v of act){if(i%6===0)v.w.gather(v.r,3.2); v.r.step(dt/n,{park:true},v.w); if(i%2===0)v.w.bump(v.r,dt/n)} for(const v of act){rubber(v,dt); pose(v); if(v.r.still>.5||!v.r.s.two&&Math.hypot(...v.r.v)<.05){v.r.awake=false; v.r.v=[0,0,0];v.r.w=[0,0,0]; if(v.kind==='bike'){v.r.lean=-.09;pose(v)}}}} smoke.tick(dt); see()}
-const api={busy,near:nearby,enter,leave,block,key,tick,look,idle,reset,next,rest:()=>voice.rest(),where:()=>{const p=me.r.point(0,0,0); return [p[0],-p[2],p[1]]},yaw:()=>me?me.r.yaw:0,log:{crash:0},hard:0,get all(){return all},get me(){return me},get marks(){return marks},get smoke(){return smoke},get ride(){return ride},get voice(){return voice},get view(){return view},set view(v){view=v},move,camera,see,gauge};
+function idle(dt){t+=dt; others(dt); if(all.some(v=>v.r.awake)){const act=all.filter(v=>v.r.awake), n=Math.max(1,Math.ceil(dt/H)); for(let i=0;i<n;i++)for(const v of act){if(i%6===0)v.w.gather(v.r,3.2); v.r.step(dt/n,{park:true},v.w); if(i%2===0)v.w.bump(v.r,dt/n)} for(const v of act){rubber(v,dt); pose(v); if(v.r.still>.5||!v.r.s.two&&Math.hypot(...v.r.v)<.05){v.r.awake=false; v.r.v=[0,0,0];v.r.w=[0,0,0]; if(v.kind==='bike'){v.r.lean=-.09;pose(v)}}}} fleet.tell(); smoke.tick(dt); see()}
+const api={busy,near:nearby,enter,leave,block,key,tick,look,idle,reset,next,rest:()=>voice.rest(),where:()=>{const p=me.r.point(0,0,0); return [p[0],-p[2],p[1]]},yaw:()=>me?me.r.yaw:0,log:{crash:0},hard:0,get all(){return all},get me(){return me},get marks(){return marks},get smoke(){return smoke},get fleet(){return fleet},get ride(){return ride},get voice(){return voice},get view(){return view},set view(v){view=v},move,camera,see,gauge};

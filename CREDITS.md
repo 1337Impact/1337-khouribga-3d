@@ -15,7 +15,7 @@ These models come from BlendSwap. They were made lighter for the browser and giv
 | [Chinese motorcycle baotian sanya](https://blendswap.com/blend/31250) | salamota | CC BY | In the parking |
 | [Mountain Bike, Unibike Mission 2010](https://blendswap.com/blend/11678) | hilux | CC BY | In the parking |
 
-The other visitors in `source/people` are made from [MakeHuman](http://www.makehumancommunity.org) bodies, skins, hair and clothes by Data Collection AB, Joel Palmius and Jonas Hauquier, with a few clothes and haircuts by Margaret Toigo, Elvaerwyn, culturalibre and RehmanPolanski. All of it is [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). It was read from the npm package `ara3d-data`.
+The other visitors in `source/people` are made from [MakeHuman](http://www.makehumancommunity.org) bodies, skins, hair and clothes by Data Collection AB, Joel Palmius and Jonas Hauquier, with a few clothes and haircuts by Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, Mindfront and Aethelraed. The staff hoodie is made for this project from one of these tops. All of it is [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). It was read from the npm package `ara3d-data`.
 
 Their steps come from the CMU Graphics Lab Motion Capture Database, by way of the npm package `ara3d` (MIT). The data used in this project was obtained from [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu). The database was created with funding from NSF EIA-0196217. Do not sell the recordings themselves, in any form.
 
