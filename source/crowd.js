@@ -7,10 +7,11 @@ import {LOOKS,colour,tidy} from './looks.js';
 import {liftSync} from './lift.js';
 import * as sound from './sound.js';
 import * as voice from './voice.js';
+import * as chair from './chair.js';
 // what the vehicles need, see fleet.js. they load late, so this keeps the news until they are there
 const cars=new Map(), key=crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''); let fleet=null;
 export const net={send:o=>send(o),id:()=>state==='on'?me.id:0,ids:()=>[...all.keys()],time:()=>h.last()-(skew??0),now:()=>performance.now()-(skew??0),join(f){fleet=f; if(state==='on')f.sync([...cars].map(([i,c])=>[i,c.by,c.r]),!all.size)}};
-const $=s=>document.querySelector(s), LATE=170, SEND=95, G=1, WET=2, CAB=4, OPEN=8;   // milliseconds behind the news, so everybody moves smoothly. then what a position also tells
+const $=s=>document.querySelector(s), LATE=170, SEND=95, G=1, WET=2, CAB=4, OPEN=8, SIT=16, DESK=32;   // milliseconds behind the news, so everybody moves smoothly. then what a position also tells
 const able=/^https?:$/.test(location.protocol)&&'WebSocket' in window, all=new Map(), group=new THREE.Group(), v=new THREE.Vector3();
 let h=null, ws=null, state='off', me=null, body=null, name='', room='', part=1, tries=0, skew=null, sent='', sentAt=0, heard=0, retry=0, news=[], list='';
 export const live=()=>state==='on';
@@ -18,9 +19,11 @@ export const people=()=>all.values();
 export const near=(c,r)=>{for(const p of all.values())if(p.now&&Math.abs(p.now.z-c[2])<1.4&&Math.hypot(p.now.x-c[0],p.now.y-c[1])<r)return true; return false};
 export const some=f=>{for(const p of all.values())if(p.now&&f(p.now.x,p.now.y,p.now.z))return true; return false};
 const send=o=>{if(ws?.readyState===1)ws.send(JSON.stringify(o))};
+// does somebody else sit on that seat
+export const sits=s=>{for(const p of all.values())if(p.spot===s)return true; return false};
 export const call=k=>send({t:'lift',k}), door=(i,on)=>send({t:'door',i,on}), chat=text=>send({t:'chat',text});
 
-// h: sc, cam, L, dyn, warm, touch, me() with where you stand, place(taken) to find a free spot, change() when you go on or off line
+// h: sc, cam, L, dyn, warm, touch, me() with where you stand, up() stands you up, place(taken) to find a free spot, change() when you go on or off line
 export function init(hooks){h=hooks; h.cam.layers.enable(LAYER); if(!able)return; document.body.classList.add('online'); h.sc.add(group);
   try{name=$('#name').value=localStorage.getItem('name')??''}catch{} room=(new URLSearchParams(location.search).get('room')??'').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,30);
   voice.init({send,id:()=>me?.id??0,sound:()=>sound.S.ctx&&sound.S.master?{ctx:sound.S.ctx,out:sound.S.master}:null,people:()=>[...all.values()].filter(p=>p.now).map(p=>({id:p.id,mic:p.mic,far:away(p)})),
@@ -60,7 +63,7 @@ function got(m){const p=all.get(m.id);
   else if(m.t==='rtc'){if(all.has(m.from))voice.hear(m)} else if(m.t==='ice')voice.gotIce(m.servers)}
 const cabin=s=>{clock(s.t); liftSync(h.L,s,(h.last()-s.t-skew)/1000)};   // the news may have waited while the page was busy
 function add(q){if(all.has(q.id))return; const style=tidy(q.style), p={...q,style,body:new Person(q.look,q.name,false,warm,style),buf:[],now:null}; p.body.root.visible=false; group.add(p.body.root); all.set(p.id,p); if(q.at)p.buf.push(read(q.at,-1e9))}
-function leave(id){const p=all.get(id); if(!p)return; voice.drop(id); group.remove(p.body.root); p.body.free(); all.delete(id)}
+function leave(id){const p=all.get(id); if(!p)return; voice.drop(id); if(p.spot)chair.back(p.spot); group.remove(p.body.root); p.body.free(); all.delete(id)}
 const read=([x,y,z,yaw,pitch,f],t)=>({t,x,y,z,yaw:yaw/1e4,pitch:pitch/80,f});
 // how far our clock is from the one of the server. the fastest news tells it best
 function clock(t){const off=performance.now()-t; if(skew===null||Math.abs(off-skew)>5000||off<skew)skew=off; else skew+=(off-skew)*.01}
@@ -70,10 +73,14 @@ const turn=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k, high=s=>s.f&CAB
 function where(p,t){const B=p.buf; if(!B.length)return null; while(B.length>1&&B[1].t<=t)B.shift(); const a=B[0], b=B[1]; let k=b&&b.t>a.t?Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t))):0; if(b&&Math.hypot(b.x-a.x,b.y-a.y)>4)k=k<1?0:1; const q=b??a, za=high(a), c=k>.5?q:a; return {x:a.x+(q.x-a.x)*k,y:a.y+(q.y-a.y)*k,z:za+(high(q)-za)*k,yaw:turn(a.yaw,q.yaw,k),pitch:a.pitch+(q.pitch-a.pitch)*k,f:c.f,ground:!!(c.f&G),wet:!!(c.f&WET)}}
 
 // ---------------------------------------------------------------- every frame. s: x y z yaw pitch ground wet cab open
+// on which seat somebody sits. the chair of an iMac rolls to where they sit. when two people share a seat, even after reconnecting, the one with the lower number keeps it
+function sitting(p,q,s){const spot=q.f&SIT?p.spot&&Math.hypot(p.spot.x-q.x,p.spot.y-q.y)<.3&&Math.abs(p.spot.z-q.z)<.5?p.spot:chair.at(q.x,q.y,q.z):null, desk=!!(q.f&DESK); if(p.spot&&p.spot!==spot)chair.back(p.spot); p.spot=spot;
+  if(spot){if(desk)chair.roll(spot,q.x,q.y,q.yaw); else chair.back(spot); if(s.sit&&p.id<me.id&&chair.at(s.x,s.y,s.z)===spot)h.up()}
+  return q.f&SIT?{h:spot?.h??.475,yaw:desk?q.yaw:spot?.yaw??null,desk}:null}
 let tick=0; export function update(dt){if(!able||state==='off')return; const now=performance.now(), s=h.me();
   if(state==='on'){
-    if(now-sentAt>=SEND){const f=(s.ground?G:0)|(s.wet?WET:0)|(s.cab?CAB:0)|(s.open?OPEN:0), z=s.cab?s.z-h.L.z:s.z, yaw=Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw)), key=[s.x.toFixed(2),s.y.toFixed(2),z.toFixed(2),yaw.toFixed(2),s.pitch.toFixed(2),f].join(); if(key!==sent&&ws?.readyState===1){sent=key; sentAt=now; const d=new DataView(new ArrayBuffer(16)); d.setFloat32(0,s.x,true); d.setFloat32(4,s.y,true); d.setFloat32(8,z,true); d.setInt16(12,Math.round(yaw*1e4),true); d.setInt8(14,Math.round(s.pitch*80)); d.setUint8(15,f); ws.send(d.buffer)}}
-    for(const p of all.values()){const q=p.now=where(p,now-(skew??0)-LATE); p.body.root.visible=!!q; if(!q)continue; p.body.say(p.name,p.mic&&voice.talking(p.id)); const car=fleet?.of(p.id); if(car){const o=car.o.position; q.x=o.x; q.y=-o.z; q.z=o.y; p.body.ride(dt,car,h.cam)} else if(p.body.pose(dt,q,h.cam))sound.walker(q.x,q.y,q.z,p.body.sp>4.4,q.f&CAB?'stepscab':q.f&OPEN?'out':'stepsin')}
+    if(now-sentAt>=SEND){const f=(s.ground?G:0)|(s.wet?WET:0)|(s.cab?CAB:0)|(s.open?OPEN:0)|(s.sit?SIT:0)|(s.desk?DESK:0), z=s.cab?s.z-h.L.z:s.z, yaw=Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw)), key=[s.x.toFixed(2),s.y.toFixed(2),z.toFixed(2),yaw.toFixed(2),s.pitch.toFixed(2),f].join(); if(key!==sent&&ws?.readyState===1){sent=key; sentAt=now; const d=new DataView(new ArrayBuffer(16)); d.setFloat32(0,s.x,true); d.setFloat32(4,s.y,true); d.setFloat32(8,z,true); d.setInt16(12,Math.round(yaw*1e4),true); d.setInt8(14,Math.round(s.pitch*80)); d.setUint8(15,f); ws.send(d.buffer)}}
+    for(const p of all.values()){const q=p.now=where(p,now-(skew??0)-LATE); p.body.root.visible=!!q; if(!q)continue; p.body.say(p.name,p.mic&&voice.talking(p.id)); const car=fleet?.of(p.id); if(car){const o=car.o.position; q.x=o.x; q.y=-o.z; q.z=o.y; p.body.ride(dt,car,h.cam)} else if(q.seat=sitting(p,q,s),p.body.pose(dt,q,h.cam))sound.walker(q.x,q.y,q.z,p.body.sp>4.4,q.f&CAB?'stepscab':q.f&OPEN?'out':'stepsin')}
     if(body){body.root.visible=s.cab; if(s.cab)body.pose(dt,s,null)}}
   voice.update(dt); tick+=dt; if(tick>.12){tick=0; show()}}
 export const dots=()=>live()?[...all.values()].filter(p=>p.now).map(p=>[p.now.x,p.now.y,p.now.z,colour(p.look)]):[];

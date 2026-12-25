@@ -23,7 +23,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/light`, except the `light_site`, `light_around`, `light_town`, `light_home` and `light_yard` files
 * `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`, `source/vend.js`, `source/items.json`, `source/test_vend.js`, `source/wallet.js`, `source/test_wallet.js`
 * `source/menu.js`, `source/font`
-* `source/sit.js`, `source/mac.js`, `source/mac.css`, `source/test_mac.js`
+* `source/sit.js`, `source/chair.js`, `source/mac.js`, `source/mac.css`, `source/test_mac.js`
 * `source/audio.py`, `source/audio`
 * The other visitors: `source/crowd.js`, `source/chat.js`, `source/people.js`, `source/voice.js`, `source/lift.js`, `source/looks.js`, `source/wear.js`, `source/wear.json`, `source/closet.js`, `source/thumbs.js`, `source/server.js`, `source/humans.py`, `source/humans.mjs`, `source/cast.py`, `source/people`, `source/test_net.js`, `source/test_chat.mjs`
 * `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`, `redirect`, `functions`, `rooms`, `.github`
@@ -66,6 +66,8 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * `sound.js` finds the fountains, trees and palms by their template names `jet`, `tree`, `palm`, `o_tree` and `o_weep`. If you rename one, it goes silent.
 * `vend.js` finds the machines by the names in `items.json`, `snack`, `snackc`, `coffee` and `coffeeart`, and the products by `item_`. The 3D shelves and the places you click both come from `items.json`, so never move a shelf in `furn.py` alone. The shapes of the machines in `furn.py` read their pictures from `tex/fronts.json`, which `tex5.py` writes.
 * `sit.js` finds the iMacs and chairs by their template names `imac`, `office` and `bluechair`, and measures the screen from the picture `img:imac`. The camera ends exactly in front of that screen, because `mac.js` lies over it as a normal page. `test_mac.js` checks the fit.
+* `chair.js` finds seats by their template names and copies their heights from `furn.py` and `outside.py` into `KINDS`. If you rename or reshape a seat, change it there too. The template faces +x.
+* A sitting visitor sends two more bits in the last byte of a position, `SIT` and `DESK` in `crowd.js`. The height stays the floor. Every page finds the seat itself, so the server knows nothing about chairs. When two people sit down on one seat in the same moment, the one with the lower number keeps it.
 * Never add a real login, a network call or storage to `mac.js`. It tells visitors that it never sends or saves what they type. `sit.js` counts that somebody logged in, and nothing more. The GitHub page is drawn locally. Only `sit.js` requests the public count from `/stars`, without credentials, referrer or user input.
 * `ride.js` finds the ground and the walls in the collision shape. A wall lower than 0.38 m does not stop a car, it drives over it. `soft` in `app2.js` reads the grip of the ground from the material names `o_soil`, `o_hearth`, `o_turf`, `lawn` and `o_gravel`.
 * The loops in `audio/engine_*.mp3` lie at fixed places. `LEN`, `PAD` and the speeds stand in `engines.py` and in `engine.js`. Change both.
