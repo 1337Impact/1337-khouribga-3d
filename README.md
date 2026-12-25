@@ -23,6 +23,8 @@ npx wrangler pages dev -c wrangler.jsonc -c rooms/wrangler.jsonc
 | Microphone | V turns it on or off, hold V to talk | | Microphone button |
 | Sit on a chair | Look at it, then E or click | Look at it, then X or B | Tap the popup |
 | Shake hands | Stand face to face, then E. X refuses | Stand face to face, then X. B refuses | Tap the hint |
+| Pet a cat | Look at it from close by, then E or click | Look at it, then X or B | Tap the cat or the hint |
+| Let go of the cat | E, Space, or walk | X, B or A, or walk | Tap the hint, or walk |
 | Stand up from a chair | E, Space, or walk | X, B or A, or walk | Tap the hint, or walk |
 | Chat | Enter to type and send | | Chat button |
 | Log in to an iMac | E or click | X or B, then A | Tap |
@@ -79,6 +81,8 @@ Walk up to an iMac and look at it. A popup shows above it. Click, and you sit do
 ## Cats
 
 Eight cats live on the campus. One of them, a silver Scottish Fold, never leaves the bocal on floor 3. The others walk near the start, on the gravel and the terrace in front of 1337, in the garden, in the cantine, on floor 1 and at the student residence. They sit down, wash, play with their paws and meow without a sound. A cat looks at you when you come close, and it steps aside for you and for a car. In disco mode every cat gets up on its hind legs and dances to the beat, and afterwards it goes on with its round. Everybody online sees the same cat at the same place.
+
+You can pet every one of them. Stand less than two metres away, look at the cat and press E. You step up to it, go down on one knee and stroke it from the head to the tail. The cat stops, turns its side to you, pushes its head into your hand, lifts its tail and purrs. The camera leaves your eyes for that and stands beside you, so you see yourself, and the mouse turns it. E or a step gets you up again, and after 40 seconds the cat has had enough. Everybody online sees you do it, and one cat belongs to one hand. In disco mode the cats dance and nobody can pet them.
 
 `source/cats/cats.json` lists them: the name, the kind (`kitten`, `slim` or `fold`), the coat, the size, the floor, how much brighter it looks in a dim room, and the places of the round. A place with a word is a stop. A `kitten` can `sit` and `play`, a `slim` can `look` and `groom`, a `fold` can `sit` and `wash`, and the number says how long. After a change run `v/bin/python -I cats_way.py` inside `source`. It checks every round against the walls, the furniture, the doors and the water, and draws a map of it in `out/cats`.
 
@@ -294,7 +298,7 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 18. `rides.py` and `rides.mjs` made `lib/rides.bin`, the vehicles, from the downloaded models. You only need them to change a vehicle. `rides.js` reads it.
 19. `ride.js` holds the physics of the vehicles, without any pictures. `drive.js` with `drive.css` holds the cars you see, the camera, the dials, the marks and the smoke. `engine.js` plays their sounds. `engines.py` cut the engine loops in `audio` from real recordings. You only need it to change them, and you have to download the recordings named in `CREDITS.md` first. `test_drive.js` drives every vehicle, crashes them, makes donuts and checks the marks. `node test_drive.js road` runs one part. `fleet.js` shares the vehicles with everybody online and runs in the page and on the server. `test_fleet.mjs` checks it over a slow line in a second, and needs only Node.
 20. `tex6.py` made the pictures of the parking. `tex5.py` made those of the vending machines.
-21. `cats.js` holds the cats: where they are, how they move and what they notice. `cats.py` and `cats.mjs` made the shapes and coats in `cats` from three downloaded models. The recordings in those models have no steps, so `cats.py` works out the walk, the trot and the dance. You only need both to change a cat or to add a coat. `cats_way.py` checks the rounds after `bash pack2.sh`. `test_cats.js` takes every cat through its whole round and through a disco.
+21. `cats.js` holds the cats: where they are, how they move and what they notice. `cats.py` and `cats.mjs` made the shapes and coats in `cats` from three downloaded models. The recordings in those models have no steps, so `cats.py` works out the walk, the trot, the dance and how a cat enjoys a hand. `stroke.js` lets you pet a cat, and `pet.js` holds the rules for the page and the server. You only need both to change a cat or to add a coat. `cats_way.py` checks the rounds after `bash pack2.sh`. `test_cats.js` takes every cat through its whole round and through a disco.
 
 ## How it loads
 

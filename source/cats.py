@@ -153,13 +153,43 @@ def dance(c,rig,g,beats=8,per=10):
         Q.append(toquat(np.stack([full[i] if par[i]<0 else full[par[i]].T@full[i] for i in range(len(at))]))); TR.append(move)
     if miss>.002: print('   a dancing leg is',round(miss*1000),'mm too short')
     return np.stack(Q),np.stack(TR)
+def purr(c,rig,g,n=36):
+    """one stroke of a hand from the head to the tail, for a cat that stands. it pushes the head up into the hand, the back follows the hand, and at the end the hips come up. the front paws knead a little"""
+    ix={b:i for i,b in enumerate(c['names'])}; at,par=c['at'],c['par']; root=ix[rig['root']]; Q=[];TR=[]; miss=0; pi=math.pi; hill=lambda t,m,w:math.exp(-((((t-m+.5)%1)-.5)/w)**2)
+    for f in range(n):
+        t=f/n; D={}; full=[None]*len(at); pos=np.zeros_like(at); face,back,rump=hill(t,.07,.13),hill(t,.33,.13),hill(t,.58,.12); w=2*pi*t
+        move=np.array([0,g['down']-.004*g['h']*back+.012*g['h']*rump,.006*g['h']*math.sin(w)]); lean=.05*rump-.05*face
+        D[root]=ry(.03*math.sin(w))@rx(lean+.05*rump); m=len(rig['spine'])
+        for k,x in enumerate(rig['spine']): s=(k+1)/m; D[ix[x]]=ry(.03*math.sin(w-s))@rx(lean+.05*rump*(1-s)-.07*face*s+.05*back*(1-2*s))
+        m=len(rig['neck'])
+        for k,x in enumerate(rig['neck']): s=(k+1)/m; D[ix[x]]=ry(.05*math.sin(w+1))@rz(.10*s*math.sin(w+.6))@rx(g['neck']-.20*face*s-.05*back)
+        D[ix[rig['head']]]=ry(.08*math.sin(w+1))@rz(.17*math.sin(w+.6))@rx(g['head']-.36*face-.10*rump)
+        m=len(rig['tail'])
+        for k,x in enumerate(rig['tail']): s=(k+1)/m; D[ix[x]]=ry(.22*s*math.sin(w-2.2*s))@rx(g['tail']*min(1,s*2.4)*(1+.10*rump)+g['hook']*max(0,s-.6)*(1+.5*math.sin(w-1)))
+        def place(i):
+            p=par[i]; full[i]=D.get(i,full[p] if p>=0 else np.eye(3)); pos[i]=at[i]+move if i==root or p<0 else pos[p]+full[p]@(at[i]-at[p])
+        for i in range(len(at)): place(i)
+        for legs,hind in((rig['hind'],True),(rig['fore'],False)):
+            for q,L in enumerate(legs):
+                L=[ix[b] for b in L if b in ix]
+                if not hind: L=L[1:]
+                a,b,k,toe=L[:4]; up=0 if hind else .010*g['h']*max(0,math.sin(2*w+(0 if q else pi)))**2; goal=np.array([0,at[toe][1]+up,at[toe][2]]); l1,l2,l3=(math.hypot(*(at[y]-at[x])[1:]) for x,y in((a,b),(b,k),(k,toe))); far=(l1+l2)*.99
+                def reach(v): h=goal+np.array([0,math.cos(v)*l3,math.sin(v)*l3]); d=h-pos[a]; return d,math.hypot(d[1],d[2])
+                own=ang(at[k]-at[toe]); foot=min((own+deg(x) for x in np.arange(-25,25.1,.5)),key=lambda v:max(0,reach(v)[1]-far)*4e3+abs(v-own)); d,r=reach(foot); miss=max(miss,r-far); r=min(r,far)
+                bend=math.acos(max(-1,min(1,(l1*l1+r*r-l2*l2)/(2*l1*r)))); dirn=ang(d)+(-bend if hind else bend); pa=pos[a][1:]; kn=pa+l1*np.array([math.cos(dirn),math.sin(dirn)]); hk=pa+r*np.array([math.cos(ang(d)),math.sin(ang(d))]); down=ang(np.r_[0,hk-kn])
+                D[a]=rx(wrap(dirn-ang(at[b]-at[a]))); D[b]=rx(wrap(down-ang(at[k]-at[b]))); D[k]=rx(wrap(foot+pi-ang(at[toe]-at[k]))); D[toe]=rx(.35*up/(.010*g['h']))
+        for i in range(len(at)): p=par[i]; full[i]=D.get(i,full[p] if p>=0 else np.eye(3))
+        Q.append(toquat(np.stack([full[i] if par[i]<0 else full[par[i]].T@full[i] for i in range(len(at))]))); TR.append(move)
+    if miss>.002: print('   a leg is',round(miss*1000),'mm too short while the cat purrs')
+    return np.stack(Q),np.stack(TR)
 def moves(kind,c):
     rig=RIG[kind]; h=c['at'][c['names'].index(rig['hind'][0][0])][1]/.2   # long legs take long steps
     look={'kitten':dict(neck=.10,head=.05,tail=0),'slim':dict(neck=.12,head=.05,tail=-.0),'fold':dict(neck=.10,head=.02,tail=.75)}[kind]
     walk=dict(stride=.31*h,duty=.62,hind=(0,.5),fore=(.75,.25),lift=(.028,.030),set=(-.012,-.008*h),yaw=deg(4),roll=deg(2.5),pitch=0,down=-.016*h,bob=.003,late=.8,nod=deg(1.6),blade=deg(15),wag=deg(10),**look)
     trot=dict(walk,stride=.46*h,duty=.46,hind=(0,.5),fore=(.5,0),lift=(.045,.048),bob=.008,late=2.4,yaw=deg(2.5),nod=deg(1),blade=deg(18),down=-.02*h)
     jig=dict(up=deg(86),hips=.74,sway=.020,bob=.009*h,down=-.014*h,back=.0,set=.045*h,wide=1.1,foot=-38,tail=look['tail'],arm=(.48,-.48),fold=(-.30,-1.0),paw=(.9,.1))
-    return {**{n:(*steps(c,rig,g),g['stride']) for n,g in(('walk',walk),('trot',trot))},'dance':(*dance(c,rig,jig),0)}
+    glad=dict(h=h,down=dict(kitten=-.006,slim=-.006,fold=-.017)[kind]*h,neck=look['neck']*.4,head=0,tail=dict(kitten=.12,slim=1.75,fold=1.7)[kind],hook=dict(kitten=0,slim=-.5,fold=.5)[kind])
+    return {**{n:(*steps(c,rig,g),g['stride']) for n,g in(('walk',walk),('trot',trot))},'dance':(*dance(c,rig,jig),0),'purr':(*purr(c,rig,glad),0)}
 # ------------------------------------------------------------ coats
 def coats(kind,im):
     a=np.asarray(im,'f4')/255; hi,lo=a.max(2),a.min(2); sat=(hi-lo)/np.maximum(hi,.02); lum=a@np.array([.3,.59,.11],'f4'); out={}; H=im.height; mix=lambda x,y,m:x*(1-m[...,None])+y*m[...,None]; step=lambda p,q,v:(lambda t:t*t*(3-2*t))(np.clip((v-p)/(q-p),0,1))
