@@ -41,7 +41,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 **Shared.** Small changes only, after you pull main.
 
 * `source/mats.py`, `source/export.py`, `source/app2.js`, `source/page2.html`, `source/posthog.js`
-* `source/bake.py`, `source/light.py`, `source/page.py`, `source/pack2.sh`, `source/pics.py`, `source/squeeze.mjs`, `source/files.js`
+* `source/bake.py`, `source/light.py`, `source/page.py`, `source/pack2.sh`, `source/pics.py`, `source/squeeze.mjs`, `source/files.js`, `source/test.mjs`
 * `source/requirements.txt`, `source/package.json`, `source/package-lock.json`
 * `CREDITS.md`, `CLAUDE.md`, `.gitignore`
 
@@ -100,12 +100,25 @@ The sky, the clock and the lamps sit in `sky.js`, the fog distance and the sun t
 * `view.js` holds the box for the time of day and the disco. `HOURS` in `sky.js` says which hour each choice shows, and `moodAt` from when to when everybody has it. Change both together. They change only what this visitor sees, so nothing of it may go to the server. What others see, like the headlights in `fleet.tell`, asks `darkForAll` and not `dark`. `sky.js` and `disco.js` each keep the choice in `own`, and `null` means the same as everybody.
 * `shade(0)` in `disco.js` is daylight. It dims the sky, the haze and the light on the water through `dim` in `sky.js`. `pools` in `disco.js` says how the lamps in the fountains move with the music, and `lights` in `nature.js` shows it. Keep it to soft pulses, once a beat at most. Call it before you draw something that must not go dark, like the map, the closet or the surroundings.
 
-## Before you merge
+## Testing and before you merge
 
-Run these inside `source`. Every route must say ok, `ui2.js`, `test_mac.js` and `test_drive.js` must show no errors, `test_fleet.mjs`, `test_shake.mjs`, `test_pet.mjs`, `cats_way.py` and `test_cats.js` must say all fine, and `test_net.js` and `test_lost.js` must end with all ok.
+Run `node test.mjs` inside `source`. It checks `git diff` against `main` (plus uncommitted edits), builds only what changed (`pack2.sh --page` for JS/HTML/CSS changes, full `pack2.sh` for geometry/textures), always runs the instant Node unit tests, and runs only the affected feature tests in parallel.
 
 ```bash
-bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js && node test_drive.js && node test_fleet.mjs && node test_shake.mjs && node test_pet.mjs && node test_net.js && node test_wallet.js && node test_vend.js && node test_disco.js && node test_view.js && node test_lost.js && v/bin/python -I cats_way.py && node test_cats.js
+# Follow-up test run while working on a change (fast, change-aware, parallel)
+node test.mjs
+
+# Run specific features or tasks directly (see `node test.mjs --help`)
+node test.mjs chat cats
+node test.mjs --unit
+
+# Full pre-merge verification (parallelized, full level-9 build ready for `site/`)
+node test.mjs --all
 ```
+
+* Debug screenshots are off by default so CPU-only VMs do not spend minutes rendering PNGs. Pass `--shots` (or `SHOTS=1` when calling an individual test script) to capture screenshots in `source/out/`.
+* Individual test scripts still work on their own (e.g. `node test_drive.js view`, `node test_net.js pet`, `node test2.js none`).
+* Before merging into `main`, run `node test.mjs --all` (or at minimum `node test.mjs` after pulling `main` for small isolated changes) and make sure every task passes and `pack2.sh` prints no rebake warning.
+* When updating the committed `site/` folder, make sure `out/site` was built without `FAST=1` (`bash pack2.sh` or `node test.mjs --all`).
 
 Do not commit the videos, `source/out`, keys or tokens.
