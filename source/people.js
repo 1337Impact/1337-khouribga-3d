@@ -41,7 +41,7 @@ function gait(h,M){const id=Object.fromEntries(M.bones.map((b,i)=>[b[0],i])), up
   // on a chair of that height, with the hands on the legs or at a keyboard. the legs reach down until the feet stand on the floor. on a high stool they hang
   const chairs=new Map(), thigh=J[id.LeftLeg].distanceTo(J[id.LeftUpLeg]), seated=(high,desk)=>{const key=high.toFixed(2)+desk; if(chairs.has(key))return chairs.get(key); const hip=high+.09, at=down=>pose({Shoulder:[.985,-.15,.05],...desk?{Arm:[.2,-.86,.46],ForeArm:[-.14,.02,.99],Hand:[-.05,-.06,1]}:{Arm:[.2,-.93,.3],ForeArm:[-.12,-.42,.9],Hand:[-.08,-.25,.96]},UpLeg:[.13,-down,Math.sqrt(1-down*down)],Leg:[.02,-1,.04]});
     const p=at(clamp((hip-at(0).hips.y)/thigh,-.35,.45)); p.hips.set(0,hip,0); chairs.set(key,p); return p};
-  return {id,up,rest,axis,sit,seated,walk:take(M.moves.walk),run:take(M.moves.run),idle,air,legs}}
+  return {id,up,rest,axis,swing,sit,seated,walk:take(M.moves.walk),run:take(M.moves.run),idle,air,legs}}
 
 let dark=null; function shade(){if(dark)return dark; const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d'), q=g.createRadialGradient(32,32,2,32,32,32); q.addColorStop(0,'rgba(0,0,0,.5)'); q.addColorStop(.5,'rgba(0,0,0,.22)'); q.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=q; g.fillRect(0,0,64,64); const m=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6}); const p=new THREE.PlaneGeometry(.85,.85); p.rotateX(-Math.PI/2); return dark=[p,m]}
 // the name over the head
@@ -127,7 +127,7 @@ export class Person{
       // the fingers close when the palms are there, and let go before the arm goes down
       const held=h&&!h.out&&!cat; if(held)this.other=h.long; this.grip=mix(this.grip,cat?.22:held&&this.arm>.9&&v.distanceTo(this.to)<.05?1:0,1-Math.exp(-dt*(held?9:16))); this.askew=held?clamp(around(h.face-this.turn),-.3,.3):this.askew*Math.exp(-dt*7)}
     this.blob.visible=!s.wet&&s.ground&&(!this.self||this.all); const seen=!cam||(v.copy(cam.position).sub(g.position),!(Math.hypot(v.x,v.z)<.42&&v.y>-.3&&v.y<2.2)), d=cam?v.length():2; let foot=false;
-    if(this.b){const b=this.b, sum=w[WALK]+w[RUN], fr=sum>.001?w[RUN]/sum:0, stride=mix(b.walk.stride,b.run.stride,fr), was=this.phase; if(!far&&s.ground)this.phase+=(back?-1:1)*go/stride; foot=moving&&!on&&s.ground&&!s.wet&&!far&&Math.floor(was*2+.5)!==Math.floor(this.phase*2+.5); this.phase%=1e3;
+    if(this.b){const b=this.b, sum=w[WALK]+w[RUN], fr=sum>.001?w[RUN]/sum:0, stride=mix(b.walk.stride,b.run.stride,fr), was=this.phase; if(!far&&s.ground)this.phase+=(back?-1:1)*go/(stride*g.scale.x); foot=moving&&!on&&s.ground&&!s.wet&&!far&&Math.floor(was*2+.5)!==Math.floor(this.phase*2+.5); this.phase%=1e3;
       this.mesh.visible=seen; if(seen){this.mesh.geometry=this.solo?b.lod[3]??=onlyArm(b):b.lod[d<9?0:d<28?1:2]; this.move(b,w,s,d)}}
     if(cam&&this.tag){const t=this.tag; t.visible=d<45&&seen; const q=clamp(d*.026,.115,.62); t.scale.set(q*t.userData.ratio,q,1); t.position.y=this.height+.1+q*.62-(this.b&&this.chair?w[SIT]*(this.b.idle.hips.y-this.chair.h-.09):0)-smooth(0,1,this.kneel)*.62*this.height/1.75}
     return foot}
@@ -148,6 +148,7 @@ export class Person{
     if(this.kneel>.002&&!this.seat&&!sits)kneel(this,id,tilt,spine,this.kneel);
     if(this.arm>.004&&!this.seat){const k=smooth(0,1,this.arm); if(this.soft)strokes(this,id,tilt,k); else reach(this,id,tilt,spine,k)}
     {const k=this.seat?0:smooth(0,1,this.arm); if(k||this.bent)hand.bend(b.h.hand,this.fingers,k,smooth(0,1,this.grip),this.other); this.bent=k>0}
+    this.act?.(W,id,b,tilt);   // npc.js adds its own poses here
     bones[0].position.copy(hipA); for(let i=0;i<N;i++){const p=b.up[i]; if(p<0)bones[i].quaternion.copy(W[i]); else bones[i].quaternion.copy(qc.copy(W[p]).conjugate().multiply(W[i]))}}
   // of yourself, show only the right arm, on a layer that no mirror sees. or all of you like anybody else, while the camera is outside
   alone(yes,all=false){if(yes===this.solo&&all===this.all||!this.mesh)return; this.solo=yes; this.all=all; this.root.traverse(o=>o.layers.set(all?LAYER:SELF)); if(yes)this.mesh.layers.set(ARM)}

@@ -52,6 +52,7 @@ const TASKS = {
   'drive:sim':    {cmd: ['node', 'test_drive.js', 'drift,bump,view,two,keys,touch'], type: 'browser'},
   'vend:ui':      {cmd: ['node', 'test_vend.js'], type: 'browser'},
   'disco:ui':     {cmd: ['node', 'test_disco.js'], type: 'browser'},
+  'npc':          {cmd: ['node', 'test_npc.js'], type: 'browser'},
   'view':         {cmd: ['node', 'test_view.js'], type: 'browser'},
   'cats:sim':     {cmd: ['node', 'test_cats.js'], type: 'browser'},
   'closet:ui':    {cmd: ['node', 'test_closet.js'], type: 'browser'},
@@ -90,6 +91,7 @@ const GROUPS = {
   voice: ['net:voice'],
   menu: ['ui:pc', 'ui:phone', 'net:menu'],
   lost: ['lost'],
+  npc: ['npc'],
   net: ALL_NET_IDS,
 };
 
@@ -110,6 +112,7 @@ const RULES = [
   [/^source\/test_vend\.js$/, ['vend:ui']],
   [/^source\/test_disco\.js$/, ['disco:ui']],
   [/^source\/test_view\.js$/, ['view']],
+  [/^source\/(test_npc|npc|people)\.js$|^source\/npc\.py$/, ['npc']],
   [/^source\/test_cats\.js$/, ['cats:sim']],
   [/^source\/test_closet\.js$/, ['closet:ui']],
   [/^source\/test_lost\.js$/, ['lost']],
