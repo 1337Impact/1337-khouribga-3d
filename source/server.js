@@ -9,6 +9,7 @@ import {Garage} from './fleet.js';
 import {Hands} from './shake.js';
 import {Pets} from './pet.js';
 import {mix,news} from './show.js';
+import {punch} from './fight-rules.js';
 const MAX=32, TICK=80, POS=16, GONE=150e3, STUN=[{urls:'stun:stun.cloudflare.com:3478'}];
 const ANON=/^user_[a-z]{4}$/, known=n=>Number.isInteger(n)&&n>=0&&n<LOOKS, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words
 const clean=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,18).trim();
@@ -63,6 +64,13 @@ export class Campus extends DurableObject{
     if(typeof m!=='string'){if(p&&m.byteLength===POS)this.move(ws,p,m); return}
     if(m.length>16e3)return; let o; try{o=JSON.parse(m)}catch{return} if(!o||typeof o!=='object')return;
     if(o.t==='hello')return p||this.hello(ws,o); if(!p)return;
+    if(o.t==='punch'){
+      if(!Number.isInteger(o.to))return;
+      const now=Date.now(), target=this.all.get(this.find(o.to)), busy=id=>this.hands.busy(id,now)||this.pets.has(id,now);
+      if(!target||busy(p.id)||busy(o.to))return;
+      const a=this.spot(p.id), b=this.spot(o.to), m=punch(a&&{...a,punchedAt:p.punchedAt},b,p.id,o.to,now);
+      if(m){this.keep(ws,{...p,punchedAt:now});this.tell(m)} return;
+    }
     if(o.t==='name'){const n=clean(o.name)||(ANON.test(p.name)?p.name:this.anon()); if(n!==p.name){p.name=n; this.keep(ws,p); this.tell({t:'name',id:p.id,name:n})}}
     else if(o.t==='look'){if(known(o.look)){p.look=o.look; p.style=tidy(o.style); this.keep(ws,p); this.tell({t:'look',id:p.id,look:p.look,style:p.style},ws)}}   // somebody changed
     else if(o.t==='mic'){p.mic=o.on===true; this.keep(ws,p); this.tell({t:'mic',id:p.id,on:p.mic},ws)}

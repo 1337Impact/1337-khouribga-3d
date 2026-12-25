@@ -11,6 +11,7 @@ import * as mix from './mix.js';
 import * as chair from './chair.js';
 import * as greet from './greet.js';
 import * as stroke from './stroke.js';
+import * as fight from './fight.js';
 // what the vehicles need, see fleet.js. they load late, so this keeps the news until they are there
 const cars=new Map(), key=crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''); let fleet=null;
 export const net={send:o=>send(o),id:()=>state==='on'?me.id:0,ids:()=>[...all.keys()],time:()=>h.last()-(skew??0),now:()=>performance.now()-(skew??0),join(f){fleet=f; if(state==='on')f.sync([...cars].map(([i,c])=>[i,c.by,c.r]),!all.size)}};
@@ -28,6 +29,7 @@ export const call=k=>send({t:'lift',k}), door=(i,on)=>send({t:'door',i,on}), cha
 
 // h: sc, cam, L, dyn, warm, touch, me() with where you stand, up() stands you up, place(taken) to find a free spot, change() when you go on or off line
 export function init(hooks){h=hooks; h.cam.layers.enable(LAYER); h.cam.layers.enable(ARM);
+  fight.init({sc:h.sc,cam:h.cam,me:h.me,self,all:()=>all.values(),id:()=>state==='on'?me.id:0,can:h.fight.can,push:h.fight.push,wall:h.wall,send,touch:h.touch});
   stroke.init({...h.pet,send,live,id:()=>me?.id??0,all:()=>all.values(),me:h.me,cam:h.cam,wake,touch:h.touch}); if(!able)return; document.body.classList.add('online'); h.sc.add(group);
   try{name=$('#name').value=localStorage.getItem('name')??''}catch{} room=(new URLSearchParams(location.search).get('room')??'').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,30);
   voice.init({send,id:()=>me?.id??0,sound:()=>sound.S.ctx&&sound.S.voices?{ctx:sound.S.ctx,out:sound.S.voices}:null, radius:mix.radius,reach:mix.reach,people:()=>[...all.values()].filter(p=>p.now).map(p=>({id:p.id,mic:p.mic,far:away(p)})),
@@ -54,11 +56,12 @@ function share(){clearTimeout(telling); if(state!=='on')return; Object.assign(me
 export function enter(){if(!able)return; rename(); if(state==='off')join()}
 function join(){clearTimeout(retry); state='wait'; const r=(room||'campus')+(part>1?'-'+part:''), s=ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/ws?room='+r); s.binaryType='arraybuffer'; heard=performance.now();
   s.onopen=()=>{asked=name; const w=mine??me; said=mine&&JSON.stringify(mine); send({t:'hello',key,name:name||me?.name,look:w?.look,style:w?.style})}; s.onmessage=e=>{if(s!==ws)return; heard=performance.now(); if(typeof e.data!=='string')moves(e.data); else if(e.data!=='pong')got(JSON.parse(e.data))};
-  s.onclose=e=>{if(s!==ws)return; ws=null; const was=state; state='wait'; for(const id of [...all.keys()])leave(id); voice.reset(); greet.lost(); stroke.lost(); if(was==='on'){fleet?.lost(); h.change()} if(e.code===4001&&part<20){part++; return join()} if(tries>3)part=1; retry=setTimeout(join,Math.min(30e3,1000*2**tries++)*(.7+Math.random()*.6)); show()}}
+  s.onclose=e=>{if(s!==ws)return; ws=null; const was=state; state='wait'; for(const id of [...all.keys()])leave(id); voice.reset(); greet.lost(); stroke.lost(); fight.lost(); if(was==='on'){fleet?.lost(); h.change()} if(e.code===4001&&part<20){part++; return join()} if(tries>3)part=1; retry=setTimeout(join,Math.min(30e3,1000*2**tries++)*(.7+Math.random()*.6)); show()}}
 setInterval(()=>{if(ws?.readyState===1){if(performance.now()-heard>150e3)ws.close(); else ws.send('ping')}},25e3);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hidden=voice.S.on; if(hidden)talk(false)} else{if(hidden)talk(true); hidden=false; if(state==='wait'&&!ws){tries=0; join()}}}); let hidden=false;   // nobody hears you while you read another tab
 function got(m){const p=all.get(m.id);
   if(m.t==='welcome'){tries=0; state='on'; skew=null; sent=''; me={id:m.id,look:m.look,style:tidy(m.style),name:m.name}; for(const q of m.people)add(q); cabin(m.lift); for(const p of all.values())p.now=where(p,0); if(body){h.sc.remove(body.root); body.free(); body=null} wake(); stroke.sync(m.pets); h.change(); h.place((x,y)=>some((a,b)=>Math.hypot(a-x,b-y)<1)); if(voice.S.on)send({t:'mic',on:true}); rename(); if(mine)share(); cars.clear(); for(const [i,by,r] of m.cars??[])cars.set(i,{by,r}); fleet?.sync(m.cars??[],!m.people.length); party(m.disco)}
+  else if(m.t==='punch')fight.news(m)
   else if(m.t==='park'){cars.delete(m.i); fleet?.park(m)}
   else if(m.t==='car'){for(const r of m.c){const c=cars.get(r[0]); if(c)c.r=r; else cars.set(r[0],{by:0,r})} fleet?.news(m)} else if(m.t==='seat'){const c=cars.get(m.i); if(c)c.by=m.by; else cars.set(m.i,{by:m.by,r:null}); fleet?.seat(m)} else if(m.t==='hit')fleet?.hit(m); else if(m.t==='noise')fleet?.noise(m)
   else if(m.t==='join'){add(m.p); tell(m.p.name+' joined')} else if(m.t==='leave'){if(p){tell(p.name+' left'); leave(m.id)}}
@@ -90,7 +93,7 @@ function own(dt,s){if(!body)return; const pet=!!body.pet||body.kneel>.002, arm=!
 let tick=0; export function update(dt){const now=performance.now(), s=h.me(); stroke.update(body); if(!able||state==='off')return own(dt,s);
   if(state==='on'){
     if(now-sentAt>=SEND){const f=(s.ground?G:0)|(s.wet?WET:0)|(s.cab?CAB:0)|(s.open?OPEN:0)|(s.sit?SIT:0)|(s.desk?DESK:0), z=s.cab?s.z-h.L.z:s.z, yaw=Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw)), key=[s.x.toFixed(2),s.y.toFixed(2),z.toFixed(2),yaw.toFixed(2),s.pitch.toFixed(2),f].join(); if(key!==sent&&ws?.readyState===1){sent=key; sentAt=now; const d=new DataView(new ArrayBuffer(16)); d.setFloat32(0,s.x,true); d.setFloat32(4,s.y,true); d.setFloat32(8,z,true); d.setInt16(12,Math.round(yaw*1e4),true); d.setInt8(14,Math.round(s.pitch*80)); d.setUint8(15,f); ws.send(d.buffer)}}
-    greet.update(body); for(const p of all.values()){const q=p.now=where(p,now-(skew??0)-LATE); p.body.root.visible=!!q; if(!q)continue; p.body.say(p.name,p.mic&&voice.talking(p.id)); const car=fleet?.of(p.id); p.drives=!!car; if(car){const o=car.o.position; q.x=o.x; q.y=-o.z; q.z=o.y; p.body.ride(dt,car,h.cam)} else if(q.seat=sitting(p,q,s),p.body.pose(dt,q,h.cam))sound.walker(q.x,q.y,q.z,p.body.sp>4.4,q.f&CAB?'stepscab':q.f&OPEN?'out':'stepsin')}
+    greet.update(body); fight.update(); for(const p of all.values()){const q=p.now=where(p,now-(skew??0)-LATE); p.body.root.visible=!!q; if(!q)continue; p.body.say(p.name,p.mic&&voice.talking(p.id)); const car=fleet?.of(p.id); p.drives=!!car; if(car){const o=car.o.position; q.x=o.x; q.y=-o.z; q.z=o.y; p.body.ride(dt,car,h.cam)} else if(q.seat=sitting(p,q,s),p.body.pose(dt,q,h.cam))sound.walker(q.x,q.y,q.z,p.body.sp>4.4,q.f&CAB?'stepscab':q.f&OPEN?'out':'stepsin')}
   }
   own(dt,s); voice.update(dt); tick+=dt; if(tick>.12){tick=0; show()}}
 export const dots=()=>live()?[...all.values()].filter(p=>p.now).map(p=>[p.now.x,p.now.y,p.now.z,colour(p.look)]):[];

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import {Person,LAYER} from './people.js';
 import * as sound from './sound.js';
+import {makeFist,poseFist} from './fist.js';
 const NAME='Bocal staff', TALL=1.5, Z=11.8, REACH=1.55, NOTICE=3.4, HITS=6, LOOK=21, BEARD=.6, SLIM_X=.5, SLIM_Z=.6,   // starved-thin: the whole body, clothes and hair are squeezed to half width and 60% depth
   STYLE={top:'hoodie',legs:'jeans',shoes:'s3',hat:'none',hair:'bocal',hairc:'#36271e',skin:'#d6a786',eyes:'brown',beard:BEARD,print:0,glasses:0,topc:'#4d587e',legsc:'#3f5167',shoesc:'#242321'};
 const HOME=[12.1,9.3], AREA=[-1.6,-2,47,20.4], CELL=.25, FLEE=4, WALK=.95, RUN=4.3, BORED=14;   // he starts in the lounge. AREA is floor 3 in plan metres. you walk with 3.1 m/s and run with 6.2, so only a runner catches him
@@ -61,7 +62,7 @@ function specs(man){const g=new THREE.Group(), mat=new THREE.MeshStandardMateria
   g.add(tube([V(-.0157,1.6007,.1598),V(-.0095,1.6032,.1602),V(0,1.6041,.1604),V(.0095,1.6032,.1602),V(.0157,1.6007,.1598)],.00215,false,6));
   g.traverse(o=>o.layers.set(LAYER)); g.position.set(-J[0],-J[1]-.0045,-J[2]+.006); man.bones[man.b.id.Head].add(g); return g}
 function arrive(){man=new Person(LOOK,NAME,false,g=>app.warm(g).catch(()=>{}),STYLE); man.root.visible=false; app.sc.add(man.root); bubble=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,fog:false,toneMapped:false})); bubble.visible=false; bubble.layers.set(LAYER); man.root.add(bubble);
-  man.ready.then(()=>{if(!man.mesh)return; man.root.scale.setScalar(TALL/man.height); man.mesh.scale.set(SLIM_X,1,SLIM_Z); sneer(man); man.b.parts.skin.userData.u.beard.value=BEARD; man.specs=specs(man); man.act=act; fist=arm(); app.sc.add(fist); ready=true})}
+  man.ready.then(()=>{if(!man.mesh)return; man.root.scale.setScalar(TALL/man.height); man.mesh.scale.set(SLIM_X,1,SLIM_Z); sneer(man); man.b.parts.skin.userData.u.beard.value=BEARD; man.specs=specs(man); man.act=act; fist=makeFist(app.self()); app.sc.add(fist); ready=true})}
 
 // ---------------------------------------------------------------- his face and his poses
 // one eyebrow up and a small closed-mouth smile, like the references rather than the old scowl. the eyes tell where everything is
@@ -123,12 +124,7 @@ const ray=new THREE.Raycaster(), ball=new THREE.Sphere(V(0,0,0),.55);
 export function punch(nx=0,ny=0){if(!target)return false; if(nx||ny){ray.setFromCamera(new THREE.Vector2(nx,ny),app.cam); ball.center.set(s.x,Z+1.05,-s.y); if(!ray.ray.intersectsSphere(ball))return false} if(blow.t<.38)return true; blow.t=0; blow.side*=-1; blow.due=true; sound.punch(s.x,s.y,Z+1.3,'swing'); return true}
 function land(me){if(s.mode==='down')return; const d=Math.hypot(s.x-me.x,s.y-me.y)||1; if(d>REACH+.4)return; s.hits++; s.calm=0; s.jolt=1; s.side=blow.side; const end=s.hits>=HITS, f=end?2.6:1.5; s.push=[(s.x-me.x)/d*f,(s.y-me.y)/d*f]; sound.punch(s.x,s.y,Z+1.3,end?'fall':'hit');
   if(end){s.mode='down'; s.dash=0; s.wait=0; target=false; s.yaw=man.turn??s.yaw; s.push=[0,0]; const w=s.yaw; s.yaw=towards(me.x,me.y); s.bed=bed(); s.yaw=w; say(DOWN,4)} else{s.mode='hurt'; s.dash=0; s.wait=s.hits>FLEE?.35:.9; s.met=true; say(OUCH[(s.hits-1)%OUCH.length],2.4)}}
-function arm(){const g=new THREE.Group(), self=app.self(), skin=new THREE.MeshStandardMaterial({color:self.style?.skin??'#c99672',roughness:.7}), cloth=new THREE.MeshStandardMaterial({color:self.style?.topc??'#26282c',roughness:.9}), add=(geo,m,x,y,z,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); o.rotation.set(rx,ry,rz); g.add(o)};
-  add(new THREE.SphereGeometry(.043,20,14).scale(1,.86,.95),skin,0,0,.012); for(let i=0;i<4;i++){const x=-.0315+i*.021; add(new THREE.CapsuleGeometry(.0118,.030,5,12),skin,x,.012,-.030,.25); add(new THREE.CapsuleGeometry(.0112,.022,5,12),skin,x,.024,-.012,1.35)} add(new THREE.CapsuleGeometry(.0125,.036,5,12),skin,-.012,-.022,-.036,0,0,1.25);
-  add(new THREE.CylinderGeometry(.027,.031,.09,20),skin,0,-.004,.075,Math.PI/2); add(new THREE.CylinderGeometry(.040,.056,.34,24),cloth,0,-.008,.27,Math.PI/2); g.traverse(o=>o.layers.set(LAYER)); g.visible=false; return g}
-// it hangs on the camera, so it moves after the camera has moved
-const at=V(0,0,0), spin=new THREE.Quaternion(), e=new THREE.Euler();
-export function follow(){if(!fist)return; const t=blow.t/.36; fist.visible=t<1; if(t>=1)return; const k=t<.3?ease(t/.3):1-ease((t-.3)/.7), i=blow.side; at.set(i*(.30-.24*k),-.36+.25*k,-.22-.42*k); fist.position.copy(at.applyMatrix4(app.cam.matrixWorld)); fist.quaternion.copy(app.cam.quaternion).multiply(spin.setFromEuler(e.set(.35-.25*k,i*(.1+.25*k),i*-.5*k))); fist.scale.set(-i,1,1)}
+export function follow(){poseFist(fist,app.cam,blow.t,blow.side)}
 // he is as solid as you are. returns how far you have to step back
 export function block(x,y,z,r){if(!ready||!man.root.visible||s.mode==='down'||s.dash>0||Math.abs(y-Z)>1.5)return null; const dx=x-s.x, dz=z+s.y, d=Math.hypot(dx,dz), m=r+.2; return d>=m||d<1e-4?null:[dx/d*(m-d),dz/d*(m-d)]}
 // for test_npc.js
