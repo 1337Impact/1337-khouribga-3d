@@ -7,7 +7,7 @@ import * as wear from './wear.js';
 import {Person,SELF,primeMoves} from './people.js';
 import {WEAR,SHEET,cell,cells,find,full,tidy} from './looks.js';
 const $=s=>document.querySelector(s), el=(tag,cls,text)=>{const e=document.createElement(tag); if(cls)e.className=cls; if(text!==undefined)e.textContent=text; if(tag==='button')e.type='button'; return e};
-const TABS=[['cast','Person'],['skin','Skin'],['hair','Hair'],['wear','Clothes']], kept=new Map();   // kept: what you changed on each character, so you can look at another one and come back
+const TABS=[['cast','Person'],['skin','Skin'],['hair','Head'],['wear','Clothes']], kept=new Map();   // kept: what you changed on each character, so you can look at another one and come back
 let look=0, style=null, tab='cast', me=null, open=false, syncs=null;
 export const on=()=>open;
 
@@ -42,8 +42,8 @@ function ahead(first){
         else jobs.push(()=>wear.preloadLook(i,s))
       }
     }else{
-      for(const part of tab==='wear'?['tops','legs','shoes']:tab==='hair'?['hair']:[])
-        for(const x of WEAR[part])if(x.id!=='bald')jobs.push(()=>wear.preload(part+'_'+x.id))
+      for(const part of tab==='wear'?['tops','legs','shoes']:tab==='hair'?['hats','hair']:[])
+        for(const x of WEAR[part])if(x.id!=='bald'&&x.id!=='none')jobs.push(()=>wear.preload(part+'_'+x.id))
     }
   }
   wear.trim(keys);
@@ -95,12 +95,12 @@ function colours(page,text,key,list,{plain='Original',when=()=>true}={}){const b
   syncs.push(()=>{const s=now(), c=s[key]; box.hidden=!when(s); if(first)press(first,!c); let hit=false; for(const [q,b] of all){press(b,q===c); hit||=q===c} const own=!!c&&!hit; any.classList.toggle('set',own); any.style.background=own?c:''; if(c&&document.activeElement!==i)i.value=c})}
 function fill(){syncs=[]; const box=$('#look'), tabs=el('div','tabs'), pages={}; tabs.setAttribute('role','tablist'); box.append(el('h2','','Your character'),tabs);
   for(const [id,name] of TABS){const b=el('button','',name), p=pages[id]=el('div','page'); b.id='tab-'+id; p.id='page-'+id; b.setAttribute('role','tab'); b.setAttribute('aria-controls',p.id); p.setAttribute('role','tabpanel'); p.setAttribute('aria-labelledby',b.id); b.onclick=()=>{if(tab!==id){face(); tab=id; ahead()} for(const f of syncs)f()}; syncs.push(()=>{const yes=tab===id; b.setAttribute('aria-selected',String(yes)); b.tabIndex=yes?0:-1; p.hidden=!yes}); tabs.append(b); box.append(p)}
-  const C=WEAR.colours, slot=(page,id,part,tint)=>grid(pages[page],part,x=>now()[id]===x.id,x=>{face(x.back); change({[id]:x.id,...(id==='hair'||now()[id]===x.id?{}:{[tint]:undefined})})});   // a new garment starts in its own colours, the way its picture shows it
+  const C=WEAR.colours, slot=(page,id,part,tint)=>grid(pages[page],part,x=>now()[id]===x.id,x=>{face(x.back); change({[id]:x.id,...(!tint||now()[id]===x.id?{}:{[tint]:undefined})})});   // a new garment starts in its own colours, the way its picture shows it
   grid(pages.cast,'cast',(x,i)=>look===i,(x,i)=>pick(i)); colours(pages.skin,'Skin colour','skin',C.skin,{plain:'Own skin colour'});
-  slot('hair','hair','hair'); colours(pages.hair,'Hair colour','hairc',C.hair,{plain:'',when:s=>s.hair!=='bald'});
-  const title=t=>pages.wear.append(el('h3','',t)), one=el('p','','This outfit is one piece. Choose another top, and you can change the legs.');
-  title('Top'); slot('wear','top','tops','topc'); colours(pages.wear,'Colour of the top','topc',C.cloth); title('Legs'); pages.wear.append(one); const legs=slot('wear','legs','legs','legsc'); colours(pages.wear,'Colour of the legs','legsc',C.cloth,{when:s=>!find('top',s.top).whole});
-  syncs.push(()=>{one.hidden=!find('top',now().top).whole; legs.hidden=!one.hidden}); title('Shoes'); slot('wear','shoes','shoes','shoesc'); colours(pages.wear,'Colour of the shoes','shoesc',C.cloth);
+  const title=(page,t)=>pages[page].append(el('h3','',t)), one=el('p','','This outfit is one piece. Choose another top, and you can change the legs.');
+  title('hair','Hat'); slot('hair','hat','hats','hatc'); colours(pages.hair,'Colour of the hat','hatc',C.cloth,{when:s=>s.hat!=='none'}); title('hair','Hair'); slot('hair','hair','hair'); colours(pages.hair,'Hair colour','hairc',C.hair,{plain:'',when:s=>s.hair!=='bald'});
+  title('wear','Top'); slot('wear','top','tops','topc'); colours(pages.wear,'Colour of the top','topc',C.cloth); title('wear','Legs'); pages.wear.append(one); const legs=slot('wear','legs','legs','legsc'); colours(pages.wear,'Colour of the legs','legsc',C.cloth,{when:s=>!find('top',s.top).whole});
+  syncs.push(()=>{one.hidden=!find('top',now().top).whole; legs.hidden=!one.hidden}); title('wear','Shoes'); slot('wear','shoes','shoes','shoesc'); colours(pages.wear,'Colour of the shoes','shoesc',C.cloth);
   const oops=el('p','oops','These clothes did not arrive. Check your connection and choose them again.'), end=el('div','end'), z=el('button','','Reset'), d=el('button','go','Done'); oops.hidden=true; oops.setAttribute('role','alert'); z.onclick=()=>{face(); style=null; done()}; syncs.push(()=>z.disabled=!style); d.onclick=()=>shut(); end.append(z,d); box.append(oops,end);
   // the arrows move between the buttons of a row. they must not reach app2.js, where they start the walk
   box.addEventListener('keydown',e=>{const t=e.target; if(t.tagName==='INPUT'){if(e.key!=='Escape')e.stopPropagation(); return} if(!/^(Arrow|Home|End)/.test(e.key)){if(e.key===' '||e.key==='Enter')e.stopPropagation(); return} e.stopPropagation(); e.preventDefault(); const row=[...t.parentNode.children].filter(b=>b.tagName==='BUTTON'), i=row.indexOf(t), wide=t.classList.contains('card')?4:1, to=e.key==='Home'?0:e.key==='End'?row.length-1:i+({ArrowRight:1,ArrowLeft:-1,ArrowDown:wide,ArrowUp:-wide})[e.key], b=row[to]; if(b){b.focus(); if(t.role==='tab'||t.getAttribute('role')==='tab')b.click()}});
