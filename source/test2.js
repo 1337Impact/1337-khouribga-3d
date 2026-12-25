@@ -48,9 +48,9 @@ const W={
  'nurse room':[[38.85,1.5],[38.85,7],[38.6,12],[37.5,15],0],
  'prayer room stairs':[[46.5,6.5],[42.5,6.6],[42.6,7.7],[43.35,13.3],[40,16],2.75],
 };
-(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}); const p=await b.newPage({viewport:{width:960,height:600}}); const er=[]; p.on('pageerror',e=>er.push(e.message)); p.on('console',m=>m.type()=='error'&&er.push(m.text()));
-await p.goto('file://'+PAGE); await p.waitForFunction('window.T&&T.ready',null,{timeout:120000}); await p.evaluate(()=>{T.pause=true});
-const only=(process.argv[2]||'').split(',').filter(Boolean);
+const only=(process.argv[2]||'').split(',').filter(Boolean), wantShots=!only.length||only.some(n=>VIEWS[n]);
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}); const p=await b.newPage({viewport:wantShots?{width:960,height:600}:{width:320,height:200}}); const er=[]; p.on('pageerror',e=>er.push(e.message)); p.on('console',m=>m.type()=='error'&&er.push(m.text()));
+await p.goto('file://'+PAGE); await p.waitForFunction('window.T&&T.ready',null,{timeout:120000}); await p.evaluate(()=>{T.Q.refl=false; T.pause=true});
 if(process.argv[3]!=='nowalk'){const res=await p.evaluate(([W,first])=>{const o=[];for(const [n,r] of Object.entries(W)){let q=r.slice(),z=0; const want=q.pop(); if(q[0][0]==='z')z=q.shift()[1]; const s=q.shift(); T.put([s[0],s[1],z,0]); let fail=''; for(const t of q){ if(t==='door'){T.act();for(let i=0;i<120;i++)T.step(.01,0,0,false);continue}let i=0,ok=false; for(;i<4000;i++){const c=T.pos(); if(Math.hypot(c[0]-t[0],c[1]-t[1])<.14){ok=true;break} T.aim(t[0],t[1]); T.step(.01,0,.7,false)} if(!ok){fail=`stuck going to ${t} at ${T.pos().map(x=>x.toFixed(2))}`;break}} for(let i=0;i<60&&!fail;i++)T.step(.01,0,0,false); const c=T.pos(); if(!fail&&Math.abs(c[2]-want)>.12)fail=`height ${c[2].toFixed(2)} wanted ${want}`; o.push((fail?'FAIL ':'ok   ')+n+' '+fail)} 
  if(!first)return o;
  const blocked=(n,s,to,bad)=>{T.put([...s,0]);T.aim(...to);for(let i=0;i<700;i++)T.step(.01,0,1,false);const c=T.pos();o.push((bad(c)?'FAIL ':'ok   ')+n+' '+c.map(x=>x.toFixed(2)))};
@@ -60,9 +60,8 @@ if(process.argv[3]!=='nowalk'){const res=await p.evaluate(([W,first])=>{const o=
  T.put([22.35,13.6,0,0]); run(60); let bad=''; {T.aim(22.35,16);for(let i=0;i<150;i++)T.step(.01,0,1,false); if(T.pos()[1]>14.5)bad+='walked through closed doors;'} to(22.35,13.6);
  let cur=0; T.call(0); run(130); for(const f of [2,1,3,0]){ if(!to(22.35,15.9))bad+=`cannot enter at ${cur};`; T.call(f); let n=0; const H=[0,5.3,8.55,11.8]; while((Math.abs(T.L.z-H[f])>.001||T.L.door<1)&&n++<3000)T.step(.01,0,0,false); if(Math.abs(T.pos()[2]-H[f])>.08)bad+=`floor ${f} height ${T.pos()[2].toFixed(2)};`; if(!to(22.35,13.4))bad+=`cannot leave at ${f};`; run(520); cur=f; T.call(f); run(130)}
  o.push((bad?'FAIL ':'ok   ')+'elevator to floors 2, 1, 3 and ground '+bad); T.put([22.35,13.4,11.8,0]); run(30); T.call(3); let n=0; while(T.L.z<11.79&&n++<3000)T.step(.01,0,0,false); o.push((n<3000?'ok   ':'FAIL ')+`call from floor 3 arrives after ${(n/100).toFixed(1)} s`);
- T.put([32.4,18,0,0]); T.aim(28,18); for(let i=0;i<400;i++)T.step(.01,0,1,false); o.push((T.pos()[0]>30?'ok   ':'FAIL ')+'dark room door stays closed'); return o},[Object.fromEntries(Object.entries(W).filter((_,i)=>i%PN===PA)),PA===0]); console.log(res.join('\n'))}
-await p.addStyleTag({content:'#ui,#load,#map,#jump,#st,#sit,#tip,#who,#x{display:none!important}'});
-await p.evaluate(()=>{const l=T.draw});
-if(!only.length||only.some(n=>VIEWS[n]))await p.waitForFunction('T.full',null,{timeout:120000});   // the pictures arrive after the start
-for(const [n,v] of Object.entries(VIEWS)){if(only.length&&!only.includes(n))continue; await p.evaluate(v=>{T.pause=true;window.__v=v;const f=T.view;f(...v);if(!window.__h){window.__h=1;const raf=()=>{T.view(...window.__v);requestAnimationFrame(raf)};raf()}},v); await p.waitForTimeout(350); await p.screenshot({path:`out/f_${n}.png`})}
-console.log('page errors',er); await b.close()})()
+ T.put([32.4,18,0,0]); T.aim(28,18); for(let i=0;i<400;i++)T.step(.01,0,1,false); o.push((T.pos()[0]>30?'ok   ':'FAIL ')+'dark room door stays closed'); return o},[Object.fromEntries(Object.entries(W).filter((_,i)=>i%PN===PA)),PA===0]); console.log(res.join('\n')); if(res.some(s=>s.startsWith('FAIL ')))process.exitCode=1}
+if(wantShots){await p.addStyleTag({content:'#ui,#load,#map,#jump,#st,#sit,#tip,#who,#x{display:none!important}'});
+await p.waitForFunction('T.full',null,{timeout:120000});   // the pictures arrive after the start
+for(const [n,v] of Object.entries(VIEWS)){if(only.length&&!only.includes(n))continue; await p.evaluate(v=>{T.pause=true;window.__v=v;const f=T.view;f(...v);if(!window.__h){window.__h=1;const raf=()=>{T.view(...window.__v);requestAnimationFrame(raf)};raf()}},v); await p.waitForTimeout(350); await p.screenshot({path:`out/f_${n}.png`})}}
+if(er.length)process.exitCode=1; console.log('page errors',er); await b.close()})()

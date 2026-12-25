@@ -11,11 +11,12 @@ const given=/^(\d{1,2})(?::(\d\d))?$/.exec(new URLSearchParams(location.search).
 const tell=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Casablanca',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const clock=()=>{if(fixed!==null)return fixed; const [h,m,s]=tell.format(new Date()).split(':').map(Number); return h+m/60+s/3600};
 export let hour=clock();
-// a visitor can choose the night or the day for their own eyes, see view.js. own is that choice, or null while they see the time of everybody. it ends by itself when everybody has the same, and not in the middle of dusk or dawn
-let own=null, want=null; const isNight=h=>h<6||h>=18;
-const mineHour=()=>{const h=clock(); if(own===true&&(h>=19.5||h<4.5)||own===false&&h>=7.5&&h<16.5)own=null; return own===null?h:own?21:12};
-export function mine(night){own=night===null||night===isNight(clock())?null:night; last=-1}
-export const dark=()=>isNight(hour), apart=()=>own!==null, wish=v=>{want=v}, wished=()=>want;
+// a visitor can choose a time of day for their own eyes, see view.js. own is that choice, and it stays until they choose again. null means the time of everybody, and so does 'live' in a wish
+export const HOURS={sunrise:6.1,day:12,sunset:18.05,night:21}; let own=null, want=null; const moodAt=h=>h<5.5||h>=18.75?'night':h<7?'sunrise':h<17.25?'day':'sunset';
+const mineHour=()=>own===null?clock():HOURS[own];
+export function mine(m){own=m in HOURS&&m!==moodAt(clock())?m:null; last=-1}
+// what everybody sees, what you see or soon will, and if that is your own choice
+export const moodForAll=()=>moodAt(clock()), mood=()=>want===null?own??moodForAll():want==='live'?moodForAll():want, apart=()=>want===null?own!==null:mood()!==moodForAll(), wish=v=>{want=v}, wished=()=>want;
 
 // ---------------------------------------------------------------- what the shaders read
 // 0 horizon and how many clouds, 1 zenith and stars, 2 glow round the sun and how low it lies, 3 direction and strength of the sun, 4 the same for the moon, 5 light on the clouds and the time, 6 light on foam and spray and how much the sun sparkles, 7 colour of the sun and how much darker the disco makes the sky
@@ -60,7 +61,7 @@ function set(h){
 const MOON=new THREE.Color(.50,.66,1);
 export function shine(sun,strong){const e=now.e, m=smooth(-6,-16,e)*.10; sun.intensity=strong*now.sun+m; sun.color.setRGB(1,.93,.82); if(now.sun>0)sun.color.multiply(L.outside.day.value.clone().multiplyScalar(1/now.sun)); else sun.color.copy(MOON)}
 // is one of the two sets of light pictures still needed?
-export const needsNight=()=>want===true||now.sun<1||now.e<34&&!now.morning||now.morning&&now.e<0, needsDay=()=>want===false||now.sun>0||now.morning&&now.e>-14;
+export const needsNight=()=>want!==null&&mood()!=='day'||now.sun<1||now.e<34&&!now.morning||now.morning&&now.e<0, needsDay=()=>want!==null&&want!=='sunset'&&mood()!=='night'||now.sun>0||now.morning&&now.e>-14;
 
 // ---------------------------------------------------------------- the sky you see
 const NOISE=`

@@ -21,7 +21,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/ride.js`, `source/drive.js`, `source/drive.css`, `source/engine.js`, `source/engines.py`, `source/rides.py`, `source/rides.mjs`, `source/rides.js`, `source/test_drive.js`, `source/fleet.js`, `source/test_fleet.mjs`
 * `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`, `source/tex5.py`, `source/tex6.py`
 * `source/light`, except the files of `site`, `around`, `town`, `home` and `yard`
-* `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`, `source/vend.js`, `source/items.json`, `source/test_vend.js`, `source/wallet.js`, `source/test_wallet.js`
+* `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`, `source/vend.js`, `source/items.json`, `source/test_vend.js`, `source/wallet.js`, `source/test_wallet.js`, `source/test_lost.js`
 * `source/menu.js`, `source/font`
 * `source/disco.js`, `source/show.js`, `source/disco.py`, `source/test_disco.js`, `source/view.js`, `source/test_view.js`
 * `source/sit.js`, `source/chair.js`, `source/mac.js`, `source/mac.css`, `source/test_mac.js`
@@ -41,7 +41,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 **Shared.** Small changes only, after you pull main.
 
 * `source/mats.py`, `source/export.py`, `source/app2.js`, `source/page2.html`, `source/posthog.js`
-* `source/bake.py`, `source/light.py`, `source/page.py`, `source/pack2.sh`, `source/pics.py`, `source/squeeze.mjs`, `source/files.js`
+* `source/bake.py`, `source/light.py`, `source/page.py`, `source/pack2.sh`, `source/pics.py`, `source/squeeze.mjs`, `source/files.js`, `source/test.mjs`
 * `source/requirements.txt`, `source/package.json`, `source/package-lock.json`
 * `CREDITS.md`, `CLAUDE.md`, `.gitignore`
 
@@ -63,6 +63,9 @@ The sky, the clock and the lamps sit in `sky.js`, the fog distance and the sun t
 * `squeeze.mjs` sorts models into the first pack or the furniture by name. Outside models start with `o_`, `palm`, `tree` or `jet`. Anything else arrives later, and so do the parts `0 Home` and `0 Yard`. Shapes on level `5 Parking` go into a third pack, `park`.
 * The tests open `out/walk2.html`. `T.ready` means you can walk, `T.full` means every picture is there.
 
+* A phone has little graphics memory. `card.lean` in `files.js` says when to save it. Load a big picture with `files.best`, so a phone gets the half one. A phone gives the light of the day or of the night back 20 seconds after nobody needs it, see `lights` in `app2.js`. `test_lost.js` fails when a phone holds more than 330 MB.
+* The browser can throw the 3D picture away at any moment. Whatever you draw into a render target yourself is empty afterwards, and a picture whose bitmap you closed cannot come back alone. Fill both again in `webglcontextrestored` in `app2.js`. Wait for `back()` before you use the graphics card outside `render`.
+* Until `simple` in `app2.js` is false, the picture has no mirrors and no surroundings. That ends after the furniture arrives. New shapes go through `warm`, one after the other, so the page keeps moving. Copying a picture from a busy graphics card stops the page, so wait for `files.drained` first.
 * `lift.js` runs in the page and on the server. Test both after a change.
 * `cast` in `wear.json` and the list in `cast.py` hold the same characters in the same order, except Santa, who comes last and only stands in `wear.json`. After a change of a garment or a character run `humans.py`, then `node thumbs.js`. The small pictures count through `wear.json`, so a new line there without a new `thumbs.avif` shows the wrong ones.
 * `santa.py` makes Santa, his beard and everything with `"made":"santa"` in `wear.json` from the files in `people`. It needs no download. After a change run `v/bin/python santa.py`, then `node thumbs.js`. A new hat needs `cap` in its file, the room inside, because `tuck` in `wear.js` pushes the hair under it.
@@ -95,15 +98,28 @@ The sky, the clock and the lamps sit in `sky.js`, the fog distance and the sun t
 * Money goes through `pay` and `earn` in `wallet.js`. Never read or write the key `wallet` in `localStorage` anywhere else.
 * `disco.js` adds its light to three.js' own shader pieces (`opaque_fragment` and `lights_physical_pars_fragment`), so it reaches every standard material without a new bake. Its beats, bars and padding stand in `disco.py` too, and `HOUSE` in `show.js` is the same speed. Change all three.
 * The video on the stage lies behind the canvas, and `disco.js` cuts a hole where the screen is. `TV` in `disco.js` copies the place of the stage screen in `furn.py`. Move both together. Never seek before the player plays, or it stays stuck. A seek can hang too. Then the built-in music fills in and the song starts from its beginning, so nobody dances in silence. All songs share one player (`deck`), because a phone gives the sound to a player only after a tap. Never build a new one for each song.
-* `view.js` holds the two buttons for the night and the disco. They change only what this visitor sees, so nothing of it may go to the server. What others see, like the headlights in `fleet.tell`, asks `darkForAll` and not `dark`. `sky.js` and `disco.js` each keep the choice in `own`, and `null` means the same as everybody.
+* `view.js` holds the box for the time of day and the disco. `HOURS` in `sky.js` says which hour each choice shows, and `moodAt` from when to when everybody has it. Change both together. They change only what this visitor sees, so nothing of it may go to the server. What others see, like the headlights in `fleet.tell`, asks `darkForAll` and not `dark`. `sky.js` and `disco.js` each keep the choice in `own`, and `null` means the same as everybody.
 * `shade(0)` in `disco.js` is daylight. It dims the sky, the haze and the light on the water through `dim` in `sky.js`. `pools` in `disco.js` says how the lamps in the fountains move with the music, and `lights` in `nature.js` shows it. Keep it to soft pulses, once a beat at most. Call it before you draw something that must not go dark, like the map, the closet or the surroundings.
 
-## Before you merge
+## Testing and before you merge
 
-Run these inside `source`. Every route must say ok, `ui2.js`, `test_mac.js` and `test_drive.js` must show no errors, `test_fleet.mjs`, `test_shake.mjs`, `test_pet.mjs`, `cats_way.py` and `test_cats.js` must say all fine, and `test_net.js` must end with all ok.
+Run `node test.mjs` inside `source`. It checks `git diff` against `main` (plus uncommitted edits), builds only what changed (`pack2.sh --page` for JS/HTML/CSS changes, full `pack2.sh` for geometry/textures), always runs the instant Node unit tests, and runs only the affected feature tests in parallel.
 
 ```bash
-bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js && node test_drive.js && node test_fleet.mjs && node test_shake.mjs && node test_pet.mjs && node test_net.js && node test_wallet.js && node test_vend.js && node test_disco.js && node test_view.js && v/bin/python -I cats_way.py && node test_cats.js && node test_npc.js
+# Follow-up test run while working on a change (fast, change-aware, parallel)
+node test.mjs
+
+# Run specific features or tasks directly (see `node test.mjs --help`)
+node test.mjs chat cats
+node test.mjs --unit
+
+# Full pre-merge verification (parallelized, full level-9 build ready for `site/`)
+node test.mjs --all
 ```
+
+* Debug screenshots are off by default so CPU-only VMs do not spend minutes rendering PNGs. Pass `--shots` (or `SHOTS=1` when calling an individual test script) to capture screenshots in `source/out/`.
+* Individual test scripts still work on their own (e.g. `node test_drive.js view`, `node test_net.js pet`, `node test2.js none`).
+* Before merging into `main`, run `node test.mjs --all` (or at minimum `node test.mjs` after pulling `main` for small isolated changes) and make sure every task passes and `pack2.sh` prints no rebake warning.
+* When updating the committed `site/` folder, make sure `out/site` was built without `FAST=1` (`bash pack2.sh` or `node test.mjs --all`).
 
 Do not commit the videos, `source/out`, keys or tokens.
