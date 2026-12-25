@@ -163,4 +163,4 @@ export function setup(data,dyn,button){
   setTimeout(()=>{if(!ctx)raw??=build()},400)} // ready before the first click, so the click does not stutter
 // what engine.js needs to play the vehicles into the same rooms
 export const kit=()=>ctx&&{ctx,inn,wet,puff,tone,live,bufs};
-export const S={log:{},get muted(){return muted},get ctx(){return ctx},get master(){return master},get beds(){return N},get pieces(){return CLIPS.filter(k=>bufs[k]).length}};
+export const S={log:{},get muted(){return muted},get quiet(){return quiet()},get ctx(){return ctx},get master(){return master},get beds(){return N},get pieces(){return CLIPS.filter(k=>bufs[k]).length}};
