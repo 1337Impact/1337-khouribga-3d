@@ -9,6 +9,8 @@ import {Garage} from './fleet.js';
 import {Hands} from './shake.js';
 import {Pets} from './pet.js';
 import {mix,news} from './show.js';
+import playlist from './playlist.json';
+import {nearTV,nextSong} from './dj-rules.js';
 const MAX=32, TICK=80, POS=16, GONE=150e3, STUN=[{urls:'stun:stun.cloudflare.com:3478'}];
 const ANON=/^user_[a-z]{4}$/, known=n=>Number.isInteger(n)&&n>=0&&n<LOOKS, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words
 const clean=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,18).trim();
@@ -26,7 +28,7 @@ export class Campus extends DurableObject{
   async fetch(){const {0:mine,1:ws}=new WebSocketPair(); this.sweep();
     if(this.ctx.getWebSockets().filter(w=>w.readyState===1).length>=MAX){ws.accept(); ws.close(4001,'full')} else this.ctx.acceptWebSocket(ws);
     return new Response(null,{status:101,webSocket:mine})}
-  // disco mode: what plays and since when, see show.js. nothing a visitor sends may ever end up here
+  // Disco changes come from the admin endpoint or the validated stage TV controls.
   async disco(o){const now=Date.now(); if(o){this.show=mix(this.show,o,now); if(this.show)await this.ctx.storage.put('show',this.show); else await this.ctx.storage.delete('show'); if(this.show)this.say(this.pets.clear()); this.tell({t:'disco',s:news(this.show,now)})}
     return {people:this.all.size,show:news(this.show,now)}}
   // everybody except one
@@ -63,6 +65,7 @@ export class Campus extends DurableObject{
     if(typeof m!=='string'){if(p&&m.byteLength===POS)this.move(ws,p,m); return}
     if(m.length>16e3)return; let o; try{o=JSON.parse(m)}catch{return} if(!o||typeof o!=='object')return;
     if(o.t==='hello')return p||this.hello(ws,o); if(!p)return;
+    if(o.t==='dj')return this.dj(ws,p,o);
     if(o.t==='name'){const n=clean(o.name)||(ANON.test(p.name)?p.name:this.anon()); if(n!==p.name){p.name=n; this.keep(ws,p); this.tell({t:'name',id:p.id,name:n})}}
     else if(o.t==='look'){if(known(o.look)){p.look=o.look; p.style=tidy(o.style); this.keep(ws,p); this.tell({t:'look',id:p.id,look:p.look,style:p.style},ws)}}   // somebody changed
     else if(o.t==='mic'){p.mic=o.on===true; this.keep(ws,p); this.tell({t:'mic',id:p.id,on:p.mic},ws)}
@@ -77,6 +80,22 @@ export class Campus extends DurableObject{
     else if(o.t==='chat'){const text=say(o.text); if(text&&this.chatOk(ws))this.tell({t:'chat',id:p.id,name:p.name,text})}
     else if(o.t==='rtc'){const to=this.find(o.to); if(to)try{to.send(JSON.stringify({t:'rtc',from:p.id,n:o.n,kind:o.kind,data:o.data}))}catch{}}
     else if(o.t==='ice')ws.send(JSON.stringify({t:'ice',servers:await this.servers()}))}
+  async dj(ws,p,o){
+    const reply=(ok,error)=>ws.send(JSON.stringify({t:'dj',action:o.action,ok,error})), now=Date.now();
+    if(!this.chatOk(ws))return reply(false,'Please wait a moment before trying again.');
+    if(!nearTV(this.spot(p.id)))return reply(false,'Stand in front of the stage TV on floor 3.');
+    if(o.action==='unlock'){
+      if(o.password!=='music')return reply(false,'Incorrect password.');
+      this.keep(ws,{...p,djUntil:now+10*60e3}); return reply(true);
+    }
+    if(o.action!=='next')return;
+    if(!(p.djUntil>now))return reply(false,'Reopen the TV and enter the password again.');
+    if(now-(this.lastDJ??0)<3000)return reply(false,'The next song is loading. Please wait a moment.');
+    const song=nextSong(playlist,this.show?.song);
+    if(song===undefined)return reply(false,'No songs configured yet. Add songs to the campus playlist first.');
+    this.lastDJ=now;
+    await this.disco({on:true,song}); reply(true);
+  }
   hello(ws,o){const key=typeof o.key==='string'&&/^[\w-]{16,40}$/.test(o.key)?o.key:''; if(key)for(const [old,q] of this.all)if(q.key===key)this.drop(old,4004,'again');   // the same page after a lost connection. its old self would sit in the car for minutes
     const used=[...this.all.values()]; let id; do id=1+Math.floor(Math.random()*65535); while(used.some(p=>p.id===id));
     // a random character, and nobody gets a twin while other characters are free. whoever chose one, or lost the connection, says which

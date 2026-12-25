@@ -41,6 +41,10 @@ The round map shows where you are and turns with you.
 
 ## Sound
 
+On floor 3 (G3T), stand in front of the large stage TV and click it, or aim at it and press E. Enter `music` to unlock the **Next song** button. Each press advances the shared campus playlist, with a short loading delay for everyone. The server checks the password and your position; the controls expire after ten minutes. Close the panel to walk again.
+
+`source/playlist.json` holds an ordered array of YouTube video IDs for the existing stage player. It is empty until songs are supplied. With no entries, the TV explains that the playlist needs songs. The last entry wraps to the first. Run `node source/test_dj.mjs` to check the controls without loading media.
+
 Press Esc and open the button with the three sliders. On a phone the button is always there. `Voices` sets how loud you hear other people, up to twice as loud. `Hear people within` sets how far away you hear them, and `My voice reaches` how far away others can hear you, both from 10 to 90 metres. `All surroundings` turns everything else down together and leaves the voices alone. Below it every kind of sound has its own slider: steps, water, wind and leaves, birds, cats, doors and the elevator, machines and objects, vehicles, and the disco music. The page keeps your choice in your browser.
 
 ## Day and night
