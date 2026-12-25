@@ -46,7 +46,7 @@ class Smoke{
       }`}); this.o=new X.Points(g,this.m); this.o.frustumCulled=false; this.o.renderOrder=6; this.o.visible=false; app.sc.add(this.o)}
   puff(x,y,z,vx,vy,vz,size,alpha,dust){const p=this.P[this.i]; this.i=(this.i+1)%this.n; Object.assign(p,{x,y,z,vx,vy,vz,size,alpha,dust,life:1,age:0,seed:Math.random(),long:dust?1.3:2.1})}
   tick(dt){let any=0; const A=this.p.array,L=this.a.array; this.P.forEach((p,i)=>{if(p.life>0){p.age+=dt; p.life=1-p.age/p.long; const k=Math.exp(-dt*1.6); p.vx*=k;p.vz*=k; p.vy=p.vy*k+(p.dust?-.1:.32)*dt; p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt; any++} const l=Math.max(0,p.life||0); A.set([p.x||0,p.y||0,p.z||0],i*3); L.set([(p.size||0)*(.5+(1-l)*2.3),(p.alpha||0)*l*Math.min(1,(1-l)*9),p.dust?1:0,p.seed||0],i*4)});
-    this.o.visible=any>0; if(any){this.p.needsUpdate=this.a.needsUpdate=true; this.m.uniforms.px.value=app.R.domElement.height*app.cam.projectionMatrix.elements[5]/2; this.m.uniforms.light.value=app.zone()==='out'?1.25:app.zone()==='park'?.62:.8}}
+    this.o.visible=any>0; if(any){this.p.needsUpdate=this.a.needsUpdate=true; this.m.uniforms.px.value=app.R.domElement.height*app.cam.projectionMatrix.elements[5]/2; this.m.uniforms.light.value=app.zone()==='out'?1.25*app.air():app.zone()==='park'?.62:.8}}
 }
 
 // ---------------------------------------------------------------- the things themselves
@@ -111,7 +111,7 @@ function block(x,y,z,e){let X_=0,Z_=0; for(const v of all){if(v===me)continue; c
 const next=()=>{view=(view+1)%3; ride.orbit=[0,0]};
 let twice=0; function reset(){if(!me)return; const again=t-twice<2; twice=t; if(again){home(me); me.r.awake=true} else {const [x,y,z,a]=me.safe; me.r.place(x,y+.05,z,a)} for(const w of me.r.wheels)w.mark=null}
 function key(c){if(!me)return false; if(c==='KeyE'||c==='KeyF')leave(); else if(c==='KeyC')next(); else if(c==='KeyR')reset(); else if(c==='KeyH')honk(); else if(c==='KeyL')ride.lights=!(ride.lights??lit()); else return /^(Space|Key[GP]|Digit|Numpad)/.test(c); return true}
-const honk=()=>{voice.horn(me.kind); fleet.loud(me,0)}, lit=()=>app.zone()==='park'||app.zone()==='tunnel';
+const honk=()=>{voice.horn(me.kind); fleet.loud(me,0)}, lit=()=>app.zone()==='park'||app.zone()==='tunnel'||app.dark();
 
 // ---------------------------------------------------------------- one frame while you drive
 function tick(dt,pad){t+=dt; others(dt); const k=app.keys, touch=ui.press, r=me.r, s=r.s;

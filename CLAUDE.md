@@ -20,7 +20,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/build.py`, `source/furn.py`, `source/mk.py`, `source/parking.py`
 * `source/ride.js`, `source/drive.js`, `source/drive.css`, `source/engine.js`, `source/engines.py`, `source/rides.py`, `source/rides.mjs`, `source/rides.js`, `source/test_drive.js`, `source/fleet.js`, `source/test_fleet.mjs`
 * `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`, `source/tex5.py`, `source/tex6.py`
-* `source/light`, except the `light_site`, `light_around`, `light_town`, `light_home` and `light_yard` files
+* `source/light`, except the files of `site`, `around`, `town`, `home` and `yard`
 * `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`, `source/vend.js`, `source/items.json`, `source/test_vend.js`, `source/wallet.js`, `source/test_wallet.js`
 * `source/menu.js`, `source/font`
 * `source/sit.js`, `source/chair.js`, `source/mac.js`, `source/mac.css`, `source/test_mac.js`
@@ -30,9 +30,9 @@ Two agents work on this repository. One owns the main building. The other owns t
 
 **Outside agent.** The ground, pool, fountains, trees, sky, louvres, tower and all other buildings.
 
-* `source/outside.py`, `source/residence.py`, `source/nature.js`, `source/way.js`
+* `source/outside.py`, `source/residence.py`, `source/lamps.py`, `source/nature.js`, `source/way.js`, `source/sky.js`
 * `source/o_tex.py`, `source/site_plan`, `source/test_out.js`
-* The `light_site`, `light_around`, `light_town`, `light_home` and `light_yard` files in `source/light`
+* The `light_` and `night_` files of `site`, `around`, `town`, `home` and `yard` in `source/light`
 * `docs/OUTSIDE.md`, `docs/site_plan.html`, `docs/outside_map.svg`, `docs/residence_map.svg`, `docs/reference/outside`
 * New pictures in `source/tex` whose names start with `o_`
 
@@ -43,10 +43,14 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/requirements.txt`, `source/package.json`, `source/package-lock.json`
 * `CREDITS.md`, `CLAUDE.md`, `.gitignore`
 
-The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and moving trees sit in `nature.js`. The outside agent decides how they look, but still follows the shared file rule. To change a file the other agent owns, ask for it instead of editing it.
+The sky, the clock and the lamps sit in `sky.js`, the fog distance and the sun that throws shadows in `app2.js`. The water, fountains, splashes, wind and moving trees sit in `nature.js`. The outside agent decides how they look, but still follows the shared file rule. To change a file the other agent owns, ask for it instead of editing it.
 
 ## Things that break easily
 
+* The light is baked twice, `light_*` for the day and `night_*` with `NIGHT=1`. In a night picture red, green and blue mean yellow lamps, white lamps and sky, so never look at it as a colour picture.
+* The page follows the time in Khouribga. The tests do too. To test another hour, set `PAGE="$PWD/out/walk2.html?time=21:00"` for `test2.js`, `test_out.js` and `test_drive.js`. `T.clock(21)` sets the hour in an open page.
+* `sky.js` changes the shader pieces of three.js before any material exists. Import it early, and check it after an update of three.js.
+* A visitor at noon never loads the night pictures. `due` in `app2.js` decides, and it asks an hour ahead.
 * The baked light must match the shapes. `bash pack2.sh` prints a warning with the name of every part that needs a new bake. Never merge into main with that warning.
 * Furniture uses the random generator `RN`. The outside uses `ORN`. Never mix them, or furniture moves.
 * The parking uses `LV='5 Parking'`. Keep `LV` at `0 Outside`, `0 Around` or `0 Town` in `outside.py`, at `0 Home` or `0 Yard` in `residence.py` and `LV='0 Arcade'` for the arcade. The name decides which light picture a shape uses.

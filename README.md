@@ -35,6 +35,12 @@ npx wrangler pages dev -c wrangler.jsonc -c rooms/wrangler.jsonc
 
 The round map shows where you are and turns with you.
 
+## Day and night
+
+The campus follows the clock of Khouribga, so everybody online sees the same sky. The sun sets at 18:00 behind the school and rises at 6:00 behind the student residence. At night the lanterns glow yellow, the street lamps blue white and the rooms office white. Every fountain has a lamp that changes its colour, and the lights at the top of the tower move.
+
+Add a time to the link to see another hour, such as `?time=18:00`, `?time=21:30` or `?time=6:10`. The clock then stands still, and only you see it.
+
 ## Drive
 
 Take the elevator to P, use the stairs, or walk down the ramp behind the building. The parking holds nine cars, a motorbike and a bicycle. You can drive all of them, up the ramp and over the whole campus.
@@ -241,7 +247,9 @@ bash pack2.sh --bake
 rm -rf ../site/a && cp -r out/site/. ../site/ && cp out/full.blend ../model/1337_khouribga.blend
 ```
 
-Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade`, `site`, `around`, `town`, `home`, `yard` and `park`. Use `bash pack2.sh --page` after you change only `closet.js`, `looks.js`, `wear.js`, `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `chair.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `crowd.js`, `chat.js`, `people.js`, `voice.js`, `lift.js`, `posthog.js` or `page2.html`.
+The night has light pictures of its own. Bake them with `NIGHT=1 bash pack2.sh --bake 48`. After a change of a shape do both, or the lamps no longer fit the walls.
+
+Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade`, `site`, `around`, `town`, `home`, `yard` and `park`. Use `bash pack2.sh --page` after you change only `closet.js`, `looks.js`, `wear.js`, `app2.js`, `sky.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `chair.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `crowd.js`, `chat.js`, `people.js`, `voice.js`, `lift.js`, `posthog.js` or `page2.html`.
 
 1. `build.py` holds the main building's walls, floors, stairs and windows.
 2. `mk.py` patches it and joins all the parts into `full.py`.
@@ -250,7 +258,7 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 5. `parking.py` holds the parking, its tunnel, the ramp and the gate. `mk.py` puts it between the furniture and the outside.
 6. `mats.py` holds the colors, textures and surface relief.
 7. `export.py` turns it all into a Blender file and a web model.
-8. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise and saves the result in `light`.
+8. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise and saves the result in `light`. With `NIGHT=1` both make `light/night_*`. There red is the light of yellow lamps, green of white lamps and blue of the sky. `lamps.py` lists every lamp outside. `sky.js` holds the clock, the sun, the sky and the lamps in the page. It gives the three lights their colour and strength, so one picture is enough for dusk, night and dawn.
 9. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `sit.js` holds the popup, the chair and the way to an iMac, and `mac.js` with `mac.css` is the login and the desktop. `chair.js` holds every other seat. `wallet.js` holds the visitor's money. `vend.js` runs the vending machines and the bag, and `items.json` says what they sell. `sound.js` plays the sounds. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
 10. `assets.py` made `lib/lib.blend` from the downloaded models. You only need it to change them.
 11. `pics.py`, `squeeze.mjs`, `page.py` and `files.js` keep the site small and quick. See below.
