@@ -11,10 +11,10 @@ const once=(k,f)=>{if(!bag.has(k))bag.set(k,f().catch(e=>{bag.delete(k); throw e
 const read=name=>once(name,async()=>{const b=await files.unzip(await files.get('people:'+name)), n=new DataView(b.buffer,b.byteOffset).getUint32(0,true), h=JSON.parse(new TextDecoder().decode(b.subarray(4,4+n))), o={h}; let at=4+n;
   for(const [k,t,w,count] of h.arrays){const T=TYPES[t], q=w*T.BYTES_PER_ELEMENT, d=new Uint8Array(count*q); for(let j=0;j<q;j++)for(let i=0;i<count;i++)d[i*q+j]=b[at+j*count+i]; at+=count*q; o[k]=new T(d.buffer)} return o});
 // Keep the small compressed pictures. Only decode them when fitting an outfit.
-const bytes=name=>once('avif:'+name,()=>files.get('people:'+name+':pic'));
+const bytes=name=>once('avif:'+name,()=>files.best('people:'+name+':pic'));
 const picture=name=>once('pic:'+name,async()=>{const t=new THREE.Texture(await files.decode(await bytes(name))); t.colorSpace=THREE.SRGBColorSpace; t.flipY=false; t.anisotropy=4; t.needsUpdate=true; return t}).catch(e=>{bag.delete('avif:'+name);throw e});
 // pictures are what fills a phone. somebody who tries on everything keeps only the last ones that nobody wears any more
-const worn=new Map(), idle=new Set(), hold=n=>{worn.set(n,(worn.get(n)??0)+1); idle.delete(n)}, letgo=n=>{const c=worn.get(n)-1; worn.set(n,c); if(c)return; idle.add(n); while(idle.size>12){const [old]=idle; idle.delete(old); bag.get('pic:'+old)?.then(t=>{t.dispose(); t.image?.close?.()},()=>{}); bag.delete('pic:'+old)}};
+const worn=new Map(), idle=new Set(), hold=n=>{worn.set(n,(worn.get(n)??0)+1); idle.delete(n)}, letgo=n=>{const c=worn.get(n)-1; worn.set(n,c); if(c)return; idle.add(n); while(idle.size>(files.card.lean?4:12)){const [old]=idle; idle.delete(old); bag.get('pic:'+old)?.then(t=>{t.dispose(); t.image?.close?.()},()=>{}); bag.delete('pic:'+old)}};
 const sum=(a,w)=>{for(let i=w;i<a.length;i++)a[i]+=a[i-w]; return a};   // the files hold only the step from one corner to the next
 const base=()=>read('base').then(b=>{b.sum??=sum(b.mean,3); return b});
 const body=look=>once('body:'+look,async()=>{const [b,p]=await Promise.all([base(),read('body_'+look)]), d=sum(p.pos,3), P=new Float32Array(d.length); for(let i=0;i<d.length;i++)P[i]=(b.sum[i]+d[i])*b.h.step; const r=hand.rig(b,Float32Array.from(b.sum.subarray(0,b.h.skin*3),v=>v*b.h.step)); p.h.hand=hand.measure(r,P,p.h.joints[hand.HAND]); return {P,h:p.h}});

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'module';
 import {writeFileSync,mkdirSync} from 'fs';
-import {Pets,knee,stroke,LONG,DOWN,UP,STROKE} from './pet.js';
+import {Pets,knee,stroke,LONG,DOWN,UP,STROKE} from './pet.js'; import {LONG as SHAKE} from './shake.js';
 const T=1e12, O={i:3,late:1.5,off:[.1,0],yaw:1,side:-2,walk:.5}, P=(x,y,f=1,z=0)=>({x,y,z,yaw:0,f}), s=m=>m.map(x=>x.s+x.id).join();
 {const where={1:P(0,0),2:P(1,0)}, at=id=>where[id]??null; let h=new Pets(); const [m]=h.want(1,O,at,T); assert.deepEqual(m,{...O,id:1,t:'pet',s:'on',at:T%2**32}); assert.equal(s(h.want(2,O,at,T+5)),'','one hand for one cat'); assert.equal(s(h.want(1,{...O,i:4},at,T+5)),'','and one cat for one hand'); assert.equal(s(h.want(2,{...O,i:4},at,T+5)),'on2');
   assert.equal(s(h.stop(1)),'off1'); assert.equal(s(h.want(1,O,at,T+9)),'on1','again'); assert.equal(s(h.moved(at,T+9)),''); where[1]=P(1.4,0); assert.equal(s(h.moved(at,T+10)),'','a few steps to the cat are fine'); where[1]=P(4,0); assert.equal(s(h.moved(at,T+11)),'off1','walking away ends it'); where[2]=null; assert.equal(s(h.moved(at,T+12)),'off2','so does a car');
@@ -19,5 +19,7 @@ const nap=ms=>new Promise(ok=>setTimeout(ok,ms)), join=async at=>{const got=[], 
 const a=await join([0,0,0]), b=await join([0,1.6,Math.PI]), is=(w,s,id)=>{const m=w.last('pet'); return m?.s===s&&m.id===id};
 await a.say({t:'pet',...O}); for(const w of [a,b])assert.ok(is(w,'on',a.id),'everybody hears it'); const c=await join([3,3,0]); assert.equal(c.got[0].pets.length,1); assert.equal(c.got[0].pets[0].id,a.id,'also whoever comes later'); assert.equal('from' in c.got[0].pets[0],false);
 await b.say({t:'shake',to:a.id}); assert.equal(b.last('shake'),undefined,'nobody shakes the hand that pets a cat'); await b.say({t:'pet',...O}); assert.ok(is(b,'on',a.id)); await a.say({t:'pet',no:true}); assert.ok(is(b,'off',a.id)); await b.say({t:'pet',...O}); assert.ok(is(a,'on',b.id)); await b.go(0,9,0); await nap(200); assert.ok(is(a,'off',b.id));
+// right after a handshake the hands are free again, for both of them
+{const real=Date.now, d=await join([20,0,0]), e=await join([20,1.2,Math.PI]); await d.say({t:'shake',to:e.id}); await e.say({t:'shake',to:d.id}); assert.equal(d.last('shake').s,'yes'); await d.say({t:'pet',...O,i:5}); assert.equal(d.last('pet')?.id===d.id,false,'not while they shake hands'); Date.now=()=>real()+SHAKE+50; try{for(const [w,i] of [[d,5],[e,6]]){await w.say({t:'pet',...O,i}); assert.ok(is(a,'on',w.id),'petting works after a handshake'); await w.say({t:'pet',no:true})}}finally{Date.now=real} for(const w of [d,e])room.webSocketClose(w,1000)}
 await a.say({t:'pet',...O}); await room.disco({on:true}); assert.ok(is(b,'off',a.id),'the disco ends it'); const n=b.got.length; await a.say({t:'pet',...O}); assert.equal(b.got.length,n,'and nobody can begin'); await room.disco({on:false}); await a.say({t:'pet',...O}); assert.ok(is(b,'on',a.id)); room.webSocketClose(a,1000); assert.equal(room.pets.on.length,0);
 console.log('pet: all fine'); process.exit(0);
