@@ -26,6 +26,7 @@ npx wrangler pages dev -c wrangler.jsonc -c rooms/wrangler.jsonc
 | Pet a cat | Look at it from close by, then E or click | Look at it, then X or B | Tap the cat or the hint |
 | Let go of the cat | E, Space, or walk | X, B or A, or walk | Tap the hint, or walk |
 | Punch the member of staff of the bocal, floor 3 | Stand close, then E or click | Stand close, then X or B | Tap him |
+| Punch another visitor | Aim from close by, then F or click | Aim, then right bumper | Tap the visitor or the punch button |
 | Stand up from a chair | E, Space, or walk | X, B or A, or walk | Tap the hint, or walk |
 | Chat | Enter to type and send | | Chat button |
 | Log in to an iMac | E or click | X or B, then A | Tap |
@@ -70,6 +71,12 @@ Take the elevator to P, use the stairs, or walk down the ramp behind the buildin
 Everybody online shares the same vehicles. You see and hear the others drive, with their tyre marks, lamps and horns. One person can sit in a vehicle, and the first one gets the seat. You can hit each other, and push parked cars away. They stay where you leave them until the last visitor has gone, then every car stands in its place again.
 
 The black marks of the tyres stay until you leave the page. Whoever comes later does not see the old ones. After 9000 pieces, which is more than a kilometre, the oldest ones go.
+
+## Punch another visitor
+
+Stand within about 1.6 metres of another visitor and aim at their upper body. Press **F**, click them, or tap the punch button on a phone. On a controller, use the right bumper. The server checks range, direction and a 0.55 second cooldown, then shares the punch with everyone in the room. The attacker swings a fist; the other visitor recoils, hears the impact and gets a small shove that follows the normal wall collisions. They can punch back. There is no health bar or elimination.
+
+Punches are disabled while either person is seated, driving, in the pool or elevator, shaking hands, or petting a cat. **E** still offers or accepts a handshake. `node source/test_fight.mjs` checks the shared rules and server messages; `node source/test_fight_browser.mjs` tests two visitors against a running local server and requires Playwright.
 
 ## Shake hands
 

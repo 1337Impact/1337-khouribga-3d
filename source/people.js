@@ -148,6 +148,10 @@ export class Person{
     if(this.kneel>.002&&!this.seat&&!sits)kneel(this,id,tilt,spine,this.kneel);
     if(this.arm>.004&&!this.seat){const k=smooth(0,1,this.arm); if(this.soft)strokes(this,id,tilt,k); else reach(this,id,tilt,spine,k)}
     {const k=this.seat?0:smooth(0,1,this.arm); if(k||this.bent)hand.bend(b.h.hand,this.fingers,k,smooth(0,1,this.grip),this.other); this.bent=k>0}
+    if(this.combat&&!this.seat&&!sits){const {punch=0,hurt=0}=this.combat;
+      if(punch>.001){for(const n of ['RightArm','RightForeArm','RightHand'])tilt(id[n],SIDE,-1.45*punch);tilt(id.Spine2,UP,-.2*punch);hand.bend(b.h.hand,this.fingers,punch,1);this.bent=true}
+      if(hurt>.001){tilt(id.Spine2,SIDE,.28*hurt);tilt(id.Head,SIDE,.18*hurt);for(const n of ['LeftForeArm','RightForeArm'])tilt(id[n],SIDE,-1.2*hurt)}
+    }
     this.act?.(W,id,b,tilt);   // npc.js adds its own poses here
     bones[0].position.copy(hipA); for(let i=0;i<N;i++){const p=b.up[i]; if(p<0)bones[i].quaternion.copy(W[i]); else bones[i].quaternion.copy(qc.copy(W[p]).conjugate().multiply(W[i]))}}
   // of yourself, show only the right arm, on a layer that no mirror sees. or all of you like anybody else, while the camera is outside
