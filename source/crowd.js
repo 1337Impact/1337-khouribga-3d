@@ -21,7 +21,7 @@ export const some=f=>{for(const p of all.values())if(p.now&&f(p.now.x,p.now.y,p.
 const send=o=>{if(ws?.readyState===1)ws.send(JSON.stringify(o))};
 // does somebody else sit on that seat
 export const sits=s=>{for(const p of all.values())if(p.spot===s)return true; return false};
-export const call=k=>send({t:'lift',k}), door=(i,on)=>send({t:'door',i,on});
+export const call=k=>send({t:'lift',k}), door=(i,on)=>send({t:'door',i,on}), chat=text=>send({t:'chat',text});
 
 // h: sc, cam, L, dyn, warm, touch, me() with where you stand, up() stands you up, place(taken) to find a free spot, change() when you go on or off line
 export function init(hooks){h=hooks; h.cam.layers.enable(LAYER); if(!able)return; document.body.classList.add('online'); h.sc.add(group);
@@ -59,6 +59,7 @@ function got(m){const p=all.get(m.id);
   else if(m.t==='join'){add(m.p); tell(m.p.name+' joined')} else if(m.t==='leave'){if(p){tell(p.name+' left'); leave(m.id)}}
   else if(m.t==='name'){if(p){p.name=m.name} else if(m.id===me?.id){me.name=m.name; note(); tell('You are now '+m.name)}} else if(m.t==='mic'){if(p)p.mic=m.on} else if(m.t==='look'){if(p){p.look=m.look; p.style=tidy(m.style); p.body.wear(p.look,p.style)}}
   else if(m.t==='lift')cabin(m.s); else if(m.t==='door'){const d=h.dyn[m.i]; if(d?.man&&!d.lock)d.on=m.on}
+  else if(m.t==='chat'){const own=m.id===me?.id, look=own?me?.look:p?.look; h.chat?.({id:m.id,name:m.name,text:m.text,own,color:Number.isInteger(look)?`hsl(${30+Math.round(look*111)%300} 72% 72%)`:''})}
   else if(m.t==='rtc'){if(all.has(m.from))voice.hear(m)} else if(m.t==='ice')voice.gotIce(m.servers)}
 const cabin=s=>{clock(s.t); liftSync(h.L,s,(h.last()-s.t-skew)/1000)};   // the news may have waited while the page was busy
 function add(q){if(all.has(q.id))return; const style=tidy(q.style), p={...q,style,body:new Person(q.look,q.name,false,warm,style),buf:[],now:null}; p.body.root.visible=false; group.add(p.body.root); all.set(p.id,p); if(q.at)p.buf.push(read(q.at,-1e9))}
