@@ -1,12 +1,14 @@
 // Shaking hands. Stand less than two metres from somebody, look at each other and press E to offer your hand. The other one answers with E, or refuses with X.
-// shake.js holds the rules and the server decides. This file shows the notification, tells people.js where the hands go and brings the two people together.
+// shake.js holds the rules and the server decides. This file shows the hint, tells people.js where the hands go and brings the two people together.
 // crowd.js calls news() and update(), app2.js the rest.
 import * as THREE from 'three';
 import {ASK,LONG,REST,close,facing} from './shake.js';
-const GAP=.98, UP=.62, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), near=(a,to)=>to+Math.round((a-to)/(2*Math.PI))*2*Math.PI, ease=t=>{t=clamp(t,0,1); return t*t*(3-2*t)};   // GAP: how far apart two people stand while they shake. UP: how high the hands meet, as a part of their height
-let h=null, open=[], on=[], shy=new Map(), over=null, asked=false, seen='';   // over: {p,kind} is what the notification says and what E does
-// h: send, say, keep, cam, touch, wall(a,b), id(), me() like in crowd.js, tall() your height, all() the others
-export function init(hooks){h=hooks}
+const UP=.62, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), near=(a,to)=>to+Math.round((a-to)/(2*Math.PI))*2*Math.PI, ease=t=>{t=clamp(t,0,1); return t*t*(3-2*t)};   // UP: how high the hands meet, as a part of their height
+// how far apart two people stand while they shake. short arms need less
+export const gap=(a=1.75,b=1.75)=>.98-Math.max(0,1.72-Math.min(a,b))*.6;
+let h=null, open=[], on=[], shy=new Map(), over=null, own=null, asked=false, seen='';   // over: {p,kind} is what the hint says and what E does
+// h: send, say, box, cam, touch, wall(a,b), id(), me() like in crowd.js, tall() your height, all() the others
+export function init(hooks){h=hooks; h.box.onclick=()=>{act()}}
 const who=id=>{for(const p of h.all())if(p.id===id)return p; return null}, now=()=>performance.now();
 const spot=p=>p.now&&!p.drives?p.now:null, self=()=>{const s=h.me(); return {x:s.x,y:s.y,z:s.z,yaw:s.yaw,f:(s.wet?2:0)|(s.sit?16:0)}};
 export const aimed=()=>over!==null, kind=()=>over?.kind??null, mine=()=>on.find(o=>o.a===h?.id()||o.b===h?.id())??null, busy=()=>!!h&&!!mine();
@@ -18,7 +20,7 @@ export function news(m){const id=h.id(), o={a:m.a,b:m.b,t:now()}, was=open.lengt
   else if(m.s==='off'&&m.b===id&&p&&was>open.length)h.say(`${p.name} took the hand back`)}
 export function lost(){open=[]; on=[]; shy.clear()}
 
-// ---------------------------------------------------------------- the notification and the keys
+// ---------------------------------------------------------------- the hint and the keys
 const at=new THREE.Vector3(), eye=new THREE.Vector3();
 // free: you stand on your feet and nothing else is open. else_: you point at a button, a door or a screen, and E belongs to that
 export function look(free,else_){asked=true; let o=null; const id=h?.id();
@@ -26,9 +28,9 @@ export function look(free,else_){asked=true; let o=null; const id=h?.id();
     if(offer)o={p:who(offer.a),kind:'answer'}; else if(out&&who(out.b))o={p:who(out.b),kind:'wait'};
     else if(!else_){let best=9; for(const p of h.all()){const s=spot(p); if(!s||!facing(me,s)||now()-(shy.get(p.id)??-1e9)<REST||on.some(q=>q.a===p.id||q.b===p.id))continue; const d=Math.hypot(s.x-me.x,s.y-me.y); if(d<best&&!h.wall(eye.copy(h.cam.position),at.set(s.x,s.z+1.3,-s.y))){best=d; o={p,kind:'ask'}}}}}
   over=o; show()}
-// the round notification at the top, the one that also tells what you bought. names come from strangers, and it only ever sets them as text
-function show(){const key=over?over.kind+over.p.id+over.p.name:''; if(!h||key===seen)return; seen=key; if(!over)return h.keep('',null); const {kind:k,p:{name:n}}=over, t=h.touch;
-  h.keep(k==='ask'?`${t?'Tap here':'Press E'} to shake hands with ${n}`:k==='answer'?`${n} wants to shake hands. ${t?'Tap here to shake, or walk away':'Press E to shake, X to refuse'}`:`Waiting for ${n}`,t&&k!=='wait'?()=>act():null)}
+// the hint at the bottom, in the place and the look of the one about Tab. names come from strangers, and it only ever sets them as text
+function show(){const key=over?over.kind+over.p.id+over.p.name:''; if(!h||key===seen)return; seen=key; const e=h.box; e.classList.toggle('on',!!over); if(!over)return; const {kind:k,p:{name:n}}=over, [E,text,X,no]=e.children, tap=h.touch?'Tap here to ':'';
+  text.textContent=k==='wait'?`Waiting for ${n}`:tap+(k==='ask'?`${tap?'shake':'Shake'} hands with ${n}`:`${tap?'accept':'Accept'} the handshake of ${n}`); E.hidden=k==='wait'; X.hidden=no.hidden=k!=='answer'||h.touch; e.classList.toggle('plain',k==='wait')}
 // E. true means nothing else hears the key
 export function act(){if(busy())return true; if(!over)return false; if(over.kind!=='wait')h.send({t:'shake',to:over.p.id}); return true}
 // X refuses an offer or takes your own hand back
@@ -38,11 +40,11 @@ export function leave(){const o=open.find(o=>o.a===h?.id()); if(o)h.send({t:'sha
 
 // ---------------------------------------------------------------- both step together and look at each other
 // what app2.js walks and looks while your handshake runs, or null. x and y are like the keys
-export function pull(yaw,pitch,dt){const o=h&&mine(); if(!o)return null; const p=who(o.a===h.id()?o.b:o.a), s=p&&spot(p); if(!s)return null; const me=h.me(), dx=s.x-me.x, dy=s.y-me.y, d=Math.hypot(dx,dy)||1, t=now()-o.t, e=d-GAP; let m=t<LONG-700&&Math.abs(e)>.03?clamp(e*1.3,-.3,.5):0;
+export function pull(yaw,pitch,dt){const o=h&&mine(); if(!o)return null; const p=who(o.a===h.id()?o.b:o.a), s=p&&spot(p); if(!s)return null; const me=h.me(), dx=s.x-me.x, dy=s.y-me.y, d=Math.hypot(dx,dy)||1, t=now()-o.t, e=d-gap(p.body.height,own?.height); let m=t<LONG-700&&Math.abs(e)>.03?clamp(e*1.3,-.3,.5):0;
   const c=Math.cos(yaw), q=Math.sin(yaw), X=dx/d*m, Y=dy/d*m, out={x:X*c+Y*q,y:Y*c-X*q,yaw,pitch}; if(t<1500){const k=1-Math.exp(-dt*7), to=near(yaw,Math.atan2(-dx,dy)); out.yaw=yaw+(to-yaw)*k; out.pitch=pitch+(-.3-pitch)*k} return out}
 
 // ---------------------------------------------------------------- every frame, before crowd.js draws the people
-export function update(body){if(!h)return; const T=now(), id=h.id(); if(!asked){over=null; show()} asked=false;
+export function update(body){own=body; if(!h)return; const T=now(), id=h.id(); if(!asked){over=null; show()} asked=false;
   for(const o of open)if(T-o.t>=ASK&&o.a===id&&who(o.b))h.say(`${who(o.b).name} did not answer`);
   const here=i=>i===id||!!who(i); open=open.filter(o=>T-o.t<ASK&&here(o.a)&&here(o.b)); on=on.filter(o=>T-o.t<LONG&&here(o.a)&&here(o.b));
   const B=i=>i===id?body:who(i)?.body, S=i=>i===id?h.me():spot(who(i)), tall=b=>b?.height??1.75;

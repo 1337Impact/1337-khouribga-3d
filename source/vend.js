@@ -101,9 +101,7 @@ export function follow(){for(const f of flying)if(f.phase==='take'){const k=ease
 // ---------------------------------------------------------------- the bag on the screen
 export let shown=false; let art=null, tell=0;
 function badge(pop){const n=count(), e=$('#bag'), q=$('#bag i'); q.textContent=n>99?'99+':n; q.hidden=!n; e.setAttribute('aria-label',`Open your bag. ${n===1?'1 thing':n+' things'} inside`); if(pop){e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop')}}
-export function say(s){const e=$('#note'); e.textContent=s; e.classList.add('on'); e.classList.remove('tap'); e.onclick=null; clearTimeout(tell); tell=setTimeout(()=>{tell=0; keep()},2600)}
-// a notification that stays for as long as it is true, like the offer to shake hands. news from say() goes first and then it comes back. tap: what a finger on it does
-let kept='', tap=null; export function keep(s=kept,f=tap){kept=s; tap=f; if(tell)return; const e=$('#note'); if(s)e.textContent=s; e.classList.toggle('on',!!s); e.classList.toggle('tap',!!(s&&f)); e.onclick=s?f:null}
+export function say(s){const e=$('#note'); e.textContent=s; e.classList.add('on'); clearTimeout(tell); tell=setTimeout(()=>e.classList.remove('on'),2600)}
 const CUPSVG=c=>`<svg viewBox="0 0 60 60" width="100%" height="100%" aria-hidden="true"><path d="M13 14h34l-5 40a3 3 0 0 1-3 2.6H21a3 3 0 0 1-3-2.6z" fill="#f6f1e6" stroke="#d8cdb8"/><path d="M14.7 25h30.600l-2.200 18H16.900z" fill="#7a4a2b"/><ellipse cx="30" cy="14" rx="17.5" ry="5.5" fill="#fffaf0" stroke="#d8cdb8"/><ellipse cx="30" cy="14.6" rx="14.8" ry="3.9" fill="${c}"/></svg>`;
 // a product cut out of the picture on the shelf
 function icon(id){const e=document.createElement('span'); e.className='pic'; if(ITEMS[id].kind==='coffee'){e.innerHTML=CUPSVG(ITEMS[id].top); return e}

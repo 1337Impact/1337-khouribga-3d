@@ -22,7 +22,7 @@ npx wrangler pages dev -c wrangler.jsonc -c rooms/wrangler.jsonc
 | Doors and elevator | E or click | X or B | Tap |
 | Microphone | V turns it on or off, hold V to talk | | Microphone button |
 | Sit on a chair | Look at it, then E or click | Look at it, then X or B | Tap the popup |
-| Shake hands | Stand face to face, then E. X refuses | Stand face to face, then X. B refuses | Tap the notification |
+| Shake hands | Stand face to face, then E. X refuses | Stand face to face, then X. B refuses | Tap the hint |
 | Stand up from a chair | E, Space, or walk | X, B or A, or walk | Tap the hint, or walk |
 | Chat | Enter to type and send | | Chat button |
 | Log in to an iMac | E or click | X or B, then A | Tap |
@@ -60,7 +60,7 @@ The black marks of the tyres stay until you leave the page. Whoever comes later 
 
 ## Shake hands
 
-Stand less than two metres from another visitor and look at each other. A notification at the top says that you can press E to shake hands with them. The other one reads who asks, and answers with E or refuses with X. After a yes both step together, the palms meet, the fingers close around the other hand, and everybody around sees it. An offer ends after 10 seconds, or when one of you walks away. Whoever says no is not asked by the same person again for 20 seconds. It does not work on a chair, at the wheel or in the pool.
+Stand less than two metres from another visitor and look at each other. A hint at the bottom says that you can press E to shake hands with them. The other one reads who asks, and answers with E or refuses with X. After a yes both step together, the palms meet, the fingers close around the other hand, and everybody around sees it. An offer ends after 10 seconds, or when one of you walks away. Whoever says no is not asked by the same person again for 20 seconds. It does not work on a chair, at the wheel or in the pool.
 
 ## Sit on a chair
 
