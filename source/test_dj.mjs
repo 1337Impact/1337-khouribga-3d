@@ -1,0 +1,42 @@
+// No media is loaded: synthetic video IDs exercise playlist ordering and shared state.
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+import {fileURLToPath} from 'node:url';
+const songs=['test_song01','test_song02'];
+const built=await build({stdin:{contents:"export {Campus} from './server.js'; export {nearTV,nextSong} from './dj-rules.js';",resolveDir:fileURLToPath(new URL('.',import.meta.url))},bundle:true,platform:'node',format:'esm',write:false,plugins:[{name:'test-runtime',setup(b){
+  b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'workers',namespace:'test'}));
+  b.onLoad({filter:/.*/,namespace:'test'},()=>({contents:'export class DurableObject {}'}));
+  b.onLoad({filter:/playlist\.json$/},()=>({contents:JSON.stringify(songs),loader:'json'}));
+}}]});
+const {Campus,nearTV,nextSong}=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
+assert.equal(nextSong(songs,null),songs[0]);
+assert.equal(nextSong(songs,songs[0]),songs[1]);
+assert.equal(nextSong(songs,songs[1]),songs[0]);
+assert.equal(nextSong([],null),undefined);
+assert.equal(nearTV({x:38,y:7.8,z:11.8}),true);
+assert.equal(nearTV({x:38,y:7.8,z:8.55}),false);
+assert.equal(nearTV({x:41,y:7.8,z:11.8}),false);
+const c=Object.create(Campus.prototype), received=[],other=[];
+const ws={send:s=>received.push(JSON.parse(s)),serializeAttachment(){}}, peer={send:s=>other.push(JSON.parse(s))};
+let p={id:1,at:[38,7.8,11.8,0,0,0]};
+const stored=new Map();
+Object.assign(c,{all:new Map([[ws,p],[peer,{id:2}]]),cars:{c:{}},chat:new Map(),pets:{clear:()=>[]},show:null,ctx:{storage:{put:async(k,v)=>stored.set(k,v),delete:async k=>stored.delete(k)}}});
+const request=async o=>{c.chat.clear(); await c.webSocketMessage(ws,JSON.stringify({t:'dj',...o})); return received.at(-1)};
+c.budget=new Map();
+assert.equal((await request({action:'next'})).ok,false);
+assert.equal((await request({action:'unlock',password:'wrong'})).ok,false);
+assert.equal((await request({action:'unlock',password:'music'})).ok,true);
+assert.equal((await request({action:'next'})).ok,true);
+assert.equal(c.show.song,songs[0]);
+assert.equal(stored.get('show').song,songs[0]);
+assert.deepEqual(received.find(m=>m.t==='disco'),other.find(m=>m.t==='disco'));
+assert.equal((await request({action:'next'})).ok,false); // shared loading cooldown
+c.lastDJ=0;
+await request({action:'next'}); assert.equal(c.show.song,songs[1]);
+c.lastDJ=0;
+await request({action:'next'}); assert.equal(c.show.song,songs[0]);
+p=c.all.get(ws); p.at[2]=8.55;
+assert.equal((await request({action:'next'})).ok,false);
+p.at[2]=11.8; p.djUntil=0;
+assert.equal((await request({action:'next'})).ok,false);
+console.log('DJ checks passed: password, proximity, authorization, ordering, cooldown, persistence and shared broadcast.');
