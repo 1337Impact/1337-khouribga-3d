@@ -17,7 +17,7 @@ const D2R=Math.PI/180, REACH=1.9, EYE=.6, clamp=(v,a,b)=>Math.max(a,Math.min(b,v
 let app=null, macs=[], shape=null, target=null, state='', seat=null, box=null, desk=null, wall='', code=null, size='';
 export const busy=()=>state!=='', moving=()=>state==='sit'||state==='stand', aimed=()=>target!==null, now=()=>state;
 // what the others see: you walk to the chair and sit on it, turned to the screen. the chair rolls, so this follows it
-export function body(){if(!state)return null; const p=app.cam.position, r=app.cam.rotation; if(seat.t<seat.walk+.35)return {x:p.x,y:-p.z,z:seat.floor,yaw:r.y,pitch:r.x}; const [x,z,turn]=seat.chair(seat.t); return {x,y:-z,z:seat.floor,yaw:turn-Math.PI/2,pitch:-.12,sit:true,desk:true}}
+export function body(){if(!state)return null; const p=app.cam.position, r=app.cam.rotation; if(seat.t<seat.walk+.35)return app.seated(seat.m.chair.x,-seat.m.chair.z,seat.floor)??{x:p.x,y:-p.z,z:seat.floor,yaw:r.y,pitch:r.x}; const [x,z,turn]=seat.chair(seat.t); return {x,y:-z,z:seat.floor,yaw:turn-Math.PI/2,pitch:-.12,sit:true,desk:true}}
 export const where=()=>[app.cam.position.x,-app.cam.position.z,seat.floor];
 
 // inst is the list of all furniture, lods draws it, model is the iMac. every iMac gets the chair that stands in front of its screen

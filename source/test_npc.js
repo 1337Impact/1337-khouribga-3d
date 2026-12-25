@@ -18,7 +18,7 @@ const {chromium}=require('playwright'), path=require('node:path'); let bad=0; co
   // through a click and through E
   await stand(1.2); await frames(6); await p.mouse.click(280,180); await p.waitForFunction('T.npc.debug.s.hits===1',null,{timeout:20000}); ok('a click punches',true); await shot('hit');
   await stand(1.2); await p.waitForTimeout(600); await frames(4); await p.keyboard.press('e'); await p.waitForFunction('T.npc.debug.s.hits===2',null,{timeout:20000}); ok('E punches',true);
-  await stand(1.2); await p.waitForTimeout(600); await frames(4); await p.evaluate(()=>{T.act(); T.act(); T.act()}); await p.waitForTimeout(900); ok('three quick clicks are one punch',await n('hits')===3,await n('hits'));
+  await stand(1.2); await p.waitForTimeout(600); await frames(4); await p.evaluate(()=>{T.act(); T.act(); T.act()}); await p.waitForFunction('T.npc.debug.s.hits>=3',null,{timeout:20000}); await p.waitForTimeout(900); await frames(4); ok('three quick clicks are one punch',await n('hits')===3,await n('hits'));
   for(let i=3;i<6;i++){await stand(1.2); await p.waitForTimeout(600); await frames(4); await p.evaluate('T.act()'); await p.waitForFunction(i=>T.npc.debug.s.hits>i||T.npc.debug.s.mode==='down',i,{timeout:20000})}
   ok('he falls after six',await n('mode')==='down'); await p.waitForFunction('T.npc.debug.s.wait>1.5',null,{timeout:30000}); await p.evaluate(()=>{const s=T.npc.debug.s; T.lookAt(s.x-.6,12.1,-s.y)}); await frames(3); await shot('down'); ok('nobody hits him on the floor',!await p.evaluate('T.npc.aimed()'));
   await p.waitForFunction("T.npc.debug.s.mode!=='down'",null,{timeout:60000}); ok('he gets up again',await n('hits')===0); await frames(3); await shot('up');
