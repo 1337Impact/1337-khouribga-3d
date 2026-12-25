@@ -15,8 +15,10 @@ if [ "$1" = "--bake" ]; then
   $PY -I light.py out ${ATLAS:-0 1 2 3 arcade site around town home yard park} 2>&1 | grep -a "range\|Error"
 fi
 [ "$1" = "--page" ] && [ -f out/shell.glb ] || { $PY -I pics.py; node squeeze.mjs; }
-npx esbuild app2.js --bundle --minify --format=iife --outfile=out/app2.min.js --log-level=error
-npx esbuild mac.js --bundle --minify --format=esm --loader:.css=text --outfile=out/mac.min.js --log-level=error   # the desktop of the iMacs, which loads when you come close to one
-npx esbuild drive.js --bundle --minify --format=esm --loader:.css=text --outfile=out/drive.min.js --log-level=error   # the cars and how they drive, loads after the furniture
-npx esbuild cats.js --bundle --minify --format=esm --outfile=out/cats.min.js --log-level=error   # the cats, load after the cars
+ES=./node_modules/.bin/esbuild; [ -x "$ES" ] || ES="npx esbuild"
+$ES app2.js --bundle --minify --format=iife --outfile=out/app2.min.js --log-level=error & P1=$!
+$ES mac.js --bundle --minify --format=esm --loader:.css=text --outfile=out/mac.min.js --log-level=error & P2=$!   # the desktop of the iMacs, which loads when you come close to one
+$ES drive.js --bundle --minify --format=esm --loader:.css=text --outfile=out/drive.min.js --log-level=error & P3=$!   # the cars and how they drive, loads after the furniture
+$ES cats.js --bundle --minify --format=esm --outfile=out/cats.min.js --log-level=error & P4=$!   # the cats, load after the cars
+wait $P1 && wait $P2 && wait $P3 && wait $P4
 $PY -I page.py
