@@ -7,6 +7,7 @@ import {HZ,newLift,restoreLift,liftCall,liftMove,between,busy} from './lift.js';
 import {LOOKS,tidy} from './looks.js';
 import {Garage} from './fleet.js';
 import {Hands} from './shake.js';
+import {mix,news} from './show.js';
 const MAX=32, TICK=80, POS=16, GONE=150e3, STUN=[{urls:'stun:stun.cloudflare.com:3478'}];
 const ANON=/^user_[a-z]{4}$/, known=n=>Number.isInteger(n)&&n>=0&&n<LOOKS, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words
 const clean=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,18).trim();
@@ -16,14 +17,17 @@ const say=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').
 export default {fetch:()=>new Response('Not found',{status:404})};
 
 export class Campus extends DurableObject{
-  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase='';
+  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null;
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
     // the object sleeps while nobody moves. each socket carries its visitor, so nothing is lost
     this.all=new Map(); for(const ws of ctx.getWebSockets()){const p=ws.deserializeAttachment(); if(p)this.all.set(ws,p)}
-    ctx.blockConcurrencyWhile(async()=>{this.lift=await restoreLift(ctx.storage); if(this.all.size){this.cars=new Garage(await ctx.storage.get('cars')); this.cars.wake(new Set([...this.all.values()].map(p=>p.id))); this.cars.dirty=true; this.park()}})}
+    ctx.blockConcurrencyWhile(async()=>{this.lift=await restoreLift(ctx.storage); this.show=await ctx.storage.get('show')??null; if(this.all.size){this.cars=new Garage(await ctx.storage.get('cars')); this.cars.wake(new Set([...this.all.values()].map(p=>p.id))); this.cars.dirty=true; this.park()}})}
   async fetch(){const {0:mine,1:ws}=new WebSocketPair(); this.sweep();
     if(this.ctx.getWebSockets().filter(w=>w.readyState===1).length>=MAX){ws.accept(); ws.close(4001,'full')} else this.ctx.acceptWebSocket(ws);
     return new Response(null,{status:101,webSocket:mine})}
+  // disco mode: what plays and since when, see show.js. nothing a visitor sends may ever end up here
+  async disco(o){const now=Date.now(); if(o){this.show=mix(this.show,o,now); if(this.show)await this.ctx.storage.put('show',this.show); else await this.ctx.storage.delete('show'); this.tell({t:'disco',s:news(this.show,now)})}
+    return {people:this.all.size,show:news(this.show,now)}}
   // everybody except one
   tell(o,but){const s=typeof o==='object'&&!(o instanceof ArrayBuffer)?JSON.stringify(o):o; for(const ws of this.all.keys())if(ws!==but)try{ws.send(s)}catch{}}
   keep(ws,p){this.all.set(ws,p); ws.serializeAttachment(p)}
@@ -77,7 +81,7 @@ export class Campus extends DurableObject{
     const count=Array(LOOKS).fill(0); for(const p of used)count[p.look]++; const least=Math.min(...count), free=count.flatMap((n,i)=>n===least?[i]:[]);
     const look=known(o.look)?o.look:free[Math.floor(Math.random()*free.length)];
     const p={id,look,style:known(o.look)?tidy(o.style):null,name:clean(o.name)||this.anon(),mic:false,at:null}, open=({key,...q})=>q;
-    ws.send(JSON.stringify({t:'welcome',id,look,style:p.style,name:p.name,people:used.map(open),lift:this.news(),cars:this.cars.list()})); this.keep(ws,{...p,key}); this.tell({t:'join',p},ws)}
+    ws.send(JSON.stringify({t:'welcome',id,look,style:p.style,name:p.name,people:used.map(open),lift:this.news(),cars:this.cars.list(),disco:news(this.show,Date.now())})); this.keep(ws,{...p,key}); this.tell({t:'join',p},ws)}
   move(ws,p,b){const d=new DataView(b), at=[d.getFloat32(0,true),d.getFloat32(4,true),d.getFloat32(8,true),d.getInt16(12,true),d.getInt8(14),d.getUint8(15)]; if(!at.slice(0,3).every(v=>Math.abs(v)<2000))return; p.at=at; this.moved.add(ws); this.wake()}
   wake(){if(this.timer===null){this.last=Date.now(); this.timer=setTimeout(()=>this.tick(),TICK)}}
   tick(){const now=Date.now(), L=this.lift; let dt=Math.min(1,(now-this.last)/1000); this.last=now;

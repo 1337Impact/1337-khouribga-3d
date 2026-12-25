@@ -98,6 +98,14 @@ wallet.on(({balance,change,what})=>{});   // hear about every change
 
 Amounts are whole dirhams. `START` in that file is what a new visitor gets. The money is play money. A visitor can change it in their own browser, so never use it for anything real.
 
+## Disco mode
+
+Now and then the campus turns into a disco. The daylight fades, coloured lights wander over everything, a mirror ball turns in the entrance hall and another one in front of the stage on floor 3, and whoever stands still dances to the beat. Everybody online sees it start and end at the same moment, without a reload, and keeps their place, their car and their voice call.
+
+The music is either a loop made for this campus or a YouTube video on the wide screen of the stage on floor 3. You hear it everywhere, loudest in front of the stage. The sound button and M silence it. With a video, your browser loads the player from `youtube-nocookie.com`, so YouTube sees your visit. If YouTube refuses the video, the loop plays instead. If your computer asks for less motion, the lights turn slowly and nothing pulses.
+
+`source/disco.js` holds the lights, the screen and the player, `source/show.js` what plays and since when, and `source/disco.py` makes the loop `audio/disco.mp3` with maths. The dancing is in `source/people.js`. `node test_disco.js` checks what visitors see and hear.
+
 ## Other people
 
 Unless you choose a character, the server picks one of 20 at random, preferring characters nobody else is using. They differ in height (1.52 to 1.95 m), skin, hair and clothes, and they walk and run with the recorded steps of real people. Everybody else sees the same character. You see your own in the elevator mirror. You can also choose the same character as a friend.
@@ -256,7 +264,7 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 6. `mats.py` holds the colors, textures and surface relief.
 7. `export.py` turns it all into a Blender file and a web model.
 8. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise and saves the result in `light`.
-9. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `sit.js` holds the popup, the chair and the way to an iMac, and `mac.js` with `mac.css` is the login and the desktop. `chair.js` holds every other seat. `wallet.js` holds the visitor's money. `vend.js` runs the vending machines and the bag, and `items.json` says what they sell. `sound.js` plays the sounds. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
+9. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `sit.js` holds the popup, the chair and the way to an iMac, and `mac.js` with `mac.css` is the login and the desktop. `chair.js` holds every other seat. `wallet.js` holds the visitor's money. `disco.js` is the disco mode. `vend.js` runs the vending machines and the bag, and `items.json` says what they sell. `sound.js` plays the sounds. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
 10. `assets.py` made `lib/lib.blend` from the downloaded models. You only need it to change them.
 11. `pics.py`, `squeeze.mjs`, `page.py` and `files.js` keep the site small and quick. See below.
 12. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural. `tex5.py` cuts the products out of photos and draws the fronts of the machines. The product photos are not in this repository, and without them it only draws the fronts. `lib/artofbreak.jpg` holds the two posters and `lib/hand.woff` the font of the buttons.
