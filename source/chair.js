@@ -45,4 +45,5 @@ export function tick(dt,go){if(!cur)return; if(!go)cur.armed=true; else if(cur.a
 // where your eyes are
 export function eye(v){const {s,from}=cur, k=ease(clamp(cur.t,0,1)), low=ease(clamp(cur.t*1.5-.5,0,1)); return v.set(from[0]+(s.x-from[0])*k,from[1]+(s.z+Math.max(LOW,s.h+EYE)-from[1])*low,from[2]+(-s.y-from[2])*k)}
 // what the others see, like me() in app2.js
+export const current=()=>cur?.s;
 export function body(yaw,pitch){if(!cur)return null; const {s,from}=cur, k=ease(clamp(cur.t,0,1)); return {x:from[0]+(s.x-from[0])*k,y:-from[2]+(s.y+from[2])*k,z:s.z,yaw,pitch,sit:!cur.up&&cur.t>.35}}

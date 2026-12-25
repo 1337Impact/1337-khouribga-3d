@@ -72,16 +72,14 @@ const turn=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k, high=s=>s.f&CAB
 function where(p,t){const B=p.buf; if(!B.length)return null; while(B.length>1&&B[1].t<=t)B.shift(); const a=B[0], b=B[1]; let k=b&&b.t>a.t?Math.max(0,Math.min(1,(t-a.t)/(b.t-a.t))):0; if(b&&Math.hypot(b.x-a.x,b.y-a.y)>4)k=k<1?0:1; const q=b??a, za=high(a), c=k>.5?q:a; return {x:a.x+(q.x-a.x)*k,y:a.y+(q.y-a.y)*k,z:za+(high(q)-za)*k,yaw:turn(a.yaw,q.yaw,k),pitch:a.pitch+(q.pitch-a.pitch)*k,f:c.f,ground:!!(c.f&G),wet:!!(c.f&WET)}}
 
 // ---------------------------------------------------------------- every frame. s: x y z yaw pitch ground wet cab open
-let satAt=0;
-// on which seat somebody sits. the chair of an iMac rolls to where they sit. when two people take the same seat in the same moment, the one with the lower number keeps it
-function sitting(p,q,s,now){const spot=q.f&SIT?p.spot&&Math.hypot(p.spot.x-q.x,p.spot.y-q.y)<.3&&Math.abs(p.spot.z-q.z)<.5?p.spot:chair.at(q.x,q.y,q.z):null, desk=!!(q.f&DESK); if(p.spot&&p.spot!==spot)chair.back(p.spot); p.spot=spot;
-  if(spot){if(desk)chair.roll(spot,q.x,q.y,q.yaw); if(satAt&&now-satAt<3000&&p.id<me.id&&chair.at(s.x,s.y,s.z)===spot)h.up()}
+// on which seat somebody sits. the chair of an iMac rolls to where they sit. when two people share a seat, even after reconnecting, the one with the lower number keeps it
+function sitting(p,q,s){const spot=q.f&SIT?p.spot&&Math.hypot(p.spot.x-q.x,p.spot.y-q.y)<.3&&Math.abs(p.spot.z-q.z)<.5?p.spot:chair.at(q.x,q.y,q.z):null, desk=!!(q.f&DESK); if(p.spot&&p.spot!==spot)chair.back(p.spot); p.spot=spot;
+  if(spot){if(desk)chair.roll(spot,q.x,q.y,q.yaw); else chair.back(spot); if(s.sit&&p.id<me.id&&chair.at(s.x,s.y,s.z)===spot)h.up()}
   return q.f&SIT?{h:spot?.h??.475,yaw:desk?q.yaw:spot?.yaw??null,desk}:null}
 let tick=0; export function update(dt){if(!able||state==='off')return; const now=performance.now(), s=h.me();
-  if(s.sit&&!satAt)satAt=now; else if(!s.sit)satAt=0;
   if(state==='on'){
     if(now-sentAt>=SEND){const f=(s.ground?G:0)|(s.wet?WET:0)|(s.cab?CAB:0)|(s.open?OPEN:0)|(s.sit?SIT:0)|(s.desk?DESK:0), z=s.cab?s.z-h.L.z:s.z, yaw=Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw)), key=[s.x.toFixed(2),s.y.toFixed(2),z.toFixed(2),yaw.toFixed(2),s.pitch.toFixed(2),f].join(); if(key!==sent&&ws?.readyState===1){sent=key; sentAt=now; const d=new DataView(new ArrayBuffer(16)); d.setFloat32(0,s.x,true); d.setFloat32(4,s.y,true); d.setFloat32(8,z,true); d.setInt16(12,Math.round(yaw*1e4),true); d.setInt8(14,Math.round(s.pitch*80)); d.setUint8(15,f); ws.send(d.buffer)}}
-    for(const p of all.values()){const q=p.now=where(p,now-(skew??0)-LATE); p.body.root.visible=!!q; if(!q)continue; p.body.say(p.name,p.mic&&voice.talking(p.id)); const car=fleet?.of(p.id); if(car){const o=car.o.position; q.x=o.x; q.y=-o.z; q.z=o.y; p.body.ride(dt,car,h.cam)} else if(q.seat=sitting(p,q,s,now),p.body.pose(dt,q,h.cam))sound.walker(q.x,q.y,q.z,p.body.sp>4.4,q.f&CAB?'stepscab':q.f&OPEN?'out':'stepsin')}
+    for(const p of all.values()){const q=p.now=where(p,now-(skew??0)-LATE); p.body.root.visible=!!q; if(!q)continue; p.body.say(p.name,p.mic&&voice.talking(p.id)); const car=fleet?.of(p.id); if(car){const o=car.o.position; q.x=o.x; q.y=-o.z; q.z=o.y; p.body.ride(dt,car,h.cam)} else if(q.seat=sitting(p,q,s),p.body.pose(dt,q,h.cam))sound.walker(q.x,q.y,q.z,p.body.sp>4.4,q.f&CAB?'stepscab':q.f&OPEN?'out':'stepsin')}
     if(body){body.root.visible=s.cab; if(s.cab)body.pose(dt,s,null)}}
   voice.update(dt); tick+=dt; if(tick>.12){tick=0; show()}}
 export const dots=()=>live()?[...all.values()].filter(p=>p.now).map(p=>[p.now.x,p.now.y,p.now.z,colour(p.look)]):[];

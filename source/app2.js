@@ -290,7 +290,7 @@ async function arrive(data,head,tell){
   home.updateMatrixWorld(true); still(home); await warm(home); sc.add(home);
   const all=plant(by,data.inst); for(const g of lods)for(const T of g.tier)if(T)for(const o of T)o.visible=false; await warm(all); sc.add(all); vend.models(by); shown='x'; fresh();
   const motion=matchMedia('(prefers-reduced-motion: reduce)').matches; chair.setup({cam,lods,inst:data.inst,solid:tree,popup:$('#perch'),touch,still:motion,taken:crowd.sits,sound:sound.sit,calm:()=>{want=0; v.set(0,0,0)},turn:(y,p)=>{yaw=y;pitch=p},free:()=>{want=0; v.set(0,0,0); eye=null}});
-  seat.setup({cam,lods,inst:data.inst,model:by['T|imac'],solid:tree,popup:$('#sit'),touch,calm,still:motion,taken:(x,y,z)=>{const s=chair.at(x,y,z); return !!s&&crowd.sits(s)},lock:()=>{if(relock)grab()}}); window.T.furnished=true}
+  seat.setup({cam,lods,inst:data.inst,model:by['T|imac'],solid:tree,popup:$('#sit'),touch,calm,still:motion,seated:(x,y,z)=>chair.still()&&chair.current()===chair.at(x,y,z)?chair.body(yaw,pitch):null,taken:(x,y,z)=>{const s=chair.at(x,y,z); return !!s&&crowd.sits(s)},lock:()=>{if(relock)grab()}}); window.T.furnished=true}
 async function rest(data,head){
   const deep=basement(head).catch(e=>{watchError(e); console.error(e)});
   if(!window.T.furnished)await arrive(data,head);
