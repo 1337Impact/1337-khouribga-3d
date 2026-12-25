@@ -10,7 +10,7 @@ let h=null, open=[], on=[], shy=new Map(), over=null, own=null, asked=false, see
 // h: send, say, box, cam, touch, wall(a,b), id(), me() like in crowd.js, tall() your height, all() the others
 export function init(hooks){h=hooks; h.box.onclick=()=>{act()}}
 const who=id=>{for(const p of h.all())if(p.id===id)return p; return null}, now=()=>performance.now();
-const spot=p=>p.now&&!p.drives?p.now:null, self=()=>{const s=h.me(); return {x:s.x,y:s.y,z:s.z,yaw:s.yaw,f:(s.wet?2:0)|(s.sit?16:0)}};
+const spot=p=>p.now&&!p.drives&&!p.body.pet?p.now:null, self=()=>{const s=h.me(); return {x:s.x,y:s.y,z:s.z,yaw:s.yaw,f:(s.wet?2:0)|(s.sit?16:0)}};
 export const aimed=()=>over!==null, kind=()=>over?.kind??null, mine=()=>on.find(o=>o.a===h?.id()||o.b===h?.id())??null, busy=()=>!!h&&!!mine();
 
 // ---------------------------------------------------------------- what the server says
