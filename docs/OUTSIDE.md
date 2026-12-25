@@ -82,6 +82,10 @@ You can walk inside the line `OEDGE`, and through a gap in its east side to the 
 * **Leaves.** `o_tex.py` models real leaves in Blender and photographs them. `leafy()` in `app2.js` lets light shine through.
 * **Near and far trees.** A template named `x~lo` is the light version of `x`. `TREES` in `app2.js` sets the distance where one takes over.
 * **Light.** The outside is baked with a stronger sun and a weaker sky than the inside, so trees throw clear shadows. See `OUTD` in `bake.py`.
+* **Day and night.** `sky.js`. The table `DAY` holds the colours of the sky for seven heights of the sun, and the page mixes them. The clouds, stars, moon and sun come from a formula. The shadows keep the direction of the baked sun, only their strength and colour change.
+* **Lamps.** `lamps.py` lists place, kind, colour and watts of every lamp and reads the places from the templates `o_lamp` and `o_street`, from `hm.POST`, `hm.COURTS` and the galleries. `bake.py` puts a light at each one. In the page they get a glow, and a map of the ground, `FIELD` in `sky.js`, lights the trees, people and cars. After you move or add a lamp, bake the night again.
+* **Coloured fountains.** `SHOWS` in `nature.js` holds four shows of 30 seconds. The lamp colours the floor of the pool, the foam and the spray.
+* **Tower and windows.** `TOWER` in `sky.js` finds the holes in the picture of the rusted steel and lights them. `WINDOWS` lights some rooms in the buildings you cannot enter.
 
 ## The sunken garden
 
@@ -135,7 +139,7 @@ To walk there, leave the pools at their far end, walk to the roundabout and take
 
 ## How the code works
 
-`mk.py` joins `mats.py`, `build.py`, `furn.py`, `outside.py` and `export.py` into `full.py`. So `outside.py` can use every helper from the first three.
+`mk.py` joins `mats.py`, `build.py`, `furn.py`, `outside.py`, `lamps.py` and `export.py` into `full.py`. So `outside.py` can use every helper from the first three.
 
 | Helper | Use |
 | --- | --- |
@@ -154,7 +158,7 @@ Rules that keep both sides working.
 * Put new materials in `mats.py`. It is a shared file, so keep the change small. Prefix new names with `o_`.
 * Put new pictures in `source/tex` and prefix them with `o_`.
 
-The sky, fog and sun live in `app2.js`, which is shared. Search for `SphereGeometry(640`, `THREE.Fog` and `const sun=`. The water shader lives in `nature.js`. The sky dome has a radius of 640 m, fog starts at 150 m and ends at 560 m. three.js mixes the fog in after the tone mapping, so its color is what you see on screen and must match the sky at the horizon. The camera sees 720 m. The page finds the water by its material name and the fountains by the template name `jet`, so keep both names. The point where the page captures the sky light is the `out` entry in `ZONES`. Keep it in the open. Inside a tree it turns every shaded thing black. `bake.py` holds the sun and sky for the baked light. If you move the sun in one file, move it in both and tell the main agent, because every floor then needs a new bake.
+The sky, the time of day and the colour of the fog live in `sky.js`. The distance of the fog and the sun that throws shadows live in `app2.js`, which is shared. Search for `THREE.Fog` and `const sun=`. The water shader lives in `nature.js`. The sky dome has a radius of 640 m, fog starts at 150 m and ends at 560 m. The fog takes the colour of the sky behind each thing, so far buildings melt into it at any hour. The camera sees 720 m. The page finds the water by its material name and the fountains by the template name `jet`, so keep both names. The point where the page captures the sky light is the `out` entry in `ZONES`. Keep it in the open. Inside a tree it turns every shaded thing black. `bake.py` holds the sun and sky for the baked light. If you move the sun in one file, move it in both and tell the main agent, because every floor then needs a new bake.
 
 ## Build and test
 
@@ -174,6 +178,7 @@ The build takes about half a minute. It prints a warning when a light picture no
 
 ```bash
 ATLAS="site around town home yard" bash pack2.sh --bake 48
+NIGHT=1 ATLAS="site around town home yard" bash pack2.sh --bake 48
 ```
 
 If the warning names `0`, `1`, `2`, `3` or `arcade`, you changed the main building. Undo that.
@@ -198,7 +203,7 @@ Test the controls at computer and phone size.
 node ui2.js
 ```
 
-Take a picture from any spot. The numbers are x, y, eye height, heading and pitch. The picture lands in `out/s_front.png`.
+Take a picture from any spot. The numbers are x, y, eye height, heading and pitch. The picture lands in `out/s_front.png`. It shows noon. Put `TIME=21:00` in front for another hour.
 
 ```bash
 node shot.js front=14,-46,7,-10,2

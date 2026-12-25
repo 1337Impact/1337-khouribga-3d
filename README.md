@@ -23,6 +23,8 @@ npx wrangler pages dev -c wrangler.jsonc -c rooms/wrangler.jsonc
 | Microphone | V turns it on or off, hold V to talk | | Microphone button |
 | Sit on a chair | Look at it, then E or click | Look at it, then X or B | Tap the popup |
 | Shake hands | Stand face to face, then E. X refuses | Stand face to face, then X. B refuses | Tap the hint |
+| Pet a cat | Look at it from close by, then E or click | Look at it, then X or B | Tap the cat or the hint |
+| Let go of the cat | E, Space, or walk | X, B or A, or walk | Tap the hint, or walk |
 | Stand up from a chair | E, Space, or walk | X, B or A, or walk | Tap the hint, or walk |
 | Chat | Enter to type and send | | Chat button |
 | Log in to an iMac | E or click | X or B, then A | Tap |
@@ -35,6 +37,12 @@ npx wrangler pages dev -c wrangler.jsonc -c rooms/wrangler.jsonc
 | Pause and menu | Esc | Start | Two bars button |
 
 The round map shows where you are and turns with you.
+
+## Day and night
+
+The campus follows the clock of Khouribga, so everybody online sees the same sky. The sun sets at 18:00 behind the school and rises at 6:00 behind the student residence. At night the lanterns glow yellow, the street lamps blue white and the rooms office white. Every fountain has a lamp that changes its colour, and the lights at the top of the tower move.
+
+Add a time to the link to see another hour, such as `?time=18:00`, `?time=21:30` or `?time=6:10`. The clock then stands still, and only you see it.
 
 ## Drive
 
@@ -74,6 +82,8 @@ Walk up to an iMac and look at it. A popup shows above it. Click, and you sit do
 
 Eight cats live on the campus. One of them, a silver Scottish Fold, never leaves the bocal on floor 3. The others walk near the start, on the gravel and the terrace in front of 1337, in the garden, in the cantine, on floor 1 and at the student residence. They sit down, wash, play with their paws and meow without a sound. A cat looks at you when you come close, and it steps aside for you and for a car. In disco mode every cat gets up on its hind legs and dances to the beat, and afterwards it goes on with its round. Everybody online sees the same cat at the same place.
 
+You can pet every one of them. Stand less than two metres away, look at the cat and press E. You step up to it, go down on one knee and stroke it from the head to the tail. The cat stops, turns its side to you, pushes its head into your hand, lifts its tail and purrs. The camera leaves your eyes for that and stands beside you, so you see yourself, and the mouse turns it. E or a step gets you up again, and after 40 seconds the cat has had enough. Everybody online sees you do it, and one cat belongs to one hand. In disco mode the cats dance and nobody can pet them.
+
 `source/cats/cats.json` lists them: the name, the kind (`kitten`, `slim` or `fold`), the coat, the size, the floor, how much brighter it looks in a dim room, and the places of the round. A place with a word is a stop. A `kitten` can `sit` and `play`, a `slim` can `look` and `groom`, a `fold` can `sit` and `wash`, and the number says how long. After a change run `v/bin/python -I cats_way.py` inside `source`. It checks every round against the walls, the furniture, the doors and the water, and draws a map of it in `out/cats`.
 
 ## Vending machines
@@ -106,11 +116,15 @@ Amounts are whole dirhams. `START` in that file is what a new visitor gets. The 
 
 ## Disco mode
 
-Now and then the campus turns into a disco. The daylight fades, coloured lights wander over everything, a mirror ball turns in the entrance hall and another one in front of the stage on floor 3, and whoever stands still dances to the beat. The cats dance too. Everybody online sees it start and end at the same moment, without a reload, and keeps their place, their car and their voice call.
+Now and then the campus turns into a disco. The daylight fades, coloured lights wander over everything, a mirror ball turns in the entrance hall and another one in front of the stage on floor 3, and whoever stands still dances to the beat. The lamps in the pools dance too, in four shows that change every eight beats. The cats dance as well. Everybody online sees it start and end at the same moment, without a reload, and keeps their place, their car and their voice call.
 
 The music is either a loop made for this campus or a YouTube video on the wide screen of the stage on floor 3. You hear it everywhere, loudest in front of the stage. The sound button and M silence it. With a video, your browser loads the player from `youtube-nocookie.com`, so YouTube sees your visit. If YouTube refuses the video, the loop plays instead. If your computer asks for less motion, the lights turn slowly and nothing pulses.
 
 `source/disco.js` holds the lights, the screen and the player, `source/show.js` what plays and since when, and `source/disco.py` makes the loop `audio/disco.mp3` with maths. The dancing is in `source/people.js`. `node test_disco.js` checks what visitors see and hear.
+
+## Your own night and disco
+
+Two buttons under the icons turn the night and the disco on or off, only for you. The keys N and B do the same while you walk. Both follow the campus of everybody: the moon lights up at 18:00 and the ball when a disco starts. Press one and you see something else than the others, and a green dot shows it. As soon as everybody has what you chose, you go with them again. `source/view.js` holds the buttons, and `node test_view.js` checks them.
 
 ## Other people
 
@@ -269,7 +283,9 @@ bash pack2.sh --bake
 rm -rf ../site/a && cp -r out/site/. ../site/ && cp out/full.blend ../model/1337_khouribga.blend
 ```
 
-Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade`, `site`, `around`, `town`, `home`, `yard` and `park`. Use `bash pack2.sh --page` after you change only `closet.js`, `looks.js`, `wear.js`, `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `chair.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `crowd.js`, `chat.js`, `people.js`, `voice.js`, `lift.js`, `cats.js`, `cats`, `posthog.js` or `page2.html`.
+The night has light pictures of its own. Bake them with `NIGHT=1 bash pack2.sh --bake 48`. After a change of a shape do both, or the lamps no longer fit the walls.
+
+Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade`, `site`, `around`, `town`, `home`, `yard` and `park`. Use `bash pack2.sh --page` after you change only `closet.js`, `looks.js`, `wear.js`, `app2.js`, `sky.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `chair.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `crowd.js`, `chat.js`, `people.js`, `voice.js`, `lift.js`, `cats.js`, `cats`, `posthog.js` or `page2.html`.
 
 1. `build.py` holds the main building's walls, floors, stairs and windows.
 2. `mk.py` patches it and joins all the parts into `full.py`.
@@ -278,7 +294,7 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 5. `parking.py` holds the parking, its tunnel, the ramp and the gate. `mk.py` puts it between the furniture and the outside.
 6. `mats.py` holds the colors, textures and surface relief.
 7. `export.py` turns it all into a Blender file and a web model.
-8. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise and saves the result in `light`.
+8. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise and saves the result in `light`. With `NIGHT=1` both make `light/night_*`. There red is the light of yellow lamps, green of white lamps and blue of the sky. `lamps.py` lists every lamp outside. `sky.js` holds the clock, the sun, the sky and the lamps in the page. It gives the three lights their colour and strength, so one picture is enough for dusk, night and dawn.
 9. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `sit.js` holds the popup, the chair and the way to an iMac, and `mac.js` with `mac.css` is the login and the desktop. `chair.js` holds every other seat. `wallet.js` holds the visitor's money. `disco.js` is the disco mode. `vend.js` runs the vending machines and the bag, and `items.json` says what they sell. `sound.js` plays the sounds. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
 10. `assets.py` made `lib/lib.blend` from the downloaded models. You only need it to change them.
 11. `pics.py`, `squeeze.mjs`, `page.py` and `files.js` keep the site small and quick. See below.
@@ -291,7 +307,7 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 18. `rides.py` and `rides.mjs` made `lib/rides.bin`, the vehicles, from the downloaded models. You only need them to change a vehicle. `rides.js` reads it.
 19. `ride.js` holds the physics of the vehicles, without any pictures. `drive.js` with `drive.css` holds the cars you see, the camera, the dials, the marks and the smoke. `engine.js` plays their sounds. `engines.py` cut the engine loops in `audio` from real recordings. You only need it to change them, and you have to download the recordings named in `CREDITS.md` first. `test_drive.js` drives every vehicle, crashes them, makes donuts and checks the marks. `node test_drive.js road` runs one part. `fleet.js` shares the vehicles with everybody online and runs in the page and on the server. `test_fleet.mjs` checks it over a slow line in a second, and needs only Node.
 20. `tex6.py` made the pictures of the parking. `tex5.py` made those of the vending machines.
-21. `cats.js` holds the cats: where they are, how they move and what they notice. `cats.py` and `cats.mjs` made the shapes and coats in `cats` from three downloaded models. The recordings in those models have no steps, so `cats.py` works out the walk, the trot and the dance. You only need both to change a cat or to add a coat. `cats_way.py` checks the rounds after `bash pack2.sh`. `test_cats.js` takes every cat through its whole round and through a disco.
+21. `cats.js` holds the cats: where they are, how they move and what they notice. `cats.py` and `cats.mjs` made the shapes and coats in `cats` from three downloaded models. The recordings in those models have no steps, so `cats.py` works out the walk, the trot, the dance and how a cat enjoys a hand. `stroke.js` lets you pet a cat, and `pet.js` holds the rules for the page and the server. You only need both to change a cat or to add a coat. `cats_way.py` checks the rounds after `bash pack2.sh`. `test_cats.js` takes every cat through its whole round and through a disco.
 
 ## How it loads
 

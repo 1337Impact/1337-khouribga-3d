@@ -29,7 +29,7 @@ export const image=async name=>decode(await get(name));
 const bag=new Map(); let flat=null;
 function level(){if(!flat){flat=document.createElement('canvas'); flat.width=flat.height=1; const c=flat.getContext('2d'); c.fillStyle='rgb(128,128,255)'; c.fillRect(0,0,1,1)} return flat}
 // the texture of a picture. everything that shows the picture shares it, so it changes everywhere at once
-export function pic(name,relief=false){let t=bag.get(name); if(!t){t=new THREE.Texture(relief?level():undefined); t.name=name; t.flipY=false; if(name.startsWith('light:')){t.channel=1; t.generateMipmaps=false; t.minFilter=THREE.LinearFilter} else t.wrapS=t.wrapT=THREE.RepeatWrapping; if(!relief)t.colorSpace=THREE.SRGBColorSpace; else t.needsUpdate=true; bag.set(name,t)} return t}
+export function pic(name,relief=false){let t=bag.get(name); if(!t){t=new THREE.Texture(relief?level():undefined); t.name=name; t.flipY=false; if(/^(light|night):/.test(name)){t.channel=1; t.generateMipmaps=false; t.minFilter=THREE.LinearFilter} else t.wrapS=t.wrapT=THREE.RepeatWrapping; if(!relief)t.colorSpace=THREE.SRGBColorSpace; else t.needsUpdate=true; bag.set(name,t)} return t}
 const tiny=new Map(), here=new Set();   // the packed stand-ins, and the names of the full pictures that went to the graphics card so far
 export const standIn=async(name,b)=>{tiny.set(name,b.slice()); const t=pic(name); t.image=await decode(b); t.needsUpdate=true};
 // the graphics card has its copy after initTexture, so the unpacked one can go. that is hundreds of megabytes on a phone
@@ -37,6 +37,8 @@ function swap(R,t,image){t.dispose(); t.image=image; t.needsUpdate=true; R.initT
 // the graphics card forgot everything, and the full pictures are not unpacked any more. the stand-ins take their places. returns the names of the pictures that have to come again
 let grey=null; export async function forget(){const names=[...here]; if(!grey){grey=document.createElement('canvas'); grey.width=grey.height=1; const c=grey.getContext('2d'); c.fillStyle='#777'; c.fillRect(0,0,1,1)}
   await Promise.all(names.map(async n=>{const t=pic(n), b=tiny.get(n); t.image=b?await decode(b):t.colorSpace===THREE.SRGBColorSpace?grey:level(); t.needsUpdate=true})); return card.spare?names.filter(n=>!tiny.has(n)&&pic(n).colorSpace===THREE.SRGBColorSpace):names}
+// full pictures that nobody sees any more. the stand-ins take their places
+export async function giveBack(names){for(const n of names)if(here.has(n)){const t=pic(n), b=tiny.get(n), image=b?await decode(b):level(); here.delete(n); t.dispose(); t.image=image; t.needsUpdate=true}}
 // waits until the graphics card did everything we asked for, without stopping the page. copying a picture to or from a busy card stops everything until it is done
 export async function drained(R,most=10000){const end=performance.now()+most, g=R.getContext(), s=g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE,0); g.flush(); while(s&&performance.now()<end&&!card.gone(R)&&g.getSyncParameter(s,g.SYNC_STATUS)!==g.SIGNALED)await nap(20); g.deleteSync(s)}
 // the full pictures, a few on the way at once. they go to the graphics card between frames, a few milliseconds of work at a time, or a tenth of a slow frame

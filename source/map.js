@@ -13,7 +13,7 @@ function shoot(key,x0,y0,x1,y1,top,near,far,cap){
   const {R,sc}=o, buf=R.getDrawingBufferSize(new THREE.Vector2()), ratio=R.getPixelRatio(), k=Math.min((x1-x0)/(y1-y0)*PX*(cap?1.1:1),buf.x), w=Math.floor(Math.min(k,buf.y*(x1-x0)/(y1-y0))), h=Math.floor(w*(y1-y0)/(x1-x0));
   Object.assign(camera,{left:-(x1-x0)/2,right:(x1-x0)/2,top:(y1-y0)/2,bottom:-(y1-y0)/2,near,far}); camera.position.set((x0+x1)/2,top,-(y0+y1)/2); camera.rotation.set(-Math.PI/2,0,0); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   const {near:fog0,far:fog1}=sc.fog, expo=R.toneMappingExposure, on=o.U.on.value, auto=R.autoClear, clear=R.getClearColor(new THREE.Color()), sky=o.sky; sc.fog.near=1e7; sc.fog.far=2e7; o.U.on.value=0; sky.visible=false; R.toneMappingExposure=cap?1.25:.8; R.setClearColor(INK); o.lod(false,camera);
-  R.setViewport(0,0,w/ratio,h/ratio); R.setScissor(0,0,w/ratio,h/ratio); R.setScissorTest(true); R.clear(); R.autoClear=false; R.render(sc,camera);
+  R.setViewport(0,0,w/ratio,h/ratio); R.setScissor(0,0,w/ratio,h/ratio); R.setScissorTest(true); R.clear(); R.autoClear=false; o.day(()=>R.render(sc,camera));   // always by daylight
   if(cap){sc.overrideMaterial=capMat; R.render(sc,camera); sc.overrideMaterial=null}   // you look into the walls where they are cut, so fill them with ink
   const c=document.createElement('canvas'), p=c.getContext('2d'); c.width=w; c.height=h; p.fillStyle=INK; p.fillRect(0,0,w,h);
   // copying the picture at once would stop the page until the graphics card is done with it. so the card keeps a copy, and we fetch it when it is ready. its first row is the lowest one

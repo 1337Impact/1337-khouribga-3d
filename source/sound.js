@@ -1,7 +1,7 @@
 // Every sound of the walkthrough. Most of it is recorded, see audio.py. The buttons, the chime, the gates in the hall and the machines are made with maths.
 // app2.js calls setup() once and update() every frame. This file only watches the doors, the elevator and the player, it never changes them.
 // Positions are plan metres: x to the right, y to the back, z up.
-import {get} from './files.js';
+import {get} from './files.js'; import {now} from './sky.js';
 // the recordings in audio/. they come over the network after the first click
 const CLIPS=['stepsout','stepsrun','stepsgrass','stepsin','stepscab','dooropen','doorshut','slideopen','slideshut','cubicleopen','cubicleshut','liftopen','liftshut','bulbul'], LOOPS=['fountain','leaves','wind','air','ride'];
 const SLOT={bulbul:4,stepsin:.5,stepsout:.5,stepsrun:.5,stepsgrass:.5,stepscab:.5}; // these files hold several pieces, one every so many seconds. audio.py must say the same
@@ -18,7 +18,9 @@ function level(a,rms){let s=0; for(const v of a)s+=v*v; const k=rms/Math.sqrt(s/
 // blend the tail into the start, so a loop has no click
 function loop(a,sec=.5,rate=RATE){const m=Math.floor(sec*rate), n=a.length-m, o=a.slice(0,n); for(let i=0;i<m;i++){const t=i/m; o[i]=a[i]*Math.sqrt(t)+a[n+i]*Math.sqrt(1-t)} return o}
 function build(){const L=s=>Math.floor((s+.5)*RATE), two=f=>[loop(f()),loop(f())];
-  return {fan:two(()=>{const a=level(low(high(white(L(5)),350),1900),.1); for(let i=0;i<a.length;i++)a[i]+=.018*Math.sin(TAU*236*i/RATE)+.01*Math.sin(TAU*472*i/RATE); return a}),noise:[white(RATE*2)]}}
+  return {fan:two(()=>{const a=level(low(high(white(L(5)),350),1900),.1); for(let i=0;i<a.length;i++)a[i]+=.018*Math.sin(TAU*236*i/RATE)+.01*Math.sin(TAU*472*i/RATE); return a}),noise:[white(RATE*2)],purr:[purring()]}}
+// one breath of a purring cat, in and out: soft little knocks, 26 a second while it breathes in and 23 while it breathes out
+function purring(){const a=high(low(white(Math.floor(RATE*2.6)),420),45); let p=0; for(let i=0;i<a.length;i++){const t=i/RATE, into=t<1.2, u=into?t/1.2:(t-1.32)/1.22, e=u>0&&u<1?Math.min(1,u*5,(1-u)*4)*(into?.8:1):0; p=(p+(into?26:23)/RATE)%1; const k=Math.exp(-p*6.5)*Math.min(1,p*40); a[i]=e*(a[i]*k*3+.12*k*Math.sin(TAU*62*t))} return level(a,.09)}
 function load(){raw??=build(); for(const k in raw){const b=bufs[k]=ctx.createBuffer(raw[k].length,raw[k][0].length,RATE); raw[k].forEach((a,i)=>b.copyToChannel(a,i))} raw=null}
 
 // ---------------------------------------------------------------- the desk
@@ -92,6 +94,7 @@ export function hop(wet){if(wet)return slosh(.8); const to=spot(ear.x,ear.y,ear.
 export function land(force){const to=spot(ear.x,ear.y,ear.z-1.5,.75,3,place==='out',.8); if(!to)return; const t=ctx.currentTime; count('land'); tone(to,t,.13,{f:105,f1:48,v:.5*force}); play(to,floor(),{v:.9+.5*force,rate:.88}); play(to,floor(),{v:.6,rate:.95,t:t+.035})}
 // a chair takes your weight or lets it go, and an iMac lets you in
 export function sit(down){const to=spot(ear.x,ear.y,ear.z-.8,.6,3,false,.4); if(!to)return; const t=ctx.currentTime; count('sit'); puff(to,t,.3,{type:'lowpass',f:down?700:420,f1:down?240:620,q:.5,v:.5,att:.05}); tone(to,t+.05,.16,{f:down?150:190,f1:down?95:240,v:.12,type:'triangle',att:.03}); puff(to,t+.3,.5,{f:900,f1:600,q:2,v:.09,att:.12})}
+export function purr(x,y,z){const to=spot(x,y,z,.55,1.1,place==='out',.15); if(!to)return; count('purr'); play(to,'purr',{rate:rnd(.95,1.05)})}
 export function chime(){const to=spot(ear.x,ear.y,ear.z,.3,3,false,.3); if(!to)return; const t=ctx.currentTime; count('login'); [392,587.3,784].forEach((f,i)=>tone(to,t+i*.07,.9,{f,v:.16,att:.012}))}
 // the vending machines, and what you eat and drink. p is a place in plan metres, without one it happens in your hand
 const by_=(p,v)=>p?spot(p[0],p[1],p[2],v,2):spot(ear.x+ear.rx*.1,ear.y+ear.ry*.1,ear.z-.15,v,2,false,.25);
@@ -135,7 +138,7 @@ export function update(dt,s){
   if(N.fountain){const w=field(A.jets,2.6,1.1), f=field(A.jets,7,1.2); N.fountain.set(w[0]*NEAR+f[0]*FAR,w[1]*NEAR+f[1]*FAR,.15); ease(N.fountain.f,clamp(14000-w[2]*450,2500,14000))}
   const l=field(A.trees,3.4,1.5), g=.22+.95*gust; N.leaves?.set(l[0]*g*.35,l[1]*g*.35,.25);
   const high=clamp(ear.z/16,0,1), wv=(.10+.34*gust)*(.55+1.1*high); if(N.wind){N.wind.set(wv*1.6,wv*1.6*(.8+.4*gust),.4); ease(N.wind.f,700+2500*gust+800*high,.5)}
-  if(ctx.currentTime>nextBird){nextBird=ctx.currentTime+rnd(7,20); if(open>.1)bird()}
+  if(ctx.currentTime>nextBird){nextBird=ctx.currentTime+rnd(7,20); if(open>.1&&now.e>-2)bird()}
   // machines on the same floor
   const fl=a=>a.filter(m=>Math.abs(m[2]-p[2])<2.4), r=field(fl(A.racks),1.8,1.5), h=field(fl(A.hums),1.2,1), k=field(fl(A.macs),1.1,1.2); N.fan.set(r[0]*.2+k[0]*.02,r[1]*.2+k[1]*.02); ease(N.hum.gain,Math.max(h[0],h[1])*.03); N.air?.set(q.air*.4,q.air*.4,.3);
   // the motor runs faster and louder with the cabin. through the wall you only hear the low part
