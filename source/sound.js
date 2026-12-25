@@ -1,7 +1,7 @@
 // Every sound of the walkthrough. Most of it is recorded, see audio.py. The buttons, the chime, the gates in the hall and the machines are made with maths.
 // app2.js calls setup() once and update() every frame. This file only watches the doors, the elevator and the player, it never changes them.
 // Positions are plan metres: x to the right, y to the back, z up.
-import {get} from './files.js';
+import {get} from './files.js'; import {now} from './sky.js';
 // the recordings in audio/. they come over the network after the first click
 const CLIPS=['stepsout','stepsrun','stepsgrass','stepsin','stepscab','dooropen','doorshut','slideopen','slideshut','cubicleopen','cubicleshut','liftopen','liftshut','bulbul'], LOOPS=['fountain','leaves','wind','air','ride'];
 const SLOT={bulbul:4,stepsin:.5,stepsout:.5,stepsrun:.5,stepsgrass:.5,stepscab:.5}; // these files hold several pieces, one every so many seconds. audio.py must say the same
@@ -135,7 +135,7 @@ export function update(dt,s){
   if(N.fountain){const w=field(A.jets,2.6,1.1), f=field(A.jets,7,1.2); N.fountain.set(w[0]*NEAR+f[0]*FAR,w[1]*NEAR+f[1]*FAR,.15); ease(N.fountain.f,clamp(14000-w[2]*450,2500,14000))}
   const l=field(A.trees,3.4,1.5), g=.22+.95*gust; N.leaves?.set(l[0]*g*.35,l[1]*g*.35,.25);
   const high=clamp(ear.z/16,0,1), wv=(.10+.34*gust)*(.55+1.1*high); if(N.wind){N.wind.set(wv*1.6,wv*1.6*(.8+.4*gust),.4); ease(N.wind.f,700+2500*gust+800*high,.5)}
-  if(ctx.currentTime>nextBird){nextBird=ctx.currentTime+rnd(7,20); if(open>.1)bird()}
+  if(ctx.currentTime>nextBird){nextBird=ctx.currentTime+rnd(7,20); if(open>.1&&now.e>-2)bird()}
   // machines on the same floor
   const fl=a=>a.filter(m=>Math.abs(m[2]-p[2])<2.4), r=field(fl(A.racks),1.8,1.5), h=field(fl(A.hums),1.2,1), k=field(fl(A.macs),1.1,1.2); N.fan.set(r[0]*.2+k[0]*.02,r[1]*.2+k[1]*.02); ease(N.hum.gain,Math.max(h[0],h[1])*.03); N.air?.set(q.air*.4,q.air*.4,.3);
   // the motor runs faster and louder with the cabin. through the wall you only hear the low part

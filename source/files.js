@@ -24,7 +24,7 @@ export const image=async name=>decode(await get(name));
 const bag=new Map(); let flat=null;
 function level(){if(!flat){flat=document.createElement('canvas'); flat.width=flat.height=1; const c=flat.getContext('2d'); c.fillStyle='rgb(128,128,255)'; c.fillRect(0,0,1,1)} return flat}
 // the texture of a picture. everything that shows the picture shares it, so it changes everywhere at once
-export function pic(name,relief=false){let t=bag.get(name); if(!t){t=new THREE.Texture(relief?level():undefined); t.name=name; t.flipY=false; if(name.startsWith('light:')){t.channel=1; t.generateMipmaps=false; t.minFilter=THREE.LinearFilter} else t.wrapS=t.wrapT=THREE.RepeatWrapping; if(!relief)t.colorSpace=THREE.SRGBColorSpace; else t.needsUpdate=true; bag.set(name,t)} return t}
+export function pic(name,relief=false){let t=bag.get(name); if(!t){t=new THREE.Texture(relief?level():undefined); t.name=name; t.flipY=false; if(/^(light|night):/.test(name)){t.channel=1; t.generateMipmaps=false; t.minFilter=THREE.LinearFilter} else t.wrapS=t.wrapT=THREE.RepeatWrapping; if(!relief)t.colorSpace=THREE.SRGBColorSpace; else t.needsUpdate=true; bag.set(name,t)} return t}
 export const standIn=async(name,b)=>{const t=pic(name); t.image=await decode(b); t.needsUpdate=true};
 // the graphics card has its copy after initTexture, so the unpacked one can go. that is hundreds of megabytes on a phone
 function swap(R,t,image){t.dispose(); t.image=image; t.needsUpdate=true; R.initTexture(t); image.close?.()}

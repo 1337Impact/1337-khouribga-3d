@@ -3,6 +3,7 @@
 // A song is a YouTube video on the stage screen of floor 3. YouTube gives no pictures away, so the real player lies behind the canvas, and the canvas has a hole where the screen is. Chairs and people in front of the screen still cover it.
 import * as THREE from 'three';
 import * as files from './files.js';
+import * as sky from './sky.js';
 import {groove} from './people.js';
 const BPM=118, BARS=32, PAD=.5, LEN=BARS*240/BPM;   // audio/disco.mp3, see disco.py
 const BALLS=[[22.4,7.8,4.05,.45],[35,7.8,14.25,.3]], GRID=12.6;   // plan metres and radius: the entrance hall and the stage on floor 3. the light also acts as if one hung every GRID metres, and both of these lie on that grid
@@ -36,11 +37,14 @@ if(uDJ[0].x>0.){vec3 djP=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz,
 function darker(root){root.traverse(o=>{const m=o.material; if(!m?.isShaderMaterial||m.uniforms.tDiffuse||m.uniforms.uDim||m.userData.disco)return; m.uniforms.uDim=dim; m.fragmentShader='uniform float uDim;\n'+m.fragmentShader.replace(/\}\s*$/,'gl_FragColor.rgb*=uDim;}')})}
 
 // ---------------------------------------------------------------- what plays
-let X=null, show=null, on=0, stage=null, beams=[], vol=0, close_=1; const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const wrap=x=>((x+2**31)%2**32+2**32)%2**32-2**31, after=()=>wrap(X.net.now()-show.t);   // milliseconds since the news came. the clock of the server starts over every 49 days
+let X=null, all=null, own=null, show=null, on=0, stage=null, beams=[], vol=0, close_=1; const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const wrap=x=>((x+2**31)%2**32+2**32)%2**32-2**31, after=(s=show)=>s.own?performance.now()-s.t:wrap(X.net.now()-s.t);   // milliseconds since the news came. the clock of the server starts over every 49 days
 const played=()=>(show.since+after())/1000, key=()=>show&&show.song+'|'+Math.round((show.t-show.since)/250);   // the same key: only the volume changed
 // from the server, or null when it is over
-export function news(s){if(s&&typeof s==='object')show={...s,song:/^[\w-]{11}$/.test(s.song??'')?s.song:null}; else show=null}
+export function news(s){all=s&&typeof s==='object'?{...s,song:/^[\w-]{11}$/.test(s.song??'')?s.song:null}:null; choose()}
+// all is the disco of everybody and own is what a visitor chose for their own eyes and ears: true, false, or null to go with the others. when both say the same, they go with the others again. see view.js
+function choose(){if(own===!!all)own=null; show=own===null?all:own?show?.own?show:{own:true,song:null,bpm:BPM,first:0,vol:70,t:performance.now(),since:0,left:null}:null}
+export function mine(yes){own=yes; choose()}
 
 // the built-in music. it runs on the clock of the sound card, so look after it now and then
 let bytes=null, buf=null, src=null, gain=null, from=0;
@@ -107,9 +111,9 @@ function build(){stage=new THREE.Group(); stage.visible=false; const sh=o=>{cons
   wall.rotation.y=-Math.PI/2; wall.position.set(TV.x,TV.z,-TV.y); stage.add(wall); stage.traverse(o=>{o.frustumCulled=false}); X.sc.add(stage)}
 export function init(o){X=o; for(const n of ['touchend','click','keydown'])addEventListener(n,tapped,{capture:true,passive:true}); darker(o.sc); build(); o.sc.updateMatrixWorld(true)}
 
-const axis=new THREE.Vector3(), DOWN=new THREE.Vector3(0,-1,0), col=new THREE.Color(), DAY=new THREE.Color('#c3d0da'), NIGHT=new THREE.Color('#05060d'), day=new THREE.Color('#fff'), night=new THREE.Color(.02,.013,.018); let since=0, dark=0, last=0;
+const axis=new THREE.Vector3(), DOWN=new THREE.Vector3(0,-1,0), col=new THREE.Color(); let since=0, dark=0, last=0;
 export function update(){if(!X)return; const now=performance.now(), dt=Math.min(1,(now-last)/1000); last=now;   // real time, so a slow computer fades as fast as the others
-  if(show?.left!=null&&after()>show.left)show=null; const yes=!!show&&played()>=0, old=show?played()+(show.early??0)/1000:-1; groove.for=old>=0?old:null; if(!yes&&!on&&!film&&!src&&!show)return;
+  if(all?.left!=null&&after(all)>all.left){all=null; choose()} const yes=!!show&&played()>=0, old=show?played()+(show.early??0)/1000:-1; groove.for=old>=0?old:null; if(!yes&&!on&&!film&&!src&&!show)return;
   on=clamp(on+(yes?dt/2.2:-dt/1.8),0,1); const t=yes?played():time.value+dt; time.value=t; const bpm=show?.bpm??BPM, beat=(t-(show?.first??0))*bpm/60, slow=bpm>150?.5:1, w=calm?.3:1;   // never more than two and a half soft pulses a second. fast flashes are dangerous for some people
   tick.value=calm?t*.2:beat*slow; const pulse=calm?0:Math.pow(.5+.5*Math.cos(beat*slow*TAU),2); D[1]=(t*.022*w)%50; D[2]=pulse; D[3]=calm?1:0; groove.on=calm?0:smooth(on); groove.beat=beat;
   for(let i=0;i<4;i++){const a=i*TAU/4+t*.31*w*(i%2?-1:1), e=-.62-.34*Math.sin(t*.47*w+i*1.7); axis.set(Math.cos(a)*Math.cos(e),Math.sin(e),Math.sin(a)*Math.cos(e)); D.set([axis.x,axis.y,axis.z,0],4+i*4);
@@ -120,7 +124,12 @@ export function update(){if(!X)return; const now=performance.now(), dt=Math.min(
   const k=key(); if(show?.song){if(film?.k!==k)insert(k)} else if(film&&(show||on===0))eject();
   hole.value=film&&film.state>0&&film.state<4&&!film.bad?1:0; if((since+=dt)<.1)return; since=0; if(film&&show)roll(loud); else if(film?.ready)film.p.setVolume(Math.round(loud*100)); hint();
   const fill=!!show&&dumb(); loop(yes&&(!show.song||fill),loud)}
+// the lamps in the pools dance too. q is the number of a fountain and n how many there are. the answer is a colour, from 0 to 1 round the wheel, and how bright. the show changes every eight beats
+const bump=x=>.28+1.5*Math.pow(.5+.5*Math.cos(x*TAU),2), hop=x=>Math.floor(x)+smooth(clamp((x-Math.floor(x))*4,0,1));   // bright on the beat and soft in between. a colour that jumps on the beat
+const POOLS=[(q,n,b)=>[hop(b/4)*.19+q*.05,bump(b-q*.25)],(q,n,b)=>[(q%2?.93:.53)+hop(b/4)*.13,bump(b+q%2/2)],(q,n,b)=>[hop(b)*.382,bump(b)],(q,n,b)=>{const m=Math.abs(q-(n-1)/2); return [m*.07-hop(b/2)*.17,bump(b-m*.18)]}];
+export function pools(q,n){const b=tick.value; if(D[3])return [b*.12+q*.05,1]; const a=b/8, k=Math.floor(a), f=smooth(clamp((a-k)*16,0,1)), at=i=>POOLS[((i%4)+4)%4](q,n,b), [h,l]=at(k); return [h,f<1?at(k-1)[1]*(1-f)+l*f:l]}
 // before every picture. 0 is daylight: for the map, the closet and the surroundings that shiny things mirror
-export function shade(k){if(!X)return; const d=k*smooth(on); if(d===0&&dark===0)return; dark=d; D[0]=d; dim.value=1-.66*d; X.sc.fog.color.copy(DAY).lerp(NIGHT,d); X.sc.userData.sky.material.color.copy(day).lerp(night,d); if(k)aim()}
+export function shade(k){if(!X)return; const d=k*smooth(on); if(d===0&&dark===0)return; dark=d; D[0]=d; dim.value=1-.66*d*(.1+.9*sky.now.sun);   // at night the fountains have lamps of their own
+  sky.dim(d); if(k)aim()}
 export const alive=()=>on>0;
-export const S={get on(){return on},get show(){return show},get film(){return film},get loop(){return !!src},get buf(){return buf},get at(){return show?played():null},D,LEN};
+export const S={get on(){return on},get show(){return show},get apart(){return own!==null},get film(){return film},get loop(){return !!src},get buf(){return buf},get at(){return show?played():null},D,LEN};
