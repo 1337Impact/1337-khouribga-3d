@@ -7,6 +7,7 @@ import {LOOKS,colour,tidy} from './looks.js';
 import {liftSync} from './lift.js';
 import * as sound from './sound.js';
 import * as voice from './voice.js';
+import * as mix from './mix.js';
 import * as chair from './chair.js';
 import * as greet from './greet.js';
 import * as stroke from './stroke.js';
@@ -29,7 +30,7 @@ export const call=k=>send({t:'lift',k}), door=(i,on)=>send({t:'door',i,on}), cha
 export function init(hooks){h=hooks; h.cam.layers.enable(LAYER); h.cam.layers.enable(ARM);
   stroke.init({...h.pet,send,live,id:()=>me?.id??0,all:()=>all.values(),me:h.me,cam:h.cam,wake,touch:h.touch}); if(!able)return; document.body.classList.add('online'); h.sc.add(group);
   try{name=$('#name').value=localStorage.getItem('name')??''}catch{} room=(new URLSearchParams(location.search).get('room')??'').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,30);
-  voice.init({send,id:()=>me?.id??0,sound:()=>sound.S.ctx&&sound.S.master?{ctx:sound.S.ctx,out:sound.S.master}:null,people:()=>[...all.values()].filter(p=>p.now).map(p=>({id:p.id,mic:p.mic,far:away(p)})),
+  voice.init({send,id:()=>me?.id??0,sound:()=>sound.S.ctx&&sound.S.voices?{ctx:sound.S.ctx,out:sound.S.voices}:null, radius:mix.radius,reach:mix.reach,people:()=>[...all.values()].filter(p=>p.now).map(p=>({id:p.id,mic:p.mic,far:away(p)})),
     ear:id=>{const p=all.get(id); if(!p?.now)return null; v.set(p.now.x,p.now.z+1.6,-p.now.y).applyMatrix4(h.cam.matrixWorldInverse); return {x:v.x,y:v.y,z:v.z,level:Math.abs(p.now.z-h.me().z)<2.4}}});
   greet.init({send,say:h.say,box:$('#shake'),cam:h.cam,touch:h.touch,wall:h.wall,me:h.me,id:()=>state==='on'?me.id:0,all:()=>all.values()});
   $('#name').addEventListener('change',rename); $('#name').addEventListener('input',()=>{clearTimeout(typing); typing=setTimeout(rename,700); note()}); note();
@@ -96,7 +97,9 @@ export const dots=()=>live()?[...all.values()].filter(p=>p.now).map(p=>[p.now.x,
 
 // ---------------------------------------------------------------- the microphone button and V. a short press switches, a long press talks until you let go
 let why='', held=0, was=false;
-async function talk(yes){why=''; try{await voice.mic(yes); if(yes)window.watch?.('voice_on')}catch(e){why=e?.name==='NotFoundError'?'No microphone found':e?.name==='NotAllowedError'?'The browser blocks the microphone. Allow it next to the address of this page.':'The microphone does not start'; tell(why,7)} show()}
+// whoever lets their voice reach further than usual hears about it when the microphone goes on, and again after a change
+let warned=mix.NEAR; const warn=()=>{const m=mix.reach(); if(!voice.S.on||m===warned)return; warned=m; if(m>mix.NEAR)tell(`People up to ${m} m away can hear you`,7)}; let soon=0; mix.on(()=>{clearTimeout(soon); soon=setTimeout(warn,800)});
+async function talk(yes){why=''; try{await voice.mic(yes); if(yes){window.watch?.('voice_on'); warn()}}catch(e){why=e?.name==='NotFoundError'?'No microphone found':e?.name==='NotAllowedError'?'The browser blocks the microphone. Allow it next to the address of this page.':'The microphone does not start'; tell(why,7)} show()}
 function keys(){const v=e=>e.code==='KeyV'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.target.tagName!=='INPUT'; addEventListener('keydown',e=>{if(!v(e)||e.repeat||!live())return; held=e.timeStamp||1; was=voice.S.on; if(!was)talk(true)}); const up=t=>{if(!held)return; const long=t-held>350; held=0; if(was||long)talk(false)}; addEventListener('keyup',e=>{if(e.code==='KeyV')up(e.timeStamp)}); addEventListener('blur',()=>{if(held){held=0; talk(false)}})}
 
 // ---------------------------------------------------------------- what the screen says. names come from strangers, so they are only ever set as text

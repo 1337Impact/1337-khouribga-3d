@@ -23,7 +23,7 @@ const SOURCE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SOURCE, '..');
 const PY = process.env.PY || (existsSync(path.join(SOURCE, 'v/bin/python')) ? 'v/bin/python' : 'python3');
 
-const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet'];
+const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius'];
 
 // All runnable test tasks.
 const TASKS = {
@@ -52,6 +52,8 @@ const TASKS = {
   'drive:sim':    {cmd: ['node', 'test_drive.js', 'drift,bump,view,two,keys,touch'], type: 'browser'},
   'vend:ui':      {cmd: ['node', 'test_vend.js'], type: 'browser'},
   'disco:ui':     {cmd: ['node', 'test_disco.js'], type: 'browser'},
+  'voice:sim':    {cmd: ['node', 'test_voice.js'], type: 'browser'},
+  'mix':          {cmd: ['node', 'test_mix.js'], type: 'browser'},
   'npc':          {cmd: ['node', 'test_npc.js'], type: 'browser'},
   'view':         {cmd: ['node', 'test_view.js'], type: 'browser'},
   'cats:sim':     {cmd: ['node', 'test_cats.js'], type: 'browser'},
@@ -88,7 +90,8 @@ const GROUPS = {
   shake: ['unit:shake', 'net:shake'],
   pet: ['unit:pet', 'cats:sim', 'net:pet'],
   sit: ['mac:pc', 'net:sit'],
-  voice: ['net:voice'],
+  voice: ['voice:sim', 'net:voice', 'net:radius'],
+  mix: ['mix', 'disco:ui', 'net:radius'],
   menu: ['ui:pc', 'ui:phone', 'net:menu'],
   lost: ['lost'],
   npc: ['npc'],
@@ -112,6 +115,9 @@ const RULES = [
   [/^source\/test_vend\.js$/, ['vend:ui']],
   [/^source\/test_disco\.js$/, ['disco:ui']],
   [/^source\/test_view\.js$/, ['view']],
+  [/^source\/test_mix\.js$/, ['mix']],
+  [/^source\/test_voice\.js$/, ['voice:sim']],
+  [/^source\/(mix|sound)\.js$/, ['mix', 'disco:ui', 'net:radius']],
   [/^source\/(test_npc|npc|people)\.js$|^source\/npc\.py$/, ['npc']],
   [/^source\/test_cats\.js$/, ['cats:sim']],
   [/^source\/test_closet\.js$/, ['closet:ui']],
@@ -158,7 +164,7 @@ const RULES = [
 
   // Multiplayer features
   [/^source\/chat\.js$/, ['net:chat']],
-  [/^source\/voice\.js$/, ['net:voice']],
+  [/^source\/voice\.js$/, ['voice:sim', 'net:voice', 'net:radius']],
   [/^source\/lift\.js$/, ['walk:0', 'drive:routes', 'net:lift']],
   [/^source\/(shake|greet|hand)\.js$/, ['net:shake']],
   [/^source\/(closet|wear|looks|thumbs)\.js$|^source\/wear\.json$|^source\/(humans|santa|cast)\.(py|mjs)$|^source\/people\//, ['closet:ui', 'net:look']],
