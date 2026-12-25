@@ -13,30 +13,24 @@ const TAU=Math.PI*2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), smooth=t=>t*t*(3-
 // ---------------------------------------------------------------- the light
 // uDJ: [how dark, angle of the balls, beat, calm], then four beams: where they point, then their colours. one plain array, because three.js copies everything else for every material
 const D=new Float32Array(36), dim={value:1};
-THREE.ShaderLib.physical.uniforms.uDJ={value:D}; const C=THREE.ShaderChunk;
+THREE.ShaderLib.physical.uniforms.uDJ={value:D}; const C=THREE.ShaderChunk, H0=BALLS[0][2].toFixed(2), H3=BALLS[1][2].toFixed(2);
 C.lights_physical_pars_fragment+=`
 uniform vec4 uDJ[9]; float djKeep=0.;
-vec3 djHue(float h){return pow(clamp(abs(fract(h+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.),vec3(1.6));}
-const float DJ_EDGE[5]=float[5](-.3,4.95,8.25,11.5,14.8), DJ_TOP[5]=float[5](${BALLS[0][2].toFixed(2)},7.7,10.95,${BALLS[1][2].toFixed(2)},19.);   // where a floor ends and how high the ball of the next one hangs
-// what one ball throws on a point. wide is its share of the beams, slim its share of the spots
-vec3 djBall(vec3 d,vec3 N,float far,float wide,float slim){
-  float L=max(length(d),.05); d/=L; float face=.42+.58*clamp(dot(N,-d),0.,1.), near=1./(1.+L*L*.028); vec3 sum=vec3(0.);
-  // the spots of the mirror ball: rows from pole to pole, each turning a little differently
-  if(slim>.004){float lat=asin(clamp(d.y,-1.,1.))/3.14159*17., row=floor(lat), n=max(3.,floor(30.*cos((row+.5)/17.*3.14159))), lon=(atan(d.z,d.x)/6.28318+uDJ[0].y*(mod(row,2.)<.5?1.:.86))*n;
-    float id=mod(floor(lon),n), h=fract(sin(id*12.99+row*78.23)*43758.5), q=length(vec2(fract(lon)-.5,fract(lat)-.5)), soft=.1+min(.4,far*.012);
-    sum+=mix(vec3(1.),djHue(h),.72)*(1.-smoothstep(.2-soft*.5,.2+soft,q))*(.55+.45*h)*(2.1+.5*uDJ[0].z)*slim;}
-  for(int i=0;i<4;i++){float a=dot(d,uDJ[1+i].xyz); sum+=uDJ[5+i].rgb*(smoothstep(.87,.985,a)*3.2+smoothstep(-.3,1.,a)*.2)*wide;}
-  return sum*face*near;}
-// the nearest ball lights a point, and its neighbours fade in before the edge between them, or the light has straight cuts there. the beams blend over most of the way, the spots only close to the edge, because they cost more and stay clear that way.
-// floors blend too, but only on what stands upright, and only close to the slab, or a room gets the light of the one above. floors and ceilings do not, and the 25 mm put the ceilings that lie exactly on an edge below it
+vec3 djHue(float h){vec3 c=clamp(abs(fract(h+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.); return c*(.4+.6*c);}
+// one ball for each point, never more: a blend of neighbours costs too much on every pixel. instead every second ball is the mirror image of the one beside it, so both throw the same light on the edge between them and nothing is cut there.
+// the ball of the next floor takes over on a wall close to the slab: it slides from one height to the other, and the spots fade there, or they turn into thin lines. floors and ceilings keep the ball of their room. the 25 mm put the ceilings that lie exactly on an edge below it
 vec3 disco(vec3 P,vec3 N,float far){
-  float up=1.-smoothstep(.35,.75,abs(N.y)), y=P.y-.025*(1.-up), b=mix(.02,.3,up), low=-.9, high=low, v=0.;
-  for(int i=0;i<5;i++){float k=smoothstep(DJ_EDGE[i]-b,DJ_EDGE[i]+b,y); if(k<=0.)break; low=high; high=DJ_TOP[i]; v=k;}
-  vec2 c0=vec2(${BALLS[0][0].toFixed(1)},${(-BALLS[0][1]).toFixed(1)}), g=(P.xz-c0)/${GRID.toFixed(1)}, own=floor(g+.5), f=g-own, to=vec2(f.x<0.?-1.:1.,f.y<0.?-1.:1.);
-  vec3 wide=vec3(smoothstep(.15,.85,abs(f)),v), slim=vec3(smoothstep(.36,.64,abs(f)),v), sum=vec3(0.);
-  for(int i=0;i<8;i++){vec3 k=vec3(i&1,(i>>1)&1,i>>2), w=mix(1.-wide,wide,k), s=mix(1.-slim,slim,k); float a=w.x*w.y*w.z; if(a<.004)continue;
-    vec2 c=c0+${GRID.toFixed(1)}*(own+to*k.xy); sum+=djBall(P-vec3(c.x,mix(low,high,k.z),c.y),N,far,a,s.x*s.y*s.z);}
-  return sum;}
+  vec3 k=P.y<2.3?vec3(-.3,-.9,${H0}):P.y<6.6?vec3(4.95,${H0},7.7):P.y<9.9?vec3(8.25,7.7,10.95):P.y<13.1?vec3(11.5,10.95,${H3}):vec3(14.8,${H3},19.);   // where a floor ends, and how high the balls below and above that hang
+  float up=1.-smoothstep(.35,.75,abs(N.y)), b=mix(.02,.3,up), v=smoothstep(k.x-b,k.x+b,P.y-.025*(1.-up)), flip=k.z==${H3}?v:k.y==${H3}?1.-v:0.;   // the ball at the stage hangs one place further. on its floor the others are the mirror images, so its light fits its beams
+  vec2 g=(P.xz-vec2(${BALLS[0][0].toFixed(1)},${(-BALLS[0][1]).toFixed(1)}))/${GRID.toFixed(1)}, own=floor(g+.5), f=g-own, u=.5-abs(f), to=(.5-sqrt(u*u+.0012))*${GRID.toFixed(1)}*sign(f), turn=1.-2.*mod(own,2.); turn.x*=1.-2.*flip;   // the root rounds the fold, or it shows as a faint line
+  vec3 d=vec3(to.x,P.y-mix(k.y,k.z,v),to.y); float L=max(length(d),.05); d/=L;
+  float face=.42+.58*clamp(-dot(N,d*vec3(min(u*5.,1.),1.).xzy),0.,1.), near=1./(1.+L*L*.028); d.xz*=turn;
+  // the spots of the mirror ball: rows from pole to pole, each turning a little differently
+  float lat=asin(clamp(d.y,-1.,1.))*5.41127, row=floor(lat), n=max(3.,floor(30.*cos((row+.5)*.184799))), lon=(atan(d.z,d.x)*.159155+uDJ[0].y*(mod(row,2.)<.5?1.:.86))*n;
+  float id=mod(floor(lon),n), h=fract(sin(id*12.99+row*78.23)*43758.5), q=length(vec2(fract(lon)-.5,fract(lat)-.5)), soft=.1+min(.4,far*.012);
+  vec3 sum=mix(vec3(1.),djHue(h),.72)*((1.-smoothstep(.2-soft*.5,.2+soft,q))*(.55+.45*h)*(2.1+.5*uDJ[0].z)*smoothstep(.45,.95,abs(2.*v-1.)));
+  vec4 a=vec4(dot(d,uDJ[1].xyz),dot(d,uDJ[2].xyz),dot(d,uDJ[3].xyz),dot(d,uDJ[4].xyz)); a=smoothstep(.87,.985,a)*3.2+smoothstep(-.3,1.,a)*.2;
+  return (sum+uDJ[5].rgb*a.x+uDJ[6].rgb*a.y+uDJ[7].rgb*a.z+uDJ[8].rgb*a.w)*(face*near);}
 `;
 C.opaque_fragment=`#ifdef STANDARD
 if(uDJ[0].x>0.){vec3 djP=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz, djN=(vec4(normal,0.)*viewMatrix).xyz, glow=totalEmissiveRadiance;
