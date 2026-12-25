@@ -78,7 +78,7 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * The parked places in `drive.js` (`PARKED`) copy the bays of `parking.py`. Move both together.
 * Money goes through `pay` and `earn` in `wallet.js`. Never read or write the key `wallet` in `localStorage` anywhere else.
 * `disco.js` adds its light to three.js' own shader pieces (`opaque_fragment` and `lights_physical_pars_fragment`), so it reaches every standard material without a new bake. Its beats, bars and padding stand in `disco.py` too, and `HOUSE` in `show.js` is the same speed. Change all three.
-* The video on the stage lies behind the canvas, and `disco.js` cuts a hole where the screen is. `TV` in `disco.js` copies the place of the stage screen in `furn.py`. Move both together. Never seek before the player plays, or it stays stuck.
+* The video on the stage lies behind the canvas, and `disco.js` cuts a hole where the screen is. `TV` in `disco.js` copies the place of the stage screen in `furn.py`. Move both together. Never seek before the player plays, or it stays stuck. A seek can hang too. Then the built-in music fills in and the song starts from its beginning, so nobody dances in silence.
 * `shade(0)` in `disco.js` is daylight. Call it before you draw something that must not go dark, like the map, the closet or the surroundings.
 
 ## Before you merge

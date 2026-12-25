@@ -55,7 +55,7 @@ function loop(yes,loud){const ctx=X.sound.ctx, out=X.sound.master; if(!yes||!ctx
 let api=null, tv=null, film=null;
 const youtube=()=>api??=new Promise((ok,no)=>{if(window.YT?.Player)return ok(); const was=window.onYouTubeIframeAPIReady; window.onYouTubeIframeAPIReady=()=>{was?.(); ok()}; const s=document.createElement('script'); s.src='https://www.youtube.com/iframe_api'; s.onerror=()=>no(new Error('YouTube does not answer')); document.head.append(s); setTimeout(s.onerror,12e3)}).catch(e=>{api=null; throw e});
 function eject(){if(!film)return; const f=film; film=null; try{f.p?.destroy()}catch{} f.box.remove()}
-function insert(k){eject(); const f=film={k,song:show.song,p:null,ready:false,state:-1,asked:0,tries:0,silent:false,bad:false,met:false,vol:-1,mute:null,sought:0,box:document.createElement('div')}, i=document.createElement('iframe');
+function insert(k){eject(); const f=film={k,song:show.song,p:null,ready:false,state:-1,asked:0,tries:0,silent:false,bad:false,met:false,vol:-1,mute:null,sought:0,stuck:0,loose:false,heard:performance.now()/1000,box:document.createElement('div')}, i=document.createElement('iframe');
   f.box.id='tv'; Object.assign(f.box.style,{position:'fixed',left:0,top:0,width:TV.px[0]+'px',height:TV.px[1]+'px',transformOrigin:'0 0',pointerEvents:'none',background:'#000'});
   Object.assign(i,{title:'The video on the stage screen',allow:'autoplay; encrypted-media',referrerPolicy:'strict-origin-when-cross-origin',tabIndex:-1}); i.style.cssText='width:100%;height:100%;border:0;display:block';
   i.src=`https://www.youtube-nocookie.com/embed/${f.song}?`+new URLSearchParams({enablejsapi:1,controls:0,playsinline:1,disablekb:1,fs:0,rel:0,iv_load_policy:3,...location.protocol==='file:'?{}:{origin:location.origin}}); f.box.append(i); X.R.domElement.before(f.box);
@@ -64,9 +64,13 @@ function insert(k){eject(); const f=film={k,song:show.song,p:null,ready:false,st
 function roll(loud){const f=film, p=f.p, now=performance.now()/1000, t=played(); if(!f.ready||f.bad)return;
   const mute=f.silent||X.sound.quiet; if(mute!==f.mute){f.mute=mute; mute?p.mute():p.unMute()} const v=f.met?Math.round(loud*100):0; if(v!==f.vol){f.vol=v; p.setVolume(v)}
   if(t<0)return; const len=p.getDuration?.()||0, live=p.getVideoData?.()?.isLive, at=len&&!live?t%len:t, seek=()=>{f.sought=now; if(!live)p.seekTo(at,true)};
-  if(f.state===1){f.tries=0; const off=live||!len?0:Math.abs(p.getCurrentTime()-at); if(Math.min(off,len-off)<1.2||f.sought&&now-f.asked>9)f.met=true; else if(now-f.sought>6)seek(); return}   // an advertisement or a slow network put it behind. a new song stays silent until it is at the right place
+  if(f.state===3&&f.sought&&!f.loose){f.stuck||=now; if(now-f.stuck>7){f.loose=f.met=true; f.asked=now; p.loadVideoById(f.song); return}} else f.stuck=0;   // the jump to the others hangs. the right song from its start is better than none
+  if(f.state===1){f.tries=0; const off=live||!len?0:Math.abs(p.getCurrentTime()-at); if(f.loose||Math.min(off,len-off)<1.2||f.sought&&now-f.asked>9)f.met=true; else if(now-f.sought>6)seek(); return}   // an advertisement or a slow network put it behind. a new song stays silent until it is at the right place
   if(f.state===3&&now-f.asked<12||f.asked&&now-f.asked<4)return;
   if(f.tries===2){f.silent=true; p.mute(); f.mute=true} if(f.tries>4){f.bad=true; return} f.tries++; f.asked=now; p.playVideo()}   // never seek before it plays, or the player stays stuck. some browsers start a video only without its sound. then you see it and hear the built-in music
+// nobody dances in silence: while the video cannot be heard, the built-in music fills in
+function dumb(){const f=film, now=performance.now()/1000; if(!f)return false; if(f.bad||f.silent)return true;
+  if(X.sound.quiet||played()<0||f.ready&&f.state===1&&f.met&&!f.p.isMuted?.())f.heard=now; return now-f.heard>2.5}
 // lay the player exactly behind the hole
 const m4=new THREE.Matrix4(), place4=new THREE.Matrix4(), eye=new THREE.Vector3();
 function aim(){if(!film)return; const {cam}=X, W=innerWidth, H=innerHeight, [w,h]=TV.px, s=film.box.style; eye.setFromMatrixPosition(cam.matrixWorld);
@@ -104,7 +108,7 @@ export function update(){if(!X)return; const now=performance.now(), dt=Math.min(
   const c=X.cam.position; close_+=((c.x>25.2&&c.y>11.4&&c.y<15?1:.55)-close_)*(1-Math.exp(-dt*2)); vol+=((show?show.vol/100:0)-vol)*(1-Math.exp(-dt*(show?6:2.4))); const loud=clamp(vol*close_*(show?1:on),0,1);
   const k=key(); if(show?.song){if(film?.k!==k)insert(k)} else if(film&&(show||on===0))eject();
   hole.value=film&&film.state>0&&!film.bad?1:0; if((since+=dt)<.1)return; since=0; if(film&&show)roll(loud); else if(film?.ready)film.p.setVolume(Math.round(loud*100));
-  loop(yes&&(!show.song||film?.bad||film?.silent),loud)}
+  loop(yes&&(!show.song||dumb()),loud)}
 // before every picture. 0 is daylight: for the map, the closet and the surroundings that shiny things mirror
 export function shade(k){if(!X)return; const d=k*smooth(on); if(d===0&&dark===0)return; dark=d; D[0]=d; dim.value=1-.66*d; X.sc.fog.color.copy(DAY).lerp(NIGHT,d); X.sc.userData.sky.material.color.copy(day).lerp(night,d); if(k)aim()}
 export const alive=()=>on>0;
