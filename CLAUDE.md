@@ -20,21 +20,21 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/build.py`, `source/furn.py`, `source/mk.py`, `source/parking.py`
 * `source/ride.js`, `source/drive.js`, `source/drive.css`, `source/engine.js`, `source/engines.py`, `source/rides.py`, `source/rides.mjs`, `source/rides.js`, `source/test_drive.js`, `source/fleet.js`, `source/test_fleet.mjs`
 * `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`, `source/tex5.py`, `source/tex6.py`
-* `source/light`, except the `light_site`, `light_around`, `light_town`, `light_home` and `light_yard` files
+* `source/light`, except the files of `site`, `around`, `town`, `home` and `yard`
 * `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`, `source/vend.js`, `source/items.json`, `source/test_vend.js`, `source/wallet.js`, `source/test_wallet.js`
 * `source/menu.js`, `source/font`
-* `source/disco.js`, `source/show.js`, `source/disco.py`, `source/test_disco.js`
+* `source/disco.js`, `source/show.js`, `source/disco.py`, `source/test_disco.js`, `source/view.js`, `source/test_view.js`
 * `source/sit.js`, `source/chair.js`, `source/mac.js`, `source/mac.css`, `source/test_mac.js`
 * `source/audio.py`, `source/audio`
 * The cats: `source/cats.py`, `source/cats.mjs`, `source/cats.js`, `source/cats_way.py`, `source/cats`, `source/test_cats.js`, `source/pet.js`, `source/stroke.js`, `source/test_pet.mjs`
-* The other visitors: `source/crowd.js`, `source/chat.js`, `source/shake.js`, `source/greet.js`, `source/hand.js`, `source/test_shake.mjs`, `source/people.js`, `source/voice.js`, `source/lift.js`, `source/looks.js`, `source/wear.js`, `source/wear.json`, `source/closet.js`, `source/thumbs.js`, `source/server.js`, `source/humans.py`, `source/humans.mjs`, `source/cast.py`, `source/people`, `source/test_net.js`, `source/test_chat.mjs`
+* The other visitors: `source/crowd.js`, `source/chat.js`, `source/shake.js`, `source/greet.js`, `source/hand.js`, `source/test_shake.mjs`, `source/people.js`, `source/voice.js`, `source/lift.js`, `source/looks.js`, `source/wear.js`, `source/wear.json`, `source/closet.js`, `source/thumbs.js`, `source/server.js`, `source/humans.py`, `source/humans.mjs`, `source/santa.py`, `source/cast.py`, `source/people`, `source/test_net.js`, `source/test_chat.mjs`
 * `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`, `redirect`, `functions`, `rooms`, `.github`
 
 **Outside agent.** The ground, pool, fountains, trees, sky, louvres, tower and all other buildings.
 
-* `source/outside.py`, `source/residence.py`, `source/nature.js`, `source/way.js`
+* `source/outside.py`, `source/residence.py`, `source/lamps.py`, `source/nature.js`, `source/way.js`, `source/sky.js`
 * `source/o_tex.py`, `source/site_plan`, `source/test_out.js`
-* The `light_site`, `light_around`, `light_town`, `light_home` and `light_yard` files in `source/light`
+* The `light_` and `night_` files of `site`, `around`, `town`, `home` and `yard` in `source/light`
 * `docs/OUTSIDE.md`, `docs/site_plan.html`, `docs/outside_map.svg`, `docs/residence_map.svg`, `docs/reference/outside`
 * New pictures in `source/tex` whose names start with `o_`
 
@@ -45,10 +45,14 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/requirements.txt`, `source/package.json`, `source/package-lock.json`
 * `CREDITS.md`, `CLAUDE.md`, `.gitignore`
 
-The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and moving trees sit in `nature.js`. The outside agent decides how they look, but still follows the shared file rule. To change a file the other agent owns, ask for it instead of editing it.
+The sky, the clock and the lamps sit in `sky.js`, the fog distance and the sun that throws shadows in `app2.js`. The water, fountains, splashes, wind and moving trees sit in `nature.js`. The outside agent decides how they look, but still follows the shared file rule. To change a file the other agent owns, ask for it instead of editing it.
 
 ## Things that break easily
 
+* The light is baked twice, `light_*` for the day and `night_*` with `NIGHT=1`. In a night picture red, green and blue mean yellow lamps, white lamps and sky, so never look at it as a colour picture.
+* The page follows the time in Khouribga. The tests do too. To test another hour, set `PAGE="$PWD/out/walk2.html?time=21:00"` for `test2.js`, `test_out.js` and `test_drive.js`. `T.clock(21)` sets the hour in an open page.
+* `sky.js` changes the shader pieces of three.js before any material exists. Import it early, and check it after an update of three.js.
+* A visitor at noon never loads the night pictures. `due` in `app2.js` decides, and it asks an hour ahead.
 * The baked light must match the shapes. `bash pack2.sh` prints a warning with the name of every part that needs a new bake. Never merge into main with that warning.
 * Furniture uses the random generator `RN`. The outside uses `ORN`. Never mix them, or furniture moves.
 * The parking uses `LV='5 Parking'`. Keep `LV` at `0 Outside`, `0 Around` or `0 Town` in `outside.py`, at `0 Home` or `0 Yard` in `residence.py` and `LV='0 Arcade'` for the arcade. The name decides which light picture a shape uses.
@@ -60,7 +64,8 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * The tests open `out/walk2.html`. `T.ready` means you can walk, `T.full` means every picture is there.
 
 * `lift.js` runs in the page and on the server. Test both after a change.
-* `cast` in `wear.json` and the list in `cast.py` hold the same characters in the same order. After a change of a garment or a character run `humans.py`, then `node thumbs.js`. The small pictures count through `wear.json`, so a new line there without a new `thumbs.avif` shows the wrong ones.
+* `cast` in `wear.json` and the list in `cast.py` hold the same characters in the same order, except Santa, who comes last and only stands in `wear.json`. After a change of a garment or a character run `humans.py`, then `node thumbs.js`. The small pictures count through `wear.json`, so a new line there without a new `thumbs.avif` shows the wrong ones.
+* `santa.py` makes Santa, his beard and everything with `"made":"santa"` in `wear.json` from the files in `people`. It needs no download. After a change run `v/bin/python santa.py`, then `node thumbs.js`. A new hat needs `cap` in its file, the room inside, because `tuck` in `wear.js` pushes the hair under it.
 * Browsers keep the names from `wear.json` and send them to others. Never rename an `id`. Whatever `tidy` in `looks.js` does not know, it drops, and the page and the server both use it.
 * While the closet is open, `render` in `app2.js` draws `closet.js` and not the campus. Characters sit on layer 2, your own on layer 3, so the small map and the reflections never catch one.
 * Other people find a door by its number in `dyn`. Everybody online needs the same version of the page, so ask people to reload after a deploy that adds or removes doors.
@@ -89,14 +94,15 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * Money goes through `pay` and `earn` in `wallet.js`. Never read or write the key `wallet` in `localStorage` anywhere else.
 * `disco.js` adds its light to three.js' own shader pieces (`opaque_fragment` and `lights_physical_pars_fragment`), so it reaches every standard material without a new bake. Its beats, bars and padding stand in `disco.py` too, and `HOUSE` in `show.js` is the same speed. Change all three.
 * The video on the stage lies behind the canvas, and `disco.js` cuts a hole where the screen is. `TV` in `disco.js` copies the place of the stage screen in `furn.py`. Move both together. Never seek before the player plays, or it stays stuck. A seek can hang too. Then the built-in music fills in and the song starts from its beginning, so nobody dances in silence. All songs share one player (`deck`), because a phone gives the sound to a player only after a tap. Never build a new one for each song.
-* `shade(0)` in `disco.js` is daylight. Call it before you draw something that must not go dark, like the map, the closet or the surroundings.
+* `view.js` holds the two buttons for the night and the disco. They change only what this visitor sees, so nothing of it may go to the server. What others see, like the headlights in `fleet.tell`, asks `darkForAll` and not `dark`. `sky.js` and `disco.js` each keep the choice in `own`, and `null` means the same as everybody.
+* `shade(0)` in `disco.js` is daylight. It dims the sky, the haze and the light on the water through `dim` in `sky.js`. `pools` in `disco.js` says how the lamps in the fountains move with the music, and `lights` in `nature.js` shows it. Keep it to soft pulses, once a beat at most. Call it before you draw something that must not go dark, like the map, the closet or the surroundings.
 
 ## Before you merge
 
 Run these inside `source`. Every route must say ok, `ui2.js`, `test_mac.js` and `test_drive.js` must show no errors, `test_fleet.mjs`, `test_shake.mjs`, `test_pet.mjs`, `cats_way.py` and `test_cats.js` must say all fine, and `test_net.js` must end with all ok.
 
 ```bash
-bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js && node test_drive.js && node test_fleet.mjs && node test_shake.mjs && node test_pet.mjs && node test_net.js && node test_wallet.js && node test_vend.js && node test_disco.js && v/bin/python -I cats_way.py && node test_cats.js
+bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js && node test_drive.js && node test_fleet.mjs && node test_shake.mjs && node test_pet.mjs && node test_net.js && node test_wallet.js && node test_vend.js && node test_disco.js && node test_view.js && v/bin/python -I cats_way.py && node test_cats.js
 ```
 
 Do not commit the videos, `source/out`, keys or tokens.
