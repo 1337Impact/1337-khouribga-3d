@@ -54,6 +54,7 @@ const TASKS = {
   'disco:ui':     {cmd: ['node', 'test_disco.js'], type: 'browser'},
   'voice:sim':    {cmd: ['node', 'test_voice.js'], type: 'browser'},
   'mix':          {cmd: ['node', 'test_mix.js'], type: 'browser'},
+  'npc':          {cmd: ['node', 'test_npc.js'], type: 'browser'},
   'view':         {cmd: ['node', 'test_view.js'], type: 'browser'},
   'cats:sim':     {cmd: ['node', 'test_cats.js'], type: 'browser'},
   'closet:ui':    {cmd: ['node', 'test_closet.js'], type: 'browser'},
@@ -93,6 +94,7 @@ const GROUPS = {
   mix: ['mix', 'disco:ui', 'net:radius'],
   menu: ['ui:pc', 'ui:phone', 'net:menu'],
   lost: ['lost'],
+  npc: ['npc'],
   net: ALL_NET_IDS,
 };
 
@@ -116,6 +118,7 @@ const RULES = [
   [/^source\/test_mix\.js$/, ['mix']],
   [/^source\/test_voice\.js$/, ['voice:sim']],
   [/^source\/(mix|sound)\.js$/, ['mix', 'disco:ui', 'net:radius']],
+  [/^source\/(test_npc|npc|people)\.js$|^source\/npc\.py$/, ['npc']],
   [/^source\/test_cats\.js$/, ['cats:sim']],
   [/^source\/test_closet\.js$/, ['closet:ui']],
   [/^source\/test_lost\.js$/, ['lost']],
