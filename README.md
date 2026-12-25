@@ -106,7 +106,7 @@ Amounts are whole dirhams. `START` in that file is what a new visitor gets. The 
 
 ## Disco mode
 
-Now and then the campus turns into a disco. The daylight fades, coloured lights wander over everything, a mirror ball turns in the entrance hall and another one in front of the stage on floor 3, and whoever stands still dances to the beat. Everybody online sees it start and end at the same moment, without a reload, and keeps their place, their car and their voice call.
+Now and then the campus turns into a disco. The daylight fades, coloured lights wander over everything, a mirror ball turns in the entrance hall and another one in front of the stage on floor 3, and whoever stands still dances to the beat. The lamps in the pools dance too, in four shows that change every eight beats. Everybody online sees it start and end at the same moment, without a reload, and keeps their place, their car and their voice call.
 
 The music is either a loop made for this campus or a YouTube video on the wide screen of the stage on floor 3. You hear it everywhere, loudest in front of the stage. The sound button and M silence it. With a video, your browser loads the player from `youtube-nocookie.com`, so YouTube sees your visit. If YouTube refuses the video, the loop plays instead. If your computer asks for less motion, the lights turn slowly and nothing pulses.
 

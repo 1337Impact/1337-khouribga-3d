@@ -45,12 +45,13 @@ const RISE=Math.atan2(.85,.53), HIGH=62*Math.PI/180;
 const path=h=>{const k=(h-6)/12, y=Math.sin(k*Math.PI)*HIGH, a=RISE+k*Math.PI; return [Math.cos(a)*Math.cos(y),Math.sin(y),Math.sin(a)*Math.cos(y)]};
 export const now={e:90,sun:1,lamps:0,open:1,morning:false};   // height of the sun, how much of the daylight picture counts, how far the lamps are on, light for the eyes outside
 const YELLOW=[1.30,.70,.27], LED=[.74,.92,1.20], OFFICE=[1.03,1.0,.93];   // lanterns, street lamps, the lamps in the rooms
+let foam=SKY.slice(24,28);   // the light on the water as the hour says it, before the disco takes it away
 const lampsAt=h=>{const e=62*Math.sin((h-6)/12*Math.PI); return h<12?1-smooth(-3,1,e):1-smooth(0,2.2,e)};
 export const lampsForAll=()=>lampsAt(clock());   // what counts for everybody, whatever you chose
 function set(h){
   const e=62*Math.sin((h-6)/12*Math.PI), am=h<12, q=at(e), dir=path(h), moon=path((h+12)%24), S=(i,c,w)=>SKY.set([...c,w],i*4);
   const sun=am?smooth(-.5,9,e):smooth(1.5,14,e), tint=am?mixed([1.08,.62,.34],[1,1,1],smooth(2,26,e)):mixed([1.06,.70,.42],[1,1,1],smooth(4,26,e)), lamps=lampsAt(h), night=smooth(-4,-14,e);
-  S(0,q[1],q[5]); S(1,q[2],q[7]); S(2,q[3],q[4]); S(3,dir,smooth(-1.2,.4,e)); S(4,moon,night); S(5,q[6],SKY[23]); S(6,mixed(q[9].map(v=>v*1.05),[1,1,1],sun),sun); S(7,mixed([5,1.5,.28],[14,12.5,10],smooth(0,22,e)),0);
+  S(0,q[1],q[5]); S(1,q[2],q[7]); S(2,q[3],q[4]); S(3,dir,smooth(-1.2,.4,e)); S(4,moon,night); S(5,q[6],SKY[23]); S(6,mixed(q[9].map(v=>v*1.05),[1,1,1],sun),sun); foam=SKY.slice(24,28); S(7,mixed([5,1.5,.28],[14,12.5,10],smooth(0,22,e)),0);
   Object.assign(now,{e,sun,lamps,open:q[8],morning:am});
   const air=q[9], rest=1-sun, put=(g,k,lamp,warm,white)=>{g.day.value.setRGB(...tint.map(v=>v*sun)); g.air.value.setRGB(...air.map(v=>v*k*rest)); g.warm.value.setRGB(...warm.map(v=>v*lamp)); g.white.value.setRGB(...white.map(v=>v*lamp))};
   put(L.inside,2,rest*1.9,YELLOW,OFFICE); put(L.park,1,rest,YELLOW,OFFICE); put(L.outside,1,lamps,YELLOW,LED);
@@ -85,7 +86,7 @@ let bowl=null; export function dome(sc){
     }`}); m.color=m.uniforms.uTint.value; m.userData.disco=true; bowl=m;   // disco.js leaves it alone, because dim below does the work
   const sky=new THREE.Mesh(new THREE.SphereGeometry(640,32,24),m); sky.renderOrder=-1; sky.frustumCulled=false; sc.add(sky); sc.userData.sky=sky; return sky}
 // for the disco: the sky and the haze get equally dark at every hour. 0 is as usual and 1 is dark. set() puts it back to 0, so call it before every picture
-export function dim(k){const f=clamp(.11/(SKY[0]+SKY[1]+SKY[2]),.02,.6); SKY[31]=k?(f-1)*k:0}
+export function dim(k){const f=clamp(.11/(SKY[0]+SKY[1]+SKY[2]),.02,.6); SKY[31]=k?(f-1)*k:0; for(let i=0;i<4;i++)SKY[24+i]=lerp(foam[i],Math.min(foam[i],i<3?.04:0),k)}
 // the surroundings that shiny things mirror leave out the sun, the moon and the stars
 export const plain=on=>{bowl.uniforms.uPlain.value=on?1:0};
 

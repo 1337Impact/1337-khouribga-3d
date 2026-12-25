@@ -71,7 +71,8 @@ function follow(){cam.getWorldDirection(fw); const l=Math.hypot(fw.x,fw.z)||1, x
 // every fountain has a lamp under the water that can take any colour. the show changes twice a minute: blue to pink, a wave through the pools, each on its own, all together
 const NJ=24, LED=new Float32Array(NJ*2*3), hue=h=>[0,2/3,1/3].map(o=>{const c=Math.max(0,Math.min(1,Math.abs(((h+o)%1+1)%1*6-3)-1)); return c*c*(3-2*c)});
 const SHOWS=[(q,t)=>hue(.72+.14*Math.sin(t*.45+q*1.1)),(q,t)=>hue(q*.09-t*.08),(q,t)=>{const a=t/2.5+q*.37, k=Math.floor(a), f=Math.max(0,(a-k-.75)*4); return blend(hue(k*.381+q*.618),hue((k+1)*.381+q*.618),f)},(q,t)=>hue(t*.05+q*.015)], blend=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
-function lights(t){const a=t/30, n=Math.floor(a), f=Math.max(0,(a-n-.93)/.07); for(let i=0;i<NJ*2;i++){const q=i%NJ, c=blend(SHOWS[n%4](q,t),SHOWS[(n+1)%4](q,t),f); LED.set([c[0]*L.led.value,c[1]*.72*L.led.value,c[2]*1.35*L.led.value],i*3)}}
+let party=null; export const dance=o=>{party=o; for(const m of [waterMat,rillMat,spray?.material,bitMesh?.material])if(m)m.userData.disco=true};   // disco.js, which says how the lamps move with the music. by day it switches them on
+function lights(t){const p=party?.S.on??0, on=Math.max(L.led.value,p)*(1+p*1.4); const a=t/30, n=Math.floor(a), f=Math.max(0,(a-n-.93)/.07); for(let i=0;i<NJ*2;i++){const q=i%NJ, own=blend(SHOWS[n%4](q,t),SHOWS[(n+1)%4](q,t),f); let c=own; if(p){const [h,l]=party.pools(q,NJ); c=blend(own,hue(h).map(v=>v*l),p)} LED.set([c[0]*on,c[1]*.72*on,c[2]*1.35*on],i*3)}}
 export const dark=()=>LED.fill(0);
 const list=()=>({value:Array.from({length:NJ},()=>new THREE.Vector4(0,0,0,0))}), poolJ=list(), rillJ=list();
 export let waterMat, rillMat;
@@ -91,7 +92,7 @@ export function materials(U){
    // fountains outside the square: rings from a formula, uneven like the real ones
    if(near<1.)for(int i=0;i<${NJ};i++){vec4 j=uJ[i]; if(j.w<.01)continue; vec2 o=p-j.xy; float q=length(o); if(q>6.)continue; vec2 n=o/max(q,.001); float u=nd(p*1.9+j.z+uT*.6).x, A=.16*(1.-near)*min(1.,j.w)*exp(-q*.75)*smoothstep(.05,.5,q)*(.3+1.2*u); g+=n*A*(cos(q*17.-uT*13.+j.z+u*5.)+.6*cos(q*9.-uT*8.+u*4.)); foam=max(foam,(1.-near)*min(1.,j.w)*exp(-q*q/(.10+.12*j.w))*.9);}
    vec3 N=normalize(vec3(-g.x,1.,-g.y)); float nv=max(dot(V,N),.02), sg=sqrt(rough); vec3 r=reflect(-V,N); r.y=abs(r.y)+sg*.7;
-   vec3 A=uSky[6].rgb, c=skyAt(r); if(uOn>.5){vec4 q=uM*vec4(vW,1.); vec2 u=q.xy/q.w, k=N.xz*vec2(.20,.42)*(1.+4./(1.+d*.2)); u=clamp(u+k+vec2(0.,sg*.10),.002,.998); c=mix(c,textureLod(uR,u,clamp(sg*18.,0.,3.)).rgb,.86);}
+   vec3 A=uSky[6].rgb, c=skyAt(r)*skyDim(); if(uOn>.5){vec4 q=uM*vec4(vW,1.); vec2 u=q.xy/q.w, k=N.xz*vec2(.20,.42)*(1.+4./(1.+d*.2)); u=clamp(u+k+vec2(0.,sg*.10),.002,.998); c=mix(c,textureLod(uR,u,clamp(sg*18.,0.,3.)).rgb,.86);}
    float F=.02+.98*pow(1.-nv,5.*exp(-2.69*sg))/(1.+22.7*pow(sg,1.5));
    // the floor, seen through moving water. waves gather the sunlight into bright lines
    vec3 t=refract(-V,N,.752); float dep=.40/max(-t.y,.2); vec2 fl=p+t.xz*dep; float w=tile(fl); vec3 bed=mix(vec3(.030,.075,.10),mix(vec3(.030,.125,.215),vec3(.048,.170,.275),h1(floor(fl*3.3))),w); bed*=.58+.55*caus(fl)+clamp(lens*.035,-.3,1.3); vec3 ab=exp(-vec3(1.6,.55,.30)*dep*1.35); vec3 deep=(bed*ab*1.6+vec3(.006,.030,.055))*A, glow=vec3(0.);
@@ -100,7 +101,7 @@ export function materials(U){
    c=mix(deep,c,clamp(F,0.,1.)); vec3 H=normalize(V+uS); float nh=max(dot(N,H),0.), sh=mix(900.,120.,clamp(sg*9.,0.,1.)); c+=uSky[6].w*(vec3(9.,8.3,7.2)*pow(nh,sh)*(.2+F*3.)*2.*sh/900.+vec3(1.,.93,.8)*pow(nh,90.)*.07);
    // foam is made of bubbles: thick foam covers, thin foam breaks up into lace
    if(foam>.01){float b=nd(p*13.+g*.5+uT*.15).x*.55+nd(p*31.-uT*.2).x*.45, m1=smoothstep(b*1.1,b*1.1+.55,min(foam,.95)); c=mix(c,(vec3(1.35,1.55,1.70)*A+glow*.75)*(.62+.40*max(0.,dot(N,uS)))*(.72+.5*b),clamp(m1*.85+foam*.16,0.,.84));}
-   float fg=smoothstep(150.,560.,d); if(fg>0.)c=mix(c,skyAt(-V),fg); gl_FragColor=vec4(c,1.);${OUT}}`});
+   float fg=smoothstep(150.,560.,d); if(fg>0.)c=mix(c,skyAt(-V)*skyDim(),fg); gl_FragColor=vec4(c,1.);${OUT}}`});
   waterMat=m(poolJ); rillMat=m(rillJ)}
 // tell the physics where the water is. y is the height of its surface
 export function addWater(m,y){waterMeshes.push(m); const p=m.geometry.attributes.position, ix=m.geometry.index, v=new THREE.Vector3(), at=i=>{v.fromBufferAttribute(p,ix?ix.getX(i):i).applyMatrix4(m.matrixWorld); return [v.x,v.z]}; for(let i=0,n=ix?ix.count:p.count;i<n;i+=3)waterTris.push([at(i),at(i+1),at(i+2),y]); const q=new THREE.Mesh(m.geometry,maskMat); q.matrixAutoUpdate=false; q.matrix.copy(m.matrixWorld); q.frustumCulled=false; maskScene.add(q)}

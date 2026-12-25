@@ -124,6 +124,10 @@ export function update(){if(!X)return; const now=performance.now(), dt=Math.min(
   const k=key(); if(show?.song){if(film?.k!==k)insert(k)} else if(film&&(show||on===0))eject();
   hole.value=film&&film.state>0&&film.state<4&&!film.bad?1:0; if((since+=dt)<.1)return; since=0; if(film&&show)roll(loud); else if(film?.ready)film.p.setVolume(Math.round(loud*100)); hint();
   const fill=!!show&&dumb(); loop(yes&&(!show.song||fill),loud)}
+// the lamps in the pools dance too. q is the number of a fountain and n how many there are. the answer is a colour, from 0 to 1 round the wheel, and how bright. the show changes every eight beats
+const bump=x=>.28+1.5*Math.pow(.5+.5*Math.cos(x*TAU),2), hop=x=>Math.floor(x)+smooth(clamp((x-Math.floor(x))*4,0,1));   // bright on the beat and soft in between. a colour that jumps on the beat
+const POOLS=[(q,n,b)=>[hop(b/4)*.19+q*.05,bump(b-q*.25)],(q,n,b)=>[(q%2?.93:.53)+hop(b/4)*.13,bump(b+q%2/2)],(q,n,b)=>[hop(b)*.382,bump(b)],(q,n,b)=>{const m=Math.abs(q-(n-1)/2); return [m*.07-hop(b/2)*.17,bump(b-m*.18)]}];
+export function pools(q,n){const b=tick.value; if(D[3])return [b*.12+q*.05,1]; const a=b/8, k=Math.floor(a), f=smooth(clamp((a-k)*16,0,1)), at=i=>POOLS[((i%4)+4)%4](q,n,b), [h,l]=at(k); return [h,f<1?at(k-1)[1]*(1-f)+l*f:l]}
 // before every picture. 0 is daylight: for the map, the closet and the surroundings that shiny things mirror
 export function shade(k){if(!X)return; const d=k*smooth(on); if(d===0&&dark===0)return; dark=d; D[0]=d; dim.value=1-.66*d*(.1+.9*sky.now.sun);   // at night the fountains have lamps of their own
   sky.dim(d); if(k)aim()}
