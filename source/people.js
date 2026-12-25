@@ -5,6 +5,7 @@ import * as files from './files.js';
 import * as wear from './wear.js';
 // people sit on their own layer, so the small map and the pictures of the surroundings never catch one. SELF is you, and only the mirror shows it
 export const LAYER=2, SELF=3;
+export const groove={on:0,beat:0};   // disco.js sets it: how much everybody who stands still dances, and to which beat
 const V=(x,y,z)=>new THREE.Vector3(x,y,z), Q=()=>new THREE.Quaternion(), UP=V(0,1,0), SIDE=V(1,0,0), FRONT=V(0,0,1), IDLE=0, WALK=1, RUN=2, AIR=3, SIT=4;
 const mix=(a,b,k)=>a+(b-a)*k, around=a=>a-Math.PI*2*Math.round(a/(Math.PI*2)), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1); return t*t*(3-2*t)};
 
@@ -49,6 +50,14 @@ function label(s,name,on){const c=s.userData.c, g=c.getContext('2d'), F='600 44p
 // where the hips of a driver are: x, up, and back is positive. nobody can look into the Golf and the Getz, so there is nobody to draw
 const SEAT={m4:[-.37,.42,.12]};
 const v=V(0,0,0), qa=Q(), qb=Q(), qc=Q(), hipA=V(0,0,0);
+// dancing: knees and hips on the beat, and one of three things for the arms, a new one every eight beats. everybody starts somewhere else. tilt turns a bone in the space of the body, so a forearm does not follow its arm
+function dance(p,id,tilt,spine,k){const b=groove.beat+p.odd*.013, seed=Math.floor(p.odd*7.3), part=Math.floor(b/8), into=clamp((b%8+8)%8*1.6,0,1), dip=.5-.5*Math.cos(b*Math.PI*2), side=Math.sin(b*Math.PI), size=p.height/1.75, knee=.36*dip*k;
+  hipA.y-=.84*size*(1-Math.cos(knee)); const shift=side*.055*k; hipA.x+=shift*size; for(const x of ['Left','Right']){tilt(id[x+'UpLeg'],SIDE,-knee); tilt(id[x+'Leg'],SIDE,knee); for(const n of ['UpLeg','Leg'])tilt(id[x+n],FRONT,shift*1.15)}
+  tilt(id.Hips,UP,side*.16*k); tilt(id.Hips,FRONT,side*.07*k); spine.forEach((i,n)=>{tilt(i,FRONT,-side*(.03+.03*n)*k); tilt(i,UP,-side*.05*n*k)}); tilt(id.Head,SIDE,(.05+.13*dip)*k); tilt(id.Head,FRONT,-side*.08*k);
+  for(const [style,q] of [[part,smooth(0,1,into)],[part-1,1-smooth(0,1,into)]]){const g=q*k, s=((style+seed)%3+3)%3; if(g<.01)continue; for(const [x,m] of [['Left',1],['Right',-1]]){const up=id[x+'Arm'], low=[id[x+'ForeArm'],id[x+'Hand']];
+    if(s===0){const c=Math.cos(b*Math.PI)*m; tilt(up,SIDE,(-.3-.3*c)*g); for(const i of low)tilt(i,SIDE,(-1.75-.4*c)*g)}   // pumping fists, one after the other
+    else if(s===1){tilt(up,SIDE,-2.35*g); tilt(up,FRONT,(-m*.22+side*.16)*g); for(const i of low){tilt(i,SIDE,(-2.8+.12*dip)*g); tilt(i,FRONT,(-m*.05+side*.3)*g)}}   // both hands in the air
+    else{const mine=(Math.floor(b/4)%2?1:-1)===m, hi=.5-.5*Math.cos(b*Math.PI); if(mine)for(const i of [up,...low]){tilt(i,SIDE,(-.45-.35*hi)*g); tilt(i,FRONT,m*(-.35+2.45*hi)*g)} else{tilt(up,FRONT,m*.55*g); for(const i of low){tilt(i,FRONT,-m*.65*g); tilt(i,SIDE,-.5*g)}}}}}}   // the finger that points at the ceiling, the other hand on the hip
 export class Person{
   constructor(look,name,self=false,prepare=null,style=null){const g=this.root=new THREE.Group(); this.prepare=prepare; this.self=self; this.gone=false; this.height=1.75; const [p,q]=shade(); this.blob=new THREE.Mesh(p,q); this.blob.position.y=.02; g.add(this.blob);
     if(!self){const s=this.tag=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,fog:false,toneMapped:false})); s.userData.c=document.createElement('canvas'); g.add(s); this.say(name,false)}
@@ -87,6 +96,7 @@ export class Person{
     // nobody stands like a statue: breath, weight that moves from leg to leg, a head that is never quite still
     const still=w[0], e=this.odd, breath=Math.sin(t*1.55+e), sway=Math.sin(t*.43+e)+.5*Math.sin(t*.71+e*2); const tilt=(i,ax,r)=>W[i].premultiply(qa.setFromAxisAngle(ax,r)), spine=[id.Spine,id.Spine1,id.Spine2], arms=['Left','Right'].flatMap(x=>['Shoulder','Arm','ForeArm','Hand'].map(n=>id[x+n]));
     if(still>.02){hipA.x+=sway*.012*still; const lean=-sway*.0135*still; for(const n of ['LeftUpLeg','LeftLeg','RightUpLeg','RightLeg'])tilt(id[n],FRONT,lean); tilt(id.Hips,FRONT,sway*.012*still); for(const i of [...spine,...arms])tilt(i,FRONT,-sway*.006*still); tilt(id.Spine2,SIDE,-breath*.011*still); for(const i of arms)tilt(i,SIDE,breath*.008*still); tilt(id.Head,UP,Math.sin(t*.31+e*3)*.05*still); tilt(id.Head,SIDE,Math.sin(t*.47+e)*.02*still)}
+    if(groove.on*still>.02)dance(this,id,tilt,spine,groove.on*still);
     if(sits>.02){tilt(id.Spine2,SIDE,-breath*.011*sits); tilt(id.Head,UP,Math.sin(t*.31+e*3)*.05*sits); if(this.chair.desk){tilt(id.LeftHand,SIDE,Math.sin(t*9+e)*.07*sits); tilt(id.RightHand,SIDE,Math.sin(t*7.3+e*2)*.07*sits)}}
     const y=this.look_, turnBy=[[id.Spine,.12],[id.Spine1,.26],[id.Spine2,.42],...arms.map(i=>[i,.42*(1-sits*.85)]),[id.Neck,.7],[id.Head,1]]; if(Math.abs(y)>.003)for(const [i,f] of turnBy)tilt(i,UP,y*f);
     qb.setFromAxisAngle(UP,y); const nod=(i,r)=>{qa.setFromAxisAngle(v.copy(SIDE).applyQuaternion(qb),r); W[i].premultiply(qa)}, pitch=-s.pitch; nod(id.Spine2,pitch*.1); nod(id.Neck,pitch*.35); nod(id.Head,pitch*.72+(this.on?Math.sin(t*8.3)*.022+Math.sin(t*5.1)*.018:0));

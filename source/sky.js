@@ -11,9 +11,14 @@ const given=/^(\d{1,2})(?::(\d\d))?$/.exec(new URLSearchParams(location.search).
 const tell=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Casablanca',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const clock=()=>{if(fixed!==null)return fixed; const [h,m,s]=tell.format(new Date()).split(':').map(Number); return h+m/60+s/3600};
 export let hour=clock();
+// a visitor can choose the night or the day for their own eyes, see view.js. own is that choice, or null while they see the time of everybody. it ends by itself when everybody has the same, and not in the middle of dusk or dawn
+let own=null, want=null; const isNight=h=>h<6||h>=18;
+const mineHour=()=>{const h=clock(); if(own===true&&(h>=19.5||h<4.5)||own===false&&h>=7.5&&h<16.5)own=null; return own===null?h:own?21:12};
+export function mine(night){own=night===null||night===isNight(clock())?null:night; last=-1}
+export const dark=()=>isNight(hour), apart=()=>own!==null, wish=v=>{want=v}, wished=()=>want;
 
 // ---------------------------------------------------------------- what the shaders read
-// 0 horizon and how many clouds, 1 zenith and stars, 2 glow round the sun and how low it lies, 3 direction and strength of the sun, 4 the same for the moon, 5 light on the clouds and the time, 6 light on foam and spray and how much the sun sparkles, 7 colour of the sun
+// 0 horizon and how many clouds, 1 zenith and stars, 2 glow round the sun and how low it lies, 3 direction and strength of the sun, 4 the same for the moon, 5 light on the clouds and the time, 6 light on foam and spray and how much the sun sparkles, 7 colour of the sun and how much darker the disco makes the sky
 export const SKY=new Float32Array(32);
 export const L={sky:{value:SKY},led:{value:0},glow:{value:0},tower:{value:0},rooms:{value:0},gain:{value:1},
   inside:{day:{value:new THREE.Color(1,1,1)},warm:{value:new THREE.Color()},white:{value:new THREE.Color()},air:{value:new THREE.Color()}},
@@ -22,6 +27,7 @@ export const L={sky:{value:SKY},led:{value:0},glow:{value:0},tower:{value:0},roo
 export const GLSL=`
 uniform vec4 uSky[8];
 vec3 skyAt(vec3 d){float y=clamp(d.y,0.,1.); vec3 c=mix(uSky[0].rgb,uSky[1].rgb,pow(y,.6)); float s=dot(normalize(d.xz+vec2(1e-5)),normalize(uSky[3].xz+vec2(1e-5)))*.5+.5; return c+uSky[2].rgb*(pow(s,6.)*exp(-y*uSky[2].w)+.16*s*exp(-y*uSky[2].w*.45));}
+vec3 skyDim(){float f=1.+uSky[7].w; return f*mix(vec3(1.,.65,.9),vec3(1.),f);}
 `;
 
 // ---------------------------------------------------------------- the day in numbers. e is the height of the sun in degrees
@@ -39,9 +45,11 @@ const RISE=Math.atan2(.85,.53), HIGH=62*Math.PI/180;
 const path=h=>{const k=(h-6)/12, y=Math.sin(k*Math.PI)*HIGH, a=RISE+k*Math.PI; return [Math.cos(a)*Math.cos(y),Math.sin(y),Math.sin(a)*Math.cos(y)]};
 export const now={e:90,sun:1,lamps:0,open:1,morning:false};   // height of the sun, how much of the daylight picture counts, how far the lamps are on, light for the eyes outside
 const YELLOW=[1.30,.70,.27], LED=[.74,.92,1.20], OFFICE=[1.03,1.0,.93];   // lanterns, street lamps, the lamps in the rooms
+const lampsAt=h=>{const e=62*Math.sin((h-6)/12*Math.PI); return h<12?1-smooth(-3,1,e):1-smooth(0,2.2,e)};
+export const lampsForAll=()=>lampsAt(clock());   // what counts for everybody, whatever you chose
 function set(h){
   const e=62*Math.sin((h-6)/12*Math.PI), am=h<12, q=at(e), dir=path(h), moon=path((h+12)%24), S=(i,c,w)=>SKY.set([...c,w],i*4);
-  const sun=am?smooth(-.5,9,e):smooth(1.5,14,e), tint=am?mixed([1.08,.62,.34],[1,1,1],smooth(2,26,e)):mixed([1.06,.70,.42],[1,1,1],smooth(4,26,e)), lamps=am?1-smooth(-3,1,e):1-smooth(0,2.2,e), night=smooth(-4,-14,e);
+  const sun=am?smooth(-.5,9,e):smooth(1.5,14,e), tint=am?mixed([1.08,.62,.34],[1,1,1],smooth(2,26,e)):mixed([1.06,.70,.42],[1,1,1],smooth(4,26,e)), lamps=lampsAt(h), night=smooth(-4,-14,e);
   S(0,q[1],q[5]); S(1,q[2],q[7]); S(2,q[3],q[4]); S(3,dir,smooth(-1.2,.4,e)); S(4,moon,night); S(5,q[6],SKY[23]); S(6,mixed(q[9].map(v=>v*1.05),[1,1,1],sun),sun); S(7,mixed([5,1.5,.28],[14,12.5,10],smooth(0,22,e)),0);
   Object.assign(now,{e,sun,lamps,open:q[8],morning:am});
   const air=q[9], rest=1-sun, put=(g,k,lamp,warm,white)=>{g.day.value.setRGB(...tint.map(v=>v*sun)); g.air.value.setRGB(...air.map(v=>v*k*rest)); g.warm.value.setRGB(...warm.map(v=>v*lamp)); g.white.value.setRGB(...white.map(v=>v*lamp))};
@@ -51,7 +59,7 @@ function set(h){
 const MOON=new THREE.Color(.50,.66,1);
 export function shine(sun,strong){const e=now.e, m=smooth(-6,-16,e)*.10; sun.intensity=strong*now.sun+m; sun.color.setRGB(1,.93,.82); if(now.sun>0)sun.color.multiply(L.outside.day.value.clone().multiplyScalar(1/now.sun)); else sun.color.copy(MOON)}
 // is one of the two sets of light pictures still needed?
-export const needsNight=()=>now.sun<1||now.e<34&&!now.morning||now.morning&&now.e<0, needsDay=()=>now.sun>0||now.morning&&now.e>-14;
+export const needsNight=()=>want===true||now.sun<1||now.e<34&&!now.morning||now.morning&&now.e<0, needsDay=()=>want===false||now.sun>0||now.morning&&now.e>-14;
 
 // ---------------------------------------------------------------- the sky you see
 const NOISE=`
@@ -71,11 +79,13 @@ let bowl=null; export function dome(sc){
       if(uSky[3].w>.01){c+=uSky[7].rgb*uSky[3].w*up*(smoothstep(.99990,.99995,s)*2.+.10*pow(max(s,0.),900.)+.018*pow(max(s,0.),60.));}
      }
      if(uSky[0].w>.01&&d.y>0.){vec2 p=d.xz/(d.y+.16)*1.25+vec2(T*.0011,T*.0006); float a=fbm(p*.8+2.), b=fbm(p*vec2(5.,7.)+a*3.), e=smoothstep(.44,.64,a*.42+b*.62)*smoothstep(.0,.10,d.y)*uSky[0].w; vec2 k=normalize(uSky[3].xz+vec2(1e-5)); float to=dot(normalize(d.xz+vec2(1e-5)),k)*.5+.5; float up_=smoothstep(.0,.9,d.y); vec3 w=mix((uSky[0].rgb+uSky[1].rgb)*.42+uSky[5].rgb*.10,uSky[5].rgb*(.45+.9*b),clamp(pow(to,2.6)*(1.-.45*up_)+.10,0.,1.)); c=mix(c,w,e*.85);}   // small torn clouds, lit from below
-     gl_FragColor=vec4(c*uTint,1.);
+     gl_FragColor=vec4(c*uTint*skyDim(),1.);
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
-    }`}); m.color=m.uniforms.uTint.value; bowl=m;
+    }`}); m.color=m.uniforms.uTint.value; m.userData.disco=true; bowl=m;   // disco.js leaves it alone, because dim below does the work
   const sky=new THREE.Mesh(new THREE.SphereGeometry(640,32,24),m); sky.renderOrder=-1; sky.frustumCulled=false; sc.add(sky); sc.userData.sky=sky; return sky}
+// for the disco: the sky and the haze get equally dark at every hour. 0 is as usual and 1 is dark. set() puts it back to 0, so call it before every picture
+export function dim(k){const f=clamp(.11/(SKY[0]+SKY[1]+SKY[2]),.02,.6); SKY[31]=k?(f-1)*k:0}
 // the surroundings that shiny things mirror leave out the sun, the moon and the stars
 export const plain=on=>{bowl.uniforms.uPlain.value=on?1:0};
 
@@ -86,7 +96,7 @@ const lamps_=new Float32Array(8);
 function patch(){const C=THREE.ShaderChunk, swap=(k,a,b)=>{if(!C[k].includes(a))throw new Error('three.js changed '+k); C[k]=C[k].replace(a,b)};
   swap('fog_pars_vertex','varying float vFogDepth;','varying float vFogDepth; varying vec3 vFogAt;'); swap('fog_vertex','vFogDepth = - mvPosition.z;','vFogDepth = - mvPosition.z; vFogAt = mvPosition.xyz;');
   swap('fog_pars_fragment','varying float vFogDepth;','varying float vFogDepth; varying vec3 vFogAt; uniform sampler2D uField; uniform vec4 uLamps[2];\n'+GLSL);
-  swap('fog_fragment','gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );',`if(fogFactor>0.){vec3 fogC=skyAt(normalize((vec4(vFogAt,0.)*viewMatrix).xyz));
+  swap('fog_fragment','gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );',`if(fogFactor>0.){vec3 fogC=skyAt(normalize((vec4(vFogAt,0.)*viewMatrix).xyz))*skyDim();
   #ifdef TONE_MAPPING
    fogC=toneMapping(fogC);
   #endif
@@ -124,9 +134,9 @@ export const TOWER={uniforms:{uTower:L.tower,uSky:L.sky},head:'uniform float uTo
 // ---------------------------------------------------------------- running it
 // changed is called when the light is so different that the surroundings have to be taken again
 let last=-1, seen=null; const mark=()=>[now.sun,now.lamps*.6,Math.log2(1e-3+SKY[0]+SKY[1]+SKY[2])*.35];
-export function tick(t,changed){SKY[23]=t; const s=Math.floor(t); if(s!==last||fixed!==null&&hour!==fixed){last=s; hour=clock(); set(hour); lamps_.set([...L.outside.warm.value.toArray().map(v=>v*Math.PI),now.lamps,...L.outside.white.value.toArray().map(v=>v*Math.PI),0])} const m=mark(); if(!seen||m.some((v,i)=>Math.abs(v-seen[i])>.09)){const first=!seen; seen=m; if(!first)changed()}}
+export function tick(t,changed){SKY[23]=t; const s=Math.floor(t); if(s!==last||fixed!==null&&own===null&&hour!==fixed){last=s; hour=mineHour(); set(hour); lamps_.set([...L.outside.warm.value.toArray().map(v=>v*Math.PI),now.lamps,...L.outside.white.value.toArray().map(v=>v*Math.PI),0])} const m=mark(); if(!seen||m.some((v,i)=>Math.abs(v-seen[i])>.09)){const first=!seen; seen=m; if(!first)changed()}}
 // the clock for tests: hours, or nothing to let it run again
-export function go(h){fixed=h??null; last=-1}
+export function go(h){fixed=h??null; own=null; last=-1}
 // what the map draws is always the day
 export function noon(f){const h=hour, t=SKY[23], g=points?.visible; set(12); lamps_[3]=0; if(points)points.visible=false; try{f()}finally{set(h); SKY[23]=t; lamps_[3]=now.lamps; if(points)points.visible=g}}
 patch(); set(hour);
