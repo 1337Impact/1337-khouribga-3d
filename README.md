@@ -114,7 +114,7 @@ The music is either a loop made for this campus or a YouTube video on the wide s
 
 ## Other people
 
-Unless you choose a character, the server picks one of 20 at random, preferring characters nobody else is using. They differ in height (1.52 to 1.95 m), skin, hair and clothes, and they walk and run with the recorded steps of real people. Everybody else sees the same character. You see your own in the elevator mirror. You can also choose the same character as a friend.
+Unless you choose a character, the server picks one of 21 at random, preferring characters nobody else is using. They differ in height (1.52 to 1.95 m), skin, hair and clothes, and they walk and run with the recorded steps of real people. Everybody else sees the same character. You see your own in the elevator mirror. You can also choose the same character as a friend.
 
 Type your login in the first menu and everybody sees it above your head. Nothing checks it, so anybody can type any login. Without one you are `user_` and four random letters, such as `user_kdmt`. To change it while you walk, hold Tab, or tap the people icon on a phone. You see the login and the list of people, and the campus goes on behind it. The page keeps your login in your browser. The menu also lists who is here, with a mute button for each person. The small map shows the others as coloured dots. Doors and the elevator are shared. Press Enter at any time while walking or driving on desktop to type in the global text chat at the bottom-right of the screen (or open Chat from the menu on a phone); everybody in the room sees your message regardless of distance.
 
@@ -122,10 +122,10 @@ Type your login in the first menu and everybody sees it above your head. Nothing
 
 Press C on foot or tap the shirt icon in the menu. You can also choose before you start walking. While driving, C switches cameras. Your character stands beside the panel, and you can drag to turn it.
 
-1. Person: one of the 20 characters.
+1. Person: one of the 21 characters. The last one is Santa.
 2. Skin: a skin colour.
-3. Hair: 20 cuts or none, and a hair colour.
-4. Clothes: 16 tops and outfits, 5 kinds of trousers and skirts, 6 pairs of shoes. Each one takes any colour. The staff hoodie has STAFF in green on the back.
+3. Head: 20 cuts or none, a hair colour, and a Santa hat that fits everybody.
+4. Clothes: 17 tops and outfits, 6 kinds of trousers and skirts, 7 pairs of shoes. Santa's coat, trousers and boots are among them. Each one takes any colour. The staff hoodie has STAFF in green on the back.
 
 Everybody online sees a change after about half a second. The page keeps your choice in your browser. Reset gives the character its first look back. Anybody can wear the staff hoodie, so it does not prove that somebody works here.
 
@@ -285,7 +285,7 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 12. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural. `tex5.py` cuts the products out of photos and draws the fronts of the machines. The product photos are not in this repository, and without them it only draws the fronts. `lib/artofbreak.jpg` holds the two posters and `lib/hand.woff` the font of the buttons.
 13. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `test_mac.js` sits down at an iMac, uses the desktop and checks that it leaves no memory behind. `test_vend.js` buys, eats and drinks. `shot.js` takes pictures. All of them need Playwright. `test_wallet.js` checks the wallet and needs only Node.
 14. `crowd.js` shows the other visitors and talks to `server.js`. `chat.js` runs the global text chat, `greet.js` shows a handshake, `shake.js` holds its rules for the page and the server, `hand.js` gives the right hand its fingers, `people.js` draws and moves them, `voice.js` carries the voices, `lift.js` is the elevator that the page and the server share, `closet.js` is the panel where you change your character, `wear.js` puts the clothes on a body, and `looks.js` checks what somebody may wear. The server uses `looks.js` too. `wear.json` lists every garment and colour, and what each character wears first.
-15. `humans.py` and `humans.mjs` made the characters in `people` from free MakeHuman bodies and recorded steps. `cast.py` lists their bodies and faces. A garment hangs on the skin, so each one exists once and fits everybody. `node thumbs.js` draws the small pictures for the panel. You only need these files to change a body or a garment. The first lines of `humans.py` say what to download.
+15. `humans.py` and `humans.mjs` made the characters in `people` from free MakeHuman bodies and recorded steps. `cast.py` lists their bodies and faces. A garment hangs on the skin, so each one exists once and fits everybody. `node thumbs.js` draws the small pictures for the panel. You only need these files to change a body or a garment. The first lines of `humans.py` say what to download. `santa.py` makes Santa and his clothes out of the finished files and needs no download.
 16. `test_net.js` lets two visitors meet on a real server on your computer. They walk, talk, mute each other, share the elevator, change their clothes, sit down, drive, hit each other and lose the line. Run it after `bash pack2.sh`. `node test_closet.js` checks which assets load, times a prepared switch and checks rapid changes.
 17. `page2.html` holds the look of the menu and the drawing of the campus that you see while it loads. `menu.js` opens the icons, the panel and the Tab view. The font in `font` is Quicksand.
 18. `rides.py` and `rides.mjs` made `lib/rides.bin`, the vehicles, from the downloaded models. You only need them to change a vehicle. `rides.js` reads it.
@@ -304,7 +304,7 @@ You can walk after about 1.5 MiB. The rest follows while you look around.
 5. The full pictures replace the stand ins, first the ones you see from the start.
 6. The first interaction outside the character editor starts sound.
 7. Once you can walk, the page prepares your first character and then the closet thumbnails. Other visitors share the same files.
-8. Opening Person loads the other characters and their starting outfits in the background. Hair and Clothes fetch the remaining options when you open those tabs. The page skips speculative loads when the browser requests reduced data use.
+8. Opening Person loads the other characters and their starting outfits in the background. Head and Clothes fetch the remaining options when you open those tabs. The page skips speculative loads when the browser requests reduced data use.
 9. The desktop of the iMacs, about 15 KB, arrives when you first come close to one. While you use it the page draws no 3D.
 
 `pics.py` makes the web pictures from `tex` and `light`. `squeeze.mjs` packs the shapes and makes a very light model of each piece of furniture for far away. `page.py` writes `out/site`, which goes online, and `out/walk2.html`, the same walkthrough in one file for the tests. The name of every file in `site/a` changes with its contents, so browsers keep them for a year.
