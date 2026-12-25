@@ -65,7 +65,7 @@ function roll(loud){const f=film, p=f.p, now=performance.now()/1000, t=played();
   const mute=f.silent||X.sound.quiet; if(mute!==f.mute){f.mute=mute; mute?p.mute():p.unMute()} const v=f.met?Math.round(loud*100):0; if(v!==f.vol){f.vol=v; p.setVolume(v)}
   if(t<0)return; const len=p.getDuration?.()||0, live=p.getVideoData?.()?.isLive, at=len&&!live?t%len:t, seek=()=>{f.sought=now; if(!live)p.seekTo(at,true)};
   if(f.state===3&&f.sought&&!f.loose){f.stuck||=now; if(now-f.stuck>7){f.loose=f.met=true; f.asked=now; p.loadVideoById(f.song); return}} else f.stuck=0;   // the jump to the others hangs. the right song from its start is better than none
-  if(f.state===1){f.tries=0; const off=live||!len?0:Math.abs(p.getCurrentTime()-at); if(f.loose||Math.min(off,len-off)<1.2||f.sought&&now-f.asked>9)f.met=true; else if(now-f.sought>6)seek(); return}   // an advertisement or a slow network put it behind. a new song stays silent until it is at the right place
+  if(f.state===1){f.tries=0; const off=live||!len?0:Math.abs(p.getCurrentTime()-at); if(f.loose||Math.min(off,len-off)<(f.sought?3:1.2)||f.sought&&now-f.asked>9)f.met=true; else if(now-f.sought>6)seek(); return}   // an advertisement or a slow network put it behind. a new song stays silent until it is at the right place
   if(f.state===3&&now-f.asked<12||f.asked&&now-f.asked<4)return;
   if(f.tries===2){f.silent=true; p.mute(); f.mute=true} if(f.tries>4){f.bad=true; return} f.tries++; f.asked=now; p.playVideo()}   // never seek before it plays, or the player stays stuck. some browsers start a video only without its sound. then you see it and hear the built-in music
 // nobody dances in silence: while the video cannot be heard, the built-in music fills in
