@@ -212,7 +212,9 @@ To turn it on, put the project token (it starts with `phc_`) in `KEY` at the top
 
 | Event | When | Details |
 | --- | --- | --- |
-| `campus_loaded` | The loading screen is done | Seconds, touch screen, graphics card |
+| `campus_loaded` | The loading screen is done | Seconds, touch screen, graphics card. Of these seconds: `download`, `prepare`, `drawing`. `background` is the time the page was not visible, and the others include it |
+| `loading_slow` | The loading screen is still there after 20 seconds | Step, seconds, background, touch screen |
+| `loading_left` | Somebody leaves or hides the page while it loads. They can still come back | Step, seconds, background, touch screen |
 | `walk_started` | First click on Start walking | Touch screen |
 | `level_reached` | First time on each level | Level |
 | `elevator_ridden` | First ride | |
@@ -223,9 +225,16 @@ To turn it on, put the project token (it starts with `phc_`) in `KEY` at the top
 | `vehicle_driven` | First time in each kind of vehicle | Vehicle |
 | `voice_on` | The microphone goes on | |
 | `frame_rate` | After 30 seconds of walking | Frames per second, sharpness, reflections |
-| `graphics_lost` | The browser drops the 3D picture | |
+| `graphics_lost` | The browser drops the 3D picture | Seconds, step (`pictures` while the full pictures arrive, then `walking`), page hidden, how many times |
+| `graphics_back` | The 3D picture is back | Seconds it took, how many times |
 
 PostHog adds page views, time on the page, clicks on the menu and crashes by itself. Session replay is off, because it cannot see the 3D picture.
+
+Errors from the browsers inside Facebook and Instagram (`Java object is gone`) are left out, because their own scripts cause them.
+
+## Phones and graphics memory
+
+A phone gives a page only a little graphics memory. When that is full, the browser throws the whole 3D picture away. So a phone gets the big pictures at half the size, a smaller shadow picture and only a few surroundings at a time. `card` in `source/files.js` decides this. If the picture still goes away, the page shows a note and builds it again. After that a phone does without mirrors, and after the second time it keeps the tiny pictures. `node test_lost.js` takes the graphics card away on purpose and counts the memory.
 
 ## What is where
 

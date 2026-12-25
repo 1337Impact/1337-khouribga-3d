@@ -20,7 +20,9 @@ import * as greet from './greet.js';
 import * as wallet from './wallet.js';
 import * as disco from './disco.js';
 let drive=null;   // the cars, the motorbike and the bicycle, see drive.js. they arrive after the furniture
-const $=s=>document.querySelector(s), R=new THREE.WebGLRenderer({antialias:true,canvas:$('#c'),powerPreference:'high-performance'});
+const $=s=>document.querySelector(s), card=files.card;
+// some browsers cannot show 3D, or refuse it with these wishes. ask once more without them, then say so
+function screen_(){for(const o of [{antialias:true,powerPreference:'high-performance'},{}])try{return new THREE.WebGLRenderer({...o,canvas:$('#c')})}catch(e){if(!o.antialias){window.LOAD.fail('This browser cannot show 3D. Open the page in Chrome or Safari, or turn on graphics acceleration.'); throw e}}} const R=screen_();
 const D2R=Math.PI/180, sc=new THREE.Scene(); sc.fog=new THREE.Fog(new THREE.Color('#c3d0da'),150,560);   // the colour the sky has at the horizon on screen, because three.js adds the fog after the tone mapping
 const cam=new THREE.PerspectiveCamera(72,1,.09,720); cam.rotation.order='YXZ';
 // a bit more contrast and colour than the standard film curve
@@ -28,7 +30,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_f
 R.toneMapping=THREE.AgXToneMapping; R.toneMappingExposure=1.5; R.shadowMap.enabled=true; R.shadowMap.type=THREE.PCFShadowMap; R.shadowMap.autoUpdate=false;
 {const g=new THREE.SphereGeometry(640,32,24), c=[], a=new THREE.Color(.13,.36,1.15), b=new THREE.Color(1.35,1.75,2.2), p=g.attributes.position; for(let i=0;i<p.count;i++){const k=b.clone().lerp(a,Math.pow(Math.max(0,p.getY(i)/640),.6)); c.push(k.r,k.g,k.b)} g.setAttribute('color',new THREE.Float32BufferAttribute(c,3)); const sky=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false})); sky.renderOrder=-1; sky.frustumCulled=false; sc.add(sky); sc.userData.sky=sky}
 const sun=new THREE.DirectionalLight(new THREE.Color(1,.93,.82),5.5); sun.position.set(-18,48,52); sun.target.position.set(20,4,-6); sc.add(sun,sun.target);
-sun.castShadow=true; sun.shadow.mapSize.set(4096,4096); Object.assign(sun.shadow.camera,{left:-46,right:46,top:44,bottom:-44,near:5,far:130}); sun.shadow.bias=-.0006; sun.shadow.normalBias=.04;
+sun.castShadow=true; sun.shadow.mapSize.setScalar(card.lean?2048:4096); Object.assign(sun.shadow.camera,{left:-46,right:46,top:44,bottom:-44,near:5,far:130}); sun.shadow.bias=-.0006; sun.shadow.normalBias=.04;
 let ratio=Math.min(devicePixelRatio,2); const fit=()=>{const w=innerWidth,h=innerHeight;R.setPixelRatio(ratio);R.setSize(w,h,false);cam.aspect=w/h;if(!seat.busy()&&!drive?.busy())cam.fov=w<h?84:72;cam.updateProjectionMatrix()}; addEventListener('resize',fit); fit();
 const tree=new Solid(), H=1.7, r=.28, me=new Capsule(new THREE.Vector3(),new THREE.Vector3(),r), v=new THREE.Vector3(); let yaw=0,pitch=0,ground=false,ready=false;
 // plan metres: x to the right, y to the back, z up, heading 0 looks to the back of the building
@@ -101,7 +103,7 @@ const catchUp=(raw,dt)=>{if(crowd.live()){let d=Math.min(20,raw)-dt+(L.debt??0);
 // a slow machine first loses the reflections, then the glass, then some sharpness
 function pace(raw){if(raw<.5){slow+=raw;if(++cnt===50){if(slow/50>.036&&(ratio>.7||Q.refl)){const B=document.body.classList; if(Q.refl)Q.refl=false; else if(!B.contains('plain'))B.add('plain'); else{ratio=Math.max(.65,ratio*.82);fit()}} slow=0;cnt=0}}}
 let lastDt=0; function loop(at){requestAnimationFrame(loop); const n=at??performance.now(), raw=Math.max(0,n-clk.t)/1000, dt=lastDt=Math.min(.1,raw); clk.t=n;   // at: when the screen shows this frame. the clock itself is a few milliseconds off, and that shakes at speed
-  if(!ready)return; if(!seat.moving())chores(dt); disco.update();
+  if(!ready)return; if(dark||card.lost)return crowd.update(dt); if(!seat.moving())chores(dt); disco.update();
   if(paused()&&!crowd.live()){gamepad(dt); crowd.update(dt); if(stale||closet.on()){stale=false; draw()} return}   // a pause stops the walk, the elevator, the water and the picture. with other people around, only you stop
   if(seat.busy()){gamepad(dt); liftStep(dt); catchUp(raw,dt); doorStep(dt); crowd.update(dt); const p=seat.where(), v=vend.active(); if(v)vend.step(dt); drive?.idle(dt); if(seat.tick(dt)||stale||v||disco.alive()){stale=false; cam.updateMatrixWorld(); vend.follow(); render()} sound.update(dt,{cam,L,zone,pos:p,ground:true,cab:false,wet:false,gust:nature.gust(cam.position.x,cam.position.z)}); return}   // sitting at an iMac, see sit.js
   if(drive?.busy()){if(window.T.pause)return; const pad=gamepad(dt); liftStep(dt); catchUp(raw,dt); doorStep(dt); drive.tick(dt,paused()?{hand:true}:chat.on()?{}:pad); vend.step(dt); if(drive.busy())follow(); crowd.update(dt); render(); sound.update(dt,{cam,L,zone,pos:window.T.pos(),ground:false,cab:false,wet:false,gust:nature.gust(cam.position.x,cam.position.z)}); pace(raw); if(begun)report(raw); return}   // at the wheel, see drive.js. with other people around a pause only brakes your car
@@ -129,7 +131,6 @@ const {watch,watchError}=window, told=new Set(), once=(name,about,id=name)=>{if(
 const gpu=()=>{try{const g=R.getContext(), x=g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(x?x.UNMASKED_RENDERER_WEBGL:g.RENDERER)}catch{return 'unknown'}};
 function report(raw){const ride=L.go!==null&&inCab(); if(ride)once('elevator_ridden'); else{const l=level(foot()); once('level_reached',{level:l},l)} if(WET!==null)once('pool_entered');
   if(raw<.5&&secs<30){secs+=raw; frames++; if(secs>=30)watch('frame_rate',{fps:Math.round(frames/secs),sharpness:ratio,reflections:Q.refl})}}
-R.domElement.addEventListener('webglcontextlost',()=>watch('graphics_lost'));
 // quality switches. reflections are the first thing to go on a slow machine
 const Q={refl:true}; let aimed=null;
 // one light picture and one set of surroundings per area
@@ -140,18 +141,21 @@ const fill=new THREE.HemisphereLight('#fff','#bdb6aa',1.3); fill.visible=false; 
 // a picture of everything around one point. shiny things mirror it
 function capture(q){disco.shade(0); const k=q[0], f=sc.fog, near=f.near, far=f.far, was=sc.environment, sk=sc.userData.sky.material.color, op=k==='out'||k==='roof'; f.near=1e7; f.far=2e7; sc.environment=null; fill.visible=true; fill.intensity=op?0:k[0]==='w'?2.3:1.3; if(op)sk.setRGB(1,.82,.63); mirror&&(mirror.visible=false); U.on.value=0;
   furn.forEach((A,i)=>{for(const o of A)o.visible=op||i===lev(q[3]-1.6)}); lod(R.shadowMap.needsUpdate?'all':'far');
-  envs[k]=PM.fromScene(sc,0,.1,800,{size:256,position:new THREE.Vector3(q[1],q[3]+(k==='cab'?L.z:0),-q[2])}).texture; fill.visible=false; sk.set('#fff'); f.near=near; f.far=far; sc.environment=was; shown='x'}
+  envs[k]=PM.fromScene(sc,0,.1,800,{size:256,position:new THREE.Vector3(q[1],q[3]+(k==='cab'?L.z:0),-q[2])}); fill.visible=false; sk.set('#fff'); f.near=near; f.far=far; sc.environment=was; shown='x';
+  // each of them fills 6 MB. a phone keeps the one you are in and the four next to it
+  if(card.lean){const c=cam.position, far_=k=>{const z=ZONES.find(z=>z[0]===k); return Math.hypot(z[1]-c.x,(z[3]-c.y)*2,z[2]+c.z)}, old=Object.keys(envs).filter(n=>n!==k&&n!==zone).sort((a,b)=>far_(b)-far_(a)); while(old.length>4)drop(old.shift())}}
+const drop=k=>{envs[k].dispose(); delete envs[k]};   // the whole target, not only its picture, or the memory never comes back
 function env(){const x=cam.position.x,y=-cam.position.z,z=cam.position.y, q=ZONES.find(a=>a[4](x,y,z)); const e=EXPO[q[0]]??(q[0]==='roof'?.85:/^s\d/.test(q[0])?2.5:1.5); expo+=(e-expo)*(T.pause?1:.05); R.toneMappingExposure=expo;
-  if(q[0]===zone)return; zone=q[0]; if(!envs[zone])capture(q);
+  if(q[0]===zone)return; zone=q[0]; if(!simple&&!envs[zone])capture(q);
   sun.intensity=zone==='out'||zone==='roof'||zone==='tunnel'?8:5.5; // outside pictures are baked with the same strong sun
-  sc.environment=envs[zone]}
+  sc.environment=(simple?plainEnv:envs[zone]).texture}
 // polished floors mirror the room
 const U={on:{value:0},tex:{value:null},mat:{value:new THREE.Matrix4()},y:{value:0}}, rt=new THREE.WebGLRenderTarget(512,512,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter}); U.tex.value=rt.texture; const blank=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1); blank.needsUpdate=true;
 const rc=new THREE.PerspectiveCamera(), pl=new THREE.Plane(), cp=new THREE.Vector4(), qv=new THREE.Vector4(), v3=new THREE.Vector3();
 const FLOORS=[CELLAR,0,2.75,5.3,8.55,11.8];
 // from outside the pools show the building, not the chairs behind its windows
 let inside_=null; const indoors=()=>inside_?.n===furn.flat().length?inside_.A:(inside_={A:[...furn.flat(),...dyn.map(d=>d.o),...liftDoors.flat().map(d=>d.o),...cabDoors.map(d=>d.o),...cabParts],n:furn.flat().length}).A;
-const waters=[]; function reflect(){U.on.value=0; const out=zone==='out'||zone==='roof'; if(!Q.refl||zone[0]==='s'||!ready)return; let h=-9; if(out){aimAt(cam); let near=1e9; for(const w of waters){const d=w.b.distanceToPoint(cam.position); if(d<near&&cam.position.y>w.y+.1&&fr.intersectsBox(w.b)){near=d;h=w.y-.004}} if(near===1e9)return} else for(const f of FLOORS)if(cam.position.y>f+.4)h=f; if(h<-8)return;
+const waters=[]; function reflect(){U.on.value=0; const out=zone==='out'||zone==='roof'; if(!Q.refl||simple||zone[0]==='s'||!ready)return; let h=-9; if(out){aimAt(cam); let near=1e9; for(const w of waters){const d=w.b.distanceToPoint(cam.position); if(d<near&&cam.position.y>w.y+.1&&fr.intersectsBox(w.b)){near=d;h=w.y-.004}} if(near===1e9)return} else for(const f of FLOORS)if(cam.position.y>f+.4)h=f; if(h<-8)return;
   const w=Math.min(1024,R.domElement.width>>1), k=Math.min(1024,R.domElement.height>>1); if(rt.width!==w||rt.height!==k)rt.setSize(w,k); h+=.004;
   rc.copy(cam); rc.matrixAutoUpdate=false; const S=new THREE.Matrix4().set(1,0,0,0, 0,-1,0,2*h, 0,0,1,0, 0,0,0,1); cam.updateMatrixWorld(); const F=new THREE.Matrix4().makeScale(1,-1,1); rc.matrixWorld.multiplyMatrices(S,cam.matrixWorld).multiply(F); rc.matrixWorldInverse.copy(rc.matrixWorld).invert(); rc.matrixWorld.decompose(rc.position,rc.quaternion,rc.scale); rc.matrix.copy(rc.matrixWorld); rc.matrixWorldAutoUpdate=false; rc.projectionMatrix.copy(cam.projectionMatrix);
   U.mat.value.set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.5, 0,0,0,1).multiply(cam.projectionMatrix).multiply(new THREE.Matrix4().copy(rc.matrixWorldInverse));
@@ -193,7 +197,7 @@ function lod(all,cam_=cam){aimAt(cam_); const c=cam_.position, soft=all==='mirro
     for(let k=0;k<3;k++){const T=g.tier[k]; if(!T)continue; const from=g.dirty[k], to=n[k]; for(const o of T){o.visible=to>0; o.count=to}   // only pieces that changed go to the graphics card
       if(from<to){for(const o of T)for(const [A,src,w] of [[o.instanceMatrix,g.m,16],[o.instanceColor,g.c,3]])if(A){for(let j=from;j<to;j++)src[g.want[k][j]].toArray(A.array,j*w); A.addUpdateRange(from*w,(to-from)*w); A.needsUpdate=true}} g.dirty[k]=1e9}}}
 let mirror=null;
-function render(){disco.shade(0); if(closet.on())return closet.draw(R,lastDt); cam.updateMatrixWorld(); sc.userData.sky.position.copy(cam.position); stalls(cam.position.x,-cam.position.z,cam.position.y); if(ready)env(); cull(cam.position.x,-cam.position.z,cam.position.y-1.6); if(ready){map.paint(); disco.shade(1); nature.tick(performance.now()/1000,me.start.x,foot(),me.start.z); cats?.tick(window.T.pause?0:lastDt,crowd.live()?crowd.net.time()/1000:null,groove); if(mirror)mirror.visible=Math.abs(cam.position.x-CX)<4&&cam.position.z>-17.1&&cam.position.z<-9&&Math.abs(cam.position.y-L.z-1.6)<1.4&&L.door>0||camCab(); reflect(); lod()} sign(); R.render(sc,cam); if(ready){map.show(X(),Y(),foot(),yaw); way.show(X(),Y(),yaw)}}
+function render(){if(dark||card.gone(R))return; disco.shade(0); if(closet.on())return closet.draw(R,lastDt); cam.updateMatrixWorld(); sc.userData.sky.position.copy(cam.position); stalls(cam.position.x,-cam.position.z,cam.position.y); if(ready)env(); cull(cam.position.x,-cam.position.z,cam.position.y-1.6); if(ready){if(!simple)map.paint(); disco.shade(1); nature.tick(performance.now()/1000,me.start.x,foot(),me.start.z); cats?.tick(window.T.pause?0:lastDt,crowd.live()?crowd.net.time()/1000:null,groove); if(mirror)mirror.visible=Math.abs(cam.position.x-CX)<4&&cam.position.z>-17.1&&cam.position.z<-9&&Math.abs(cam.position.y-L.z-1.6)<1.4&&L.door>0||camCab(); reflect(); lod()} sign(); R.render(sc,cam); if(ready){map.show(X(),Y(),foot(),yaw); way.show(X(),Y(),yaw); drawn=true}}
 function draw(){const y=me.end.y+r-.1; eye=eye===null||Math.abs(eye-y)>.6||L.go!==null&&inCab()?y:eye+(y-eye)*.35; if(chair.on()){chair.eye(cam.position); eye=null} else cam.position.set(me.start.x,eye+Math.max(-.22,Math.min(.05,dip)),me.start.z); cam.rotation.set(pitch,yaw,0); cam.updateMatrixWorld(); vend.follow(); render()}
 // the menu. it is the start, and later the pause. begun is true after the first start
 let begun=false, stale=false, held=false; const paused=()=>begun&&!$('#in').hidden;
@@ -233,7 +237,7 @@ const free=()=>{const on=document.pointerLockElement===cv; if(on){letGo=++frees;
 menu.init({walking:()=>begun&&!paused()&&!seat.busy()&&!vend.shown&&!chat.on(),free,lock:grab,rest:stop,shows:k=>{closet.panel(k==='look'); chat.panel(k==='mchat'); stale=true}});
 chat.init({can:()=>begun&&!paused()&&!seat.busy()&&!vend.shown&&!menu.peek()&&!menu.side()&&document.body.classList.contains('online'),stop:stopMove,free,lock:grab,esc:menu.esc,send:crowd.chat,live:crowd.live}); closet.init(()=>menu.panel('look'));
 // loading. LOAD is the drawing in page2.html. every stage lets the browser breathe, so the drawing keeps moving
-const LOAD=window.LOAD, breathe=()=>new Promise(ok=>{let d=0; const f=()=>{if(!d++)ok()}; requestAnimationFrame(()=>setTimeout(f,0)); setTimeout(f,60)}), stage=async(p,s)=>{LOAD.set(p,s); await breathe()};
+const LOAD=window.LOAD, breathe=()=>new Promise(ok=>{let d=0; const f=()=>{if(!d++)ok()}; requestAnimationFrame(()=>setTimeout(f,0)); setTimeout(f,60)}), stage=async(p,s)=>{LOAD.set(p,s); await breathe(); await back()};
 const oops=e=>{LOAD.fail('The campus did not load. Reload the page, or update your browser.'); watchError(e); console.error(e)};
 const model=b=>new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
 const parts=(o,f)=>o.traverse(m=>m.isMesh&&f(m)), aniso=Math.min(8,R.capabilities.getMaxAnisotropy()), dressed=new Set();
@@ -249,7 +253,7 @@ function raise(n,o,light){parts(o,m=>{const t=m.material.transparent; m.castShad
     if(/\|(o_)?water$/.test(n)||/^(o_)?water$/.test(o.material?.name))parts(o,m=>{m.material=/o_water/.test(n+m.material.name)?nature.rillMat:nature.waterMat; const b=new THREE.Box3().setFromObject(m); waters.push({b,y:b.max.y}); nature.addWater(m,b.max.y)});
     lit(o,light)}
 // the parking is not in the first pack, because nobody starts there. you already bump into its walls before you see them
-async function basement(head){const [g]=await Promise.all([files.get('park').then(files.unzip).then(model),...head.park.map(async n=>files.standIn(n,await files.get(n)))]); dress(g.scene); for(const o of g.scene.children)raise(o.name,o,head.light); g.scene.updateMatrixWorld(true); still(g.scene); await warm(g.scene); sc.add(g.scene); cull(cam.position.x,-cam.position.z,cam.position.y-1.6); fresh(['park','tunnel'])}
+async function basement(head){const g=await model(await files.unzip(await files.get('park'))); dress(g.scene); for(const o of g.scene.children)raise(o.name,o,head.light); g.scene.updateMatrixWorld(true); still(g.scene); await files.stream(R,head.park); await warm(g.scene); sc.add(g.scene); cull(cam.position.x,-cam.position.z,cam.position.y-1.6); fresh(['park','tunnel'])}
 async function boot(){
   if(window.FILES&&location.protocol==='file:')return LOAD.fail('This page needs a server. Run npx wrangler dev and open the address it prints.');
   const pack=await files.get('core',x=>LOAD.set(.6*x,'Bringing in the campus')); await stage(.62,'Opening the model'); const bin=await files.unzip(pack), size=new DataView(bin.buffer).getUint32(0,true), head=JSON.parse(new TextDecoder().decode(bin.subarray(4,4+size))), piece=([at,n])=>bin.subarray(4+size+at,4+size+at+n), data=head.data; files.more(head.files);
@@ -268,17 +272,33 @@ async function boot(){
   await stage(.89,'Planting the trees'); sc.add(plant(by,data.inst));
   sound.setup(data,dyn,$('#snd')); wallet.show($('#wallet')); vend.setup({sc,cam,touch,inst:data.inst,hooks:bagHooks});
   for(let k=0;k<5;k++){const r=new THREE.Mesh(new THREE.RingGeometry(.073,.084,40),new THREE.MeshBasicMaterial({color:'#ffb020',side:THREE.DoubleSide,toneMapped:false})); r.position.set(CX+.86,0,-14.822); r.rotation.y=Math.PI; r.visible=false; sc.add(r); rings.push(r)}
-  await stage(.93,'Filling the pools'); sc.add(g.scene); sc.updateMatrixWorld(true); still(g.scene); nature.start(); await stage(.95,'Drawing the first picture');
+  await stage(.93,'Filling the pools'); sc.add(g.scene); sc.updateMatrixWorld(true); still(g.scene); try{nature.start()}catch(e){if(!card.gone(R))throw e; R.autoClear=true; R.setRenderTarget(null)} await stage(.95,'Drawing the first picture');
   if(AWAY)try{await arrive(data,head,x=>LOAD.set(.95+.03*x,'Walking over to the student residence'))}catch(e){watchError(e); console.error(e)}   // here you start in front of it, so it has to stand first
-  disco.init({sc,cam,R,net:crowd.net,sound:sound.S}); await warm(sc); lod('all'); R.shadowMap.needsUpdate=true; put(START); cull(0,-30,0); crowd.init({sc,cam,L,dyn,warm,up:()=>{seat.stand(); chair.stand()}, me:()=>{const s=seat.body()??chair.body(yaw,pitch), open=zone==='out'||zone==='roof'; return s?{...s,ground:true,wet:false,cab:false,open}:{x:X(),y:Y(),z:foot(),yaw,pitch,ground,wet:WET!==null,cab:inCab(),open}},place,last:()=>clk.t,change:()=>{if(paused())sound.rest(!crowd.live())},chat:chat.push,disco:disco.news,say:vend.say,touch,wall:(a,b)=>tree.blocked(a,b)}); map.init({R,sc,dots:crowd.dots,lod,U,level,sky:sc.userData.sky,canvas:$('#map'),outside:()=>zone==='out'||zone==='roof'||!zone}); way.init($('#way'),{people:()=>crowd.live()?[...crowd.people()].filter(p=>p.now):[],reach:map.reach}); ready=true; draw(); await stage(.99,'Drawing the first picture'); draw(); await breathe(); LOAD.done(); $('#go').disabled=false; window.T.ready=true; closet.prime(); watch('campus_loaded',{seconds:Math.round(performance.now()/100)/10,touch,gpu:gpu()});
-  rest(data,head).catch(e=>{watchError(e); console.error(e)})}
+  disco.init({sc,cam,R,net:crowd.net,sound:sound.S}); await warm(sc); lod('all'); R.shadowMap.needsUpdate=true; put(START); cull(0,-30,0); crowd.init({sc,cam,L,dyn,warm,up:()=>{seat.stand(); chair.stand()}, me:()=>{const s=seat.body()??chair.body(yaw,pitch), open=zone==='out'||zone==='roof'; return s?{...s,ground:true,wet:false,cab:false,open}:{x:X(),y:Y(),z:foot(),yaw,pitch,ground,wet:WET!==null,cab:inCab(),open}},place,last:()=>clk.t,change:()=>{if(paused())sound.rest(!crowd.live())},chat:chat.push,disco:disco.news,say:vend.say,touch,wall:(a,b)=>tree.blocked(a,b)}); map.init({R,sc,dots:crowd.dots,lod,U,level,sky:sc.userData.sky,canvas:$('#map'),outside:()=>zone==='out'||zone==='roof'||!zone}); way.init($('#way'),{people:()=>crowd.live()?[...crowd.people()].filter(p=>p.now):[],reach:map.reach}); ready=true; while(!drawn){await back(); try{draw()}catch(e){if(!card.gone(R))throw e} await breathe()} LOAD.done(); $('#go').disabled=false; window.T.ready=true; closet.prime(); watch('campus_loaded',{seconds:Math.round(performance.now()/100)/10,...LOAD.times(),touch,gpu:gpu()});
+  Promise.all([finish(),rest(data,head)]).catch(e=>{watchError(e); console.error(e)})}
 // everybody starts at the same spot. if somebody stands there, step aside
 function place(taken){const x=X(), y=Y(); if(Math.hypot(x-START[0],y-START[1])>1)return; for(let k=0;k<33;k++){const i=k%11, w=(i+1>>1)*(i%2?1:-1)*1.2, b=Math.floor(k/11)*1.2; if(taken(START[0]+w,START[1]-b))continue; if(k){me.start.x+=START[0]+w-x; me.end.x=me.start.x; me.start.z=me.end.z=b-START[1]} return}}
 // things that never move do not need a new position in every frame
 const still=root=>{const go=new Set([...dyn,...cabDoors,...liftDoors.flat()].map(d=>d.o).concat(cabParts)); root.traverse(o=>{if(!go.has(o)&&o!==root)o.matrixAutoUpdate=false})};
 // the graphics card prepares all shaders at the same time, before anything needs them: for the surroundings, the screen and the mirror in the floor
-const blankEnv=PM.fromScene(new THREE.Scene(),0,.1,10,{size:256}).texture;
-async function warm(o){const e=sc.environment, tone=R.toneMapping; sc.environment=null; fill.visible=true; R.toneMapping=THREE.NoToneMapping; R.setRenderTarget(rt); R.compile(o,cam,sc); sc.environment=e??blankEnv; fill.visible=false; R.toneMapping=tone; R.compile(o,cam,sc); R.setRenderTarget(null); const done=R.compileAsync(o,cam,sc); sc.environment=e; await Promise.race([done,new Promise(ok=>setTimeout(ok,8000))])}
+// the first picture only needs the shaders for the screen. while simple is true, shiny things mirror a plain sky and ground, and the floors, the pools and the map wait. that is a third of the work before you can walk
+let simple=true, few=true, dark=false, drawn=false, plainEnv; function plain(){plainEnv?.dispose(); const s=new THREE.Scene(), k=sc.userData.sky.clone(), g=new THREE.Mesh(new THREE.CircleGeometry(600,24),new THREE.MeshBasicMaterial({color:'#8d8474'})); k.material=k.material.clone(); k.material.color.setRGB(1,.82,.63); k.position.set(0,0,0); g.rotation.x=-Math.PI/2; g.position.y=-3; s.add(k,g); plainEnv=PM.fromScene(s,0,.1,800,{size:256}); k.material.dispose(); g.material.dispose(); g.geometry.dispose()} try{plain()}catch(e){if(!card.gone(R))throw e}
+async function finish(){few=false; await breathe(); await warm(sc); jobs.push(()=>{simple=false; zone=''})}   // few: warm prepares only the shaders for the screen
+async function warm(o){await back(); const e=sc.environment, tone=R.toneMapping; let done; try{if(!few){sc.environment=null; fill.visible=true; R.toneMapping=THREE.NoToneMapping; R.setRenderTarget(rt); R.compile(o,cam,sc)} sc.environment=e??plainEnv.texture; fill.visible=false; if(!few){R.toneMapping=tone; R.compile(o,cam,sc); R.setRenderTarget(null)} done=R.compileAsync(o,cam,sc)}catch(x){if(!card.gone(R))throw x}finally{sc.environment=e; fill.visible=false; R.toneMapping=tone; R.setRenderTarget(null)}
+  if(done)await Promise.race([done,new Promise(ok=>setTimeout(ok,8000))]); if(card.gone(R))return warm(o)}   // the browser took the graphics card away meanwhile, so do it again
+// ---------------------------------------------------------------- when the browser throws the 3D picture away
+// phones do that when the memory is full, or while you look at another app. mostly they give the graphics card back a moment later, but empty. three.js brings the shapes back. the pictures and everything we drew ourselves come back here
+let losses=0, waiting=[]; const back=async()=>{while(card.gone(R))await new Promise(ok=>{waiting.push(ok); setTimeout(ok,500)})}, lostNote=$('#lost');
+R.domElement.addEventListener('webglcontextlost',()=>{card.lost=dark=true; losses++; const n=losses, t=performance.now(); watch('graphics_lost',{seconds:Math.round(t/1000),step:ready?window.T.full?'walking':'pictures':LOAD.step,hidden:document.hidden,times:n}); if(!ready)return; stopMove(); lostNote.hidden=false; lostNote.classList.remove('late'); setTimeout(()=>{if(card.lost&&losses===n)lostNote.classList.add('late')},6000)});
+$('#lost button').onclick=()=>location.reload();
+// each time a bit less goes back on the card: first no mirrors and a softer picture, then only the tiny pictures
+R.domElement.addEventListener('webglcontextrestored',async()=>{const n=losses, t=performance.now(), same=()=>n===losses; try{
+  if(touch||n>1){card.lean=true; document.body.classList.add('plain'); Q.refl=false; ratio=Math.min(ratio,1.5); sun.shadow.mapSize.setScalar(2048); fit()} card.spare=n>(touch?1:2);
+  sun.shadow.map?.dispose(); sun.shadow.map=null; const names=await files.forget(); if(!same())return; plain(); fresh(); nature.debug.centre.set(1e4,1e4);
+  card.lost=false; for(const ok of waiting.splice(0))ok(); if(!ready){dark=false; return}
+  await warm(sc); if(!same())return; dark=false; lostNote.hidden=true; stale=true; watch('graphics_back',{seconds:Math.round((performance.now()-t)/100)/10,times:n});
+  await files.stream(R,names); if(same())jobs.push(()=>fresh())}catch(e){if(same()&&!card.gone(R)){card.lost=dark=false; lostNote.classList.add('late'); watchError(e)} console.error(e)}});
+
 // one group for every kind of furniture or plant. by holds the models. floors says which floors are shown, piece by piece
 const floors=[0,1,2,3].map(k=>{const f={visible:true}; furn[k].push(f); return f}), always={visible:true};
 function plant(by,inst){const all=new THREE.Group(), gr={}; for(const i of inst)if(by['T|'+i[0]])(gr[i[0]]??=[]).push(i); const q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),one=new THREE.Vector3(1,1,1),box=new THREE.Box3(),ball=new THREE.Sphere();
@@ -306,7 +326,7 @@ async function rest(data,head){
   if(!window.T.furnished)await arrive(data,head);
   deep.then(vehicles).catch(e=>{watchError(e); console.error(e)}).finally(()=>window.T.garage=true).then(pets).catch(e=>{watchError(e); console.error(e)});
   const near=['light:yard','light:home']; await files.stream(R,AWAY?[...near,...head.order.filter(n=>!near.includes(n))]:head.order); jobs.push(()=>{map.again(); fresh()},()=>{window.T.full=true})}
-function fresh(only){for(const k in envs)if(!only||only.includes(k)){envs[k].dispose(); delete envs[k]} if(!only||only.includes(zone))zone=''; if(!only)R.shadowMap.needsUpdate=true}   // only: names of the areas that changed
+function fresh(only){for(const k in envs)if(!only||only.includes(k)){drop(k)} if(!only||only.includes(zone))zone=''; if(!only)R.shadowMap.needsUpdate=true}   // only: names of the areas that changed
 // work that would make a frame late waits until you stand still or look at the menu, but never longer than some seconds
 const jobs=[]; let since=0, last=[0,0,0,0]; function chores(dt){const at=[X(),Y(),yaw,pitch], moved=!paused()&&at.some((a,i)=>Math.abs(a-last[i])>.002); last=at; since=moved?Math.min(since,0)-dt:Math.max(since,0)+dt; if(jobs.length){if(since>.4||since<-6){since=0; jobs.shift()()} return}
   // the rooms next to you get their surroundings now, so walking in does not stutter
