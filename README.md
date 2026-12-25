@@ -124,7 +124,7 @@ The music is either a loop made for this campus or a YouTube video on the wide s
 
 ## Your own night and disco
 
-Two buttons under the icons turn the night and the disco on or off, only for you. The keys N and B do the same while you walk. Both follow the campus of everybody: the moon lights up at 18:00 and the ball when a disco starts. Press one and you see something else than the others, and a green dot shows it. As soon as everybody has what you chose, you go with them again. `source/view.js` holds the buttons, and `node test_view.js` checks them.
+The box under the icons changes the time of day and the disco, only for you. Its first icon shows the time of day you see. Move the mouse over it, or tap it, and the box opens with sunrise, day, sunset and night. What you choose stays until you choose again, and a green dot shows that you see something else than the others. The clock in the box brings you back to the time of everybody. For a few seconds a line at the bottom says what you see and what everybody else sees. While you walk, N changes between night and day and B turns the disco on or off. When the disco of everybody ends, yours follows them again. `source/view.js` holds the buttons, and `node test_view.js` checks them.
 
 ## Other people
 
