@@ -40,6 +40,12 @@ The round map shows where you are and turns with you.
 
 Press Esc and open the button with the three sliders. On a phone the button is always there. `Voices` sets how loud you hear other people, up to twice as loud. `Hear people within` sets how far away you hear them, from 10 to 90 metres. `All surroundings` turns everything else down together and leaves the voices alone. Below it every kind of sound has its own slider: steps, water, wind and leaves, birds, doors and the elevator, machines and objects, vehicles, and the disco music. The page keeps your choice in your browser.
 
+## Day and night
+
+The campus follows the clock of Khouribga, so everybody online sees the same sky. The sun sets at 18:00 behind the school and rises at 6:00 behind the student residence. At night the lanterns glow yellow, the street lamps blue white and the rooms office white. Every fountain has a lamp that changes its colour, and the lights at the top of the tower move.
+
+Add a time to the link to see another hour, such as `?time=18:00`, `?time=21:30` or `?time=6:10`. The clock then stands still, and only you see it.
+
 ## Drive
 
 Take the elevator to P, use the stairs, or walk down the ramp behind the building. The parking holds nine cars, a motorbike and a bicycle. You can drive all of them, up the ramp and over the whole campus.
@@ -110,15 +116,19 @@ Amounts are whole dirhams. `START` in that file is what a new visitor gets. The 
 
 ## Disco mode
 
-Now and then the campus turns into a disco. The daylight fades, coloured lights wander over everything, a mirror ball turns in the entrance hall and another one in front of the stage on floor 3, and whoever stands still dances to the beat. The cats dance too. Everybody online sees it start and end at the same moment, without a reload, and keeps their place, their car and their voice call.
+Now and then the campus turns into a disco. The daylight fades, coloured lights wander over everything, a mirror ball turns in the entrance hall and another one in front of the stage on floor 3, and whoever stands still dances to the beat. The lamps in the pools dance too, in four shows that change every eight beats. The cats dance as well. Everybody online sees it start and end at the same moment, without a reload, and keeps their place, their car and their voice call.
 
 The music is either a loop made for this campus or a YouTube video on the wide screen of the stage on floor 3. You hear it everywhere, loudest in front of the stage. The sound button and M silence it. With a video, your browser loads the player from `youtube-nocookie.com`, so YouTube sees your visit. If YouTube refuses the video, the loop plays instead. If your computer asks for less motion, the lights turn slowly and nothing pulses.
 
 `source/disco.js` holds the lights, the screen and the player, `source/show.js` what plays and since when, and `source/disco.py` makes the loop `audio/disco.mp3` with maths. The dancing is in `source/people.js`. `node test_disco.js` checks what visitors see and hear.
 
+## Your own night and disco
+
+Two buttons under the icons turn the night and the disco on or off, only for you. The keys N and B do the same while you walk. Both follow the campus of everybody: the moon lights up at 18:00 and the ball when a disco starts. Press one and you see something else than the others, and a green dot shows it. As soon as everybody has what you chose, you go with them again. `source/view.js` holds the buttons, and `node test_view.js` checks them.
+
 ## Other people
 
-Unless you choose a character, the server picks one of 20 at random, preferring characters nobody else is using. They differ in height (1.52 to 1.95 m), skin, hair and clothes, and they walk and run with the recorded steps of real people. Everybody else sees the same character. You see your own in the elevator mirror. You can also choose the same character as a friend.
+Unless you choose a character, the server picks one of 21 at random, preferring characters nobody else is using. They differ in height (1.52 to 1.95 m), skin, hair and clothes, and they walk and run with the recorded steps of real people. Everybody else sees the same character. You see your own in the elevator mirror. You can also choose the same character as a friend.
 
 Type your login in the first menu and everybody sees it above your head. Nothing checks it, so anybody can type any login. Without one you are `user_` and four random letters, such as `user_kdmt`. To change it while you walk, hold Tab, or tap the people icon on a phone. You see the login and the list of people, and the campus goes on behind it. The page keeps your login in your browser. The menu also lists who is here, with a mute button for each person. The small map shows the others as coloured dots. Doors and the elevator are shared. Press Enter at any time while walking or driving on desktop to type in the global text chat at the bottom-right of the screen (or open Chat from the menu on a phone); everybody in the room sees your message regardless of distance.
 
@@ -126,10 +136,10 @@ Type your login in the first menu and everybody sees it above your head. Nothing
 
 Press C on foot or tap the shirt icon in the menu. You can also choose before you start walking. While driving, C switches cameras. Your character stands beside the panel, and you can drag to turn it.
 
-1. Person: one of the 20 characters.
+1. Person: one of the 21 characters. The last one is Santa.
 2. Skin: a skin colour.
-3. Hair: 20 cuts or none, and a hair colour.
-4. Clothes: 16 tops and outfits, 5 kinds of trousers and skirts, 6 pairs of shoes. Each one takes any colour. The staff hoodie has STAFF in green on the back.
+3. Head: 20 cuts or none, a hair colour, and a Santa hat that fits everybody.
+4. Clothes: 17 tops and outfits, 6 kinds of trousers and skirts, 7 pairs of shoes. Santa's coat, trousers and boots are among them. Each one takes any colour. The staff hoodie has STAFF in green on the back.
 
 Everybody online sees a change after about half a second. The page keeps your choice in your browser. Reset gives the character its first look back. Anybody can wear the staff hoodie, so it does not prove that somebody works here.
 
@@ -264,7 +274,9 @@ bash pack2.sh --bake
 rm -rf ../site/a && cp -r out/site/. ../site/ && cp out/full.blend ../model/1337_khouribga.blend
 ```
 
-Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade`, `site`, `around`, `town`, `home`, `yard` and `park`. Use `bash pack2.sh --page` after you change only `closet.js`, `looks.js`, `wear.js`, `app2.js`, `nature.js`, `map.js`, `sound.js`, `mix.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `chair.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `crowd.js`, `chat.js`, `people.js`, `voice.js`, `lift.js`, `cats.js`, `cats`, `posthog.js` or `page2.html`.
+The night has light pictures of its own. Bake them with `NIGHT=1 bash pack2.sh --bake 48`. After a change of a shape do both, or the lamps no longer fit the walls.
+
+Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade`, `site`, `around`, `town`, `home`, `yard` and `park`. Use `bash pack2.sh --page` after you change only `closet.js`, `looks.js`, `wear.js`, `app2.js`, `sky.js`, `nature.js`, `map.js`, `sound.js`, `mix.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `chair.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `crowd.js`, `chat.js`, `people.js`, `voice.js`, `lift.js`, `cats.js`, `cats`, `posthog.js` or `page2.html`.
 
 1. `build.py` holds the main building's walls, floors, stairs and windows.
 2. `mk.py` patches it and joins all the parts into `full.py`.
@@ -273,14 +285,14 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 5. `parking.py` holds the parking, its tunnel, the ramp and the gate. `mk.py` puts it between the furniture and the outside.
 6. `mats.py` holds the colors, textures and surface relief.
 7. `export.py` turns it all into a Blender file and a web model.
-8. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise and saves the result in `light`.
+8. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise and saves the result in `light`. With `NIGHT=1` both make `light/night_*`. There red is the light of yellow lamps, green of white lamps and blue of the sky. `lamps.py` lists every lamp outside. `sky.js` holds the clock, the sun, the sky and the lamps in the page. It gives the three lights their colour and strength, so one picture is enough for dusk, night and dawn.
 9. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `sit.js` holds the popup, the chair and the way to an iMac, and `mac.js` with `mac.css` is the login and the desktop. `chair.js` holds every other seat. `wallet.js` holds the visitor's money. `disco.js` is the disco mode. `vend.js` runs the vending machines and the bag, and `items.json` says what they sell. `sound.js` plays the sounds, and `mix.js` is the panel with the sliders. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
 10. `assets.py` made `lib/lib.blend` from the downloaded models. You only need it to change them.
 11. `pics.py`, `squeeze.mjs`, `page.py` and `files.js` keep the site small and quick. See below.
 12. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural. `tex5.py` cuts the products out of photos and draws the fronts of the machines. The product photos are not in this repository, and without them it only draws the fronts. `lib/artofbreak.jpg` holds the two posters and `lib/hand.woff` the font of the buttons.
 13. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `test_mac.js` sits down at an iMac, uses the desktop and checks that it leaves no memory behind. `test_vend.js` buys, eats and drinks. `test_mix.js` moves the sliders of the sound panel and measures what is left to hear. `shot.js` takes pictures. All of them need Playwright. `test_wallet.js` checks the wallet and needs only Node.
 14. `crowd.js` shows the other visitors and talks to `server.js`. `chat.js` runs the global text chat, `greet.js` shows a handshake, `shake.js` holds its rules for the page and the server, `hand.js` gives the right hand its fingers, `people.js` draws and moves them, `voice.js` carries the voices, `lift.js` is the elevator that the page and the server share, `closet.js` is the panel where you change your character, `wear.js` puts the clothes on a body, and `looks.js` checks what somebody may wear. The server uses `looks.js` too. `wear.json` lists every garment and colour, and what each character wears first.
-15. `humans.py` and `humans.mjs` made the characters in `people` from free MakeHuman bodies and recorded steps. `cast.py` lists their bodies and faces. A garment hangs on the skin, so each one exists once and fits everybody. `node thumbs.js` draws the small pictures for the panel. You only need these files to change a body or a garment. The first lines of `humans.py` say what to download.
+15. `humans.py` and `humans.mjs` made the characters in `people` from free MakeHuman bodies and recorded steps. `cast.py` lists their bodies and faces. A garment hangs on the skin, so each one exists once and fits everybody. `node thumbs.js` draws the small pictures for the panel. You only need these files to change a body or a garment. The first lines of `humans.py` say what to download. `santa.py` makes Santa and his clothes out of the finished files and needs no download.
 16. `test_net.js` lets two visitors meet on a real server on your computer. They walk, talk, mute each other, share the elevator, change their clothes, sit down, drive, hit each other and lose the line. Run it after `bash pack2.sh`. `node test_closet.js` checks which assets load, times a prepared switch and checks rapid changes.
 17. `page2.html` holds the look of the menu and the drawing of the campus that you see while it loads. `menu.js` opens the icons, the panel and the Tab view. The font in `font` is Quicksand.
 18. `rides.py` and `rides.mjs` made `lib/rides.bin`, the vehicles, from the downloaded models. You only need them to change a vehicle. `rides.js` reads it.
@@ -299,7 +311,7 @@ You can walk after about 1.5 MiB. The rest follows while you look around.
 5. The full pictures replace the stand ins, first the ones you see from the start.
 6. The first interaction outside the character editor starts sound.
 7. Once you can walk, the page prepares your first character and then the closet thumbnails. Other visitors share the same files.
-8. Opening Person loads the other characters and their starting outfits in the background. Hair and Clothes fetch the remaining options when you open those tabs. The page skips speculative loads when the browser requests reduced data use.
+8. Opening Person loads the other characters and their starting outfits in the background. Head and Clothes fetch the remaining options when you open those tabs. The page skips speculative loads when the browser requests reduced data use.
 9. The desktop of the iMacs, about 15 KB, arrives when you first come close to one. While you use it the page draws no 3D.
 
 `pics.py` makes the web pictures from `tex` and `light`. `squeeze.mjs` packs the shapes and makes a very light model of each piece of furniture for far away. `page.py` writes `out/site`, which goes online, and `out/walk2.html`, the same walkthrough in one file for the tests. The name of every file in `site/a` changes with its contents, so browsers keep them for a year.

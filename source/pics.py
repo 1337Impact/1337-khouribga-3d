@@ -12,7 +12,7 @@ def save(im,f,**k):
     return f
 def small(im,s): k=min(1,s/max(im.size)); return im.resize((max(1,round(im.width*k)),max(1,round(im.height*k))),Image.LANCZOS)
 def one(n):
-    light=n[:6]=='light:'; f=f'light/light_{n[6:]}.jpg' if light else next(f'tex/{n}{e}' for e in('.png','.jpg') if os.path.exists(f'tex/{n}{e}'))
+    light=n[:6] in('light:','night:'); f=f'light/{n[:5]}_{n[6:]}.jpg' if light else next(f'tex/{n}{e}' for e in('.png','.jpg') if os.path.exists(f'tex/{n}{e}'))
     raw=open(f,'rb').read(); im=Image.open(io.BytesIO(raw)); im=im.convert('RGBA' if im.mode in('RGBA','LA','PA') or 'transparency' in im.info else 'RGB'); q=74 if light else 65
     if light:   # AVIF makes everything a third of a step greener, and dark stairs show it. push the other way, with fine noise because the steps are whole numbers
         a=np.asarray(im,'f4'); im=Image.fromarray(np.clip(np.floor(a+np.array([.46,-.48,.42],'f4')+np.random.default_rng(1).random(a.shape[:2]+(1,),'f4')),0,255).astype('u1'))
@@ -20,13 +20,13 @@ def one(n):
     full=save(im,base+'.avif',quality=q,speed=5,subsampling='4:4:4' if light or n in relief else '4:2:0')   # patches of light must not bleed colour into each other
     if n in relief: return n,{'full':full,'relief':1}
     # leaves need their outline, the light needs enough detail to keep its patches apart
-    s,q=(96 if n in('light:home','light:yard') else 1024 if n!='light:arcade' else 512,42) if light else (256,45) if im.mode=='RGBA' and n[:2]=='o_' else (96,45)
+    s,q=(96 if n in('light:home','light:yard') else (1024 if n[:5]=='light' or n[6:] in('0','site') else 512) if n[6:]!='arcade' else 512,42) if light else (256,45) if im.mode=='RGBA' and n[:2]=='o_' else (96,45)
     out={'full':full,'small':save(small(im,s),f'{base}.{s}.avif',quality=q,speed=4)}
-    if light: out['range']=json.load(open(f'light/light_{n[6:]}.json'))['range']
+    if light: out['range']=json.load(open(f'light/{n[:5]}_{n[6:]}.json'))['range']
     else:   # the average colour, for furniture seen from far away
         a=np.asarray(small(im,64).convert('RGBA'),'f4')/255; w=a[...,3:]+1e-6; l=np.where(a[...,:3]<=.04045,a[...,:3]/12.92,((a[...,:3]+.055)/1.055)**2.4); out['mean']=[round(float(x),4) for x in (l*w).sum((0,1))/w.sum()]
     return n,out
-with ThreadPoolExecutor(os.cpu_count()) as p: P=dict(p.map(one,[i['name'] for i in J['images']]+['light:'+k for k in LAY]))
+with ThreadPoolExecutor(os.cpu_count()) as p: P=dict(p.map(one,[i['name'] for i in J['images']]+[d+k for d in('light:','night:') for k in LAY]))
 json.dump(P,open('out/pics.json','w'))
 for k in {f for f in os.listdir('out/pics')}-{os.path.basename(v[x]) for v in P.values() for x in('full','small') if x in v}: os.remove('out/pics/'+k)   # leftovers of older pictures
 s=lambda k:sum(os.path.getsize(v[k]) for v in P.values() if k in v); print(f'pictures {len(P)}, full {s("full")/2**20:.2f} MiB, stand-ins {s("small")/2**10:.0f} KiB')

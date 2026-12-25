@@ -162,7 +162,7 @@ json.dump(LAY,open(OUT+'_layout.json','w'))   # says which light pictures still 
 print('triangles building',sum(tri(p) for l,p in G_.items() if l[0]!='T'),'pieces',sum(T_[i[0]][1] for i in INST),'collider',sum(len(q)-2 for q in COL[1]))
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in main]
 bpy.ops.export_scene.gltf(filepath=OUT+'.glb',export_format='GLB',use_selection=True,export_yup=True,export_animations=False,export_extras=True,export_image_format='WEBP',export_image_quality=82,export_vertex_color='ACTIVE',export_active_vertex_color_when_no_material=True)
-json.dump({'dyn':DYN,'inst':[[i[0],int(i[1]),*[round(c,3) for c in i[2:]]] for i in INST]},open(OUT+'.json','w'),separators=(',',':'))
+json.dump({'dyn':DYN,'inst':[[i[0],int(i[1]),*[round(c,3) for c in i[2:]]] for i in INST],'lamps':NL},open(OUT+'.json','w'),separators=(',',':'))
 for o in tm: bpy.data.objects.remove(o)
 bpy.data.collections.remove(cols.pop('Library'))
 for k,(n,lv,x,y,z,r,*s_) in enumerate(INST): o=bpy.data.objects.new(n,T_[n][0]); o.location=(x,y,z); o.scale=(s_[0] if s_ else 1,)*3; o.rotation_euler=(0,0,math.radians(r)); link(o,f'{lv} Furniture')
