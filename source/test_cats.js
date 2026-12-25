@@ -1,0 +1,29 @@
+// node test_cats.js   takes every cat through its whole round in the real page, without waiting for real time. PAGE= tests another file. cats_way.py checks the ways against the walls and the furniture
+// The page holds still (T.pause) and the test moves the clock of the cats itself, so the numbers are the same on every machine.
+const {chromium}=require('playwright'); let bad=0; const say=([ok,s])=>{if(!ok)bad++; console.log((ok?'ok   ':'FAIL ')+s)};
+const run=()=>{const rest0=k=>{const a=k.m.geometry.attributes, o=k.k.h.at.map(()=>0); for(let i=0;i<a.skinIndex.array.length;i++)o[a.skinIndex.array[i]]+=a.skinWeight.array[i]/255; return o};   // how much skin each bone carries
+  const o=[], C=T.cats, n=C.cats.length, V=T.cam.position.constructor, eye=k=>T.cam.position.set(k.at[0]+1,k.at[2]+1.2,-k.at[1]), far=()=>T.put([21.5,-59,0,0]), wide=a=>Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));
+  for(const k of C.cats)k.start=0; far(); T.put([60,-90,0,0]);
+  // one of them lives in the bocal and never leaves it
+  const home=C.cats.filter(k=>Math.abs(k.c.z-11.8)<.1), out=home.flatMap(k=>{const L=[]; for(let s=0;s<k.round.L;s+=.1)L.push(k.round.at(s)); return L}).filter(p=>p[0]<3.9||p[0]>12.7||p[1]<5.4||p[1]>12.3||Math.abs(p[2]-11.8)>.05); o.push([home.length===1&&!out.length,`one cat of ${n} is in the bocal`]);
+  for(const k of C.cats){const bones=k.k.h.at.length, dt=1/30, size=k.c.size, seen=new Set(); let speed=0, spin=0, low=9, sunk=0, slip=0, was=null, yaw=null, feet=null, odd=0, jump=0, pose=null; const p=new V(), w=k.round, end=w.T+1;
+    // the four lowest bones while it stands still at the start are the paws
+    C.clock=0; C.tick(0); eye(k); C.tick(0); const skin=rest0(k), rest=k.k.h.at, toes=rest.map((a,i)=>[a[1],i]).filter(([y,i])=>y<.05&&Math.abs(rest[i][0])>.012&&!k.k.h.up.includes(i)).map(a=>a[1]);
+    for(let t=0;t<end;t+=dt){C.clock=t-dt; eye(k); C.tick(dt); seen.add(k.doing); const g=k.g.position, q=[g.x,g.y,g.z]; if(!q.every(Number.isFinite)||!k.g.visible)odd++; k.g.updateMatrixWorld(true);
+      const now=k.bones.map(b=>{p.setFromMatrixPosition(b.matrixWorld).multiplyScalar(size).applyMatrix4(k.g.matrixWorld); return [p.x,p.y,p.z]}); if(now.some(a=>!a.every(Number.isFinite)))odd++;
+      if(was){speed=Math.max(speed,Math.hypot(q[0]-was[0],q[2]-was[2])/dt); spin=Math.max(spin,wide(k.yaw-yaw)/dt); now.forEach((a,i)=>{jump=Math.max(jump,Math.hypot(a[0]-pose[i][0],a[1]-pose[i][1],a[2]-pose[i][2])/dt)})}
+      const ground=Math.min(...now.filter((a,i)=>skin[i]>25).map(a=>a[1]))-g.y; low=Math.min(low,ground); sunk=Math.max(sunk,ground);
+      // a paw that carries the cat stays where it is
+      const v=w.plan.find((x,j)=>x.t<=t&&(w.plan[j+1]?.t??1e9)>t); if(pose&&v?.gait==='walk'&&t-v.t>1&&v.t+v.T-t>1&&wide(k.yaw-yaw)/dt<.3){slip+=Math.min(9,...toes.filter(i=>now[i][1]-g.y<.03).map(i=>Math.hypot(now[i][0]-pose[i][0],now[i][2]-pose[i][2])))/dt/v.v; feet=(feet??0)+1}
+      was=q; yaw=k.yaw; pose=now}
+    slip/=feet||1; o.push([!odd&&speed<1.9&&spin<6&&jump<6&&slip<.12&&sunk<.06&&low>-.012,`${k.c.name.padEnd(8)} ${k.c.coat} ${k.c.kind}: ${w.L.toFixed(0)} m in ${w.T.toFixed(0)} s, ${[...seen].join(' ')}. fastest ${speed.toFixed(2)} m/s, turns ${spin.toFixed(1)}/s, fastest bone ${jump.toFixed(1)} m/s, paws slip ${(slip*100).toFixed(0)}%, lowest bone ${(low*1000).toFixed(0)} to ${(sunk*1000).toFixed(0)} mm`+(odd?`, ${odd} broken pictures`:'')])}
+  // you stand in the way: it goes around you, and later comes back to its round
+  for(const name of ['bocal','plaza','start']){const k=C.cats.find(k=>k.c.name===name), go=k.round.plan.find(p=>p.gait==='walk'), t0=go.t+go.T*.45, p=k.round.at(C.when(k.round,t0+2).s); T.put([p[0],p[1],p[2]-.02,0]); let close=9, off=0; C.clock=t0; for(let i=0;i<150;i++){eye(k); C.tick(1/30); const g=k.g.position; close=Math.min(close,Math.hypot(g.x-p[0],-g.z-p[1])); off=Math.max(off,Math.hypot(...k.off))} T.put([60,-90,0,0]); for(let i=0;i<240;i++){eye(k); C.tick(1/30)} o.push([close>.3&&off>.2&&Math.hypot(...k.off)<.01,`${name}: the cat walks around you, ${close.toFixed(2)} m away, and comes back to its round`])}
+  // you come close to a sitting cat and it looks at you
+  {const k=C.cats.find(k=>k.c.name==='bocal'), side=a=>{C.clock=4; k.see=[0,0,0]; eye(k); C.tick(0); const x=k.at[0]+Math.sin(k.yaw+a)*1.6, y=k.at[1]-Math.cos(k.yaw+a)*1.6; T.put([x,y,11.8,0]); for(let i=0;i<60;i++){eye(k); C.tick(1/30)} return [...k.see]}, l=side(.8), r=side(-.8), b=side(Math.PI); o.push([l[2]>.8&&r[2]>.8&&l[0]>.5&&r[0]<-.5&&b[2]<.1,`the cat in the bocal looks at you: ${l[0].toFixed(2)} to one side, ${r[0].toFixed(2)} to the other, and not behind itself`])}
+  // everybody online sees the same
+  {T.put([60,-90,0,0]); const at=()=>C.cats.map(k=>[k.at.map(v=>v.toFixed(3)),k.doing].join()).join(); C.tick(.016,98765.4); const a=at(); C.tick(.016,1234.5); const b=at(); C.tick(.016,98765.4); o.push([a===at()&&a!==b,'the same clock puts every cat at the same place'])}
+  // far away nobody works on them, and the start stays free of them
+  T.cam.position.set(60,60,400); C.tick(.016); o.push([C.cats.every(k=>!k.g.visible),'cats out of sight cost nothing']); return o};
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}), p=await b.newPage({viewport:{width:320,height:200}}); p.on('pageerror',e=>say([false,'error on the page: '+e.message])); p.on('console',m=>m.type()==='error'&&say([false,m.text().slice(0,300)]));
+await p.goto('file://'+(process.env.PAGE||__dirname+'/out/walk2.html')); await p.waitForFunction('window.T&&T.cats',null,{timeout:180000}); await p.evaluate(()=>{T.pause=true}); for(const x of await p.evaluate(run))say(x); console.log(bad?bad+' to fix':'all fine'); await b.close(); process.exit(bad?1:0)})()

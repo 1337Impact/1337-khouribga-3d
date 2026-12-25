@@ -65,6 +65,12 @@ Look down at a chair, an armchair, a stool, a bean bag, a pouf or a bench and a 
 
 Walk up to an iMac and look at it. A popup shows above it. Click, and you sit down on the chair and see the login. Type `guest` as the login and `guest` as the password, never your real one. Then you get a small desktop with a terminal, a code editor, a browser, a Finder, notes and a wallpaper setting. The browser is already open and shows this repository. The repository title and Star button open GitHub in a new tab, where you can star the project. The button checks the public star count every two minutes through the site’s `/stars` endpoint. The simulation never sends or saves what you type and forgets everything when you stand up. Everybody online sees you sit at the desk, and the chair rolls in below you.
 
+## Cats
+
+Eight cats live on the campus. One of them, a silver Scottish Fold, never leaves the bocal on floor 3. The others walk near the start, on the gravel and the terrace in front of 1337, in the garden, in the cantine, on floor 1 and at the student residence. They sit down, wash, play with their paws and meow without a sound. A cat looks at you when you come close, and it steps aside for you and for a car. Everybody online sees the same cat at the same place.
+
+`source/cats/cats.json` lists them: the name, the kind (`kitten`, `slim` or `fold`), the coat, the size, the floor, how much brighter it looks in a dim room, and the places of the round. A place with a word is a stop. A `kitten` can `sit` and `play`, a `slim` can `look` and `groom`, a `fold` can `sit` and `wash`, and the number says how long. After a change run `v/bin/python -I cats_way.py` inside `source`. It checks every round against the walls, the furniture, the doors and the water, and draws a map of it in `out/cats`.
+
 ## Vending machines
 
 Every floor has a coffee machine. The cantine and floor 1 also have a snack machine, with biscuits on the top three shelves and drinks on the bottom three. Biscuits and water cost 2 DH, sodas 4 DH and every hot drink 1 DH. The money comes out of your wallet.
@@ -241,7 +247,7 @@ bash pack2.sh --bake
 rm -rf ../site/a && cp -r out/site/. ../site/ && cp out/full.blend ../model/1337_khouribga.blend
 ```
 
-Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade`, `site`, `around`, `town`, `home`, `yard` and `park`. Use `bash pack2.sh --page` after you change only `closet.js`, `looks.js`, `wear.js`, `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `chair.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `crowd.js`, `chat.js`, `people.js`, `voice.js`, `lift.js`, `posthog.js` or `page2.html`.
+Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade`, `site`, `around`, `town`, `home`, `yard` and `park`. Use `bash pack2.sh --page` after you change only `closet.js`, `looks.js`, `wear.js`, `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `chair.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `crowd.js`, `chat.js`, `people.js`, `voice.js`, `lift.js`, `cats.js`, `cats`, `posthog.js` or `page2.html`.
 
 1. `build.py` holds the main building's walls, floors, stairs and windows.
 2. `mk.py` patches it and joins all the parts into `full.py`.
@@ -263,6 +269,7 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 18. `rides.py` and `rides.mjs` made `lib/rides.bin`, the vehicles, from the downloaded models. You only need them to change a vehicle. `rides.js` reads it.
 19. `ride.js` holds the physics of the vehicles, without any pictures. `drive.js` with `drive.css` holds the cars you see, the camera, the dials, the marks and the smoke. `engine.js` plays their sounds. `engines.py` cut the engine loops in `audio` from real recordings. You only need it to change them, and you have to download the recordings named in `CREDITS.md` first. `test_drive.js` drives every vehicle, crashes them, makes donuts and checks the marks. `node test_drive.js road` runs one part. `fleet.js` shares the vehicles with everybody online and runs in the page and on the server. `test_fleet.mjs` checks it over a slow line in a second, and needs only Node.
 20. `tex6.py` made the pictures of the parking. `tex5.py` made those of the vending machines.
+21. `cats.js` holds the cats: where they are, how they move and what they notice. `cats.py` and `cats.mjs` made the shapes and coats in `cats` from three downloaded models. The recordings in those models have no steps, so `cats.py` works out the walk and the trot. You only need both to change a cat or to add a coat. `cats_way.py` checks the rounds after `bash pack2.sh`. `test_cats.js` takes every cat through its whole round.
 
 ## How it loads
 
@@ -271,11 +278,12 @@ You can walk after about 1.5 MiB. The rest follows while you look around.
 1. The page, the program and the first pack arrive. The pack holds the buildings, the garden, the collision shape and a tiny stand in for every picture.
 2. The furniture, student residence and parking arrive. At `/dormitory`, the residence loads before you start walking.
 3. The vehicles arrive, about 1.4 MB. A light model takes over when a car is more than 13 m away.
-4. The full pictures replace the stand ins, first the ones you see from the start.
-5. The first interaction outside the character editor starts sound.
-6. Once you can walk, the page prepares your first character and then the closet thumbnails. Other visitors share the same files.
-7. Opening Person loads the other characters and their starting outfits in the background. Hair and Clothes fetch the remaining options when you open those tabs. The page skips speculative loads when the browser requests reduced data use.
-8. The desktop of the iMacs, about 15 KB, arrives when you first come close to one. While you use it the page draws no 3D.
+4. The cats arrive after the vehicles, about 1.2 MB. A light model takes over when a cat is more than 3 m away, and a very light one from 9 m.
+5. The full pictures replace the stand ins, first the ones you see from the start.
+6. The first interaction outside the character editor starts sound.
+7. Once you can walk, the page prepares your first character and then the closet thumbnails. Other visitors share the same files.
+8. Opening Person loads the other characters and their starting outfits in the background. Hair and Clothes fetch the remaining options when you open those tabs. The page skips speculative loads when the browser requests reduced data use.
+9. The desktop of the iMacs, about 15 KB, arrives when you first come close to one. While you use it the page draws no 3D.
 
 `pics.py` makes the web pictures from `tex` and `light`. `squeeze.mjs` packs the shapes and makes a very light model of each piece of furniture for far away. `page.py` writes `out/site`, which goes online, and `out/walk2.html`, the same walkthrough in one file for the tests. The name of every file in `site/a` changes with its contents, so browsers keep them for a year.
 
@@ -285,4 +293,4 @@ Room sizes and the pool's size are estimates. The layout of the parking, its car
 
 ## Credits
 
-The iMac, keyboard, mouse, yucca, office chair, cars, motorbike and bicycle come from BlendSwap. See [CREDITS.md](CREDITS.md). Some of them do not allow commercial use. The characters come from MakeHuman and the CMU motion capture recordings.
+The iMac, keyboard, mouse, yucca, office chair, cars, motorbike and bicycle come from BlendSwap, and the cats from Sketchfab. See [CREDITS.md](CREDITS.md). Some of them, the cats included, do not allow commercial use. The characters come from MakeHuman and the CMU motion capture recordings.

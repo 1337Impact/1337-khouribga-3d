@@ -16,4 +16,5 @@ fi
 npx esbuild app2.js --bundle --minify --format=iife --outfile=out/app2.min.js --log-level=error
 npx esbuild mac.js --bundle --minify --format=esm --loader:.css=text --outfile=out/mac.min.js --log-level=error   # the desktop of the iMacs, which loads when you come close to one
 npx esbuild drive.js --bundle --minify --format=esm --loader:.css=text --outfile=out/drive.min.js --log-level=error   # the cars and how they drive, loads after the furniture
+npx esbuild cats.js --bundle --minify --format=esm --outfile=out/cats.min.js --log-level=error   # the cats, load after the cars
 $PY -I page.py

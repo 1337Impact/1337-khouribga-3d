@@ -25,6 +25,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/menu.js`, `source/font`
 * `source/sit.js`, `source/chair.js`, `source/mac.js`, `source/mac.css`, `source/test_mac.js`
 * `source/audio.py`, `source/audio`
+* The cats: `source/cats.py`, `source/cats.mjs`, `source/cats.js`, `source/cats_way.py`, `source/cats`, `source/test_cats.js`
 * The other visitors: `source/crowd.js`, `source/chat.js`, `source/people.js`, `source/voice.js`, `source/lift.js`, `source/looks.js`, `source/wear.js`, `source/wear.json`, `source/closet.js`, `source/thumbs.js`, `source/server.js`, `source/humans.py`, `source/humans.mjs`, `source/cast.py`, `source/people`, `source/test_net.js`, `source/test_chat.mjs`
 * `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`, `redirect`, `functions`, `rooms`, `.github`
 
@@ -75,14 +76,16 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * `fleet.js` runs in the page and on the server, like `lift.js`. One page at a time works out a vehicle, and all others only play the news. Before you change `r` of a vehicle, ask `fleet.theirs(v)`. A hit between two vehicles goes through `fleet.touch`.
 * Vehicles have numbers, their order in `PARKED`. Everybody online needs the same order, so ask people to reload after a deploy that changes it.
 * The parked places in `drive.js` (`PARKED`) copy the bays of `parking.py`. Move both together.
+* Where a cat is follows from the clock of the server alone, so everybody online needs the same `cats.json`. Ask people to reload after a deploy that changes it.
+* The cats walk fixed rounds and do not look for a way. After you move a wall, a door, a pool or furniture near a round in `cats/cats.json`, run `v/bin/python -I cats_way.py`. `line` in `cats.js` and `smooth` in `cats_way.py` draw the same curve. Change both.
 * Money goes through `pay` and `earn` in `wallet.js`. Never read or write the key `wallet` in `localStorage` anywhere else.
 
 ## Before you merge
 
-Run these inside `source`. Every route must say ok, `ui2.js`, `test_mac.js` and `test_drive.js` must show no errors, `test_fleet.mjs` must say all fine, and `test_net.js` must end with all ok.
+Run these inside `source`. Every route must say ok, `ui2.js`, `test_mac.js` and `test_drive.js` must show no errors, `test_fleet.mjs`, `cats_way.py` and `test_cats.js` must say all fine, and `test_net.js` must end with all ok.
 
 ```bash
-bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js && node test_drive.js && node test_fleet.mjs && node test_net.js && node test_wallet.js && node test_vend.js
+bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js && node test_drive.js && node test_fleet.mjs && node test_net.js && node test_wallet.js && node test_vend.js && v/bin/python -I cats_way.py && node test_cats.js
 ```
 
 Do not commit the videos, `source/out`, keys or tokens.
