@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import * as files from './files.js';
 import {full,find,list} from './looks.js';
+import * as hand from './hand.js';
 const TYPES={u1:Uint8Array,i1:Int8Array,u2:Uint16Array,i2:Int16Array}, bag=new Map();
 const once=(k,f)=>{if(!bag.has(k))bag.set(k,f().catch(e=>{bag.delete(k); throw e})); return bag.get(k)};
 // one file: a header, then arrays with the same byte of every number side by side
@@ -16,7 +17,7 @@ const picture=name=>once('pic:'+name,async()=>{const t=new THREE.Texture(await f
 const worn=new Map(), idle=new Set(), hold=n=>{worn.set(n,(worn.get(n)??0)+1); idle.delete(n)}, letgo=n=>{const c=worn.get(n)-1; worn.set(n,c); if(c)return; idle.add(n); while(idle.size>12){const [old]=idle; idle.delete(old); bag.get('pic:'+old)?.then(t=>{t.dispose(); t.image?.close?.()},()=>{}); bag.delete('pic:'+old)}};
 const sum=(a,w)=>{for(let i=w;i<a.length;i++)a[i]+=a[i-w]; return a};   // the files hold only the step from one corner to the next
 const base=()=>read('base').then(b=>{b.sum??=sum(b.mean,3); return b});
-const body=look=>once('body:'+look,async()=>{const [b,p]=await Promise.all([base(),read('body_'+look)]), d=sum(p.pos,3), P=new Float32Array(d.length); for(let i=0;i<d.length;i++)P[i]=(b.sum[i]+d[i])*b.h.step; return {P,h:p.h}});
+const body=look=>once('body:'+look,async()=>{const [b,p]=await Promise.all([base(),read('body_'+look)]), d=sum(p.pos,3), P=new Float32Array(d.length); for(let i=0;i<d.length;i++)P[i]=(b.sum[i]+d[i])*b.h.step; const r=hand.rig(b,Float32Array.from(b.sum.subarray(0,b.h.skin*3),v=>v*b.h.step)); p.h.hand=hand.measure(r,P,p.h.joints[hand.HAND]); return {P,h:p.h}});
 function normals(P,I,src){const N=new Float32Array(P.length); for(let i=0;i<I.length;i+=3){const a=src[I[i]]*3,b=src[I[i+1]]*3,c=src[I[i+2]]*3, ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2], x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx; for(const q of [a,b,c]){N[q]+=x;N[q+1]+=y;N[q+2]+=z}} return N}
 // a garment on a body
 function fit(g,P){const n=g.ref.length/3, X=new Float32Array(n*3), W=g.h.wide, O=g.h.off, s=[0,1,2].map(k=>{const q=g.h.scale?.[k]; return g.h.scale?q?Math.abs(P[q[0]*3+k]-P[q[1]*3+k])/q[2]:.1:1}); for(let i=0;i<n;i++){const a=g.w[i*2]*W,b=g.w[i*2+1]*W,c=1-a-b, p=g.ref[i*3]*3,q=g.ref[i*3+1]*3,r=g.ref[i*3+2]*3; for(let k=0;k<3;k++)X[i*3+k]=P[p+k]*a+P[q+k]*b+P[r+k]*c+g.off[i*3+k]*O*s[k]} return X}
@@ -101,7 +102,7 @@ async function sew(look,s,style,whole,want,done,stale){
     s.X=P.slice(0,skin*3); const {idx,src,si,h}=s.g, bare=new Uint8Array(skin); for(let i=0;i<h.lod[0];i+=3){const t=[0,1,2].map(k=>src[idx[i+k]]); if(!t.every(v=>hide[v]))for(const v of t)if(!OFF.has(si[v*4]))bare[v]=1} part(top,s.X,N(s),.007,i=>bare[i])}
   let hem=9; for(const q of got)if(q.k==='legs'||q.k==='top'&&whole)for(let i=1;i<q.X.length;i+=3)hem=Math.min(hem,q.X[i]);
   const pos=new Float32Array(count*3), nor=new Int8Array(count*3), uv=new Uint16Array(count*2), si=new Uint8Array(count*4), sw=new Uint8Array(count*4), zone=new Uint8Array(count), lods=[[],[],[]], groups=[[],[],[]], parts={}, materials=[];
-  got.forEach(({k,g,map,X,at},part)=>{const n=g.src.length, N=normals(X,g.idx.subarray(0,g.h.lod[0]),g.src); for(let i=0;i<n;i++){const q=g.src[i], l=127/(Math.hypot(N[q*3],N[q*3+1],N[q*3+2])||1); for(let j=0;j<3;j++){pos[(at+i)*3+j]=X[q*3+j]; nor[(at+i)*3+j]=Math.round(N[q*3+j]*l)} for(let j=0;j<4;j++){si[(at+i)*4+j]=g.si[q*4+j]; sw[(at+i)*4+j]=g.sw[q*4+j]} zone[at+i]=k==='skin'?scalp[q]:g.zone?.[i]?255:0} uv.set(g.uv,at*2);
+  got.forEach(({k,g,map,X,at},part)=>{const n=g.src.length, N=normals(X,g.idx.subarray(0,g.h.lod[0]),g.src); for(let i=0;i<n;i++){const q=g.src[i], l=127/(Math.hypot(N[q*3],N[q*3+1],N[q*3+2])||1); for(let j=0;j<3;j++){pos[(at+i)*3+j]=X[q*3+j]; nor[(at+i)*3+j]=Math.round(N[q*3+j]*l)} for(let j=0;j<4;j++){si[(at+i)*4+j]=g.si[q*4+j]; sw[(at+i)*4+j]=g.sw[q*4+j]} const f=k==='skin'&&hand.hang(g.rig,q); if(f){si.set(f.i,(at+i)*4); sw.set(f.w,(at+i)*4)} zone[at+i]=k==='skin'?scalp[q]:g.zone?.[i]?255:0} uv.set(g.uv,at*2);
     // no socks through the trousers
     const cut=k==='shoes'&&hem<.16?hem+.022:null, gone=k==='skin'?t=>hide[g.src[t[0]]]&&hide[g.src[t[1]]]&&hide[g.src[t[2]]]:cut===null?()=>false:t=>Math.min(...t.map(i=>X[g.src[i]*3+1]))>=cut;
     let from=0; g.h.lod.forEach((c,d)=>{const I=lods[d], start=I.length; for(let i=from;i<from+c;i+=3){const t=[g.idx[i],g.idx[i+1],g.idx[i+2]]; if(!gone(t))I.push(t[0]+at,t[1]+at,t[2]+at)} from+=c; groups[d].push([start,I.length-start,part])});

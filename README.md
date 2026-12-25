@@ -22,7 +22,7 @@ npx wrangler pages dev -c wrangler.jsonc -c rooms/wrangler.jsonc
 | Doors and elevator | E or click | X or B | Tap |
 | Microphone | V turns it on or off, hold V to talk | | Microphone button |
 | Sit on a chair | Look at it, then E or click | Look at it, then X or B | Tap the popup |
-| Shake hands | Stand face to face, then E. X refuses | Stand face to face, then X. B refuses | Tap the popup |
+| Shake hands | Stand face to face, then E. X refuses | Stand face to face, then X. B refuses | Tap the notification |
 | Stand up from a chair | E, Space, or walk | X, B or A, or walk | Tap the hint, or walk |
 | Chat | Enter to type and send | | Chat button |
 | Log in to an iMac | E or click | X or B, then A | Tap |
@@ -60,7 +60,7 @@ The black marks of the tyres stay until you leave the page. Whoever comes later 
 
 ## Shake hands
 
-Stand less than two metres from another visitor, look at each other and press E to offer your hand. The other one reads who asks, and answers with E or refuses with X. After a yes both step together and everybody around sees the handshake. An offer ends after 10 seconds, or when one of you walks away. Whoever says no is not asked by the same person again for 20 seconds. It does not work on a chair, at the wheel or in the pool.
+Stand less than two metres from another visitor and look at each other. A notification at the top says that you can press E to shake hands with them. The other one reads who asks, and answers with E or refuses with X. After a yes both step together, the palms meet, the fingers close around the other hand, and everybody around sees it. An offer ends after 10 seconds, or when one of you walks away. Whoever says no is not asked by the same person again for 20 seconds. It does not work on a chair, at the wheel or in the pool.
 
 ## Sit on a chair
 
@@ -261,7 +261,7 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 11. `pics.py`, `squeeze.mjs`, `page.py` and `files.js` keep the site small and quick. See below.
 12. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural. `tex5.py` cuts the products out of photos and draws the fronts of the machines. The product photos are not in this repository, and without them it only draws the fronts. `lib/artofbreak.jpg` holds the two posters and `lib/hand.woff` the font of the buttons.
 13. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `test_mac.js` sits down at an iMac, uses the desktop and checks that it leaves no memory behind. `test_vend.js` buys, eats and drinks. `shot.js` takes pictures. All of them need Playwright. `test_wallet.js` checks the wallet and needs only Node.
-14. `crowd.js` shows the other visitors and talks to `server.js`. `chat.js` runs the global text chat, `greet.js` shows a handshake, `shake.js` holds its rules for the page and the server, `people.js` draws and moves them, `voice.js` carries the voices, `lift.js` is the elevator that the page and the server share, `closet.js` is the panel where you change your character, `wear.js` puts the clothes on a body, and `looks.js` checks what somebody may wear. The server uses `looks.js` too. `wear.json` lists every garment and colour, and what each character wears first.
+14. `crowd.js` shows the other visitors and talks to `server.js`. `chat.js` runs the global text chat, `greet.js` shows a handshake, `shake.js` holds its rules for the page and the server, `hand.js` gives the right hand its fingers, `people.js` draws and moves them, `voice.js` carries the voices, `lift.js` is the elevator that the page and the server share, `closet.js` is the panel where you change your character, `wear.js` puts the clothes on a body, and `looks.js` checks what somebody may wear. The server uses `looks.js` too. `wear.json` lists every garment and colour, and what each character wears first.
 15. `humans.py` and `humans.mjs` made the characters in `people` from free MakeHuman bodies and recorded steps. `cast.py` lists their bodies and faces. A garment hangs on the skin, so each one exists once and fits everybody. `node thumbs.js` draws the small pictures for the panel. You only need these files to change a body or a garment. The first lines of `humans.py` say what to download.
 16. `test_net.js` lets two visitors meet on a real server on your computer. They walk, talk, mute each other, share the elevator, change their clothes, sit down, drive, hit each other and lose the line. Run it after `bash pack2.sh`. `node test_closet.js` checks which assets load, times a prepared switch and checks rapid changes.
 17. `page2.html` holds the look of the menu and the drawing of the campus that you see while it loads. `menu.js` opens the icons, the panel and the Tab view. The font in `font` is Quicksand.
