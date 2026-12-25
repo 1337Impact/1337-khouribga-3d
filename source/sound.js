@@ -19,7 +19,9 @@ function level(a,rms){let s=0; for(const v of a)s+=v*v; const k=rms/Math.sqrt(s/
 // blend the tail into the start, so a loop has no click
 function loop(a,sec=.5,rate=RATE){const m=Math.floor(sec*rate), n=a.length-m, o=a.slice(0,n); for(let i=0;i<m;i++){const t=i/m; o[i]=a[i]*Math.sqrt(t)+a[n+i]*Math.sqrt(1-t)} return o}
 function build(){const L=s=>Math.floor((s+.5)*RATE), two=f=>[loop(f()),loop(f())];
-  return {fan:two(()=>{const a=level(low(high(white(L(5)),350),1900),.1); for(let i=0;i<a.length;i++)a[i]+=.018*Math.sin(TAU*236*i/RATE)+.01*Math.sin(TAU*472*i/RATE); return a}),noise:[white(RATE*2)]}}
+  return {fan:two(()=>{const a=level(low(high(white(L(5)),350),1900),.1); for(let i=0;i<a.length;i++)a[i]+=.018*Math.sin(TAU*236*i/RATE)+.01*Math.sin(TAU*472*i/RATE); return a}),noise:[white(RATE*2)],purr:[purring()]}}
+// one breath of a purring cat, in and out: soft little knocks, 26 a second while it breathes in and 23 while it breathes out
+function purring(){const a=high(low(white(Math.floor(RATE*2.6)),420),45); let p=0; for(let i=0;i<a.length;i++){const t=i/RATE, into=t<1.2, u=into?t/1.2:(t-1.32)/1.22, e=u>0&&u<1?Math.min(1,u*5,(1-u)*4)*(into?.8:1):0; p=(p+(into?26:23)/RATE)%1; const k=Math.exp(-p*6.5)*Math.min(1,p*40); a[i]=e*(a[i]*k*3+.12*k*Math.sin(TAU*62*t))} return level(a,.09)}
 function load(){raw??=build(); for(const k in raw){const b=bufs[k]=ctx.createBuffer(raw[k].length,raw[k][0].length,RATE); raw[k].forEach((a,i)=>b.copyToChannel(a,i))} raw=null}
 
 // ---------------------------------------------------------------- the desk
@@ -97,6 +99,7 @@ export function hop(wet){if(wet)return slosh(.8); const to=spot(ear.x,ear.y,ear.
 export function land(force){const to=spot(ear.x,ear.y,ear.z-1.5,.75,3,place==='out',.8,'steps'); if(!to)return; const t=ctx.currentTime; count('land'); tone(to,t,.13,{f:105,f1:48,v:.5*force}); play(to,floor(),{v:.9+.5*force,rate:.88}); play(to,floor(),{v:.6,rate:.95,t:t+.035})}
 // a chair takes your weight or lets it go, and an iMac lets you in
 export function sit(down){const to=spot(ear.x,ear.y,ear.z-.8,.6,3,false,.4); if(!to)return; const t=ctx.currentTime; count('sit'); puff(to,t,.3,{type:'lowpass',f:down?700:420,f1:down?240:620,q:.5,v:.5,att:.05}); tone(to,t+.05,.16,{f:down?150:190,f1:down?95:240,v:.12,type:'triangle',att:.03}); puff(to,t+.3,.5,{f:900,f1:600,q:2,v:.09,att:.12})}
+export function purr(x,y,z){const to=spot(x,y,z,.55,1.1,place==='out',.15,'cats'); if(!to)return; count('purr'); play(to,'purr',{rate:rnd(.95,1.05)})}
 export function chime(){const to=spot(ear.x,ear.y,ear.z,.3,3,false,.3); if(!to)return; const t=ctx.currentTime; count('login'); [392,587.3,784].forEach((f,i)=>tone(to,t+i*.07,.9,{f,v:.16,att:.012}))}
 // the vending machines, and what you eat and drink. p is a place in plan metres, without one it happens in your hand
 const by_=(p,v)=>p?spot(p[0],p[1],p[2],v,2):spot(ear.x+ear.rx*.1,ear.y+ear.ry*.1,ear.z-.15,v,2,false,.25);

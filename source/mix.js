@@ -1,6 +1,6 @@
 // The sound panel: how loud everything around you is, one slider for each kind of sound, and how loud and how far away you hear people.
 // sound.js has one channel for each name in KINDS, voice.js asks for the radius and disco.js for the music. The settings stay in this browser. The volumes change nothing for others. With a wider radius you hear people who may not expect it, and WIDE is the limit.
-export const KINDS=[['steps','Steps'],['water','Water'],['wind','Wind and leaves'],['birds','Birds'],['doors','Doors and elevator'],['things','Machines and objects'],['cars','Vehicles'],['disco','Disco music']];
+export const KINDS=[['steps','Steps'],['water','Water'],['wind','Wind and leaves'],['birds','Birds'],['cats','Cats'],['doors','Doors and elevator'],['things','Machines and objects'],['cars','Vehicles'],['disco','Disco music']];
 export const NEAR=22, WIDE=90;   // metres: the radius everybody starts with, and the widest one
 // name: [start, least, most, step]
 const LIMIT={voices:[100,0,200,5],radius:[NEAR,10,WIDE,2],all:[100,0,100,5],...Object.fromEntries(KINDS.map(([k])=>[k,[100,0,100,5]]))}, KEY='mix';
