@@ -27,7 +27,7 @@ function load(){raw??=build(); for(const k in raw){const b=bufs[k]=ctx.createBuf
 // ---------------------------------------------------------------- the desk
 const gain=(v,to)=>{const g=ctx.createGain(); g.gain.value=v; if(to)g.connect(to); return g};
 const filt=(type,f,q,to)=>{const b=ctx.createBiquadFilter(); b.type=type; b.frequency.value=f; b.Q.value=q; if(to)b.connect(to); return b};
-const ease=(p,v,t=.12)=>p.setTargetAtTime(v,ctx.currentTime,t);
+const ease=(p,v,t=.12)=>Number.isFinite(v)&&p.setTargetAtTime(v,ctx.currentTime,t);   // a number that is none would stop the whole page
 // a stereo bed whose left and right follow where the sources stand
 function bed(name,to,f=18000){const s=ctx.createBufferSource(); s.buffer=bufs[name]; s.loop=true; const sp=ctx.createChannelSplitter(2), m=ctx.createChannelMerger(2), l=gain(0), r=gain(0), q=filt('lowpass',f,.3,to); s.connect(sp); sp.connect(l,0); sp.connect(r,1); l.connect(m,0,0); r.connect(m,0,1); m.connect(q); s.start(0,rnd(4)); return {speed:s.playbackRate,l:l.gain,r:r.gain,f:q.frequency,set(a,b=a,t=.12){ease(this.l,a,t);ease(this.r,b,t)}}}
 // the recordings from audio/ join in as soon as the browser has unpacked them
