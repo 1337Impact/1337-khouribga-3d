@@ -23,10 +23,11 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/light`, except the `light_site`, `light_around`, `light_town`, `light_home` and `light_yard` files
 * `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`, `source/vend.js`, `source/items.json`, `source/test_vend.js`, `source/wallet.js`, `source/test_wallet.js`
 * `source/menu.js`, `source/font`
+* `source/disco.js`, `source/show.js`, `source/disco.py`, `source/test_disco.js`
 * `source/sit.js`, `source/chair.js`, `source/mac.js`, `source/mac.css`, `source/test_mac.js`
 * `source/audio.py`, `source/audio`
 * The cats: `source/cats.py`, `source/cats.mjs`, `source/cats.js`, `source/cats_way.py`, `source/cats`, `source/test_cats.js`
-* The other visitors: `source/crowd.js`, `source/chat.js`, `source/people.js`, `source/voice.js`, `source/lift.js`, `source/looks.js`, `source/wear.js`, `source/wear.json`, `source/closet.js`, `source/thumbs.js`, `source/server.js`, `source/humans.py`, `source/humans.mjs`, `source/cast.py`, `source/people`, `source/test_net.js`, `source/test_chat.mjs`
+* The other visitors: `source/crowd.js`, `source/chat.js`, `source/shake.js`, `source/greet.js`, `source/hand.js`, `source/test_shake.mjs`, `source/people.js`, `source/voice.js`, `source/lift.js`, `source/looks.js`, `source/wear.js`, `source/wear.json`, `source/closet.js`, `source/thumbs.js`, `source/server.js`, `source/humans.py`, `source/humans.mjs`, `source/cast.py`, `source/people`, `source/test_net.js`, `source/test_chat.mjs`
 * `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`, `redirect`, `functions`, `rooms`, `.github`
 
 **Outside agent.** The ground, pool, fountains, trees, sky, louvres, tower and all other buildings.
@@ -69,6 +70,9 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * `chair.js` finds seats by their template names and copies their heights from `furn.py` and `outside.py` into `KINDS`. If you rename or reshape a seat, change it there too. The template faces +x.
 * A sitting visitor sends two more bits in the last byte of a position, `SIT` and `DESK` in `crowd.js`. The height stays the floor. Every page finds the seat itself, so the server knows nothing about chairs. When two people sit down on one seat in the same moment, the one with the lower number keeps it.
 * Never add a real login, a network call or storage to `mac.js`. It tells visitors that it never sends or saves what they type. `sit.js` counts that somebody logged in, and nothing more. The GitHub page is drawn locally. Only `sit.js` requests the public count from `/stars`, without credentials, referrer or user input.
+* `shake.js` holds the rules of a handshake and runs in the page and on the server, like `lift.js`. The server keeps the offers, and `greet.js` only shows them. `people.js` bends the right arm to the point where the hands meet, and `GRIP` in `hand.js` says how the palms lie and how far each finger closes.
+* `hand.js` finds the fingers in the shape of the skin and adds 15 bones for the right hand behind the last one of `moves.json`. After a run of `humans.py` look at a handshake again. `HAND` and `FIRST` in there are places in the list `BONES` of `humans.py`.
+* Your own arm sits on layer 4, `ARM` in `people.js`. Only your eyes draw it, so keep that layer free.
 * `ride.js` finds the ground and the walls in the collision shape. A wall lower than 0.38 m does not stop a car, it drives over it. `soft` in `app2.js` reads the grip of the ground from the material names `o_soil`, `o_hearth`, `o_turf`, `lawn` and `o_gravel`.
 * The loops in `audio/engine_*.mp3` lie at fixed places. `LEN`, `PAD` and the speeds stand in `engines.py` and in `engine.js`. Change both.
 * `node test_drive.js view` checks that the camera stays calm after many turns with uneven frames. Keep it, it caught a real bug.
@@ -79,13 +83,16 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * Where a cat is follows from the clock of the server alone, so everybody online needs the same `cats.json`. Ask people to reload after a deploy that changes it.
 * The cats walk fixed rounds and do not look for a way. After you move a wall, a door, a pool or furniture near a round in `cats/cats.json`, run `v/bin/python -I cats_way.py`. `line` in `cats.js` and `smooth` in `cats_way.py` draw the same curve. Change both.
 * Money goes through `pay` and `earn` in `wallet.js`. Never read or write the key `wallet` in `localStorage` anywhere else.
+* `disco.js` adds its light to three.js' own shader pieces (`opaque_fragment` and `lights_physical_pars_fragment`), so it reaches every standard material without a new bake. Its beats, bars and padding stand in `disco.py` too, and `HOUSE` in `show.js` is the same speed. Change all three.
+* The video on the stage lies behind the canvas, and `disco.js` cuts a hole where the screen is. `TV` in `disco.js` copies the place of the stage screen in `furn.py`. Move both together. Never seek before the player plays, or it stays stuck. A seek can hang too. Then the built-in music fills in and the song starts from its beginning, so nobody dances in silence. All songs share one player (`deck`), because a phone gives the sound to a player only after a tap. Never build a new one for each song.
+* `shade(0)` in `disco.js` is daylight. Call it before you draw something that must not go dark, like the map, the closet or the surroundings.
 
 ## Before you merge
 
-Run these inside `source`. Every route must say ok, `ui2.js`, `test_mac.js` and `test_drive.js` must show no errors, `test_fleet.mjs`, `cats_way.py` and `test_cats.js` must say all fine, and `test_net.js` must end with all ok.
+Run these inside `source`. Every route must say ok, `ui2.js`, `test_mac.js` and `test_drive.js` must show no errors, `test_fleet.mjs`, `test_shake.mjs`, `cats_way.py` and `test_cats.js` must say all fine, and `test_net.js` must end with all ok.
 
 ```bash
-bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js && node test_drive.js && node test_fleet.mjs && node test_net.js && node test_wallet.js && node test_vend.js && v/bin/python -I cats_way.py && node test_cats.js
+bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js && node test_drive.js && node test_fleet.mjs && node test_shake.mjs && node test_net.js && node test_wallet.js && node test_vend.js && node test_disco.js && v/bin/python -I cats_way.py && node test_cats.js
 ```
 
 Do not commit the videos, `source/out`, keys or tokens.

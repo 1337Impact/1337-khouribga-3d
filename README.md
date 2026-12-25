@@ -22,6 +22,7 @@ npx wrangler pages dev -c wrangler.jsonc -c rooms/wrangler.jsonc
 | Doors and elevator | E or click | X or B | Tap |
 | Microphone | V turns it on or off, hold V to talk | | Microphone button |
 | Sit on a chair | Look at it, then E or click | Look at it, then X or B | Tap the popup |
+| Shake hands | Stand face to face, then E. X refuses | Stand face to face, then X. B refuses | Tap the hint |
 | Stand up from a chair | E, Space, or walk | X, B or A, or walk | Tap the hint, or walk |
 | Chat | Enter to type and send | | Chat button |
 | Log in to an iMac | E or click | X or B, then A | Tap |
@@ -56,6 +57,10 @@ Take the elevator to P, use the stairs, or walk down the ramp behind the buildin
 Everybody online shares the same vehicles. You see and hear the others drive, with their tyre marks, lamps and horns. One person can sit in a vehicle, and the first one gets the seat. You can hit each other, and push parked cars away. They stay where you leave them until the last visitor has gone, then every car stands in its place again.
 
 The black marks of the tyres stay until you leave the page. Whoever comes later does not see the old ones. After 9000 pieces, which is more than a kilometre, the oldest ones go.
+
+## Shake hands
+
+Stand less than two metres from another visitor and look at each other. A hint at the bottom says that you can press E to shake hands with them. The other one reads who asks, and answers with E or refuses with X. After a yes both step together, the palms meet, the fingers close around the other hand, and everybody around sees it. An offer ends after 10 seconds, or when one of you walks away. Whoever says no is not asked by the same person again for 20 seconds. It does not work on a chair, at the wheel or in the pool.
 
 ## Sit on a chair
 
@@ -98,6 +103,14 @@ wallet.on(({balance,change,what})=>{});   // hear about every change
 ```
 
 Amounts are whole dirhams. `START` in that file is what a new visitor gets. The money is play money. A visitor can change it in their own browser, so never use it for anything real.
+
+## Disco mode
+
+Now and then the campus turns into a disco. The daylight fades, coloured lights wander over everything, a mirror ball turns in the entrance hall and another one in front of the stage on floor 3, and whoever stands still dances to the beat. Everybody online sees it start and end at the same moment, without a reload, and keeps their place, their car and their voice call.
+
+The music is either a loop made for this campus or a YouTube video on the wide screen of the stage on floor 3. You hear it everywhere, loudest in front of the stage. The sound button and M silence it. With a video, your browser loads the player from `youtube-nocookie.com`, so YouTube sees your visit. If YouTube refuses the video, the loop plays instead. If your computer asks for less motion, the lights turn slowly and nothing pulses.
+
+`source/disco.js` holds the lights, the screen and the player, `source/show.js` what plays and since when, and `source/disco.py` makes the loop `audio/disco.mp3` with maths. The dancing is in `source/people.js`. `node test_disco.js` checks what visitors see and hear.
 
 ## Other people
 
@@ -257,12 +270,12 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 6. `mats.py` holds the colors, textures and surface relief.
 7. `export.py` turns it all into a Blender file and a web model.
 8. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise and saves the result in `light`.
-9. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `sit.js` holds the popup, the chair and the way to an iMac, and `mac.js` with `mac.css` is the login and the desktop. `chair.js` holds every other seat. `wallet.js` holds the visitor's money. `vend.js` runs the vending machines and the bag, and `items.json` says what they sell. `sound.js` plays the sounds. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
+9. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `sit.js` holds the popup, the chair and the way to an iMac, and `mac.js` with `mac.css` is the login and the desktop. `chair.js` holds every other seat. `wallet.js` holds the visitor's money. `disco.js` is the disco mode. `vend.js` runs the vending machines and the bag, and `items.json` says what they sell. `sound.js` plays the sounds. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
 10. `assets.py` made `lib/lib.blend` from the downloaded models. You only need it to change them.
 11. `pics.py`, `squeeze.mjs`, `page.py` and `files.js` keep the site small and quick. See below.
 12. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural. `tex5.py` cuts the products out of photos and draws the fronts of the machines. The product photos are not in this repository, and without them it only draws the fronts. `lib/artofbreak.jpg` holds the two posters and `lib/hand.woff` the font of the buttons.
 13. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `test_mac.js` sits down at an iMac, uses the desktop and checks that it leaves no memory behind. `test_vend.js` buys, eats and drinks. `shot.js` takes pictures. All of them need Playwright. `test_wallet.js` checks the wallet and needs only Node.
-14. `crowd.js` shows the other visitors and talks to `server.js`. `chat.js` runs the global text chat, `people.js` draws and moves them, `voice.js` carries the voices, `lift.js` is the elevator that the page and the server share, `closet.js` is the panel where you change your character, `wear.js` puts the clothes on a body, and `looks.js` checks what somebody may wear. The server uses `looks.js` too. `wear.json` lists every garment and colour, and what each character wears first.
+14. `crowd.js` shows the other visitors and talks to `server.js`. `chat.js` runs the global text chat, `greet.js` shows a handshake, `shake.js` holds its rules for the page and the server, `hand.js` gives the right hand its fingers, `people.js` draws and moves them, `voice.js` carries the voices, `lift.js` is the elevator that the page and the server share, `closet.js` is the panel where you change your character, `wear.js` puts the clothes on a body, and `looks.js` checks what somebody may wear. The server uses `looks.js` too. `wear.json` lists every garment and colour, and what each character wears first.
 15. `humans.py` and `humans.mjs` made the characters in `people` from free MakeHuman bodies and recorded steps. `cast.py` lists their bodies and faces. A garment hangs on the skin, so each one exists once and fits everybody. `node thumbs.js` draws the small pictures for the panel. You only need these files to change a body or a garment. The first lines of `humans.py` say what to download.
 16. `test_net.js` lets two visitors meet on a real server on your computer. They walk, talk, mute each other, share the elevator, change their clothes, sit down, drive, hit each other and lose the line. Run it after `bash pack2.sh`. `node test_closet.js` checks which assets load, times a prepared switch and checks rapid changes.
 17. `page2.html` holds the look of the menu and the drawing of the campus that you see while it loads. `menu.js` opens the icons, the panel and the Tab view. The font in `font` is Quicksand.

@@ -42,7 +42,7 @@ The engines are recordings of real ones from Freesound, all in the public domain
 | Getz | [Car Starting and Accelerating](https://freesound.org/s/433584/) | jackthemurray |
 | Motorbike | [Single Cylinder Motorcycle](https://freesound.org/s/361407/) | richwise |
 
-The page makes the horns, brakes and crashes with maths.
+The page makes the horns, brakes and crashes with maths. The disco music is made with maths too, by `source/disco.py`. Videos on the stage belong to whoever published them on YouTube.
 
 Do not use this walkthrough commercially while it contains the iMac, the keyboard, the mouse and the cats.
 
