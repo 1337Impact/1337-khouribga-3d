@@ -18,6 +18,7 @@ import * as seat from './sit.js'; import * as chair from './chair.js';
 import * as vend from './vend.js';
 import * as greet from './greet.js';
 import * as wallet from './wallet.js';
+import * as mix from './mix.js';
 import * as disco from './disco.js';
 let drive=null;   // the cars, the motorbike and the bicycle, see drive.js. they arrive after the furniture
 const $=s=>document.querySelector(s), R=new THREE.WebGLRenderer({antialias:true,canvas:$('#c'),powerPreference:'high-performance'});
@@ -230,7 +231,7 @@ document.addEventListener('pointerlockerror',()=>{if(asks-->0)setTimeout(ask,300
 $('#go').onclick=()=>{if(!menu.done())start()}; $('#pause').onclick=stop;
 let letGo=0, frees=0;   // the menu frees the mouse for a moment while you walk. that is no pause. after a quick Tab the mouse is locked again before we hear that it was free, so a new lock forgets it too
 const free=()=>{const on=document.pointerLockElement===cv; if(on){letGo=++frees; document.exitPointerLock()} return on};
-menu.init({walking:()=>begun&&!paused()&&!seat.busy()&&!vend.shown&&!chat.on(),free,lock:grab,rest:stop,shows:k=>{closet.panel(k==='look'); chat.panel(k==='mchat'); stale=true}});
+mix.panel($('#mixer')); menu.init({walking:()=>begun&&!paused()&&!seat.busy()&&!vend.shown&&!chat.on(),free,lock:grab,rest:stop,shows:k=>{closet.panel(k==='look'); chat.panel(k==='mchat'); stale=true}});
 chat.init({can:()=>begun&&!paused()&&!seat.busy()&&!vend.shown&&!menu.peek()&&!menu.side()&&document.body.classList.contains('online'),stop:stopMove,free,lock:grab,esc:menu.esc,send:crowd.chat,live:crowd.live}); closet.init(()=>menu.panel('look'));
 // loading. LOAD is the drawing in page2.html. every stage lets the browser breathe, so the drawing keeps moving
 const LOAD=window.LOAD, breathe=()=>new Promise(ok=>{let d=0; const f=()=>{if(!d++)ok()}; requestAnimationFrame(()=>setTimeout(f,0)); setTimeout(f,60)}), stage=async(p,s)=>{LOAD.set(p,s); await breathe()};
@@ -313,5 +314,5 @@ const jobs=[]; let since=0, last=[0,0,0,0]; function chores(dt){const at=[X(),Y(
   if(since<.6||!window.T.full||window.T.pause)return; const c=cam.position, q=ZONES.filter(z=>z[0]!=='cab').map(z=>[Math.hypot(z[1]-c.x,(z[3]-c.y)*2,z[2]+c.z),z]).sort((a,b)=>a[0]-b[0]).slice(0,4).find(([d,z])=>d<30&&!envs[z[0]]); if(q){since=0; capture(q[1])}}
 const wait=()=>document.readyState==='loading'?new Promise(ok=>addEventListener('DOMContentLoaded',ok,{once:true})):Promise.resolve();
 wait().then(boot).catch(oops);
-window.T={get drive(){return drive},get cats(){return cats},greet,getIn,follow,render,seat,chair,sound:sound.S,lookAt:(x,y,z)=>{const c=cam.position; yaw=Math.atan2(-(x-c.x),-(z-c.z)); pitch=Math.atan2(y-c.y,Math.hypot(x-c.x,z-c.z))},sc,cam,press,Q,U,ZONES,envs,pick,click,act,put,step,draw,jump,ev,nature,map,way,crowd,chat,closet,menu,vend,wallet,disco,wet:()=>WET,level:()=>level(foot()),START,L,call,dyn,R,pause:false,go,stop,paused,aim:(x,y)=>{yaw=Math.atan2(-(x-me.start.x),(y+me.start.z))},pos:()=>[me.start.x,-me.start.z,me.start.y-r],view:(x,y,z,h,p)=>{cam.position.set(x,z,-y);cam.rotation.set(p*D2R,h*D2R,0);render()}};
+window.T={get drive(){return drive},get cats(){return cats},greet,getIn,follow,render,seat,chair,sound:sound.S,lookAt:(x,y,z)=>{const c=cam.position; yaw=Math.atan2(-(x-c.x),-(z-c.z)); pitch=Math.atan2(y-c.y,Math.hypot(x-c.x,z-c.z))},sc,cam,press,Q,U,ZONES,envs,pick,click,act,put,step,draw,jump,ev,nature,map,way,crowd,chat,closet,menu,vend,wallet,disco,mix,wet:()=>WET,level:()=>level(foot()),START,L,call,dyn,R,pause:false,go,stop,paused,aim:(x,y)=>{yaw=Math.atan2(-(x-me.start.x),(y+me.start.z))},pos:()=>[me.start.x,-me.start.z,me.start.y-r],view:(x,y,z,h,p)=>{cam.position.set(x,z,-y);cam.rotation.set(p*D2R,h*D2R,0);render()}};
 loop();

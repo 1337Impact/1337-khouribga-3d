@@ -1,6 +1,6 @@
 # 1337 Khouribga in 3D
 
-A first person walkthrough of the 1337 Khouribga campus. It has four levels, furniture, murals, the pool, stairs, a working elevator, sound, and a parking under the building with cars, a motorbike and a bicycle you can drive. The wind moves the trees and the spray, and you can jump into the pool. Press M to turn the sound off or on.
+A first person walkthrough of the 1337 Khouribga campus. It has four levels, furniture, murals, the pool, stairs, a working elevator, sound, and a parking under the building with cars, a motorbike and a bicycle you can drive. The wind moves the trees and the spray, and you can jump into the pool. Press M to turn the sound off or on, or [set each sound by itself](#sound).
 
 You are not alone. Everybody who opens the link walks on the same campus. You see each other, and you talk to whoever stands close.
 
@@ -35,6 +35,10 @@ npx wrangler pages dev -c wrangler.jsonc -c rooms/wrangler.jsonc
 | Pause and menu | Esc | Start | Two bars button |
 
 The round map shows where you are and turns with you.
+
+## Sound
+
+Press Esc and open the button with the three sliders. On a phone the button is always there. `Voices` sets how loud you hear other people, up to twice as loud. `Hear people within` sets how far away you hear them, from 10 to 90 metres. `All surroundings` turns everything else down together and leaves the voices alone. Below it every kind of sound has its own slider: steps, water, wind and leaves, birds, doors and the elevator, machines and objects, vehicles, and the disco music. The page keeps your choice in your browser.
 
 ## Drive
 
@@ -135,7 +139,7 @@ One campus holds 32 people. The next visitor starts a second one. For a meeting 
 
 ### Voice
 
-The microphone is off until you turn it on. Voices go straight from browser to browser, so no server hears or stores them. You hear people within about 22 metres, louder when they are close and from the side where they stand. A direct call shows your network address to the browser you talk to.
+The microphone is off until you turn it on. Voices go straight from browser to browser, so no server hears or stores them. You hear people within about 22 metres, or as far as you [choose](#sound), louder when they are close and from the side where they stand. In the same way others can hear you from as far as they chose, up to 90 metres. A direct call shows your network address to the browser you talk to.
 
 Some school, office and phone networks block direct calls. People there still see each other but hear nothing. A Cloudflare TURN key fixes that. Make one in the Cloudflare dashboard under Realtime, then store its two parts. Run each command from the repository root and paste the value when it asks.
 
@@ -260,7 +264,7 @@ bash pack2.sh --bake
 rm -rf ../site/a && cp -r out/site/. ../site/ && cp out/full.blend ../model/1337_khouribga.blend
 ```
 
-Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade`, `site`, `around`, `town`, `home`, `yard` and `park`. Use `bash pack2.sh --page` after you change only `closet.js`, `looks.js`, `wear.js`, `app2.js`, `nature.js`, `map.js`, `sound.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `chair.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `crowd.js`, `chat.js`, `people.js`, `voice.js`, `lift.js`, `cats.js`, `cats`, `posthog.js` or `page2.html`.
+Use `bash pack2.sh` after you change furniture or colors. It keeps the baked light in `light`. Bake again after you change a wall, a floor or anything else that does not move, because the light picture must match it. The build prints a warning with the name of each part that needs it. `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. The parts are `0`, `1`, `2`, `3`, `arcade`, `site`, `around`, `town`, `home`, `yard` and `park`. Use `bash pack2.sh --page` after you change only `closet.js`, `looks.js`, `wear.js`, `app2.js`, `nature.js`, `map.js`, `sound.js`, `mix.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `chair.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `crowd.js`, `chat.js`, `people.js`, `voice.js`, `lift.js`, `cats.js`, `cats`, `posthog.js` or `page2.html`.
 
 1. `build.py` holds the main building's walls, floors, stairs and windows.
 2. `mk.py` patches it and joins all the parts into `full.py`.
@@ -270,11 +274,11 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 6. `mats.py` holds the colors, textures and surface relief.
 7. `export.py` turns it all into a Blender file and a web model.
 8. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise and saves the result in `light`.
-9. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `sit.js` holds the popup, the chair and the way to an iMac, and `mac.js` with `mac.css` is the login and the desktop. `chair.js` holds every other seat. `wallet.js` holds the visitor's money. `disco.js` is the disco mode. `vend.js` runs the vending machines and the bag, and `items.json` says what they sell. `sound.js` plays the sounds. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
+9. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `sit.js` holds the popup, the chair and the way to an iMac, and `mac.js` with `mac.css` is the login and the desktop. `chair.js` holds every other seat. `wallet.js` holds the visitor's money. `disco.js` is the disco mode. `vend.js` runs the vending machines and the bag, and `items.json` says what they sell. `sound.js` plays the sounds, and `mix.js` is the panel with the sliders. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
 10. `assets.py` made `lib/lib.blend` from the downloaded models. You only need it to change them.
 11. `pics.py`, `squeeze.mjs`, `page.py` and `files.js` keep the site small and quick. See below.
 12. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural. `tex5.py` cuts the products out of photos and draws the fronts of the machines. The product photos are not in this repository, and without them it only draws the fronts. `lib/artofbreak.jpg` holds the two posters and `lib/hand.woff` the font of the buttons.
-13. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `test_mac.js` sits down at an iMac, uses the desktop and checks that it leaves no memory behind. `test_vend.js` buys, eats and drinks. `shot.js` takes pictures. All of them need Playwright. `test_wallet.js` checks the wallet and needs only Node.
+13. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `test_mac.js` sits down at an iMac, uses the desktop and checks that it leaves no memory behind. `test_vend.js` buys, eats and drinks. `test_mix.js` moves the sliders of the sound panel and measures what is left to hear. `shot.js` takes pictures. All of them need Playwright. `test_wallet.js` checks the wallet and needs only Node.
 14. `crowd.js` shows the other visitors and talks to `server.js`. `chat.js` runs the global text chat, `greet.js` shows a handshake, `shake.js` holds its rules for the page and the server, `hand.js` gives the right hand its fingers, `people.js` draws and moves them, `voice.js` carries the voices, `lift.js` is the elevator that the page and the server share, `closet.js` is the panel where you change your character, `wear.js` puts the clothes on a body, and `looks.js` checks what somebody may wear. The server uses `looks.js` too. `wear.json` lists every garment and colour, and what each character wears first.
 15. `humans.py` and `humans.mjs` made the characters in `people` from free MakeHuman bodies and recorded steps. `cast.py` lists their bodies and faces. A garment hangs on the skin, so each one exists once and fits everybody. `node thumbs.js` draws the small pictures for the panel. You only need these files to change a body or a garment. The first lines of `humans.py` say what to download.
 16. `test_net.js` lets two visitors meet on a real server on your computer. They walk, talk, mute each other, share the elevator, change their clothes, sit down, drive, hit each other and lose the line. Run it after `bash pack2.sh`. `node test_closet.js` checks which assets load, times a prepared switch and checks rapid changes.

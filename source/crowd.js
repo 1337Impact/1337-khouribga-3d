@@ -7,6 +7,7 @@ import {LOOKS,colour,tidy} from './looks.js';
 import {liftSync} from './lift.js';
 import * as sound from './sound.js';
 import * as voice from './voice.js';
+import * as mix from './mix.js';
 import * as chair from './chair.js';
 import * as greet from './greet.js';
 // what the vehicles need, see fleet.js. they load late, so this keeps the news until they are there
@@ -27,7 +28,7 @@ export const call=k=>send({t:'lift',k}), door=(i,on)=>send({t:'door',i,on}), cha
 // h: sc, cam, L, dyn, warm, touch, me() with where you stand, up() stands you up, place(taken) to find a free spot, change() when you go on or off line
 export function init(hooks){h=hooks; h.cam.layers.enable(LAYER); h.cam.layers.enable(ARM); if(!able)return; document.body.classList.add('online'); h.sc.add(group);
   try{name=$('#name').value=localStorage.getItem('name')??''}catch{} room=(new URLSearchParams(location.search).get('room')??'').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,30);
-  voice.init({send,id:()=>me?.id??0,sound:()=>sound.S.ctx&&sound.S.master?{ctx:sound.S.ctx,out:sound.S.master}:null,people:()=>[...all.values()].filter(p=>p.now).map(p=>({id:p.id,mic:p.mic,far:away(p)})),
+  voice.init({send,id:()=>me?.id??0,sound:()=>sound.S.ctx&&sound.S.voices?{ctx:sound.S.ctx,out:sound.S.voices}:null, radius:mix.radius,people:()=>[...all.values()].filter(p=>p.now).map(p=>({id:p.id,mic:p.mic,far:away(p)})),
     ear:id=>{const p=all.get(id); if(!p?.now)return null; v.set(p.now.x,p.now.z+1.6,-p.now.y).applyMatrix4(h.cam.matrixWorldInverse); return {x:v.x,y:v.y,z:v.z,level:Math.abs(p.now.z-h.me().z)<2.4}}});
   greet.init({send,say:h.say,box:$('#shake'),cam:h.cam,touch:h.touch,wall:h.wall,me:h.me,id:()=>state==='on'?me.id:0,all:()=>all.values()});
   $('#name').addEventListener('change',rename); $('#name').addEventListener('input',()=>{clearTimeout(typing); typing=setTimeout(rename,700); note()}); note();

@@ -21,7 +21,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/ride.js`, `source/drive.js`, `source/drive.css`, `source/engine.js`, `source/engines.py`, `source/rides.py`, `source/rides.mjs`, `source/rides.js`, `source/test_drive.js`, `source/fleet.js`, `source/test_fleet.mjs`
 * `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`, `source/tex5.py`, `source/tex6.py`
 * `source/light`, except the `light_site`, `light_around`, `light_town`, `light_home` and `light_yard` files
-* `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/map.js`, `source/solid.js`, `source/vend.js`, `source/items.json`, `source/test_vend.js`, `source/wallet.js`, `source/test_wallet.js`
+* `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/mix.js`, `source/test_mix.js`, `source/map.js`, `source/solid.js`, `source/vend.js`, `source/items.json`, `source/test_vend.js`, `source/wallet.js`, `source/test_wallet.js`
 * `source/menu.js`, `source/font`
 * `source/disco.js`, `source/show.js`, `source/disco.py`, `source/test_disco.js`
 * `source/sit.js`, `source/chair.js`, `source/mac.js`, `source/mac.css`, `source/test_mac.js`
@@ -65,6 +65,8 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * While the closet is open, `render` in `app2.js` draws `closet.js` and not the campus. Characters sit on layer 2, your own on layer 3, so the small map and the reflections never catch one.
 * Other people find a door by its number in `dyn`. Everybody online needs the same version of the page, so ask people to reload after a deploy that adds or removes doors.
 * `sound.js` finds the fountains, trees and palms by their template names `jet`, `tree`, `palm`, `o_tree` and `o_weep`. If you rename one, it goes silent.
+* Every sound belongs to a slider in `mix.js`. Give `spot` in `sound.js` its kind as the last argument, and connect anything longer to `bus`, never to `out`, `inn`, `wet` or `master`. Without a kind it counts as `things`. Voices go to `voices`, so the sliders for the surroundings never touch them.
+* Of two browsers the one with the smaller number calls. Whoever hears further than `NEAR` and has the larger number asks for that call with `want`, see `voice.js`. The server only passes it on.
 * `vend.js` finds the machines by the names in `items.json`, `snack`, `snackc`, `coffee` and `coffeeart`, and the products by `item_`. The 3D shelves and the places you click both come from `items.json`, so never move a shelf in `furn.py` alone. The shapes of the machines in `furn.py` read their pictures from `tex/fronts.json`, which `tex5.py` writes.
 * `sit.js` finds the iMacs and chairs by their template names `imac`, `office` and `bluechair`, and measures the screen from the picture `img:imac`. The camera ends exactly in front of that screen, because `mac.js` lies over it as a normal page. `test_mac.js` checks the fit.
 * `chair.js` finds seats by their template names and copies their heights from `furn.py` and `outside.py` into `KINDS`. If you rename or reshape a seat, change it there too. The template faces +x.
@@ -93,7 +95,7 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 Run these inside `source`. Every route must say ok, `ui2.js`, `test_mac.js` and `test_drive.js` must show no errors, `test_fleet.mjs`, `test_shake.mjs`, `cats_way.py` and `test_cats.js` must say all fine, and `test_net.js` must end with all ok.
 
 ```bash
-bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js && node test_drive.js && node test_fleet.mjs && node test_shake.mjs && node test_net.js && node test_wallet.js && node test_vend.js && node test_disco.js && v/bin/python -I cats_way.py && node test_cats.js
+bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js && node test_drive.js && node test_fleet.mjs && node test_shake.mjs && node test_net.js && node test_wallet.js && node test_mix.js && node test_vend.js && node test_disco.js && v/bin/python -I cats_way.py && node test_cats.js
 ```
 
 Do not commit the videos, `source/out`, keys or tokens.
