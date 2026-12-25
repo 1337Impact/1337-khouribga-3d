@@ -60,5 +60,5 @@ for c in C:
     for i,p in zip(stop,c['way']): x,y=P[i]; q=7 if len(p)>2 else 3; g.ellipse([x-q,y-q,x+q,y+q],(20,170,60) if len(p)>2 else (230,30,30)); 
     for v in range(math.ceil(lo[0]),math.floor(hi[0])+1): x=(v-lo[0])/CELL*k; g.line([x,0,x,H*k],(200,200,200)); g.text((x+2,1),str(v),(200,0,200))
     for v in range(math.ceil(lo[1]),math.floor(hi[1])+1): y=(H-(v-lo[1])/CELL)*k; g.line([0,y,W*k,y],(200,200,200)); g.text((2,y+1),str(v),(200,0,200))
-    I.save(f"{HERE}/out/cats/{c['name']}.png")
+    os.makedirs(HERE+'/out/cats',exist_ok=True); I.save(f"{HERE}/out/cats/{c['name']}.png")
 print('all fine' if not bad else f'{bad} to fix'); sys.exit(bad>0)
