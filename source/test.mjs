@@ -29,6 +29,7 @@ const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'si
 const TASKS = {
   // Fast Node-only unit tests (no build, no browser)
   'unit:wallet': {cmd: ['node', 'test_wallet.js'], type: 'unit'},
+  'unit:visitor': {cmd: ['node', 'test_visitor.mjs'], type: 'unit'},
   'unit:lift':   {cmd: ['node', 'test_lift.mjs'], type: 'unit'},
   'unit:chat':   {cmd: ['node', 'test_chat.mjs'], type: 'unit'},
   'unit:fleet':  {cmd: ['node', 'test_fleet.mjs'], type: 'unit'},
