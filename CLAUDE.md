@@ -26,7 +26,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/disco.js`, `source/show.js`, `source/disco.py`, `source/test_disco.js`, `source/view.js`, `source/test_view.js`
 * `source/sit.js`, `source/chair.js`, `source/mac.js`, `source/mac.css`, `source/test_mac.js`
 * `source/audio.py`, `source/audio`
-* The other visitors: `source/crowd.js`, `source/chat.js`, `source/people.js`, `source/voice.js`, `source/lift.js`, `source/looks.js`, `source/wear.js`, `source/wear.json`, `source/closet.js`, `source/thumbs.js`, `source/server.js`, `source/humans.py`, `source/humans.mjs`, `source/cast.py`, `source/people`, `source/test_net.js`, `source/test_chat.mjs`
+* The other visitors: `source/crowd.js`, `source/chat.js`, `source/shake.js`, `source/greet.js`, `source/hand.js`, `source/test_shake.mjs`, `source/people.js`, `source/voice.js`, `source/lift.js`, `source/looks.js`, `source/wear.js`, `source/wear.json`, `source/closet.js`, `source/thumbs.js`, `source/server.js`, `source/humans.py`, `source/humans.mjs`, `source/cast.py`, `source/people`, `source/test_net.js`, `source/test_chat.mjs`
 * `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`, `redirect`, `functions`, `rooms`, `.github`
 
 **Outside agent.** The ground, pool, fountains, trees, sky, louvres, tower and all other buildings.
@@ -73,6 +73,9 @@ The sky, the clock and the lamps sit in `sky.js`, the fog distance and the sun t
 * `chair.js` finds seats by their template names and copies their heights from `furn.py` and `outside.py` into `KINDS`. If you rename or reshape a seat, change it there too. The template faces +x.
 * A sitting visitor sends two more bits in the last byte of a position, `SIT` and `DESK` in `crowd.js`. The height stays the floor. Every page finds the seat itself, so the server knows nothing about chairs. When two people sit down on one seat in the same moment, the one with the lower number keeps it.
 * Never add a real login, a network call or storage to `mac.js`. It tells visitors that it never sends or saves what they type. `sit.js` counts that somebody logged in, and nothing more. The GitHub page is drawn locally. Only `sit.js` requests the public count from `/stars`, without credentials, referrer or user input.
+* `shake.js` holds the rules of a handshake and runs in the page and on the server, like `lift.js`. The server keeps the offers, and `greet.js` only shows them. `people.js` bends the right arm to the point where the hands meet, and `GRIP` in `hand.js` says how the palms lie and how far each finger closes.
+* `hand.js` finds the fingers in the shape of the skin and adds 15 bones for the right hand behind the last one of `moves.json`. After a run of `humans.py` look at a handshake again. `HAND` and `FIRST` in there are places in the list `BONES` of `humans.py`.
+* Your own arm sits on layer 4, `ARM` in `people.js`. Only your eyes draw it, so keep that layer free.
 * `ride.js` finds the ground and the walls in the collision shape. A wall lower than 0.38 m does not stop a car, it drives over it. `soft` in `app2.js` reads the grip of the ground from the material names `o_soil`, `o_hearth`, `o_turf`, `lawn` and `o_gravel`.
 * The loops in `audio/engine_*.mp3` lie at fixed places. `LEN`, `PAD` and the speeds stand in `engines.py` and in `engine.js`. Change both.
 * `node test_drive.js view` checks that the camera stays calm after many turns with uneven frames. Keep it, it caught a real bug.
@@ -88,10 +91,10 @@ The sky, the clock and the lamps sit in `sky.js`, the fog distance and the sun t
 
 ## Before you merge
 
-Run these inside `source`. Every route must say ok, `ui2.js`, `test_mac.js` and `test_drive.js` must show no errors, `test_fleet.mjs` must say all fine, and `test_net.js` must end with all ok.
+Run these inside `source`. Every route must say ok, `ui2.js`, `test_mac.js` and `test_drive.js` must show no errors, `test_fleet.mjs` and `test_shake.mjs` must say all fine, and `test_net.js` must end with all ok.
 
 ```bash
-bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js && node test_drive.js && node test_fleet.mjs && node test_net.js && node test_wallet.js && node test_vend.js && node test_disco.js && node test_view.js
+bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js && node test_drive.js && node test_fleet.mjs && node test_shake.mjs && node test_net.js && node test_wallet.js && node test_vend.js && node test_disco.js && node test_view.js
 ```
 
 Do not commit the videos, `source/out`, keys or tokens.

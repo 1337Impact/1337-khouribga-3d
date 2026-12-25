@@ -3,8 +3,10 @@
 import * as THREE from 'three';
 import * as files from './files.js';
 import * as wear from './wear.js';
+import * as hand from './hand.js';
+const GRIP=hand.GRIP;
 // people sit on their own layer, so the small map and the pictures of the surroundings never catch one. SELF is you, and only the mirror shows it
-export const LAYER=2, SELF=3;
+export const LAYER=2, SELF=3, ARM=4;   // ARM: your own arm in front of your eyes, during a handshake
 export const groove={on:0,beat:0};   // disco.js sets it: how much everybody who stands still dances, and to which beat
 const V=(x,y,z)=>new THREE.Vector3(x,y,z), Q=()=>new THREE.Quaternion(), UP=V(0,1,0), SIDE=V(1,0,0), FRONT=V(0,0,1), IDLE=0, WALK=1, RUN=2, AIR=3, SIT=4;
 const mix=(a,b,k)=>a+(b-a)*k, around=a=>a-Math.PI*2*Math.round(a/(Math.PI*2)), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1); return t*t*(3-2*t)};
@@ -39,7 +41,7 @@ function gait(h,M){const id=Object.fromEntries(M.bones.map((b,i)=>[b[0],i])), up
   // on a chair of that height, with the hands on the legs or at a keyboard. the legs reach down until the feet stand on the floor. on a high stool they hang
   const chairs=new Map(), thigh=J[id.LeftLeg].distanceTo(J[id.LeftUpLeg]), seated=(high,desk)=>{const key=high.toFixed(2)+desk; if(chairs.has(key))return chairs.get(key); const hip=high+.09, at=down=>pose({Shoulder:[.985,-.15,.05],...desk?{Arm:[.2,-.86,.46],ForeArm:[-.14,.02,.99],Hand:[-.05,-.06,1]}:{Arm:[.2,-.93,.3],ForeArm:[-.12,-.42,.9],Hand:[-.08,-.25,.96]},UpLeg:[.13,-down,Math.sqrt(1-down*down)],Leg:[.02,-1,.04]});
     const p=at(clamp((hip-at(0).hips.y)/thigh,-.35,.45)); p.hips.set(0,hip,0); chairs.set(key,p); return p};
-  return {id,up,rest,sit,seated,walk:take(M.moves.walk),run:take(M.moves.run),idle,air,legs}}
+  return {id,up,rest,axis,sit,seated,walk:take(M.moves.walk),run:take(M.moves.run),idle,air,legs}}
 
 let dark=null; function shade(){if(dark)return dark; const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d'), q=g.createRadialGradient(32,32,2,32,32,32); q.addColorStop(0,'rgba(0,0,0,.5)'); q.addColorStop(.5,'rgba(0,0,0,.22)'); q.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=q; g.fillRect(0,0,64,64); const m=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6}); const p=new THREE.PlaneGeometry(.85,.85); p.rotateX(-Math.PI/2); return dark=[p,m]}
 // the name over the head
@@ -50,6 +52,22 @@ function label(s,name,on){const c=s.userData.c, g=c.getContext('2d'), F='600 44p
 // where the hips of a driver are: x, up, and back is positive. nobody can look into the Golf and the Getz, so there is nobody to draw
 const SEAT={m4:[-.37,.42,.12]};
 const v=V(0,0,0), qa=Q(), qb=Q(), qc=Q(), hipA=V(0,0,0);
+// the right hand goes to a point: for an offer in front of the body, for a handshake between the two people. to is that point as the body sees it, the arm bends where an elbow bends
+const sh=V(0,0,0), way=V(0,0,0), pole=V(0,0,0), aim=V(0,0,0), along=V(0,0,0), above=V(0,0,0), out=V(0,0,0), qh=Q();
+function reach(p,id,tilt,spine,k){const {rest,axis,up}=p.b, W=p.W, A=id.RightArm, F=id.RightForeArm, H=id.RightHand, palm=p.b.h.hand, g=k*p.lean; spine.forEach((i,n)=>{tilt(i,SIDE,.09*g); tilt(i,UP,.08*(n+1)*g)}); tilt(id.RightShoulder,UP,.32*g);
+  const path=[]; for(let i=A;up[i]>=0;i=up[i])path.unshift(i); sh.copy(hipA); for(const i of path)sh.add(v.copy(rest[i]).applyQuaternion(W[up[i]]));
+  // the hand first: the thumb on top, the palm to the left, so both palms lie flat on each other. two people do the same half a turn apart
+  const dip=GRIP.dip*(.35+.65*p.lean), yaw=GRIP.yaw*p.lean+p.askew; out.set(Math.cos(yaw),0,-Math.sin(yaw)); along.set(Math.sin(yaw)*Math.cos(dip),-Math.sin(dip),Math.cos(yaw)*Math.cos(dip)); above.copy(along).cross(out).normalize(); hand.aimed(palm,along,above,out,qh);
+  // then the arm that carries it there
+  const a=rest[F].length(), b=rest[H].length(); way.copy(p.to).sub(v.copy(hand.middle(palm)).applyQuaternion(qh)).sub(sh); const d=clamp(way.length(),Math.abs(a-b)+.02,(a+b)*.995); way.normalize(); pole.set(-.4,-1,-.2); pole.addScaledVector(way,-pole.dot(way)).normalize();
+  const c=clamp((a*a+d*d-b*b)/(2*a*d),-1,1), s=Math.sqrt(1-c*c), put=(i,dir,roll)=>{qb.setFromUnitVectors(axis[i],dir).premultiply(qc.setFromAxisAngle(dir,roll)); W[i].slerp(qb,k)};
+  aim.copy(way).multiplyScalar(c).addScaledVector(pole,s).normalize(); put(A,v.copy(aim),.1); aim.multiplyScalar(-a).addScaledVector(way,d).normalize();
+  // the forearm takes most of the turn of the hand, as in a real arm
+  qb.setFromUnitVectors(axis[F],aim).conjugate().premultiply(qh); put(F,v.copy(aim),around(2*Math.atan2(qb.x*aim.x+qb.y*aim.y+qb.z*aim.z,qb.w))*.65); W[H].slerp(qh,k)}
+// only the triangles of the right arm, for your own eyes
+function onlyArm(b){const o=b.lod[0], n=new THREE.BufferGeometry(), I=o.index.array, si=o.attributes.skinIndex.array, sw=o.attributes.skinWeight.array, ids=new Set([b.id.RightShoulder,b.id.RightArm,b.id.RightForeArm,b.id.RightHand]), out=[]; const arm=i=>{let k=i*4; for(let j=1;j<4;j++)if(sw[i*4+j]>sw[k])k=i*4+j; return ids.has(si[k])||si[k]>=hand.FIRST};
+  for(const q in o.attributes)n.setAttribute(q,o.attributes[q]); for(const g of o.groups){const from=out.length; for(let i=g.start;i<g.start+g.count;i+=3)if(arm(I[i])&&arm(I[i+1])&&arm(I[i+2]))out.push(I[i],I[i+1],I[i+2]); if(out.length>from)n.addGroup(from,out.length-from,g.materialIndex)}
+  n.setIndex(new THREE.BufferAttribute(new Uint16Array(out),1)); n.boundingSphere=o.boundingSphere; return n}
 // dancing: knees and hips on the beat, and one of three things for the arms, a new one every eight beats. everybody starts somewhere else. tilt turns a bone in the space of the body, so a forearm does not follow its arm
 function dance(p,id,tilt,spine,k){const b=groove.beat+p.odd*.013, seed=Math.floor(p.odd*7.3), part=Math.floor(b/8), into=clamp((b%8+8)%8*1.6,0,1), dip=.5-.5*Math.cos(b*Math.PI*2), side=Math.sin(b*Math.PI), size=p.height/1.75, knee=.36*dip*k;
   hipA.y-=.84*size*(1-Math.cos(knee)); const shift=side*.055*k; hipA.x+=shift*size; for(const x of ['Left','Right']){tilt(id[x+'UpLeg'],SIDE,-knee); tilt(id[x+'Leg'],SIDE,knee); for(const n of ['UpLeg','Leg'])tilt(id[x+n],FRONT,shift*1.15)}
@@ -61,7 +79,7 @@ function dance(p,id,tilt,spine,k){const b=groove.beat+p.odd*.013, seed=Math.floo
 export class Person{
   constructor(look,name,self=false,prepare=null,style=null){const g=this.root=new THREE.Group(); this.prepare=prepare; this.self=self; this.gone=false; this.height=1.75; const [p,q]=shade(); this.blob=new THREE.Mesh(p,q); this.blob.position.y=.02; g.add(this.blob);
     if(!self){const s=this.tag=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,fog:false,toneMapped:false})); s.userData.c=document.createElement('canvas'); g.add(s); this.say(name,false)}
-    this.t=Math.random()*60; this.odd=Math.random()*7; this.phase=0; this.w=[1,0,0,0,0]; this.chair=null; this.turn=null; this.last=null; this.sp=0; this.look_=0; this.layer(g); this.wear(look,style)}
+    this.t=Math.random()*60; this.odd=Math.random()*7; this.phase=0; this.w=[1,0,0,0,0]; this.chair=null; this.turn=null; this.last=null; this.sp=0; this.look_=0; this.hand=null; this.arm=0; this.lean=0; this.to=V(0,0,0); this.grip=0; this.other=undefined; this.askew=0; this.solo=false; this.layer(g); this.wear(look,style)}
   layer(o){o.traverse(x=>x.layers.set(this.self?SELF:LAYER))}
   // change the character, the clothes or the colours. the old ones stay until the new ones are here, and only the last wish counts
   wear(look,style){this.look=look; this.style=style; const key=wear.shape(look,style), now=this.wish; if(now?.key===key){now.style=style; if(this.b?.key===key)wear.paint(this.b,look,style); return this.ready} const wish=this.wish={key,style};
@@ -71,23 +89,27 @@ export class Person{
       if(this.gone||this.wish!==wish){d.free(); return}
       let motion; try{motion=await walk(look,d.h)}catch(e){d.free(); throw e}
       return this.dress({...d,...motion,key},look,wish)}).catch(e=>{if(this.wish===wish)this.wish=null; console.warn('no character '+look,e)})}
-  async dress(b,look,wish){const bones=b.rest.map(p=>{const o=new THREE.Bone(); o.position.copy(p); return o}); bones.forEach((o,i)=>{if(b.up[i]>=0)bones[b.up[i]].add(o)}); const m=new THREE.SkinnedMesh(b.lod[0],b.materials); m.boundingSphere=b.lod[0].boundingSphere.clone(); m.receiveShadow=true; m.add(bones[0]); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(bones)); m.rotation.y=Math.PI; this.layer(m); const old=()=>this.gone||this.wish!==wish, drop=()=>{m.skeleton.dispose(); b.free()};
-    if(old())return drop(); if(this.prepare){const o=new THREE.Group(); o.add(m); await this.prepare(o)} if(old())return drop(); wear.paint(b,look,wish.style); this.undress(); this.W=bones.map(()=>Q()); this.bones=bones; this.height=b.h.height; this.b=b; this.mesh=m; this.root.add(m)}
+  async dress(b,look,wish){const bones=b.rest.map(p=>{const o=new THREE.Bone(); o.position.copy(p); return o}); bones.forEach((o,i)=>{if(b.up[i]>=0)bones[b.up[i]].add(o)}); const F=b.h.hand.step.map(p=>{const o=new THREE.Bone(); o.position.copy(p); return o}); F.forEach((o,i)=>(i%3?F[i-1]:bones[hand.HAND]).add(o)); const m=new THREE.SkinnedMesh(b.lod[0],b.materials); m.boundingSphere=b.lod[0].boundingSphere.clone(); m.receiveShadow=true; m.add(bones[0]); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton([...bones,...F])); m.rotation.y=Math.PI; this.layer(m); const old=()=>this.gone||this.wish!==wish, drop=()=>{m.skeleton.dispose(); b.free()};
+    if(old())return drop(); if(this.prepare){const o=new THREE.Group(); o.add(m); await this.prepare(o)} if(old())return drop(); wear.paint(b,look,wish.style); this.undress(); this.W=bones.map(()=>Q()); this.bones=bones; this.fingers=F; this.bent=false; this.height=b.h.height; this.b=b; this.mesh=m; this.root.add(m)}
   undress(){if(!this.mesh)return; this.root.remove(this.mesh); this.mesh.skeleton.dispose(); this.b.free(); this.mesh=this.b=null}
   say(name,on){if(this.name===name&&this.on===on)return; this.name=name; this.on=on; label(this.tag,name,on)}
   // where somebody stands and looks. s: x y z in plan metres, yaw and pitch in radians, ground, wet, and seat with its height, the direction of its back rest or null, and desk for the iMacs. returns true when a foot comes down
   pose(dt,s,cam){if(this.seat){this.seat=false; this.w=[1,0,0,0,0]; this.mesh.position.set(0,0,0)} const g=this.root, L=this.last, on=s.seat; if(on){if(!L){this.w=[0,0,0,0,1]; this.turn=on.yaw??s.yaw} else if(!this.chair)this.turning=true; this.chair=on} else if(this.w[SIT]<.004)this.chair=null; let dx=0, dy=0; if(L){dx=s.x-L[0]; dy=s.y-L[1]} const go=Math.hypot(dx,dy), far=go>1.5; this.last=[s.x,s.y]; g.position.set(s.x,s.z,-s.y);
     const now=far||dt<=0?0:Math.min(8,go/dt); this.sp=mix(this.sp,now,1-Math.exp(-dt*11)); const sp=this.sp, moving=sp>.2;
     // the hips turn to where the feet go, the eyes stay where the person looks. backwards the same steps run the other way
-    const ahead=-Math.sin(s.yaw)*dx+Math.cos(s.yaw)*dy, side=Math.cos(s.yaw)*dx+Math.sin(s.yaw)*dy, back=ahead<-Math.abs(side)*.35; let goal=on?.yaw??s.yaw; if(on&&on.yaw!==null)this.turning=true; if(!on&&moving&&!far&&go>1e-4)goal-=clamp(Math.atan2(back?-side:side,Math.abs(ahead)),-1.05,1.05); this.turn??=s.yaw; const off=around(goal-this.turn); if(!on&&moving||Math.abs(around(goal-this.turn))>.8)this.turning=true; if(this.turning){this.turn+=off*(1-Math.exp(-dt*(moving?9:5))); if(!moving&&Math.abs(off)<.04)this.turning=false} g.rotation.set(0,this.turn,0); this.look_=mix(this.look_,clamp(around(s.yaw-this.turn),-1.25,1.25),1-Math.exp(-dt*14)); this.t+=dt;
+    const ahead=-Math.sin(s.yaw)*dx+Math.cos(s.yaw)*dy, side=Math.cos(s.yaw)*dx+Math.sin(s.yaw)*dy, back=ahead<-Math.abs(side)*.35; let goal=on?.yaw??this.hand?.face??s.yaw; if(on&&on.yaw!==null||this.hand?.face!==undefined)this.turning=true; if(!on&&moving&&!far&&go>1e-4)goal-=clamp(Math.atan2(back?-side:side,Math.abs(ahead)),-1.05,1.05); this.turn??=s.yaw; const off=around(goal-this.turn); if(!on&&moving||Math.abs(around(goal-this.turn))>.8)this.turning=true; if(this.turning){this.turn+=off*(1-Math.exp(-dt*(moving?9:5))); if(!moving&&Math.abs(off)<.04)this.turning=false} g.rotation.set(0,this.turn,0); this.look_=mix(this.look_,clamp(around(s.yaw-this.turn),-1.25,1.25),1-Math.exp(-dt*14)); this.t+=dt;
     const w=this.w, k=1-Math.exp(-dt*9), a=s.ground?0:1, up=on?0:1, step=smooth(.12,1.0,sp), fast=smooth(1.5,5.4,sp); [(1-step)*(1-a)*up,step*(1-fast)*(1-a)*up,step*fast*(1-a)*up,a*up,1-up].forEach((x,i)=>w[i]=mix(w[i],x,i===AIR?1-Math.exp(-dt*13):on||w[SIT]>.02?1-Math.exp(-dt*7):k));
+    // hand comes from greet.js: null, {out} for an offer, or the place where two hands meet and how long the other hand is
+    {const h=this.hand, was=this.arm; this.arm=mix(was,h?1:0,1-Math.exp(-dt*7)); this.lean=mix(this.lean,h&&!h.out?1:0,1-Math.exp(-dt*7)); if(this.arm<.003&&!h)this.arm=0; if(h){if(h.out)v.set(-.05,.62*this.height,.44*this.height/1.75); else{const x=h.x-s.x, z=s.y-h.y, c=Math.cos(this.turn), q=Math.sin(this.turn); v.set(q*z-c*x,h.z-s.z,-q*x-c*z)} if(was<.02)this.to.copy(v); else this.to.lerp(v,1-Math.exp(-dt*16))}
+      // the fingers close when the palms are there, and let go before the arm goes down
+      const held=h&&!h.out; if(held)this.other=h.long; this.grip=mix(this.grip,held&&this.arm>.9&&v.distanceTo(this.to)<.05?1:0,1-Math.exp(-dt*(held?9:16))); this.askew=held?clamp(around(h.face-this.turn),-.3,.3):this.askew*Math.exp(-dt*7)}
     this.blob.visible=!s.wet&&s.ground&&!this.self; const seen=!cam||(v.copy(cam.position).sub(g.position),!(Math.hypot(v.x,v.z)<.42&&v.y>-.3&&v.y<2.2)), d=cam?v.length():2; let foot=false;
     if(this.b){const b=this.b, sum=w[WALK]+w[RUN], fr=sum>.001?w[RUN]/sum:0, stride=mix(b.walk.stride,b.run.stride,fr), was=this.phase; if(!far&&s.ground)this.phase+=(back?-1:1)*go/stride; foot=moving&&!on&&s.ground&&!s.wet&&!far&&Math.floor(was*2+.5)!==Math.floor(this.phase*2+.5); this.phase%=1e3;
-      this.mesh.visible=seen; if(seen){this.mesh.geometry=b.lod[d<9?0:d<28?1:2]; this.move(b,w,s,d)}}
+      this.mesh.visible=seen; if(seen){this.mesh.geometry=this.solo?b.lod[3]??=onlyArm(b):b.lod[d<9?0:d<28?1:2]; this.move(b,w,s,d)}}
     if(cam){const t=this.tag; t.visible=d<45&&seen; const q=clamp(d*.026,.115,.62); t.scale.set(q*t.userData.ratio,q,1); t.position.y=this.height+.1+q*.62-(this.b&&this.chair?w[SIT]*(this.b.idle.hips.y-this.chair.h-.09):0)}
     return foot}
   // in a car, which carries the whole body. on two wheels drive.js draws the rider. pose() takes over again after getting out
-  ride(dt,car,cam){const g=this.root, o=car.o, s=SEAT[car.kind]; g.position.copy(o.position); g.quaternion.copy(o.quaternion); this.t+=dt; this.sp=0; this.last=null; this.turn=null; this.look_=0; this.blob.visible=false; const d=v.copy(cam.position).sub(g.position).length();
+  ride(dt,car,cam){const g=this.root, o=car.o, s=SEAT[car.kind]; g.position.copy(o.position); g.quaternion.copy(o.quaternion); this.t+=dt; this.sp=0; this.last=null; this.turn=null; this.look_=0; this.arm=0; this.blob.visible=false; const d=v.copy(cam.position).sub(g.position).length();
     if(this.b){const m=this.mesh; m.visible=!!s&&d<40; if(m.visible){m.geometry=this.b.lod[d<9?1:2]; m.position.set(...s); this.seat=true; this.chair=null; this.w=[0,0,0,0,0]; this.move(this.b,this.w,{pitch:0},d)}}
     const t=this.tag; t.visible=d<90; const q=clamp(d*.026,.115,.9); t.scale.set(q*t.userData.ratio,q,1); t.position.y=(car.r.s.two?1.85:1.5)+.1+q*.62}
   move(b,w,s,d){const {W,bones}=this, id=b.id, N=bones.length, t=this.t; let sum=0; hipA.set(0,0,0); for(let i=0;i<N;i++)W[i].set(0,0,0,0);
@@ -96,10 +118,14 @@ export class Person{
     // nobody stands like a statue: breath, weight that moves from leg to leg, a head that is never quite still
     const still=w[0], e=this.odd, breath=Math.sin(t*1.55+e), sway=Math.sin(t*.43+e)+.5*Math.sin(t*.71+e*2); const tilt=(i,ax,r)=>W[i].premultiply(qa.setFromAxisAngle(ax,r)), spine=[id.Spine,id.Spine1,id.Spine2], arms=['Left','Right'].flatMap(x=>['Shoulder','Arm','ForeArm','Hand'].map(n=>id[x+n]));
     if(still>.02){hipA.x+=sway*.012*still; const lean=-sway*.0135*still; for(const n of ['LeftUpLeg','LeftLeg','RightUpLeg','RightLeg'])tilt(id[n],FRONT,lean); tilt(id.Hips,FRONT,sway*.012*still); for(const i of [...spine,...arms])tilt(i,FRONT,-sway*.006*still); tilt(id.Spine2,SIDE,-breath*.011*still); for(const i of arms)tilt(i,SIDE,breath*.008*still); tilt(id.Head,UP,Math.sin(t*.31+e*3)*.05*still); tilt(id.Head,SIDE,Math.sin(t*.47+e)*.02*still)}
-    if(groove.on*still>.02)dance(this,id,tilt,spine,groove.on*still);
+    const party=groove.on*still*(1-smooth(0,1,this.arm)); if(party>.02)dance(this,id,tilt,spine,party);
     if(sits>.02){tilt(id.Spine2,SIDE,-breath*.011*sits); tilt(id.Head,UP,Math.sin(t*.31+e*3)*.05*sits); if(this.chair.desk){tilt(id.LeftHand,SIDE,Math.sin(t*9+e)*.07*sits); tilt(id.RightHand,SIDE,Math.sin(t*7.3+e*2)*.07*sits)}}
     const y=this.look_, turnBy=[[id.Spine,.12],[id.Spine1,.26],[id.Spine2,.42],...arms.map(i=>[i,.42*(1-sits*.85)]),[id.Neck,.7],[id.Head,1]]; if(Math.abs(y)>.003)for(const [i,f] of turnBy)tilt(i,UP,y*f);
     qb.setFromAxisAngle(UP,y); const nod=(i,r)=>{qa.setFromAxisAngle(v.copy(SIDE).applyQuaternion(qb),r); W[i].premultiply(qa)}, pitch=-s.pitch; nod(id.Spine2,pitch*.1); nod(id.Neck,pitch*.35); nod(id.Head,pitch*.72+(this.on?Math.sin(t*8.3)*.022+Math.sin(t*5.1)*.018:0));
+    if(this.arm>.004&&!this.seat)reach(this,id,tilt,spine,smooth(0,1,this.arm));
+    {const k=this.seat?0:smooth(0,1,this.arm); if(k||this.bent)hand.bend(b.h.hand,this.fingers,k,smooth(0,1,this.grip),this.other); this.bent=k>0}
     bones[0].position.copy(hipA); for(let i=0;i<N;i++){const p=b.up[i]; if(p<0)bones[i].quaternion.copy(W[i]); else bones[i].quaternion.copy(qc.copy(W[p]).conjugate().multiply(W[i]))}}
+  // show only the right arm, on a layer that no mirror sees
+  alone(yes){if(yes===this.solo||!this.mesh)return; this.solo=yes; this.mesh.layers.set(yes?ARM:SELF)}
   free(){this.gone=true; this.tag?.material.map.dispose(); this.tag?.material.dispose(); this.undress()}
 }
