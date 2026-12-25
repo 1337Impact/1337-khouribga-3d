@@ -633,11 +633,11 @@ def hexw(x0,yw,sg,z0):
             if (a*7+e*3)%5==0: continue
             x=x0+a*.33; zz=z0+e*.36+(a%2)*.18; vs=[(x+.19*math.cos(j*math.pi/3),yw,zz+.19*math.sin(j*math.pi/3)) for j in range(6)]; add(vs+[(X_,Y_+sg*.05,Z_) for X_,Y_,Z_ in vs],[q if sg<0 else tuple(reversed(q)) for q in [tuple(range(6,12)),tuple(reversed(range(6)))]+[(j,6+j,6+(j+1)%6,(j+1)%6) for j in range(6)]],'yellow' if (a+e*2)%3 else 'plastic')
 hexw(6,5.2+.08,1,z+.55); hexw(7.6,12.4-.08,-1,z+.55); hexw(9.6,5.2+.08,1,z+.55)
-box(3.7,5.3,x1-1.1,12.3,z,z+.004,'carpet',False)
+box(3.7,5.3,x1-.1,12.3,z,z+.004,'carpet',False)
 for n,x,y,r in(('beanblue',4.4,5.9,45),('beangreen',4.4,11.6,-45),('beanred',9.9,11.4,-120),('beangrey',8.6,11.6,-100),('beansky',4.5,8.8,0),('beanlime',10.8,10.9,180),('beangrey',7.4,5.9,80)): put(n,x,y,z,r)
 [put('gpouf',x,y,z,r) for x,y,r in((6.4,7.2,30),(8.8,9.9,100),(10.3,6.4,200))]; [put('lowtable',x,y,z,r) for x,y,r in((6.2,9.6,10),(8.2,7.6,80))]; [put('wobble',x,y,z) for x,y in((7.2,8.6),(9.4,8.4),(5.4,7.8),(10.9,7.9))]; [put('bench',4.0,y,z) for y in(7.5,10.1)]
 for x in(5,6.8,8.6,10.4,12): put('tube',x,7.4,z+2.6); put('tube',x,10.2,z+2.6)
-rod((4,11.7,z+2.7),(12.6,11.7,z+2.7),.14,'alu',12)
+rod((4,11.7,z+2.7),(x1-.2,11.7,z+2.7),.14,'alu',12)
 # front corridor, corner and rooms
 put('foosball',.7,4.2,z,0); [put('booth',x,4.75,z,-90) for x in(8.6,11.6)] ; [put('framelamp',x,3.4,z+2.7) for x in(2,5,8,11)]; put('booth',.2,9.0,z,0); put('booth',.2,11.0,z,0); put('lowtable',1.3,10.0,z); put('plant',3.1,12.0,z)
 for x0,xw in((2.6,8.2),(8.2,x1)):
