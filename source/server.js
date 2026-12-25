@@ -73,7 +73,7 @@ export class Campus extends DurableObject{
     else if(o.t==='hit'){const m=this.cars.hit(o,Date.now()), to=m&&m[0]!==p.id&&this.find(m[0]); if(to)try{to.send(JSON.stringify(m[1]))}catch{}}
     else if(o.t==='noise'){const m=this.cars.noise(p.id,o,Date.now()); if(m)this.tell(m,ws)}
     else if(o.t==='shake'){if(Number.isInteger(o.to)&&this.find(o.to))this.say(o.no===true?this.hands.stop(p.id,o.to,Date.now()):this.hands.want(p.id,o.to,id=>this.pets.has(id,Date.now())?null:this.spot(id),Date.now()))}
-    else if(o.t==='pet')this.say(o.no===true?this.pets.stop(p.id):news(this.show,Date.now())||this.hands.busy(p.id)?[]:this.pets.want(p.id,o,id=>this.spot(id),Date.now()))
+    else if(o.t==='pet')this.say(o.no===true?this.pets.stop(p.id):news(this.show,Date.now())||this.hands.busy(p.id,Date.now())?[]:this.pets.want(p.id,o,id=>this.spot(id),Date.now()))
     else if(o.t==='chat'){const text=say(o.text); if(text&&this.chatOk(ws))this.tell({t:'chat',id:p.id,name:p.name,text})}
     else if(o.t==='rtc'){const to=this.find(o.to); if(to)try{to.send(JSON.stringify({t:'rtc',from:p.id,n:o.n,kind:o.kind,data:o.data}))}catch{}}
     else if(o.t==='ice')ws.send(JSON.stringify({t:'ice',servers:await this.servers()}))}
