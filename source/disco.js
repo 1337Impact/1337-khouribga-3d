@@ -109,7 +109,7 @@ export function init(o){X=o; for(const n of ['touchend','click','keydown'])addEv
 
 const axis=new THREE.Vector3(), DOWN=new THREE.Vector3(0,-1,0), col=new THREE.Color(), DAY=new THREE.Color('#c3d0da'), NIGHT=new THREE.Color('#05060d'), day=new THREE.Color('#fff'), night=new THREE.Color(.02,.013,.018); let since=0, dark=0, last=0;
 export function update(){if(!X)return; const now=performance.now(), dt=Math.min(1,(now-last)/1000); last=now;   // real time, so a slow computer fades as fast as the others
-  if(show?.left!=null&&after()>show.left)show=null; const yes=!!show&&played()>=0; if(!yes&&!on&&!film&&!src&&!show)return;
+  if(show?.left!=null&&after()>show.left)show=null; const yes=!!show&&played()>=0, old=show?played()+(show.early??0)/1000:-1; groove.for=old>=0?old:null; if(!yes&&!on&&!film&&!src&&!show)return;
   on=clamp(on+(yes?dt/2.2:-dt/1.8),0,1); const t=yes?played():time.value+dt; time.value=t; const bpm=show?.bpm??BPM, beat=(t-(show?.first??0))*bpm/60, slow=bpm>150?.5:1, w=calm?.3:1;   // never more than two and a half soft pulses a second. fast flashes are dangerous for some people
   tick.value=calm?t*.2:beat*slow; const pulse=calm?0:Math.pow(.5+.5*Math.cos(beat*slow*TAU),2); D[1]=(t*.022*w)%50; D[2]=pulse; D[3]=calm?1:0; groove.on=calm?0:smooth(on); groove.beat=beat;
   for(let i=0;i<4;i++){const a=i*TAU/4+t*.31*w*(i%2?-1:1), e=-.62-.34*Math.sin(t*.47*w+i*1.7); axis.set(Math.cos(a)*Math.cos(e),Math.sin(e),Math.sin(a)*Math.cos(e)); D.set([axis.x,axis.y,axis.z,0],4+i*4);

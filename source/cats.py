@@ -121,12 +121,45 @@ def steps(c,rig,g,n=24):
         Q.append(toquat(np.stack([full[i] if par[i]<0 else full[par[i]].T@full[i] for i in range(len(at))]))); TR.append(move)
     if miss>.004: print('   a leg is',round(miss*1000),'mm too short')
     return np.stack(Q),np.stack(TR)
+def dance(c,rig,g,beats=8,per=10):
+    """eight beats on the hind legs for disco mode. the paws stay where they are, the hips sway and the body bounces. first the front paws take turns, then both wave from side to side"""
+    ix={b:i for i,b in enumerate(c['names'])}; at,par=c['at'],c['par']; root=ix[rig['root']]; Q=[];TR=[]; miss=0; pi=math.pi; soft=lambda x:(lambda t:t*t*(3-2*t))(min(1,max(0,x)))
+    for f in range(beats*per):
+        b=f/per; wave=soft((b-3.6)/.8)*(1-soft((b-7.4)/.6)); D={}; hop=math.cos(2*pi*b); side=math.sin(pi*b); up=-g['up']; full=[None]*len(at); pos=np.zeros_like(at)
+        move=np.array([g['sway']*side,g['down']+g['bob']*hop,g['back']]); body=lambda k:ry(.10*side*(1-k))@rz(.13*side*(1-1.7*k))@rx(up*(g['hips']+(1-g['hips'])*min(1,k*1.4))+.03*hop)
+        D[root]=body(0); n=len(rig['spine'])
+        for k,x in enumerate(rig['spine']): D[ix[x]]=body((k+1)/n)
+        n=len(rig['neck'])
+        for k,x in enumerate(rig['neck']): D[ix[x]]=ry(.10*side)@rz(-.10*side)@rx(up*.45*(1-(k+1)/(n+1))-.05*hop)
+        D[ix[rig['head']]]=ry(.12*side)@rz(-.17*side)@rx(-.06-.10*hop)
+        n=len(rig['tail'])
+        for k,x in enumerate(rig['tail']): s=(k+1)/n; D[ix[x]]=ry(.55*s*math.sin(pi*b-1.8*s))@rx(g['tail']*min(1,s*2.2))
+        def place(i):
+            p=par[i]; full[i]=D.get(i,full[p] if p>=0 else np.eye(3)); pos[i]=at[i]+move if i==root or p<0 else pos[p]+full[p]@(at[i]-at[p])
+        for i in range(len(at)): place(i)
+        for legs,hind in((rig['hind'],True),(rig['fore'],False)):
+            for q,L in enumerate(legs):
+                L=[ix[x] for x in L if x in ix]
+                if hind:
+                    a,k,h,toe=L[:4]; goal=np.array([at[toe][0]*g['wide'],at[toe][1],at[a][2]+g['set']]); l1,l2,l3=(math.hypot(*(at[y]-at[x])[1:]) for x,y in((a,k),(k,h),(h,toe))); far=(l1+l2)*.985
+                    roll=math.atan2(goal[0]-pos[a][0]-(at[toe]-at[a])[0],pos[a][1]-goal[1]); tall=(pos[a][1]-goal[1])/math.cos(roll); foot=deg(g['foot'])
+                    d=np.array([-tall+math.cos(foot)*l3,goal[2]-pos[a][2]+math.sin(foot)*l3]); r=math.hypot(*d); miss=max(miss,r-far); r=min(r,far); bend=math.acos(max(-1,min(1,(l1*l1+r*r-l2*l2)/(2*l1*r)))); t=math.atan2(d[1],d[0]); dirn=t-bend
+                    kn=l1*np.array([math.cos(dirn),math.sin(dirn)]); hk=r*np.array([math.cos(t),math.sin(t)]); down=math.atan2(*(hk-kn)[::-1]); R=rz(roll)
+                    D[a]=R@rx(wrap(dirn-ang(at[k]-at[a]))); D[k]=R@rx(wrap(down-ang(at[h]-at[k]))); D[h]=R@rx(wrap(foot+pi-ang(at[toe]-at[h]))); D[toe]=np.eye(3)
+                else:
+                    blade,a,k,h=L[:4]; out=1 if at[a][0]>0 else -1; turn=.5+.5*math.cos(pi*b+(0 if q else pi)); lift=(1-wave)*turn+wave*(.80+.2*side*out); chest=full[blade]; swing=wave*.55*side
+                    D[blade]=chest@rx(-.25*lift); D[a]=rz(swing+out*.10)@chest@rx(g['arm'][0]+(g['arm'][1]-g['arm'][0])*lift); D[k]=rz(swing*1.4+out*.06)@chest@rx(g['fold'][0]+(g['fold'][1]-g['fold'][0])*lift); D[h]=rz(swing*1.2)@chest@rx(g['paw'][0]+(g['paw'][1]-g['paw'][0])*lift)
+        for i in range(len(at)): p=par[i]; full[i]=D.get(i,full[p] if p>=0 else np.eye(3))
+        Q.append(toquat(np.stack([full[i] if par[i]<0 else full[par[i]].T@full[i] for i in range(len(at))]))); TR.append(move)
+    if miss>.002: print('   a dancing leg is',round(miss*1000),'mm too short')
+    return np.stack(Q),np.stack(TR)
 def moves(kind,c):
     rig=RIG[kind]; h=c['at'][c['names'].index(rig['hind'][0][0])][1]/.2   # long legs take long steps
     look={'kitten':dict(neck=.10,head=.05,tail=0),'slim':dict(neck=.12,head=.05,tail=-.0),'fold':dict(neck=.10,head=.02,tail=.75)}[kind]
     walk=dict(stride=.31*h,duty=.62,hind=(0,.5),fore=(.75,.25),lift=(.028,.030),set=(-.012,-.008*h),yaw=deg(4),roll=deg(2.5),pitch=0,down=-.016*h,bob=.003,late=.8,nod=deg(1.6),blade=deg(15),wag=deg(10),**look)
     trot=dict(walk,stride=.46*h,duty=.46,hind=(0,.5),fore=(.5,0),lift=(.045,.048),bob=.008,late=2.4,yaw=deg(2.5),nod=deg(1),blade=deg(18),down=-.02*h)
-    return {n:(*steps(c,rig,g),g['stride']) for n,g in(('walk',walk),('trot',trot))}
+    jig=dict(up=deg(86),hips=.74,sway=.020,bob=.009*h,down=-.014*h,back=.0,set=.045*h,wide=1.1,foot=-38,tail=look['tail'],arm=(.48,-.48),fold=(-.30,-1.0),paw=(.9,.1))
+    return {**{n:(*steps(c,rig,g),g['stride']) for n,g in(('walk',walk),('trot',trot))},'dance':(*dance(c,rig,jig),0)}
 # ------------------------------------------------------------ coats
 def coats(kind,im):
     a=np.asarray(im,'f4')/255; hi,lo=a.max(2),a.min(2); sat=(hi-lo)/np.maximum(hi,.02); lum=a@np.array([.3,.59,.11],'f4'); out={}; H=im.height; mix=lambda x,y,m:x*(1-m[...,None])+y*m[...,None]; step=lambda p,q,v:(lambda t:t*t*(3-2*t))(np.clip((v-p)/(q-p),0,1))
@@ -150,5 +183,5 @@ for kind in('kitten','slim','fold'):
     c=cat(f'{SRC}/{kind}.glb'); rig=RIG[kind]; prune(c,{rig['root'],rig['head'],*rig['spine'],*rig['neck'],*rig['tail'],*(b for l in rig['fore']+rig['hind'] for b in l)})
     m=moves(kind,c); names=c['names']; eyes=[names.index(b) for b in rig['eyes'] if b in names]; wet=(c['w']*np.isin(c['jn'],eyes)).sum(1)>.5
     arr=[('pos',c['pos'],'<f4'),('nor',c['nor'],'<f4'),('uv',c['uv'],'<f4'),('jn',c['jn'],'u1'),('w',c['w'],'<f4'),('wet',wet,'u1'),('idx',c['idx'],'<u4'),('q',c['q'],'<f4'),('t',c['t'],'<f4')]+[(n+k,x,'<f4') for n,(q,t,_) in m.items() for k,x in(('Q',q),('T',t))]
-    head=dict(names=names,up=c['par'],at=c['at'].round(5).tolist(),frames=len(c['q']),fps=FPS,steps=len(m['walk'][0]),stride={n:round(x[2],4) for n,x in m.items()},root=names.index(rig['root']),head=names.index(rig['head']),neck=[names.index(b) for b in rig['neck']],eyes=eyes,arrays=[[n,t,list(np.shape(x))] for n,x,t in arr],coats=coats(kind,c['pic']))
+    head=dict(names=names,up=c['par'],at=c['at'].round(5).tolist(),frames=len(c['q']),fps=FPS,steps={n:len(x[0]) for n,x in m.items()},stride={n:round(x[2],4) for n,x in m.items()},root=names.index(rig['root']),head=names.index(rig['head']),neck=[names.index(b) for b in rig['neck']],eyes=eyes,arrays=[[n,t,list(np.shape(x))] for n,x,t in arr],coats=coats(kind,c['pic']))
     h=json.dumps(head).encode(); h+=b' '*(-len(h)%4); open(f'{HERE}/out/cats/{kind}.raw','wb').write(struct.pack('<I',len(h))+h+b''.join((lambda b:b+b'\0'*(-len(b)%4))(np.asarray(x).astype(t).tobytes()) for _,x,t in arr))

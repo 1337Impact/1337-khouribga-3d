@@ -1,6 +1,7 @@
 // The cats. They walk their rounds on the campus, stop, sit down, wash and look at you. One lives in the bocal.
 // This is a program of its own, like drive.js: app2.js loads it after the cars, hands over what it needs in open() and calls tick() for every picture.
 // Where a cat is and what it does follows from the clock alone, so everybody online sees the same cat at the same place and the server knows nothing about it.
+// In disco mode every cat stops where it is and dances on its hind legs. Its own time stands still for that, and afterwards it runs a little fast or slow until the cat is back where the clock says.
 // Only two things belong to your own page: a cat looks at you when you come close, and it steps aside for you and for cars.
 // cats/cats.json says who they are and where they walk. x and y are plan metres, z is the floor. A place with a word is a stop: what the cat does there and how long. bright lifts a cat in a dim room. After a change run cats_way.py.
 import CATS from './cats/cats.json';
@@ -12,6 +13,7 @@ const REST=5.2, ACTS={
   slim:{look:n=>[['rest',0,2.6,1,n],['play',0,2.6,1]], groom:n=>[['play',2.3,3.05,.3],['back',3.05,4.35,0,n],['play',3.05,5.2,0],['play',6.4,9.6,.5]]},
   fold:{sit:n=>[['play',1.25,2.8,.4],['rest',2.8,3.15,1,n],['play',6.1,8,.7],['play',8,9.8,.2]], wash:n=>[['play',1.25,3.4,.2],['back',3.5,5.5,0,n],['play',3.5,5.8,0],['play',5.8,8,.7],['play',8,9.8,.2]]}};
 const span=([k,a,b,,n])=>k==='play'?b-a:k==='rest'?n*REST:n*2*(b-a);
+const RAMP=2.2, BEATS=8;   // seconds until everybody dances, like in disco.js, and how many beats the dance has, like in cats.py
 const PACE={walk:1.75,trot:2.5}, START=.55;   // steps a second, and how long a cat takes to reach that
 
 // ---------------------------------------------------------------- the files
@@ -19,7 +21,7 @@ function read(b){const n=new DataView(b.buffer,b.byteOffset).getUint32(0,true), 
   for(const [k,t,w,count] of h.arrays){const T=TYPES[t], q=w*T.BYTES_PER_ELEMENT, d=new Uint8Array(count*q); for(let j=0;j<q;j++)for(let i=0;i<count;i++)d[i*q+j]=b[at+j*count+i]; at+=count*q; o[k]=new T(d.buffer)} return o}
 // every picture of a clip holds a turn and a place for each bone. a bone that is not in the file never moves in there
 function unfold(o){const B=o.h.up.length, C={}; for(const n in o.h.clips){const c=o.h.clips[n], F=c.frames, q=new Float32Array(F*B*4), p=new Float32Array(F*B*3), add=(src,W,list,out,k)=>list.forEach((b,i)=>{for(let x=0;x<W;x++){let v=0; for(let f=0;f<F;f++){v=(v+src[(i*F+f)*W+x])<<16>>16; out[(f*B+b)*W+x]=v*k}}});
-    for(let i=3;i<q.length;i+=4)q[i]=1; add(o[n+'Q'],4,c.turn,q,1/16000); if(c.slide)add(o[n+'T'],3,c.slide,p,1/3e4); if(c.move)for(let f=0;f<F;f++)for(let x=0;x<3;x++)p[(f*B+o.h.root)*3+x]=c.move[f*3+x]; C[n]={F,q,p,stride:c.stride,loop:!!c.stride}} return C}
+    for(let i=3;i<q.length;i+=4)q[i]=1; add(o[n+'Q'],4,c.turn,q,1/16000); if(c.slide)add(o[n+'T'],3,c.slide,p,1/3e4); if(c.move)for(let f=0;f<F;f++)for(let x=0;x<3;x++)p[(f*B+o.h.root)*3+x]=c.move[f*3+x]; C[n]={F,q,p,stride:c.stride,loop:n!=='acts'}} return C}
 
 // ---------------------------------------------------------------- the round of a cat
 // a closed soft line through the places. cats_way.py draws the same one
@@ -38,6 +40,9 @@ function when(r,time){const t=((time%r.T)+r.T)%r.T; let p=r.plan[0]; for(const q
   // two pieces that do not fit end to end flow into each other
   const last=p.act[k-1], from=last&&(last[0]==='play'?last[2]:last[1]), gap=last&&Math.abs(from-a)>.12&&u<.45?1-smooth(u/.45):0; return {s:p.s,v:0,sec,from,gap,full:1,w:smooth(x/.4)*smooth((p.T-x)/.4),look:last&&u<.5?last[3]+(look-last[3])*u/.5:look,name:p.name}}
 
+// how many seconds a cat lost by dancing, after so many seconds of disco. it slows down softly first
+const lost=t=>{const u=clamp(t/RAMP,0,1); return t<RAMP?RAMP*(u*u*u-u*u*u*u/2):t-RAMP/2};
+
 // ---------------------------------------------------------------- open
 export async function open({X,R,files,cam,solid,near,breathe}){
   const V=()=>new X.Vector3(), kinds=[...new Set(CATS.map(c=>c.kind))], coats=[...new Set(CATS.map(c=>c.coat))], K={}, M={};
@@ -55,7 +60,7 @@ export async function open({X,R,files,cam,solid,near,breathe}){
     // the bones live in the space of the cat and not in the scene, so nobody works them out while the cat is out of sight
     const skel=new X.Skeleton(bones,h.at.map(p=>new X.Matrix4().makeTranslation(-p[0],-p[1],-p[2]))), m=new X.SkinnedMesh(k.lod[0],fur(M[c.coat],c.bright)); m.bindMode='detached'; m.bind(skel,new X.Matrix4()); m.boundingSphere=new X.Sphere(new X.Vector3(0,.22,0),.75); m.receiveShadow=true; m.scale.setScalar(c.size);
     const blob=new X.Mesh(...shade); g.add(m,blob); g.traverse(o=>o.layers.set(2)); root.add(g); const n=h.up.length;
-    return {c,k,g,m,blob,bones,round:round(c,k.clips,floor),start:i*37.3,q:new Float32Array(n*4),p:new Float32Array(n*3),off:[0,0],vel:[0,0],get_up:0,turn:null,paw:0,see:[0,0,0],pos:V(),yaw:0,doing:''}});
+    return {c,k,g,m,blob,bones,round:round(c,k.clips,floor),start:i*37.3,q:new Float32Array(n*4),p:new Float32Array(n*3),off:[0,0],vel:[0,0],get_up:0,turn:null,paw:0,see:[0,0,0],late:0,base:0,pull:0,pos:V(),yaw:0,doing:''}});
   // ------------------------------------------------------------ a pose
   const mix=(cat,clip,f,w)=>{if(w<=0)return; const {q,p}=cat, n=q.length/4, F=clip.F; let i=Math.floor(f), k=f-i, j=i+1; if(clip.loop){i=((i%F)+F)%F; j=(i+1)%F} else{i=clamp(i,0,F-1); j=Math.min(j,F-1)}
     for(let b=0;b<n;b++){const a=(i*n+b)*4, c=(j*n+b)*4, o=b*4; const Q=clip.q, s=Q[a]*Q[c]+Q[a+1]*Q[c+1]+Q[a+2]*Q[c+2]+Q[a+3]*Q[c+3]<0?-1:1; let x=Q[a]*(1-k)+Q[c]*k*s, y=Q[a+1]*(1-k)+Q[c+1]*k*s, z=Q[a+2]*(1-k)+Q[c+2]*k*s, v=Q[a+3]*(1-k)+Q[c+3]*k*s; const d=x*q[o]+y*q[o+1]+z*q[o+2]+v*q[o+3]<0?-w:w; x=q[o]*(1-w)+x*d; y=q[o+1]*(1-w)+y*d; z=q[o+2]*(1-w)+z*d; v=q[o+3]*(1-w)+v*d; const l=1/Math.hypot(x,y,z,v); q[o]=x*l; q[o+1]=y*l; q[o+2]=z*l; q[o+3]=v*l;
@@ -72,18 +77,21 @@ export async function open({X,R,files,cam,solid,near,breathe}){
     const far=Math.hypot(...o); if(back&&far>0){const k=Math.min(.5,far*1.6)/far; gx=-o[0]*k; gy=-o[1]*k} else if(far>1.6){const k=(gx*o[0]+gy*o[1])/far; if(k>0){gx-=o[0]/far*k; gy-=o[1]/far*k}} const g=Math.hypot(gx,gy); if(g>fast){gx*=fast/g; gy*=fast/g} const e=1-Math.exp(-dt*7); v[0]+=(gx-v[0])*e; v[1]+=(gy-v[1])*e;
     if(far<.004&&back&&Math.hypot(...v)<.03){o[0]=o[1]=v[0]=v[1]=0; return} const n=[o[0]+v[0]*dt,o[1]+v[1]*dt], sx=Math.sign(v[0])*PUSH, sy=Math.sign(v[1])*PUSH, x=at[0], y=at[1], z=at[2]; if(back||free(x+n[0]+sx,y+n[1]+sy,z,x+o[0],y+o[1])){cat.off=n; return} if(free(x+n[0]+sx,y+o[1],z,x+o[0],y+o[1]))o[0]=n[0],v[1]=0; else if(free(x+o[0],y+n[1]+sy,z,x+o[0],y+o[1]))o[1]=n[1],v[0]=0; else v[0]=v[1]=0}
 
-  // ------------------------------------------------------------ every picture. shared: the seconds everybody online has in common, or null when you walk alone. who: see pets() in app2.js
-  const eye=V(); function tick(dt,shared=null){const time=shared??(api.clock+=dt); api.now=time; eye.copy(cam.position); let who=null; for(const cat of cats){const {round:r,g,m,k:{clips,lod,h},c}=cat, w=when(r,time+cat.start), at=r.at(w.s), d=Math.hypot(at[0]-eye.x,at[2]-eye.y,-at[1]-eye.z), seen=d<SEEN&&(d<14||Math.abs(at[2]-eye.y+1.6)<4.4); g.visible=seen; cat.doing=w.gait??w.name; cat.at=at; if(!seen){cat.off[0]=cat.off[1]=cat.vel[0]=cat.vel[1]=0; cat.turn=null; g.position.set(at[0],at[2],-at[1]); continue}
+  // ------------------------------------------------------------ every picture. shared: the seconds everybody online has in common, or null when you walk alone. party: groove in people.js, for says how long the disco goes on already. who: see pets() in app2.js
+  // how late a cat is. everybody works out the same from the start of the disco. after it the cat takes the shorter way back to its time
+  let party_=false; function delay(cat,dt,party){const t=party?.for; if(t!=null){cat.late=cat.base+lost(t); cat.pull=-smooth(t/RAMP); return} const T=cat.round.T; if(party_){cat.late-=Math.round(cat.late/T)*T} if(!cat.late)return cat.pull=cat.base=0;
+    cat.pull+=(clamp(cat.late*.5,-.35,.45)-cat.pull)*(1-Math.exp(-dt*1.6)); cat.late-=cat.pull*dt; if(Math.abs(cat.late)<.01&&Math.abs(cat.pull)<.02)cat.late=cat.pull=0; cat.base=cat.late}
+  const eye=V(); function tick(dt,shared=null,party=null){const time=shared??(api.clock+=dt); api.now=time; eye.copy(cam.position); let who=null; for(const cat of cats){const {round:r,g,m,k:{clips,lod,h},c}=cat; delay(cat,dt,party); const w=when(r,time+cat.start-cat.late), at=r.at(w.s), d=Math.hypot(at[0]-eye.x,at[2]-eye.y,-at[1]-eye.z), seen=d<SEEN&&(d<14||Math.abs(at[2]-eye.y+1.6)<4.4); g.visible=seen; w.v*=1+cat.pull; const jig=party?.on??0; if(c.bright)m.material.color.setScalar(c.bright+(1-c.bright)*jig); cat.doing=jig>.5?'dance':w.gait??w.name; cat.at=at; if(!seen){if(party?.for==null)cat.late=cat.pull=cat.base=0; cat.off[0]=cat.off[1]=cat.vel[0]=cat.vel[1]=0; cat.turn=null; g.position.set(at[0],at[2],-at[1]); continue}
       who??=near(); if(dt)aside(cat,at,who,dt); const x=at[0]+cat.off[0], y=at[1]+cat.off[1], z=cat.off[0]||cat.off[1]?floor(x,y,at[2])??at[2]:at[2]; g.position.set(x,z,-y);
       // it looks where it goes. away from its round it looks where it runs
       const a=r.at(w.s-.14*c.size), b=r.at(w.s+.14*c.size), shy=Math.hypot(...cat.vel), up=smooth((shy-.06)/.3); let to=Math.atan2(b[0]-a[0],-(b[1]-a[1])); const px=Math.sin(to)*w.v+cat.vel[0], pz=Math.cos(to)*w.v-cat.vel[1]; if(shy>.08)to+=turnTo(Math.atan2(px,pz)-to)*up; cat.turn=cat.turn===null||!dt?to:cat.turn+turnTo(to-cat.turn)*(1-Math.exp(-dt*(shy>.05?9:18))); cat.yaw=g.rotation.y=cat.turn; g.rotation.x=0;
       cat.get_up+=((up>.05?1:0)-cat.get_up)*(1-Math.exp(-dt*8)); const e=cat.get_up<.01?0:cat.get_up; cat.paw+=shy*dt;
       cat.q.fill(0); for(let i=3;i<cat.q.length;i+=4)cat.q[i]=1; cat.p.fill(0);
       if(w.sec!==undefined&&e<1){mix(cat,clips.acts,w.sec*h.fps,1); if(w.gap)mix(cat,clips.acts,w.from*h.fps,w.gap); still(cat,1-w.w*(1-e))}
-      const gait=clips[w.gait??'walk'], amount=Math.max(w.gait?smooth(w.v/w.full*1.15):0,e*smooth(shy/.35)); if(amount){const phase=((w.run??0)+cat.paw)/(gait.stride*c.size); mix(cat,gait,phase*gait.F,amount)}
+      const gait=clips[w.gait??'walk'], fun=jig*(1-e), amount=Math.max(w.gait?smooth(w.v/w.full*1.15):0,e*smooth(shy/.35)); if(amount){const phase=((w.run??0)+cat.paw)/(gait.stride*c.size); mix(cat,gait,phase*gait.F,amount)} if(fun>.002)mix(cat,clips.dance,(party.beat+cats.indexOf(cat)*2)/BEATS*clips.dance.F,fun);
       // the nearest one of you. a cat only turns its head as far as a cat can
-      let best=null, dist=4.2; for(const q of who){if(q[3]>1||Math.abs(q[2]-z)>1.5)continue; const l=Math.hypot(q[0]-x,q[1]-y); if(l<dist){dist=l; best=q}} let ly=0, lp=0, lw=0; if(best){const dx=best[0]-x, dz=-(best[1]-y), s=Math.sin(cat.turn), o=Math.cos(cat.turn); ly=Math.atan2(dx*o-dz*s,dx*s+dz*o); lp=Math.atan2(best[2]+(best[5]??1.55)-z-.3,Math.max(.5,dist)); lw=w.look*(1-e)*smooth((4.2-dist)/1)*smooth((2.7-Math.abs(ly))/.6)} const f=1-Math.exp(-dt*4.5), L=cat.see; if(lw>.01){L[0]+=(clamp(ly,-1.15,1.15)-L[0])*f; L[1]+=(clamp(lp,-.2,.75)-L[1])*f} L[2]+=(lw-L[2])*f;
-      show(cat,L); const near_=d<NEAR[0]?0:d<NEAR[1]?1:2; if(m.geometry!==lod[near_])m.geometry=lod[near_]}}
+      let best=null, dist=4.2; for(const q of who){if(q[3]>1||Math.abs(q[2]-z)>1.5)continue; const l=Math.hypot(q[0]-x,q[1]-y); if(l<dist){dist=l; best=q}} let ly=0, lp=0, lw=0; if(best){const dx=best[0]-x, dz=-(best[1]-y), s=Math.sin(cat.turn), o=Math.cos(cat.turn); ly=Math.atan2(dx*o-dz*s,dx*s+dz*o); lp=Math.atan2(best[2]+(best[5]??1.55)-z-.3,Math.max(.5,dist)); lw=(w.look*(1-fun)+.6*fun)*(1-e)*smooth((4.2-dist)/1)*smooth((2.7-Math.abs(ly))/.6)} const f=1-Math.exp(-dt*4.5), L=cat.see; if(lw>.01){L[0]+=(clamp(ly,-1.15,1.15)-L[0])*f; L[1]+=(clamp(lp,-.2,.75)-L[1])*f} L[2]+=(lw-L[2])*f;
+      show(cat,L); const near_=d<NEAR[0]?0:d<NEAR[1]?1:2; if(m.geometry!==lod[near_])m.geometry=lod[near_]} party_=party?.for!=null}
   function still(cat,w){if(w<=0)return; const {q,p}=cat; for(let b=0;b<q.length;b+=4){const s=q[b+3]<0?-1:1; let x=q[b]*(1-w), y=q[b+1]*(1-w), z=q[b+2]*(1-w), v=q[b+3]*(1-w)+s*w; const l=1/Math.hypot(x,y,z,v); q[b]=x*l; q[b+1]=y*l; q[b+2]=z*l; q[b+3]=v*l} for(let i=0;i<p.length;i++)p[i]*=1-w}
   for(const k in M){await breathe(); R.initTexture(M[k])}
   const api={root,tick,cats,when,floor,clock:0,now:0}; tick(0); return api}

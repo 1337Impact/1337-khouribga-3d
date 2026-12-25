@@ -12,7 +12,7 @@ import * as crowd from './crowd.js';
 import * as chat from './chat.js';
 import * as menu from './menu.js';
 import * as closet from './closet.js';
-import {LAYER,SELF} from './people.js';
+import {LAYER,SELF,groove} from './people.js';
 import {HZ,CX,newLift,liftCall,liftMove,between} from './lift.js';
 import * as seat from './sit.js'; import * as chair from './chair.js';
 import * as vend from './vend.js';
@@ -193,7 +193,7 @@ function lod(all,cam_=cam){aimAt(cam_); const c=cam_.position, soft=all==='mirro
     for(let k=0;k<3;k++){const T=g.tier[k]; if(!T)continue; const from=g.dirty[k], to=n[k]; for(const o of T){o.visible=to>0; o.count=to}   // only pieces that changed go to the graphics card
       if(from<to){for(const o of T)for(const [A,src,w] of [[o.instanceMatrix,g.m,16],[o.instanceColor,g.c,3]])if(A){for(let j=from;j<to;j++)src[g.want[k][j]].toArray(A.array,j*w); A.addUpdateRange(from*w,(to-from)*w); A.needsUpdate=true}} g.dirty[k]=1e9}}}
 let mirror=null;
-function render(){disco.shade(0); if(closet.on())return closet.draw(R,lastDt); cam.updateMatrixWorld(); sc.userData.sky.position.copy(cam.position); stalls(cam.position.x,-cam.position.z,cam.position.y); if(ready)env(); cull(cam.position.x,-cam.position.z,cam.position.y-1.6); if(ready){map.paint(); disco.shade(1); nature.tick(performance.now()/1000,me.start.x,foot(),me.start.z); cats?.tick(window.T.pause?0:lastDt,crowd.live()?crowd.net.time()/1000:null); if(mirror)mirror.visible=Math.abs(cam.position.x-CX)<4&&cam.position.z>-17.1&&cam.position.z<-9&&Math.abs(cam.position.y-L.z-1.6)<1.4&&L.door>0||camCab(); reflect(); lod()} sign(); R.render(sc,cam); if(ready){map.show(X(),Y(),foot(),yaw); way.show(X(),Y(),yaw)}}
+function render(){disco.shade(0); if(closet.on())return closet.draw(R,lastDt); cam.updateMatrixWorld(); sc.userData.sky.position.copy(cam.position); stalls(cam.position.x,-cam.position.z,cam.position.y); if(ready)env(); cull(cam.position.x,-cam.position.z,cam.position.y-1.6); if(ready){map.paint(); disco.shade(1); nature.tick(performance.now()/1000,me.start.x,foot(),me.start.z); cats?.tick(window.T.pause?0:lastDt,crowd.live()?crowd.net.time()/1000:null,groove); if(mirror)mirror.visible=Math.abs(cam.position.x-CX)<4&&cam.position.z>-17.1&&cam.position.z<-9&&Math.abs(cam.position.y-L.z-1.6)<1.4&&L.door>0||camCab(); reflect(); lod()} sign(); R.render(sc,cam); if(ready){map.show(X(),Y(),foot(),yaw); way.show(X(),Y(),yaw)}}
 function draw(){const y=me.end.y+r-.1; eye=eye===null||Math.abs(eye-y)>.6||L.go!==null&&inCab()?y:eye+(y-eye)*.35; if(chair.on()){chair.eye(cam.position); eye=null} else cam.position.set(me.start.x,eye+Math.max(-.22,Math.min(.05,dip)),me.start.z); cam.rotation.set(pitch,yaw,0); cam.updateMatrixWorld(); vend.follow(); render()}
 // the menu. it is the start, and later the pause. begun is true after the first start
 let begun=false, stale=false, held=false; const paused=()=>begun&&!$('#in').hidden;

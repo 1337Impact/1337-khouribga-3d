@@ -72,7 +72,7 @@ Walk up to an iMac and look at it. A popup shows above it. Click, and you sit do
 
 ## Cats
 
-Eight cats live on the campus. One of them, a silver Scottish Fold, never leaves the bocal on floor 3. The others walk near the start, on the gravel and the terrace in front of 1337, in the garden, in the cantine, on floor 1 and at the student residence. They sit down, wash, play with their paws and meow without a sound. A cat looks at you when you come close, and it steps aside for you and for a car. Everybody online sees the same cat at the same place.
+Eight cats live on the campus. One of them, a silver Scottish Fold, never leaves the bocal on floor 3. The others walk near the start, on the gravel and the terrace in front of 1337, in the garden, in the cantine, on floor 1 and at the student residence. They sit down, wash, play with their paws and meow without a sound. A cat looks at you when you come close, and it steps aside for you and for a car. In disco mode every cat gets up on its hind legs and dances to the beat, and afterwards it goes on with its round. Everybody online sees the same cat at the same place.
 
 `source/cats/cats.json` lists them: the name, the kind (`kitten`, `slim` or `fold`), the coat, the size, the floor, how much brighter it looks in a dim room, and the places of the round. A place with a word is a stop. A `kitten` can `sit` and `play`, a `slim` can `look` and `groom`, a `fold` can `sit` and `wash`, and the number says how long. After a change run `v/bin/python -I cats_way.py` inside `source`. It checks every round against the walls, the furniture, the doors and the water, and draws a map of it in `out/cats`.
 
@@ -106,7 +106,7 @@ Amounts are whole dirhams. `START` in that file is what a new visitor gets. The 
 
 ## Disco mode
 
-Now and then the campus turns into a disco. The daylight fades, coloured lights wander over everything, a mirror ball turns in the entrance hall and another one in front of the stage on floor 3, and whoever stands still dances to the beat. Everybody online sees it start and end at the same moment, without a reload, and keeps their place, their car and their voice call.
+Now and then the campus turns into a disco. The daylight fades, coloured lights wander over everything, a mirror ball turns in the entrance hall and another one in front of the stage on floor 3, and whoever stands still dances to the beat. The cats dance too. Everybody online sees it start and end at the same moment, without a reload, and keeps their place, their car and their voice call.
 
 The music is either a loop made for this campus or a YouTube video on the wide screen of the stage on floor 3. You hear it everywhere, loudest in front of the stage. The sound button and M silence it. With a video, your browser loads the player from `youtube-nocookie.com`, so YouTube sees your visit. If YouTube refuses the video, the loop plays instead. If your computer asks for less motion, the lights turn slowly and nothing pulses.
 
@@ -282,7 +282,7 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 18. `rides.py` and `rides.mjs` made `lib/rides.bin`, the vehicles, from the downloaded models. You only need them to change a vehicle. `rides.js` reads it.
 19. `ride.js` holds the physics of the vehicles, without any pictures. `drive.js` with `drive.css` holds the cars you see, the camera, the dials, the marks and the smoke. `engine.js` plays their sounds. `engines.py` cut the engine loops in `audio` from real recordings. You only need it to change them, and you have to download the recordings named in `CREDITS.md` first. `test_drive.js` drives every vehicle, crashes them, makes donuts and checks the marks. `node test_drive.js road` runs one part. `fleet.js` shares the vehicles with everybody online and runs in the page and on the server. `test_fleet.mjs` checks it over a slow line in a second, and needs only Node.
 20. `tex6.py` made the pictures of the parking. `tex5.py` made those of the vending machines.
-21. `cats.js` holds the cats: where they are, how they move and what they notice. `cats.py` and `cats.mjs` made the shapes and coats in `cats` from three downloaded models. The recordings in those models have no steps, so `cats.py` works out the walk and the trot. You only need both to change a cat or to add a coat. `cats_way.py` checks the rounds after `bash pack2.sh`. `test_cats.js` takes every cat through its whole round.
+21. `cats.js` holds the cats: where they are, how they move and what they notice. `cats.py` and `cats.mjs` made the shapes and coats in `cats` from three downloaded models. The recordings in those models have no steps, so `cats.py` works out the walk, the trot and the dance. You only need both to change a cat or to add a coat. `cats_way.py` checks the rounds after `bash pack2.sh`. `test_cats.js` takes every cat through its whole round and through a disco.
 
 ## How it loads
 
