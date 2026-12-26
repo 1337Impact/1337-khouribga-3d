@@ -23,7 +23,7 @@ const SOURCE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SOURCE, '..');
 const PY = process.env.PY || (existsSync(path.join(SOURCE, 'v/bin/python')) ? 'v/bin/python' : 'python3');
 
-const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'fight', 'staff', 'money'];
+const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'fight', 'staff', 'go', 'money'];
 
 // All runnable test tasks.
 const TASKS = {
@@ -48,6 +48,9 @@ const TASKS = {
   'walk:0':       {cmd: ['node', 'test2.js', 'none'], env: {PART: '0/3'}, type: 'browser'},
   'walk:1':       {cmd: ['node', 'test2.js', 'none'], env: {PART: '1/3'}, type: 'browser'},
   'walk:2':       {cmd: ['node', 'test2.js', 'none'], env: {PART: '2/3'}, type: 'browser'},
+  'guide:0':      {cmd: ['node', 'test_guide.js'], env: {PART: '0/3'}, type: 'browser'},
+  'guide:1':      {cmd: ['node', 'test_guide.js'], env: {PART: '1/3'}, type: 'browser'},
+  'guide:2':      {cmd: ['node', 'test_guide.js'], env: {PART: '2/3'}, type: 'browser'},
   'out':          {cmd: ['node', 'test_out.js'], type: 'browser'},
   'ui:pc':        {cmd: ['node', 'ui2.js', 'pc'], type: 'browser'},
   'ui:phone':     {cmd: ['node', 'ui2.js', 'phone'], type: 'browser'},
@@ -86,6 +89,7 @@ const ALL_NET_IDS = NET_PARTS.map(p => `net:${p}`);
 const GROUPS = {
   unit: UNIT_IDS,
   walk: ['walk:0', 'walk:1', 'walk:2'],
+  guide: ['guide:0', 'guide:1', 'guide:2', 'net:go'],
   out: ['out'],
   ui: ['ui:pc', 'ui:phone'],
   mac: ['mac:pc', 'mac:phone', 'mac:memory'],
@@ -146,6 +150,10 @@ const RULES = [
   [/^source\/cats_way\.py$/, ['cats:way']],
   [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff)\.(m?js)$/, []], // covered by always-on unit tests
   [/^source\/test\.mjs$/, []],
+
+  // The walk to somebody
+  [/^source\/(guide|test_guide)\.js$/, ['guide:0', 'guide:1', 'guide:2', 'net:go']],
+  [/^source\/(app2|solid|crowd|signs)\.js$|^source\/(build|furn|parking|outside|residence)\.py$/, ['guide:0', 'guide:1', 'guide:2', 'net:go']],
 
   // Indoor geometry & lighting
   [/^source\/(build|furn|mk|parking|export|mats|assets|tex\d*)\.py$/, ['walk:0', 'walk:1', 'walk:2', 'cats:way', 'drive:routes', 'mac:pc']],

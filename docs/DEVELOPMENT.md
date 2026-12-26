@@ -50,7 +50,7 @@ rm -rf ../site/a && cp -r out/site/. ../site/ && cp out/full.blend ../model/1337
 - **Night lightmaps**: bake separately with `NIGHT=1 bash pack2.sh --bake 48`. After changing static geometry, bake both day and night so lamps align with walls.
 - **Furniture / color changes**: run `bash pack2.sh` to reuse existing lightmaps in `light/`. If static walls/floors changed, the build prints a warning listing each atlas that needs rebaking.
 - **Single-atlas bake**: `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. Valid atlas names are `0`, `1`, `2`, `3`, `arcade`, `site`, `around`, `town`, `home`, `yard`, and `park`.
-- **Fast web-only rebuild**: run `bash pack2.sh --page` when you only edited browser JS/HTML/CSS/fonts/cats assets (`closet.js`, `looks.js`, `wear.js`, `app2.js`, `sky.js`, `nature.js`, `map.js`, `sound.js`, `mix.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `chair.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `reward.js`, `rich.js`, `crowd.js`, `chat.js`, `ping.js`, `people.js`, `voice.js`, `lift.js`, `cats.js`, `cats`, `posthog.js`, or `page2.html`).
+- **Fast web-only rebuild**: run `bash pack2.sh --page` when you only edited browser JS/HTML/CSS/fonts/cats assets (`closet.js`, `looks.js`, `wear.js`, `app2.js`, `sky.js`, `nature.js`, `map.js`, `sound.js`, `mix.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `chair.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `reward.js`, `rich.js`, `crowd.js`, `guide.js`, `chat.js`, `ping.js`, `people.js`, `voice.js`, `lift.js`, `cats.js`, `cats`, `posthog.js`, or `page2.html`).
 
 ### Running Tests
 
@@ -99,7 +99,7 @@ node test.mjs --all
 
 ### Multiplayer, Avatars, Vehicles, NPCs & Cats
 
-18. `crowd.js`, `server.js`, `chat.js`, `ping.js`, `voice.js`, `lift.js` — multiplayer state sync (`crowd.js` ↔ `server.js`), global chat (`chat.js`), `@` ping matching (`ping.js`), WebRTC proximity voice (`voice.js`), and shared elevator (`lift.js`).
+18. `crowd.js`, `server.js`, `chat.js`, `ping.js`, `voice.js`, `lift.js` — multiplayer state sync (`crowd.js` ↔ `server.js`), global chat (`chat.js`), `@` ping matching (`ping.js`), WebRTC proximity voice (`voice.js`), and shared elevator (`lift.js`). `guide.js` walks you to somebody from the list of people.
 19. `people.js`, `greet.js`, `shake.js`, `hand.js`, `closet.js`, `wear.js`, `looks.js`, `wear.json` — avatar rendering, animation, and dancing (`people.js`), handshakes (`greet.js`, `shake.js`, `hand.js`), and character customization (`closet.js`, `wear.js`, `looks.js`, `wear.json`). `humans.py`, `humans.mjs`, `cast.py`, `santa.py`, and `thumbs.js` build avatar/garment binaries in `people/` and closet thumbnails (see comments at the top of `humans.py` for MakeHuman/CMU downloads; `santa.py` needs no downloads).
 20. `fight.js`, `fists.js`, `brawl.js` — punching and kicking: shared client/server rules (`fight.js`), keys, buttons, sounds and your own view (`fists.js`), and the poses of the bodies (`brawl.js`).
 21. `board.js`, `pieces.js`, `chess.js` — 3D chess tables, pieces, and shared client/server chess rules.
@@ -109,7 +109,7 @@ node test.mjs --all
 
 ### Test Suite Scripts
 
-- **Playwright integration tests**: `test2.js` (routes & elevator), `ui2.js` (desktop & mobile UI/sound), `test_mac.js` (iMac desktop & leak check), `test_vend.js` (vending & bag), `test_mix.js` (audio mixer attenuation), `test_npc.js` (bocal staff), `test_disco.js` (disco visuals/audio), `test_view.js` (sky/disco overrides), `test_talk.js` (guard/cook dialogue & routes), `test_closet.js` (character asset loads & switching), `test_drive.js` (driving, crashes, donuts, marks; e.g. `node test_drive.js road`), `test_cats.js` (full cat rounds & disco), `test_net.js` (two-client live server test — run after `bash pack2.sh`), `test_lost.js` (forced WebGL context loss & mobile memory budget), `shot.js` (screenshots).
+- **Playwright integration tests**: `test2.js` (routes & elevator), `ui2.js` (desktop & mobile UI/sound), `test_mac.js` (iMac desktop & leak check), `test_vend.js` (vending & bag), `test_mix.js` (audio mixer attenuation), `test_npc.js` (bocal staff), `test_disco.js` (disco visuals/audio), `test_view.js` (sky/disco overrides), `test_talk.js` (guard/cook dialogue & routes), `test_closet.js` (character asset loads & switching), `test_drive.js` (driving, crashes, donuts, marks; e.g. `node test_drive.js road`), `test_cats.js` (full cat rounds & disco), `test_guide.js` (the button Go, on routes between all floors, the parking and the residence; `PART=0/3` runs a third), `test_net.js` (two-client live server test — run after `bash pack2.sh`), `test_lost.js` (forced WebGL context loss & mobile memory budget), `shot.js` (screenshots).
 - **Fast Node-only tests**: `test_voice.js` (32-visitor voice routing & peer caps), `test_wallet.js` (the wallet of the page), `test_bank.mjs` (wallet rules, database, server checks, and cheaters), `test_fleet.mjs` (slow-network vehicle sync), `test_staff.mjs` (staff dialogue & Darija parity), `test_chess.mjs`, `test_pet.mjs`, `test_shake.mjs`, `test_fight.mjs`, `test_chat.mjs`.
 
 ---
