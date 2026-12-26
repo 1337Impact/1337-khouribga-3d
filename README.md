@@ -40,7 +40,8 @@ Then open the local URL printed by Wrangler.
 | Action | Desktop | Mobile |
 | --- | --- | --- |
 | Move & look | `W A S D` / Arrows (`Shift` to run), Mouse | Round stick & drag |
-| Jump | `Space` | Arrow button |
+| Jump | `Space` | Jump button |
+| Punch & kick | `F` / `R` | Fist / kick buttons |
 | Interact (doors, chairs, iMacs, cats, vehicles, staff) | `E` or Click | Tap |
 | Voice & text chat | `V` (toggle/hold mic), `Enter` (chat) | Mic / Chat buttons |
 | Customize character & people list | `C` (character), hold `Tab` (people/login) | Shirt / People buttons |

@@ -8,7 +8,9 @@ This guide covers all controls, multiplayer features, campus activities, and aud
 | --- | --- | --- | --- |
 | Walk | W A S D or arrows, Shift to run | Left stick, trigger to run | Round stick |
 | Look | Mouse | Right stick | Drag |
-| Jump | Space | A | Arrow button |
+| Jump | Space | A | Jump button |
+| Punch | F | Left bumper | Fist button |
+| Kick | R | Right bumper | Kick button |
 | Doors and elevator | E or click | X or B | Tap |
 | Microphone | V turns it on or off, hold V to talk | | Microphone button |
 | Sit on a chair | Look at it, then E or click | Look at it, then X or B | Tap the popup |
@@ -16,7 +18,6 @@ This guide covers all controls, multiplayer features, campus activities, and aud
 | Shake hands | Stand face to face, then E. X refuses | Stand face to face, then X. B refuses | Tap the hint |
 | Pet a cat | Look at it from close by, then E or click | Look at it, then X or B | Tap the cat or the hint |
 | Let go of the cat | E, Space, or walk | X, B or A, or walk | Tap the hint, or walk |
-| Punch the member of staff of the bocal, floor 3 | Stand close, then E or click | Stand close, then X or B | Tap him |
 | Talk to the guard or the cook | Stand close, then E or click. 1 to 4 answer, L changes the language, X ends it | Stand close, then X or B. Up and down choose, A answers, Y changes the language, B ends it | Tap the hint, then an answer |
 | Chat | Enter to type and send | | Chat button |
 | Ping somebody in the chat | @ and the name | | @ and the name |
@@ -57,6 +58,14 @@ Press **C** on foot or tap the **shirt** icon in the menu (you can also customiz
 4. **Clothes**: 17 tops and outfits, 6 kinds of trousers and skirts, 7 pairs of shoes. Santa's coat, trousers, and boots are among them. Each one takes any colour. The staff hoodie has `STAFF` in green on the back.
 
 Everybody online sees a change after about half a second. The page keeps your choice in your browser, and **Reset** gives the character its first look back. Anybody can wear the staff hoodie, so it does not prove that somebody works here.
+
+### Punching & Kicking
+
+**F** punches and **R** kicks, whenever you stand on your feet, also into the air. On a phone two buttons beside the one for jumping do the same. A message tells you about the keys once, after you start on a computer, and nothing on the screen ever asks you to hit somebody.
+
+Right and left take turns, with the fists and with the feet. Whoever stands close in front of you flies back, and further after a kick. A kick counts like two punches. Whoever takes four punches in a row falls over, lies there for two seconds and gets up again. They land on the back when it came from the front, and on their hands when it came from behind. After eight seconds without a hit all is forgotten, and for three seconds after getting up nobody can hit you again.
+
+Everybody online sees it. You see your own arm or your own leg, and when you fall your view drops to the ground. It does not work on somebody who sits, drives, stands in the pool, shakes a hand or pets a cat. The same keys work on the member of staff in the bocal on floor 3. He runs away after four punches and falls after six. The guard and the cook do not feel anything.
 
 ### Rooms
 
