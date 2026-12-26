@@ -1,4 +1,4 @@
-// node test_chat.mjs   checks the server chat rate limiter with a fake clock
+// node test_chat.mjs   checks the server chat rate limiter with a fake clock, and which calls between browsers the server passes on
 import assert from 'node:assert/strict';
 import {createRequire} from 'module';
 import {writeFileSync,mkdirSync} from 'fs';
@@ -16,6 +16,23 @@ const built=await esbuild.build({
 const out=new URL('out/t_server.mjs',import.meta.url);
 writeFileSync(out,built.outputFiles[0].text);
 const {Campus}=await import(out);
+
+// the server introduces two browsers only when they are near each other and one of them has the microphone on
+{
+  const at=(x,z=0,f=1)=>[x,0,z,0,0,f], sockets=[1,2].map(()=>({got:[],send(m){this.got.push(JSON.parse(m))}})), [a,b]=sockets;
+  const A={id:1,mic:false,at:at(0)}, B={id:2,mic:false,at:at(0)}, room=Object.assign(Object.create(Campus.prototype),{all:new Map([[a,A],[b,B]]),lift:{z:0}});
+  const send=(kind,to=2)=>{for(const s of sockets)s.got.length=0; room.rtc(a,A,{t:'rtc',to,n:7,kind,data:'x'}); return [b.got[0]?.kind??null,a.got[0]?.kind??null]};
+  const pass=k=>[k,null], refuse=[null,'no'], silent=[null,null];
+  assert.deepEqual(send('offer'),refuse,'both microphones off');
+  B.mic=true; assert.deepEqual(send('offer'),pass('offer'),'side by side'); assert.deepEqual(b.got[0],{t:'rtc',from:1,n:7,kind:'offer',data:'x'});
+  B.at=at(90); assert.deepEqual(send('offer'),pass('offer'),'the furthest a slider allows');
+  B.at=at(3360); assert.deepEqual(send('offer'),refuse,'far away'); assert.deepEqual(a.got[0],{t:'rtc',from:2,n:7,kind:'no'}); for(const k of ['answer','ice','want','come'])assert.deepEqual(send(k),silent,k+' from far away');
+  for(const k of ['bye','no'])assert.deepEqual(send(k),pass(k),'hanging up works from anywhere');
+  B.at=at(0,-60); assert.deepEqual(send('offer'),refuse,'far below');
+  A.at=null; B.at=at(0); assert.deepEqual(send('offer'),refuse,'somebody without a place');
+  A.at=at(0); assert.deepEqual(send('offer',99),refuse,'nobody has this number');
+  room.lift.z=50; A.at=at(0,0,5); assert.deepEqual(send('offer'),refuse,'the height of the cabin counts');
+}
 
 const realNow=Date.now;
 let now=0;
