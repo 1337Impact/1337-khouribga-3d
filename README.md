@@ -14,7 +14,7 @@ A multiplayer first-person 3D walkthrough of the **1337 Khouribga** campus built
 - **Interactive Campus Life**:
   - **Simulated iMacs**: Sit at any iMac (`guest` / `guest`) to use a local desktop with terminal, code editor, browser, Finder, and notes.
   - **Multiplayer 3D Chess**: Challenge another visitor at the playground and terrace chess tables with live 3D pieces and 10-minute clocks.
-  - **Vending Machines & Wallet**: Buy coffee, snacks, and drinks with your 20 DH play-money wallet and carry them in your bag.
+  - **Wallet & Vending Machines**: Start with a scholarship of 1,000 DH in play money, earn more at the iMacs, at chess, and on a tour of the campus, climb the list of the richest, and buy coffee, snacks, and drinks.
   - **Campus Staff & Cats**: Talk to the security guard and cook (in Moroccan Darija or English), visit the bocal staff on floor 3, and pet 8 roaming campus cats.
 - **Dynamic Sky, Weather & Disco Mode**: Real-time Khouribga day/night cycle, wind-driven trees and GPU water simulation, plus synchronized campus-wide disco events with mirror balls, dancing, and stage music.
 - **Desktop, Gamepad & Mobile Support**: Progressive streaming (~1.5 MiB to start walking) with adaptive graphics and touch controls for phones.

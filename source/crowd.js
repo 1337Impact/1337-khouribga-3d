@@ -12,13 +12,13 @@ import * as chair from './chair.js';
 import * as greet from './greet.js';
 import * as stroke from './stroke.js';
 import * as fists from './fists.js';
-import * as board from './board.js'; import * as staff from './talk.js';
+import * as board from './board.js'; import * as staff from './talk.js'; import * as wallet from './wallet.js';
 // what the vehicles need, see fleet.js. they load late, so this keeps the news until they are there
 const cars=new Map(), key=crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''); let fleet=null;
 export const net={send:o=>send(o),id:()=>state==='on'?me.id:0,ids:()=>[...all.keys()],time:()=>h.last()-(skew??0),now:()=>performance.now()-(skew??0),join(f){fleet=f; if(state==='on')f.sync([...cars].map(([i,c])=>[i,c.by,c.r]),!all.size)}};
 const $=s=>document.querySelector(s), LATE=170, SEND=95, G=1, WET=2, CAB=4, OPEN=8, SIT=16, DESK=32;   // milliseconds behind the news, so everybody moves smoothly. then what a position also tells
 const able=/^https?:$/.test(location.protocol)&&'WebSocket' in window, all=new Map(), group=new THREE.Group(), v=new THREE.Vector3();
-let h=null, ws=null, state='off', me=null, body=null, name='', room='', part=1, tries=0, skew=null, sent='', sentAt=0, heard=0, retry=0, news=[], list='';
+let h=null, ws=null, state='off', me=null, body=null, name='', room='', part=1, tries=0, skew=null, sent='', sentAt=0, retry=0, news=[], list='';
 export const live=()=>state==='on';
 // for the chat: your own name and those of all others, and whom you muted
 export const who=()=>({me:me?.name??'',names:[...all.values()].map(p=>p.name)}), hushed=id=>voice.S.hushed.has(id);
@@ -39,6 +39,7 @@ export function init(hooks){h=hooks; h.cam.layers.enable(LAYER); h.cam.layers.en
   greet.init({send,say:h.say,box:$('#shake'),cam:h.cam,touch:h.touch,wall:h.wall,me:h.me,id:()=>state==='on'?me.id:0,all:()=>all.values()});
   board.init({send,id:()=>state==='on'?me.id:0,live}); staff.init({send,id:()=>state==='on'?me.id:0,live,time:net.time,people:()=>all.values()});
   $('#name').addEventListener('change',()=>{rename(); window.watchLogin?.(name)}); $('#name').addEventListener('input',()=>{clearTimeout(typing); typing=setTimeout(rename,700); note()}); note();
+  wallet.link({send}); $('#here').onclick=e=>{const r=e.target.closest('.row'); if(!r||e.target.closest('button'))return; const was=r.classList.contains('open'); open=was?null:+r.dataset.who; for(const q of rows.values())q.row.classList.toggle('open',q.row===r&&!was)};   // a phone cannot hover, so a tap on a name shows the wallet
   if(!voice.able())$('#mic').remove(); else{$('#mic').onclick=e=>{talk(!voice.S.on); if(e.detail)$('#mic').blur()}; keys()}}
 const warm=g=>h.warm(g).catch(()=>{});   // the graphics card meets a character before it shows, so nobody who joins stops the picture
 const away=p=>{const m=h.me(); return Math.hypot(p.now.x-m.x,p.now.y-m.y,(p.now.z-m.z)*2.2)};
@@ -57,10 +58,10 @@ export const self=()=>{const {look,style}=mine??me??(mine=initial); return {look
 export function wear(look,style){mine={look,style:tidy(style)}; try{localStorage.setItem('character',JSON.stringify(mine))}catch{} clearTimeout(telling); telling=setTimeout(share,500)}   // half a second of rest, so trying on ten shirts is one message
 function share(){clearTimeout(telling); if(state!=='on')return; Object.assign(me,mine); body?.wear(me.look,me.style); const s=JSON.stringify(mine); if(s!==said){said=s; send({t:'look',...mine})}}
 export function enter(){if(!able)return; rename(); window.watchLogin?.(name); if(state==='off')join()}
-function join(){clearTimeout(retry); state='wait'; const r=(room||'campus')+(part>1?'-'+part:''), s=ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/ws?room='+r); s.binaryType='arraybuffer'; heard=performance.now();
-  s.onopen=()=>{asked=name; const w=mine??me; said=mine&&JSON.stringify(mine); send({t:'hello',key,name:name||me?.name,look:w?.look,style:w?.style})}; s.onmessage=e=>{if(s!==ws)return; heard=performance.now(); if(typeof e.data!=='string')moves(e.data); else if(e.data!=='pong')got(JSON.parse(e.data))};
-  s.onclose=e=>{if(s!==ws)return; ws=null; const was=state; state='wait'; for(const id of [...all.keys()])leave(id); voice.reset(); greet.lost(); stroke.lost(); fists.lost(); board.lost(); if(was==='on'){staff.lost(); fleet?.lost(); h.change()} if(e.code===4001&&part<20){part++; return join()} if(tries>3)part=1; retry=setTimeout(join,Math.min(30e3,1000*2**tries++)*(.7+Math.random()*.6)); show()}}
-setInterval(()=>{if(ws?.readyState===1){if(performance.now()-heard>150e3)ws.close(); else ws.send('ping')}},25e3);
+function join(){clearTimeout(retry); state='wait'; const r=(room||'campus')+(part>1?'-'+part:''), s=ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/ws?room='+r); s.binaryType='arraybuffer'; quiet=0;
+  s.onopen=()=>{asked=name; const w=mine??me; said=mine&&JSON.stringify(mine); send({t:'hello',key,bank:wallet.key(),name:name||me?.name,look:w?.look,style:w?.style})}; s.onmessage=e=>{if(s!==ws)return; quiet=0; if(typeof e.data!=='string')moves(e.data); else if(e.data!=='pong')got(JSON.parse(e.data))};
+  s.onclose=e=>{if(s!==ws)return; ws=null; const was=state; state='wait'; for(const id of [...all.keys()])leave(id); voice.reset(); greet.lost(); stroke.lost(); fists.lost(); board.lost(); if(was==='on'){staff.lost(); wallet.lost(); fleet?.lost(); h.change()} if(e.code===4001&&part<20){part++; return join()} if(tries>3)part=1; retry=setTimeout(join,Math.min(30e3,1000*2**tries++)*(.7+Math.random()*.6)); show()}}
+let quiet=0; setInterval(()=>{if(ws?.readyState===1){if(++quiet>2)ws.close(); else ws.send('ping')}},15e3);   // a line can die without a word. two questions without any answer, and the page builds a new one
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hidden=voice.S.on; if(hidden)talk(false)} else{if(hidden)talk(true); hidden=false; if(state==='wait'&&!ws){tries=0; join()}}}); let hidden=false;   // nobody hears you while you read another tab
 function got(m){const p=all.get(m.id);
   if(m.t==='welcome'){tries=0; state='on'; skew=null; sent=''; me={id:m.id,look:m.look,style:tidy(m.style),name:m.name}; for(const q of m.people)add(q); cabin(m.lift); for(const p of all.values())p.now=where(p,0); if(body){h.sc.remove(body.root); body.free(); body=null} wake(); stroke.sync(m.pets); board.sync(m.chess); staff.sync(m.npc); h.change(); h.place((x,y)=>some((a,b)=>Math.hypot(a-x,b-y)<1)); if(voice.S.on)send({t:'mic',on:true}); rename(); if(mine)share(); cars.clear(); for(const [i,by,r] of m.cars??[])cars.set(i,{by,r}); fleet?.sync(m.cars??[],!m.people.length); party(m.disco)}
@@ -69,6 +70,7 @@ function got(m){const p=all.get(m.id);
   else if(m.t==='join'){add(m.p); tell(m.p.name+' joined')} else if(m.t==='leave'){if(p){tell(p.name+' left'); leave(m.id)}}
   else if(m.t==='name'){if(p){p.name=m.name} else if(m.id===me?.id){me.name=m.name; note(); tell('You are now '+m.name)}} else if(m.t==='mic'){if(p)p.mic=m.on} else if(m.t==='look'){if(p){p.look=m.look; p.style=tidy(m.style); p.body.wear(p.look,p.style)}}
   else if(m.t==='shake')greet.news(m); else if(m.t==='pet')stroke.news(m); else if(m.t==='punch')fists.news(m); else if(m.t==='chess')board.news(m); else if(m.t==='npc')staff.news(m); else if(m.t==='disco')party(m.s); else if(m.t==='lift')cabin(m.s); else if(m.t==='door'){const d=h.dyn[m.i]; if(d?.man&&!d.lock)d.on=m.on}
+  else if(m.t==='dh'){if(p)p.dh=m.dh; else if(m.id===me?.id)wallet.news(m)} else if(m.t==='purse'||m.t==='paid'||m.t==='bought')wallet.news(m); else if(m.t==='mac')h.mac?.(m); else if(m.t==='rich')h.rich?.(m)
   else if(m.t==='chat'){const own=m.id===me?.id, look=own?me?.look:p?.look; h.chat?.({id:m.id,name:m.name,text:m.text,own,color:Number.isInteger(look)?`hsl(${30+Math.round(look*111)%300} 72% 72%)`:''})}
   else if(m.t==='rtc'){if(all.has(m.from))voice.hear(m)} else if(m.t==='ice')voice.gotIce(m.servers)}
 let met=false, partied=false;   // PostHog hears of the first person and the first disco of a visit
@@ -91,8 +93,8 @@ function where(p,t){const B=p.buf; if(!B.length)return null; while(B.length>1&&B
 function sitting(p,q,s){const spot=q.f&SIT?p.spot&&Math.hypot(p.spot.x-q.x,p.spot.y-q.y)<.3&&Math.abs(p.spot.z-q.z)<.5?p.spot:chair.at(q.x,q.y,q.z):null, desk=!!(q.f&DESK); if(p.spot&&p.spot!==spot)chair.back(p.spot); p.spot=spot;
   if(spot){if(desk)chair.roll(spot,q.x,q.y,q.yaw); else chair.back(spot); if(s.sit&&p.id<me.id&&chair.at(s.x,s.y,s.z)===spot)h.up()}
   return q.f&SIT?{h:spot?.h??.475,yaw:desk?q.yaw:spot?.yaw??null,desk}:null}
-// you see yourself only in the mirrors, your own arm while you give somebody your hand, or the leg while you punch or kick, and all of you while you pet a cat
-function own(dt,s){if(s.glass)wake(); if(!body)return; const pet=!!body.pet||body.kneel>.002, arm=s.cab||pet||body.fall?false:body.blow?(body.blow.kick?'kick':'punch')+(body.blow.left?'Left':''):(!!body.hand||body.arm>.02)&&'hand'; body.alone(arm,pet); const show=!!(s.cab||s.glass||arm||pet); body.root.visible=show; if(show)body.pose(dt,s,pet?h.cam:null); else{body.arm=body.kneel=0; body.last=body.turn=null}}
+// you see yourself only in the mirrors over the basins and of the cabin, also from outside through the open doors, your own arm while you give somebody your hand, or the leg while you punch or kick, and all of you while you pet a cat
+function own(dt,s){if(s.glass)wake(); if(!body)return; const pet=!!body.pet||body.kneel>.002, arm=s.cab||pet||body.fall?false:body.blow?(body.blow.kick?'kick':'punch')+(body.blow.left?'Left':''):(!!body.hand||body.arm>.02)&&'hand'; body.alone(arm,pet); const on=body.root.visible=!!(s.cab||s.mirror||arm||pet); if(on)body.pose(dt,s,pet?h.cam:null); else{body.arm=body.kneel=0; body.last=body.turn=null}}
 let tick=0; export function update(dt){const now=performance.now(), s=h.me(); stroke.update(body); fists.update(dt,body); if(!able||state==='off')return own(dt,s);
   if(state==='on'){
     if(now-sentAt>=SEND){const f=(s.ground?G:0)|(s.wet?WET:0)|(s.cab?CAB:0)|(s.open?OPEN:0)|(s.sit?SIT:0)|(s.desk?DESK:0), z=s.cab?s.z-h.L.z:s.z, yaw=Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw)), key=[s.x.toFixed(2),s.y.toFixed(2),z.toFixed(2),yaw.toFixed(2),s.pitch.toFixed(2),f].join(); if(key!==sent&&ws?.readyState===1){sent=key; sentAt=now; const d=new DataView(new ArrayBuffer(16)); d.setFloat32(0,s.x,true); d.setFloat32(4,s.y,true); d.setFloat32(8,z,true); d.setInt16(12,Math.round(yaw*1e4),true); d.setInt8(14,Math.round(s.pitch*80)); d.setUint8(15,f); ws.send(d.buffer)}}
@@ -113,15 +115,15 @@ function keys(){const v=e=>e.code==='KeyV'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e
 // ---------------------------------------------------------------- what the screen says. names come from strangers, so they are only ever set as text
 export function tell(text,sec=4){news.push([text,performance.now()+sec*1000]); if(news.length>3)news.shift()}
 const row=(text,kind)=>{const e=document.createElement('div'); e.textContent=text; e.className=kind; return e};
-let seen=''; function show(){const now=performance.now(), n=all.size, on=voice.S.on; news=news.filter(x=>x[1]>now);
+let open=null, seen=''; function show(){const now=performance.now(), n=all.size, on=voice.S.on; news=news.filter(x=>x[1]>now);
   const lines=[[state==='on'?n?n+1+' people here':'You are the first one here':'Playing alone. Looking for the others.','n'],...(voice.talking()?[['You','t']]:[]),...[...all.values()].filter(p=>p.mic&&voice.talking(p.id)).slice(0,5).map(p=>[p.name,'t']),...news.map(x=>[x[0],'told'])], key=JSON.stringify(lines); if(key!==seen){seen=key; $('#who').replaceChildren(...lines.map(l=>row(...l)))}
   const b=$('#mic'); if(b){b.classList.toggle('off',!on); b.classList.toggle('talk',voice.talking()); b.setAttribute('aria-pressed',String(on)); b.setAttribute('aria-label',on?'Turn the microphone off':'Turn the microphone on')}
   $('#n').textContent=state==='on'?n+1:''; const k=JSON.stringify([me?.name,state,[...all.values()].map(p=>[p.id,p.name,voice.S.hushed.has(p.id)])]), box=$('#here');
   if(k!==list){list=k; note(); box.hidden=state!=='on'; const focus=document.activeElement?.dataset?.id; rows.clear(); box.replaceChildren(...box.hidden?[]:[line(0,me.name),...[...all.values()].map(p=>line(p.id,p.name))]); if(focus)box.querySelector(`[data-id="${focus}"]`)?.focus()}
-  for(const [id,r] of rows){const p=all.get(id), far=p?p.now?Math.round(away(p))+' m':'':'You', t=p?!!p.mic&&voice.talking(id):voice.talking(); if(r.far.textContent!==far)r.far.textContent=far; if(r.bars.hidden===t)r.bars.hidden=!t}}
-// one person in the list: name, moving bars while they speak, how far away, a button that walks you there, and a loudspeaker that mutes them
+  for(const [id,r] of rows){const p=all.get(id), far=p?p.now?Math.round(away(p))+' m':'':'You', t=p?!!p.mic&&voice.talking(id):voice.talking(); if(r.far.textContent!==far)r.far.textContent=far; if(r.bars.hidden===t)r.bars.hidden=!t; const dh=p?p.dh:wallet.ready()?wallet.balance():null, w=Number.isInteger(dh)?wallet.money(dh):'No wallet yet'; if(r.dh.textContent!==w)r.dh.textContent=w}}
+// one person in the list: name, what is in their wallet while you point at them, moving bars while they speak, how far away, a button that walks you there, and a loudspeaker that mutes them
 const rows=new Map(), icon=(n,c)=>`<svg class="i ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-function line(id,name){const r=document.createElement('div'), m=id&&voice.S.hushed.has(id); r.className='row p'+(m?' mute':''); r.innerHTML='<span></span><div class="bars" hidden><i></i><i></i><i></i></div><small></small>'; r.firstChild.textContent=name; rows.set(id,{bars:r.children[1],far:r.children[2]});
+function line(id,name){const r=document.createElement('div'), m=id&&voice.S.hushed.has(id); r.className='row p'+(m?' mute':''); r.innerHTML='<span></span><em class="dh">'+icon('wallet','')+'<b></b></em><div class="bars" hidden><i></i><i></i><i></i></div><small></small>'; r.firstChild.textContent=name; r.dataset.who=id; r.classList.toggle('open',open===id); rows.set(id,{row:r,dh:r.children[1].lastChild,bars:r.children[2],far:r.children[3]});
   if(id){const g=document.createElement('button'); g.type='button'; g.className='go'; g.dataset.id='go'+id; g.textContent='Go'; g.title='Walk there'; g.setAttribute('aria-label','Walk to '+name); g.onclick=()=>h.go(id,name); r.append(g);
     const q=document.createElement('button'); q.type='button'; q.dataset.id=id; q.setAttribute('aria-pressed',String(!m)); q.setAttribute('aria-label','Hear '+name); q.title=m?'Unmute':'Mute'; q.innerHTML=icon('snd','yes')+icon('sndoff','no'); q.onclick=()=>{voice.hush(id,!m); show()}; r.append(q)} return r}
 export const debug={get state(){return state},get me(){return me},get body(){return body},all,voice,talk,get ws(){return ws}};

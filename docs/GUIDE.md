@@ -180,10 +180,27 @@ To pet a cat, stand within two metres, look at it, and press **E**. You kneel do
 Every floor has a coffee machine, and the cantine and floor 1 also have a snack machine (biscuits on the top three shelves, drinks on the bottom three).
 
 - **Prices**: biscuits and water cost **2 DH**, sodas **4 DH**, and hot drinks **1 DH**.
-- **Wallet**: everybody starts with **20 DH**, displayed at the top of the screen and saved in `localStorage`. It is play money and does not refill automatically yet.
+- **Wallet**: the money comes out of your wallet at the top of the screen, see below.
 - **Bag**: purchased items go into your bag (press **I** / **Y** / bag button to eat or drink). The bag is stored locally in `localStorage` and never sent to the server, though PostHog analytics counts purchases and eat/drink actions on the live site. If you reload while an item is still falling from the machine, it is already saved in your bag.
 
 The cantine and floor 1 machines are modelled after the **Necta Kikko** (coffee) and **Necta Snakky** (snacks), with dimensions and drink labels taken from [Necta's leaflet](https://newebcdn-necta.evocagroup.com/sites/necta/files/2020-02/KIKKO_FRA_0.pdf) (with `Double espresso` replacing long coffee to match the real campus machine). The coffee machine on floors 2 and 3 follows a video frame of floor 3 and sells the same drinks.
+
+### Wallet & Rewards
+
+Every student starts with a scholarship of **1,000 DH**. A card says so on the first visit, coins fly into the wallet at the top of the screen, and the number counts up.
+
+| Task | Money |
+| --- | --- |
+| Log in to an iMac in a cluster and use it | 10 DH a minute, up to 600 DH a day |
+| Finish a game of chess against somebody | 30 DH, or 100 DH if you win, three games a day |
+| Come to campus | 50 DH a day |
+| See the cantine, the clusters on floors 1 and 2, the stage, the parking and the dormitory | 200 DH once |
+
+- **Point at the wallet**, or tap it on a phone, to open two lists. **Top wallets** shows the ten people with the most money and your own place. **Earn more** shows the tasks and how far you are. Only people who typed a login are in the list. Whoever empties the login leaves the list.
+- **The counter at the iMac** starts with the login and stops when you stand up. It pauses when you do nothing for three minutes. The seconds run on your page, but the dirhams come from the server. When the connection breaks, the counter says so and goes on when it is back. A break of up to two and a half minutes costs you nothing.
+- **A game of chess** pays when it lasted at least a minute. **A place of the tour** counts after a few seconds in it.
+- **Other wallets**: point at a name in the list of people to see what is in that wallet. On a phone, tap the name.
+- The browser keeps a secret in `localStorage` that opens your wallet. If you clear the browser or take another one, you start again with 1,000 DH, because there is no real login yet. For the same reason a login in the list proves nothing about who somebody is. Without a connection you see your last balance, but cannot spend or earn. The money is play money.
 
 ### Disco Mode
 

@@ -5,6 +5,9 @@
 import * as THREE from 'three';
 import {get} from './files.js';
 import * as sound from './sound.js';
+import * as wallet from './wallet.js';
+import {meter} from './reward.js';
+import {MINUTE,IDLE,GAP,MAC_DAY} from './bank.js';
 // A fixed same-origin lookup, independent of the login and address fields.
 async function stars(){
   if(location.protocol==='file:')return;
@@ -66,9 +69,23 @@ export function start(){if(!target||state)return; const m=target, e=app.cam.posi
   if(app.still){seat.t=seat.end}}
 // the screen wakes up. a press on Stand up while the program is still on its way wins
 async function wake(){const mine=seat, run=code??load(); let r; try{r=await run}catch(e){console.warn('no Mac',e); if(seat===mine)stand(); return} if(seat!==mine||state!=='use')return;
-  wall=URL.createObjectURL(new Blob([r[1]],{type:'image/avif'})); desk=r[0].open(box,{host:seat.m.host,stars,wall,touch:app.touch,sound:{off:()=>sound.S.muted,toggle:sound.toggle},chime:()=>{sound.chime(); window.watch('computer_login')},did:(what,about)=>window.watch(what,about),leave:stand}); fit(); visualViewport?.addEventListener('resize',fit)}
+  wall=URL.createObjectURL(new Blob([r[1]],{type:'image/avif'})); desk=r[0].open(box,{host:seat.m.host,stars,wall,touch:app.touch,sound:{off:()=>sound.S.muted,toggle:sound.toggle},chime:()=>{sound.chime(); window.watch('computer_login'); clockIn()},did:(what,about)=>window.watch(what,about),leave:stand}); fit(); visualViewport?.addEventListener('resize',fit)}
 function fit(){if(!desk)return; const f=seat.frame, v=window.visualViewport, H=f.small&&v?v.height:innerHeight; desk.fit(f.small?{small:true,x:0,y:v?v.offsetTop:0,w:innerWidth,h:H}:{small:false,x:(innerWidth-f.w)/2,y:(innerHeight-f.h)/2,w:f.w,h:f.h})}
-export function stand(){if(state!=='sit'&&state!=='use')return; state='stand'; visualViewport?.removeEventListener('resize',fit); desk?.close(); desk=null; if(wall)URL.revokeObjectURL(wall); wall=''; const b=box; box=null; b.style.pointerEvents='none'; b.style.opacity=0; setTimeout(()=>b.remove(),260); if(seat.sat)sound.sit(false); app.lock(); if(app.still)seat.t=0}
+// the counter. from the login on every minute pays, see bank.js. the page only says that you still work, right after every minute, and the clock of the server counts. nobody hears what you do or type
+// the seconds run here, but the money is what the server answered, so nobody sees money that is not there. beat: the last minute the page spoke about, asked: since when it waits for an answer, more: the server knew this sitting before the line broke
+// owed: when you stood up, until the server has heard it. on a broken line the page says it again when the line is back
+let job=null, owed=null;
+const ago=j=>j.rest?Math.round(performance.now()-j.since):0;
+function clockIn(){const t=performance.now(); clockOut(); owed=null; job={ms:0,n:0,left:MAC_DAY,beat:0,ok:false,more:false,at:-1e9,asked:0,hand:t,t,rest:false,since:0,timer:setInterval(count,250)}; count()}
+function clockOut(){if(!job)return; const j=job; clearInterval(j.timer); job=null; meter(false); if(j.ok||j.more){owed={t:performance.now()-ago(j),at:-1e9,until:performance.now()+2*GAP}; remind()}}
+function remind(){const o=owed, t=performance.now(); if(!o)return; if(t>o.until){owed=null; return} if(wallet.ready()&&t-o.at>3e3){o.at=t; app.send?.({t:'mac',more:true,ago:Math.round(t-o.t)})} setTimeout(()=>{if(owed===o)remind()},500)}
+function say(){const j=job, t=performance.now(); j.at=t; j.asked||=t; app.send?.({t:'mac',on:true,...(j.rest&&{idle:true,ago:ago(j)}),...(!j.ok&&j.more&&{more:true})})}
+function count(){const j=job, t=performance.now(), dt=t-j.t; j.t=t; if(!j.rest&&t-j.hand>IDLE){j.rest=true; j.since=t; if(j.ok)say()}
+  if(!wallet.ready()){j.ok=false; j.at=-1e9; j.asked=0} else if(!j.ok){if(t-j.at>3e3)say()} else if(!j.rest){j.ms+=dt; const k=Math.floor((j.ms-500)/MINUTE); if(k>j.beat){j.beat=k; say()}}
+  meter(j.ok||j.more,{...j,wait:!j.ok||j.asked>0&&t-j.asked>6e3})}
+export function heard(m){if(m.end){if(job?.ok){job.ok=job.more=false; job.ms=job.n=job.beat=0} else owed=null; return} if(!job)return; Object.assign(job,{ok:true,more:true,asked:0,ms:m.ms,n:m.n,left:m.left,beat:Math.max(0,Math.floor((m.ms-500)/MINUTE))}); count()}
+for(const n of ['keydown','pointerdown','pointermove','wheel'])addEventListener(n,()=>{if(!job)return; job.hand=performance.now(); if(job.rest){job.rest=false; job.t=job.hand; if(job.ok)say()}},{capture:true,passive:true});
+export function stand(){if(state!=='sit'&&state!=='use')return; state='stand'; clockOut(); visualViewport?.removeEventListener('resize',fit); desk?.close(); desk=null; if(wall)URL.revokeObjectURL(wall); wall=''; const b=box; box=null; b.style.pointerEvents='none'; b.style.opacity=0; setTimeout(()=>b.remove(),260); if(seat.sat)sound.sit(false); app.lock(); if(app.still)seat.t=0}
 // one frame. says if the picture changed
 export function tick(dt){const s=innerWidth+'x'+innerHeight, turned=s!==size; if(turned){size=s; seat.frame=frame(); plan(); fit()}
   if(state==='use'){if(turned)pose(seat.end); return turned}
