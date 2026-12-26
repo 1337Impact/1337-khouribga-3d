@@ -18,7 +18,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 **Main building agent.** The main building's walls, windows, doors and everything inside.
 
 * `source/build.py`, `source/furn.py`, `source/roof.py`, `source/mk.py`, `source/parking.py`
-* `source/ride.js`, `source/drive.js`, `source/drive.css`, `source/engine.js`, `source/engines.py`, `source/rides.py`, `source/rides.mjs`, `source/rides.js`, `source/test_drive.js`, `source/fleet.js`, `source/test_fleet.mjs`
+* `source/ride.js`, `source/drive.js`, `source/drive.css`, `source/engine.js`, `source/engines.py`, `source/rides.py`, `source/rides.mjs`, `source/rides.js`, `source/test_drive.js`, `source/fleet.js`, `source/seats.js`, `source/cabin.js`, `source/cabins.mjs`, `source/test_fleet.mjs`
 * `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`, `source/tex5.py`, `source/tex6.py`
 * `source/light`, except the files of `site`, `around`, `town`, `home` and `yard`
 * `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/mix.js`, `source/test_mix.js`, `source/map.js`, `source/solid.js`, `source/vend.js`, `source/items.json`, `source/test_vend.js`, `source/wallet.js`, `source/bank.js`, `source/reward.js`, `source/rich.js`, `source/test_wallet.js`, `source/test_bank.mjs`, `source/test_lost.js`
@@ -96,6 +96,10 @@ The sky, the clock and the lamps sit in `sky.js`, the fog distance and the sun t
 * `node test_drive.js view` checks that the camera stays calm after many turns with uneven frames. Keep it, it caught a real bug.
 * The stop P of the elevator is number 4 in `HZ` of `lift.js`, below number 0. The server takes every stop in that list.
 * `fleet.js` runs in the page and on the server, like `lift.js`. One page at a time works out a vehicle, and all others only play the news. Before you change `r` of a vehicle, ask `fleet.theirs(v)`. A hit between two vehicles goes through `fleet.touch`.
+* `seats.js` says where people sit in the cars, where their eyes are and where the steering wheel stands. The camera, the bodies, the hands and `cabins.mjs` all read it. The driver sits at -x, which is the left, and whoever rides along is the mirror image.
+* `cabins.mjs` finishes `lib/rides.bin` after `rides.mjs`: the steering wheel, the clear windows and the cabin of the Golf, and the dashboard of the M4. It finds pieces of the Getz and the M4 by their size, and stops when they changed.
+* The server keeps `side`, who rides along in a car, beside `by`, who drives it. `drives` in `crowd.js` is true for both. Whoever rides along never moves the car: it plays the news like for everybody outside. Everybody online needs the same version of the page, so ask people to reload after a deploy that changes this.
+* Your own body in a car, without head and neck, sits on layer 4 like your arm. The small light inside at night is `emissive` in the materials of the cabin and of the people, so it adds no lamp to the scene.
 * Vehicles have numbers, their order in `PARKED`. Everybody online needs the same order, so ask people to reload after a deploy that changes it.
 * The parked places in `drive.js` (`PARKED`) copy the bays of `parking.py`. Move both together.
 * `guide.js` walks you to somebody. It searches with `floor` in `solid.js` and with the same body and step height as `step` in `app2.js`. If you change how you walk or move the stairs (`STAIRS`), run `test_guide.js`.

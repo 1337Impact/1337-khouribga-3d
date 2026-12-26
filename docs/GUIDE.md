@@ -131,7 +131,17 @@ Take the elevator to **P**, use the stairs, or walk down the ramp behind the bui
 | Full power, the wheels may spin | Shift | X or left bumper | Drift button |
 | Look around | Mouse | Right stick | Drag |
 | Camera, reset, lights, horn | C, R, L, H | Pad up, pad down, none, B | Camera and Reset buttons |
+| Take the wheel from the seat beside it | F | B | Drive button |
 | Get out | E | Y | Get out button |
+
+### Inside the cars and riding together
+
+The driver sits on the left. In a car you look out of the driver's seat, with the steering wheel in your hands, working dials and your own body below you. Press **C** for the two views from behind.
+
+- **Ride along**: walk up to a car that somebody drives. It has to be almost standing still. Press **E** and you sit on the right. Each car has one such seat; the motorbike and the bicycle have none.
+- **Talk**: press **V** to switch on the microphone, as everywhere else. The driver sees your name when you get in.
+- **Change places**: when the driver gets out, press **F** to take the wheel. The other one can then get in on the right.
+- **Get out**: press **E**. While the car still moves, press it twice.
 
 ### Tips & Multiplayer Vehicles
 
@@ -139,7 +149,7 @@ Take the elevator to **P**, use the stairs, or walk down the ramp behind the bui
 - **Drift**: drive at 40 km/h or more, turn, tap the handbrake (**Space**), then hold **Shift + W** and steer against the slide.
 - **Respawn**: press **R** twice to put the vehicle back in its parking spot.
 
-Everybody online shares the same vehicles. You see and hear others drive, complete with tyre marks, lamps, and horns. One person can sit in a vehicle at a time, and you can collide with each other or push parked cars. Vehicles remain where you leave them until the last visitor leaves the room, when all vehicles reset to their spots.
+Everybody online shares the same vehicles. You see and hear others drive, complete with tyre marks, lamps, and horns. Two people fit into a car, one on each of the others, and you can collide with each other or push parked cars. Vehicles remain where you leave them until the last visitor leaves the room, when all vehicles reset to their spots.
 
 Black tyre marks stay until you leave the page (newcomers do not see older marks). After 9,000 pieces—more than a kilometre—the oldest marks fade out.
 

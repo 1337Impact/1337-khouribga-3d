@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import * as files from './files.js';
 import * as wear from './wear.js';
 import * as hand from './hand.js';
+import {SEATS,TURN,WIDE,at as seatAt} from './seats.js';
 import * as brawl from './brawl.js';
 const GRIP=hand.GRIP;
 // people sit on their own layer, so the small map and the pictures of the surroundings never catch one. SELF is you, and only the mirror shows it
@@ -50,8 +51,6 @@ function label(s,name,on){const c=s.userData.c, g=c.getContext('2d'), F='600 44p
   if(on){[[0,16],[12,34],[24,22]].forEach(([d,h])=>{g.beginPath(); g.roundRect(x+d,38-h/2,7,h,3.5); g.fill()}); x+=46} g.fillText(name,x,40,w-x-26); s.userData.ratio=w/76; s.material.map?.dispose(); const t=s.material.map=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; s.material.needsUpdate=true}
 
 // ---------------------------------------------------------------- one person
-// where the hips of a driver are: x, up, and back is positive. nobody can look into the Golf and the Getz, so there is nobody to draw
-const SEAT={m4:[-.37,.42,.12]};
 const v=V(0,0,0), qa=Q(), qb=Q(), qc=Q(), hipA=V(0,0,0);
 // the right hand goes to a point: for an offer in front of the body, for a handshake between the two people. to is that point as the body sees it, the arm bends where an elbow bends
 const sh=V(0,0,0), way=V(0,0,0), pole=V(0,0,0), aim=V(0,0,0), along=V(0,0,0), above=V(0,0,0), out=V(0,0,0), qh=Q();
@@ -87,9 +86,16 @@ const TWIST=.30, flat=p=>{const q=p.air*.25; out.set(-.12,-1,-.22+q).normalize()
 const base=V(0,0,0), over=V(0,0,0), was=Q(); function lean(p,id,tilt,spine,k){const {rest}=p.b, W=p.W, S=id.RightShoulder, long=(rest[id.RightForeArm].length()+rest[id.RightHand].length())*.975; flat(p); for(let n=0;n<3;n++){was.copy(W[S]); tilt(S,UP,TWIST*k); joint(p,id.RightArm,sh); W[S].copy(was); way.copy(p.to).sub(v.copy(hand.middle(p.b.h.hands[0])).applyQuaternion(qh)).sub(sh); const short=way.length()-long; if(short<=0)return;
   joint(p,id.Spine,base); over.copy(sh).sub(base).cross(way.normalize()); const l=over.length(); if(l<.05)return; over.divideScalar(l); const a=Math.min(.3,short/l)*k; for(const [i,f] of [[spine[0],.7],[spine[1],1],[spine[2],1.1],[S,1.1],[id.LeftShoulder,1.1],[id.Neck,.6]])tilt(i,over,a*f)}}
 function strokes(p,id,tilt,k){tilt(id.RightShoulder,UP,TWIST*k); flat(p); carry(p,id,p.to,pole.set(-.9,-.15,-.55),k)}
-// only the triangles of an arm with its fingers, or of a leg, for your own eyes. OWN: the place in lod, the bones, and the place of the hand in HANDS
-const ARMS=s=>['Shoulder','Arm','ForeArm','Hand'].map(n=>s+n), EYES=1.6, LEGS=s=>['UpLeg','Leg','Foot','ToeBase'].map(n=>s+n), OWN={hand:[3,ARMS('Right'),0],punch:[4,ARMS('Right').slice(1),0],kick:[5,LEGS('Right')],punchLeft:[6,ARMS('Left').slice(1),1],kickLeft:[7,LEGS('Left')]};
-function only(b,part){const o=b.lod[0], n=new THREE.BufferGeometry(), I=o.index.array, si=o.attributes.skinIndex.array, sw=o.attributes.skinWeight.array, [,names,side]=OWN[part], F=hand.HANDS[side]?.first??1e3, ids=new Set(names.map(n=>b.id[n])), out=[]; const mine=i=>{let k=i*4; for(let j=1;j<4;j++)if(sw[i*4+j]>sw[k])k=i*4+j; return ids.has(si[k])||si[k]>=F&&si[k]<F+hand.COUNT};
+// in a car, see seats.js. the driver has both hands on the steering wheel, and they follow it as far as arms can. whoever rides along lets them lie on the legs. s: 1 left, -1 right, as the body sees it
+const rim=V(0,0,0), radial=V(0,0,0), fore=V(0,0,0), HOLD=.22; function driving(p,id,car,side){const S=SEATS[car.kind], [x,y,z,lean,R]=S.wheel, turn=clamp(car.r.steer*TURN,-WIDE,WIDE), h=S.hip, c=Math.cos(lean), q=Math.sin(lean);
+  for(const s of [1,-1]){const N=s>0?'Left':'Right', H=id[N+'Hand'], palm=p.b.h.hands[s>0?1:0];
+    if(side){along.set(-s*.16,-.10,1); out.set(0,-1,-.1); rim.set(s*.125,.098,.285)}
+    else{const a=turn+(s>0?Math.PI-HOLD:HOLD), u=Math.cos(a), w=Math.sin(a); radial.set(-u,w*c,w*q); fore.set(0,-q,c); rim.set(h[0]-x,y-h[1],h[2]-z).addScaledVector(radial,R); out.copy(radial).multiplyScalar(-.85).addScaledVector(fore,.5).normalize(); rim.addScaledVector(out,-.016); along.copy(fore)}
+    out.normalize(); along.addScaledVector(out,-along.dot(out)).normalize(); above.copy(along).cross(out).multiplyScalar(-s).normalize(); hand.aimed(palm,along,above,out,qh);
+    rim.sub(way.copy(hand.middle(palm)).applyQuaternion(qh)); limb(p,id[N+'Arm'],id[N+'ForeArm'],H,rim,pole.set(s*(side?.7:.45),-1,side?-.6:-.15),1); p.W[H].copy(qh)}}
+// only the triangles of an arm with its fingers, or of a leg, for your own eyes. in a car it is all of you below the neck, so ride names the bones that stay out. OWN: the place in lod, the bones, and the place of the hand in HANDS
+const ARMS=s=>['Shoulder','Arm','ForeArm','Hand'].map(n=>s+n), EYES=1.6, LEGS=s=>['UpLeg','Leg','Foot','ToeBase'].map(n=>s+n), OWN={hand:[3,ARMS('Right'),0],punch:[4,ARMS('Right').slice(1),0],kick:[5,LEGS('Right')],punchLeft:[6,ARMS('Left').slice(1),1],kickLeft:[7,LEGS('Left')],ride:[8,['Neck','Head']]};
+function only(b,part){const o=b.lod[0], n=new THREE.BufferGeometry(), I=o.index.array, si=o.attributes.skinIndex.array, sw=o.attributes.skinWeight.array, [,names,side]=OWN[part], F=hand.HANDS[side]?.first??1e3, ids=new Set(names.map(n=>b.id[n])), out=[]; const mine=i=>{let k=i*4; for(let j=1;j<4;j++)if(sw[i*4+j]>sw[k])k=i*4+j; if(part==='ride')return !ids.has(si[k])&&!(o.attributes.position.array[i*3+1]>b.h.joints[b.id.Neck][1]+.02); return ids.has(si[k])||si[k]>=F&&si[k]<F+hand.COUNT};
   for(const q in o.attributes)n.setAttribute(q,o.attributes[q]); for(const g of o.groups){const from=out.length; for(let i=g.start;i<g.start+g.count;i+=3)if(mine(I[i])&&mine(I[i+1])&&mine(I[i+2]))out.push(I[i],I[i+1],I[i+2]); if(out.length>from)n.addGroup(from,out.length-from,g.materialIndex)}
   n.setIndex(new THREE.BufferAttribute(new Uint16Array(out),1)); n.boundingSphere=o.boundingSphere; return n}
 // dancing: knees and hips on the beat, and one of three things for the arms, a new one every eight beats. everybody starts somewhere else. tilt turns a bone in the space of the body, so a forearm does not follow its arm
@@ -114,11 +120,11 @@ export class Person{
       let motion; try{motion=await walk(look,d.h)}catch(e){d.free(); throw e}
       return this.dress({...d,...motion,key},look,wish)}).catch(e=>{if(this.wish===wish)this.wish=null; console.warn('no character '+look,e)})}
   async dress(b,look,wish){const bones=b.rest.map(p=>{const o=new THREE.Bone(); o.position.copy(p); return o}); bones.forEach((o,i)=>{if(b.up[i]>=0)bones[b.up[i]].add(o)}); const F=b.h.hands.map((H,s)=>{const f=H.step.map(p=>{const o=new THREE.Bone(); o.position.copy(p); return o}); f.forEach((o,i)=>(i%3?f[i-1]:bones[hand.HANDS[s].bone]).add(o)); return f}); const m=new THREE.SkinnedMesh(b.lod[0],b.materials); m.boundingSphere=b.lod[0].boundingSphere.clone(); m.receiveShadow=true; m.add(bones[0]); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton([...bones,...F.flat()])); m.rotation.y=Math.PI; this.layer(m); const old=()=>this.gone||this.wish!==wish, drop=()=>{m.skeleton.dispose(); b.free()};
-    if(old())return drop(); if(this.prepare){const o=new THREE.Group(); o.add(m); await this.prepare(o)} if(old())return drop(); wear.paint(b,look,wish.style); this.undress(); this.W=bones.map(()=>Q()); this.bones=bones; this.fingers=F; this.bent=[false,false]; this.height=b.h.height; this.b=b; this.mesh=m; this.root.add(m)}
+    if(old())return drop(); if(this.prepare){const o=new THREE.Group(); o.add(m); await this.prepare(o)} if(old())return drop(); wear.paint(b,look,wish.style); this.undress(); this.W=bones.map(()=>Q()); this.bones=bones; this.fingers=F; this.bent=[false,false]; this.height=b.h.height; this.b=b; this.mesh=m; this.solo=this.all=false; this.root.add(m)}
   undress(){if(!this.mesh)return; this.root.remove(this.mesh); this.mesh.skeleton.dispose(); this.b.free(); this.mesh=this.b=null}
   say(name,on){if(this.name===name&&this.on===on)return; this.name=name; this.on=on; label(this.tag,name,on)}
   // where somebody stands and looks. s: x y z in plan metres, yaw and pitch in radians, ground, wet, and seat with its height, the direction of its back rest or null, and desk for the iMacs. returns true when a foot comes down
-  pose(dt,s,cam){if(this.seat){this.seat=false; this.w=[1,0,0,0,0]; this.mesh.position.set(0,0,0)} const g=this.root, L=this.last, on=s.seat; if(on){if(!L){this.w=[0,0,0,0,1]; this.turn=on.yaw??s.yaw} else if(!this.chair)this.turning=true; this.chair=on} else if(this.w[SIT]<.004)this.chair=null; let dx=0, dy=0; if(L){dx=s.x-L[0]; dy=s.y-L[1]} const go=Math.hypot(dx,dy), far=go>1.5; this.last=[s.x,s.y]; g.position.set(s.x,s.z,-s.y); if(this.solo&&this.blow)g.position.y+=EYES-this.height*.935;   // your eyes have the same height in every body
+  pose(dt,s,cam){if(this.seat){this.seat=false; this.lamp(0); this.w=[1,0,0,0,0]; this.mesh.position.set(0,0,0)} const g=this.root, L=this.last, on=s.seat; if(on){if(!L){this.w=[0,0,0,0,1]; this.turn=on.yaw??s.yaw} else if(!this.chair)this.turning=true; this.chair=on} else if(this.w[SIT]<.004)this.chair=null; let dx=0, dy=0; if(L){dx=s.x-L[0]; dy=s.y-L[1]} const go=Math.hypot(dx,dy), far=go>1.5; this.last=[s.x,s.y]; g.position.set(s.x,s.z,-s.y); if(this.solo&&this.blow)g.position.y+=EYES-this.height*.935;   // your eyes have the same height in every body
    
     const now=far||dt<=0?0:Math.min(8,go/dt); this.sp=mix(this.sp,now,1-Math.exp(-dt*11)); const sp=this.sp, moving=sp>.2;
     // the hips turn to where the feet go, the eyes stay where the person looks. backwards the same steps run the other way
@@ -137,10 +143,13 @@ export class Person{
     {const [k,z]=this.flat; this.blob.position.z=-z*k; this.blob.scale.set(1,1,1+1.3*k); if(this.mesh)this.mesh.frustumCulled=!this.fall}
     if(cam&&this.tag){const t=this.tag; t.visible=d<45&&seen; const q=clamp(d*.026,.115,.62); t.scale.set(q*t.userData.ratio,q,1); t.position.y=this.height+.1+q*.62-(this.b&&this.chair?w[SIT]*(this.b.idle.hips.y-this.chair.h-.09):0)-smooth(0,1,this.kneel)*.62*this.height/1.75-this.flat[0]*(this.height-.5); t.position.z=-this.flat[1]*this.flat[0]}
     return foot}
+  // side: 0 at the wheel, 1 on the seat beside it. y: how far the head looks to the side. own: no name, because it is you or somebody beside you
   // in a car, which carries the whole body. on two wheels drive.js draws the rider. pose() takes over again after getting out
-  ride(dt,car,cam){const g=this.root, o=car.o, s=SEAT[car.kind]; g.position.copy(o.position); g.quaternion.copy(o.quaternion); this.t+=dt; this.sp=0; this.last=null; this.turn=null; this.look_=0; this.arm=0; this.kneel=0; this.flat=[0,0]; this.blob.visible=false; const d=v.copy(cam.position).sub(g.position).length();
-    if(this.b){const m=this.mesh; m.visible=!!s&&d<40; if(m.visible){m.geometry=this.b.lod[d<9?1:2]; m.position.set(...s); this.seat=true; this.chair=null; this.w=[0,0,0,0,0]; this.move(this.b,this.w,{pitch:0},d)}}
-    const t=this.tag; t.visible=d<90; const q=clamp(d*.026,.115,.9); t.scale.set(q*t.userData.ratio,q,1); t.position.y=(car.r.s.two?1.85:1.5)+.1+q*.62; t.position.z=0}
+  ride(dt,car,cam,side=0,y=0,own=false,light=0){const g=this.root, o=car.o, s=SEATS[car.kind]?.hip; g.position.copy(o.position); g.quaternion.copy(o.quaternion); this.t+=dt; this.sp=0; this.last=null; this.turn=null; this.look_=mix(this.look_,clamp(y,-1.2,1.2),1-Math.exp(-dt*9)); this.arm=0; this.kneel=0; this.flat=[0,0]; this.blob.visible=false; const d=v.copy(cam.position).sub(g.position).length();
+    if(this.b){const m=this.mesh; m.visible=!!s&&d<40; if(m.visible){m.geometry=this.solo?this.b.lod[OWN[this.solo][0]]??=only(this.b,this.solo):this.b.lod[d<3?0:d<9?1:2]; m.position.set(...seatAt(s,side)); this.car=car; this.side=side; this.lamp(light); this.seat=true; this.chair=null; this.w=[0,0,0,0,0]; this.move(this.b,this.w,{pitch:0},d)}}
+    const t=this.tag; if(!t)return; t.visible=d<90&&!own; const q=clamp(d*.026,.115,.9); t.scale.set(q*t.userData.ratio,q,1); t.position.y=(car.r.s.two?1.85:1.5)+.1+q*(side?1.75:.62); t.position.z=0}
+  // the light inside a car at night. it shines only on whoever sits there
+  lamp(k){if(this.b)for(const m of this.b.materials)m.emissive?.setScalar(k)}
   move(b,w,s,d){const {W,bones}=this, id=b.id, N=bones.length, t=this.t; let sum=0; hipA.set(0,0,0); for(let i=0;i<N;i++)W[i].set(0,0,0,0);
     const add=(p,x)=>{for(let i=0;i<N;i++){const q=p.W[i], o=W[i], f=o.x*q.x+o.y*q.y+o.z*q.z+o.w*q.w<0?-x:x; o.x+=q.x*f; o.y+=q.y*f; o.z+=q.z*f; o.w+=q.w*f} hipA.addScaledVector(p.hips,x); sum+=x};
     const clip=(m,x)=>{if(x<.004)return; const F=m.frames.length-1; let f=((this.phase+m.start)%1+1)%1*F; const i=Math.min(F-1,Math.floor(f)); f-=i; add(m.frames[i],x*(1-f)); add(m.frames[i+1],x*f)}; if(w[0]>.004)add(b.idle,w[0]); clip(b.walk,w[1]); clip(b.run,w[2]); if(w[3]>.004)add(b.air,w[3]); if(this.seat)add(b.sit,1); const sits=this.chair?w[SIT]:0; if(sits>.004)add(b.seated(this.chair.h,!!this.chair.desk),sits); hipA.multiplyScalar(1/sum); for(const q of W)q.normalize();
@@ -151,9 +160,10 @@ export class Person{
     if(sits>.02){tilt(id.Spine2,SIDE,-breath*.011*sits); tilt(id.Head,UP,Math.sin(t*.31+e*3)*.05*sits); if(this.chair.desk){tilt(id.LeftHand,SIDE,Math.sin(t*9+e)*.07*sits); tilt(id.RightHand,SIDE,Math.sin(t*7.3+e*2)*.07*sits)}}
     const y=this.look_, turnBy=[[id.Spine,.12],[id.Spine1,.26],[id.Spine2,.42],...arms.map(i=>[i,.42*(1-sits*.85)]),[id.Neck,.7],[id.Head,1]]; if(Math.abs(y)>.003)for(const [i,f] of turnBy)tilt(i,UP,y*f);
     qb.setFromAxisAngle(UP,y); const nod=(i,r)=>{qa.setFromAxisAngle(v.copy(SIDE).applyQuaternion(qb),r); W[i].premultiply(qa)}, pitch=-s.pitch; nod(id.Spine2,pitch*.1); nod(id.Neck,pitch*.35); nod(id.Head,pitch*.72+(this.on?Math.sin(t*8.3)*.022+Math.sin(t*5.1)*.018:0));
+    if(this.seat)driving(this,id,this.car,this.side);
     if(this.kneel>.002&&!this.seat&&!sits)kneel(this,id,tilt,spine,this.kneel);
     if(this.arm>.004&&!this.seat){const k=smooth(0,1,this.arm); if(this.soft)strokes(this,id,tilt,k); else reach(this,id,tilt,spine,k)}
-    for(const n of [0,1]){const k=n||this.seat?0:smooth(0,1,this.arm), fist=this.blow&&!this.blow.kick&&!this.fall&&!!this.blow.left===!!n, H=b.h.hands[n], F=this.fingers[n]; if(k||this.bent[n])hand.bend(H,F,k,smooth(0,1,this.grip),this.other); if(fist)hand.clench(H,F,brawl.fist(this.blow.t)); this.bent[n]=k>0||fist}
+    for(const n of [0,1]){const k=n||this.seat?0:smooth(0,1,this.arm), fist=this.blow&&!this.blow.kick&&!this.fall&&!!this.blow.left===!!n, H=b.h.hands[n], F=this.fingers[n]; if(k||this.bent[n])hand.bend(H,F,k,smooth(0,1,this.grip),this.other); const hold=this.seat&&!this.side; if(fist)hand.clench(H,F,brawl.fist(this.blow.t)); else if(hold)hand.clench(H,F,.62); this.bent[n]=k>0||fist||hold}
     // a punch, a kick, a hit and a fall come from fists.js, see brawl.js
     if(!this.seat&&!sits){if(this.jolt)brawl.stagger(this,this.jolt,tilt); if(this.blow&&!this.fall)brawl.strike(this,this.blow,tilt)} this.flat=this.fall&&!this.seat?brawl.fall(this,this.fall,hipA):[0,0];
     this.act?.(W,id,b,tilt);   // npc.js and stance.js add their own poses here

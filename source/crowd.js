@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import {Person,LAYER,ARM} from './people.js';
 import {LOOKS,colour,tidy} from './looks.js';
 import {liftSync} from './lift.js';
+import {SEATS} from './seats.js';
 import * as sound from './sound.js';
 import * as voice from './voice.js';
 import * as mix from './mix.js';
@@ -13,9 +14,9 @@ import * as greet from './greet.js';
 import * as stroke from './stroke.js';
 import * as fists from './fists.js';
 import * as board from './games.js'; import * as chess from './board.js'; import * as play from './play.js'; import * as staff from './talk.js'; import * as wallet from './wallet.js';
-// what the vehicles need, see fleet.js. they load late, so this keeps the news until they are there
+// what the vehicles need, see fleet.js. drives, in a visitor, means a seat in a car, also the one beside the driver. they load late, so this keeps the news until they are there
 const cars=new Map(), key=crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''); let fleet=null;
-export const net={send:o=>send(o),id:()=>state==='on'?me.id:0,ids:()=>[...all.keys()],time:()=>h.last()-(skew??0),now:()=>performance.now()-(skew??0),join(f){fleet=f; if(state==='on')f.sync([...cars].map(([i,c])=>[i,c.by,c.r]),!all.size)}};
+export const net={send:o=>send(o),id:()=>state==='on'?me.id:0,ids:()=>[...all.keys()],time:()=>h.last()-(skew??0),now:()=>performance.now()-(skew??0),join(f){fleet=f; if(state==='on')f.sync([...cars].map(([i,c])=>[i,c.by,c.r,c.side]),!all.size)},name:id=>id===me?.id?me.name:all.get(id)?.name??''};
 const $=s=>document.querySelector(s), LATE=170, SEND=95, G=1, WET=2, CAB=4, OPEN=8, SIT=16, DESK=32;   // milliseconds behind the news, so everybody moves smoothly. then what a position also tells
 const able=/^https?:$/.test(location.protocol)&&'WebSocket' in window, all=new Map(), group=new THREE.Group(), v=new THREE.Vector3();
 let h=null, ws=null, state='off', me=null, body=null, name='', room='', part=1, tries=0, skew=null, sent='', sentAt=0, retry=0, news=[], list='';
@@ -64,9 +65,9 @@ function join(){clearTimeout(retry); state='wait'; const r=(room||'campus')+(par
 let quiet=0; setInterval(()=>{if(ws?.readyState===1){if(++quiet>2)ws.close(); else ws.send('ping')}},15e3);   // a line can die without a word. two questions without any answer, and the page builds a new one
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hidden=voice.S.on; if(hidden)talk(false)} else{if(hidden)talk(true); hidden=false; if(state==='wait'&&!ws){tries=0; join()}}}); let hidden=false;   // nobody hears you while you read another tab
 function got(m){const p=all.get(m.id);
-  if(m.t==='welcome'){tries=0; state='on'; skew=null; sent=''; me={id:m.id,look:m.look,style:tidy(m.style),name:m.name}; for(const q of m.people)add(q); cabin(m.lift); for(const p of all.values())p.now=where(p,0); if(body){h.sc.remove(body.root); body.free(); body=null} wake(); stroke.sync(m.pets); board.sync(m); staff.sync(m.npc); h.change(); h.place((x,y)=>some((a,b)=>Math.hypot(a-x,b-y)<1)); if(voice.S.on)send({t:'mic',on:true}); rename(); if(mine)share(); cars.clear(); for(const [i,by,r] of m.cars??[])cars.set(i,{by,r}); fleet?.sync(m.cars??[],!m.people.length); party(m.disco)}
+  if(m.t==='welcome'){tries=0; state='on'; skew=null; sent=''; me={id:m.id,look:m.look,style:tidy(m.style),name:m.name}; for(const q of m.people)add(q); cabin(m.lift); for(const p of all.values())p.now=where(p,0); if(body){h.sc.remove(body.root); body.free(); body=null} wake(); stroke.sync(m.pets); board.sync(m); staff.sync(m.npc); h.change(); h.place((x,y)=>some((a,b)=>Math.hypot(a-x,b-y)<1)); if(voice.S.on)send({t:'mic',on:true}); rename(); if(mine)share(); cars.clear(); for(const [i,by,r,side] of m.cars??[])cars.set(i,{by,r,side}); fleet?.sync(m.cars??[],!m.people.length); party(m.disco)}
   else if(m.t==='park'){cars.delete(m.i); fleet?.park(m)}
-  else if(m.t==='car'){for(const r of m.c){const c=cars.get(r[0]); if(c)c.r=r; else cars.set(r[0],{by:0,r})} fleet?.news(m)} else if(m.t==='seat'){const c=cars.get(m.i); if(c)c.by=m.by; else cars.set(m.i,{by:m.by,r:null}); fleet?.seat(m)} else if(m.t==='hit')fleet?.hit(m); else if(m.t==='noise')fleet?.noise(m)
+  else if(m.t==='car'){for(const r of m.c){const c=cars.get(r[0]); if(c)c.r=r; else cars.set(r[0],{by:0,r})} fleet?.news(m)} else if(m.t==='seat'){const c=cars.get(m.i); if(c)c.by=m.by; else cars.set(m.i,{by:m.by,r:null}); fleet?.seat(m)} else if(m.t==='beside'){const c=cars.get(m.i); if(c)c.side=m.who; else cars.set(m.i,{by:0,r:null,side:m.who}); fleet?.beside(m)} else if(m.t==='hit')fleet?.hit(m); else if(m.t==='noise')fleet?.noise(m)
   else if(m.t==='join'){add(m.p); tell(m.p.name+' joined')} else if(m.t==='leave'){if(p){tell(p.name+' left'); leave(m.id)}}
   else if(m.t==='name'){if(p){p.name=m.name} else if(m.id===me?.id){me.name=m.name; note(); tell('You are now '+m.name)}} else if(m.t==='mic'){if(p)p.mic=m.on} else if(m.t==='look'){if(p){p.look=m.look; p.style=tidy(m.style); p.body.wear(p.look,p.style)}}
   else if(m.t==='shake')greet.news(m); else if(m.t==='pet')stroke.news(m); else if(m.t==='punch')fists.news(m); else if(m.t==='chess')chess.news(m); else if(m.t==='play')play.news(m); else if(m.t==='npc')staff.news(m); else if(m.t==='disco')party(m.s); else if(m.t==='lift')cabin(m.s); else if(m.t==='door'){const d=h.dyn[m.i]; if(d?.man&&!d.lock)d.on=m.on}
@@ -93,16 +94,16 @@ function where(p,t){const B=p.buf; if(!B.length)return null; while(B.length>1&&B
 function sitting(p,q,s){const spot=q.f&SIT?p.spot&&Math.hypot(p.spot.x-q.x,p.spot.y-q.y)<.3&&Math.abs(p.spot.z-q.z)<.5?p.spot:chair.at(q.x,q.y,q.z):null, desk=!!(q.f&DESK); if(p.spot&&p.spot!==spot)chair.back(p.spot); p.spot=spot;
   if(spot){if(desk)chair.roll(spot,q.x,q.y,q.yaw); else chair.back(spot); if(s.sit&&p.id<me.id&&chair.at(s.x,s.y,s.z)===spot)h.up()}
   return q.f&SIT?{h:spot?.h??.475,yaw:desk?q.yaw:spot?.yaw??null,desk}:null}
-// you see yourself only in the mirrors over the basins and of the cabin, also from outside through the open doors, your own arm while you give somebody your hand, or the leg while you punch or kick, and all of you while you pet a cat
-function own(dt,s){if(s.glass)wake(); if(!body)return; const pet=!!body.pet||body.kneel>.002, arm=s.cab||pet||body.fall?false:body.blow?(body.blow.kick?'kick':'punch')+(body.blow.left?'Left':''):(!!body.hand||body.arm>.02)&&'hand'; body.alone(arm,pet); const on=body.root.visible=!!(s.cab||s.mirror||arm||pet); if(on)body.pose(dt,s,pet?h.cam:null); else{body.arm=body.kneel=0; body.last=body.turn=null}}
+// you see yourself only in the mirrors over the basins and of the cabin, also from outside through the open doors, your own arm while you give somebody your hand, or the leg while you punch or kick, and all of you while you pet a cat. in a car you see yourself below the neck, or all of you from outside
+function own(dt,s){const seat=h.ride?.(); if(s.glass||seat)wake(); if(!body)return; if(seat){body.alone(seat.inside&&'ride',!seat.inside); body.root.visible=true; body.ride(dt,seat.car,h.cam,seat.side,0,true,seat.inside?seat.light:0); return} const pet=!!body.pet||body.kneel>.002, arm=s.cab||pet||body.fall?false:body.blow?(body.blow.kick?'kick':'punch')+(body.blow.left?'Left':''):(!!body.hand||body.arm>.02)&&'hand'; body.alone(arm,pet); const on=body.root.visible=!!(s.cab||s.mirror||arm||pet); if(on)body.pose(dt,s,pet?h.cam:null); else{body.arm=body.kneel=0; body.last=body.turn=null}}
 let tick=0; export function update(dt){const now=performance.now(), s=h.me(); stroke.update(body); fists.update(dt,body); if(!able||state==='off')return own(dt,s);
   if(state==='on'){
     if(now-sentAt>=SEND){const f=(s.ground?G:0)|(s.wet?WET:0)|(s.cab?CAB:0)|(s.open?OPEN:0)|(s.sit?SIT:0)|(s.desk?DESK:0), z=s.cab?s.z-h.L.z:s.z, yaw=Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw)), key=[s.x.toFixed(2),s.y.toFixed(2),z.toFixed(2),yaw.toFixed(2),s.pitch.toFixed(2),f].join(); if(key!==sent&&ws?.readyState===1){sent=key; sentAt=now; const d=new DataView(new ArrayBuffer(16)); d.setFloat32(0,s.x,true); d.setFloat32(4,s.y,true); d.setFloat32(8,z,true); d.setInt16(12,Math.round(yaw*1e4),true); d.setInt8(14,Math.round(s.pitch*80)); d.setUint8(15,f); ws.send(d.buffer)}}
-    board.update(); greet.update(body); for(const p of all.values()){const q=p.now=where(p,now-(skew??0)-LATE); p.body.root.visible=!!q; if(!q)continue; p.body.say(p.name,p.mic&&voice.talking(p.id)); const car=fleet?.of(p.id); p.drives=!!car; if(car){const o=car.o.position; q.x=o.x; q.y=-o.z; q.z=o.y; p.body.ride(dt,car,h.cam)} else if(q.seat=sitting(p,q,s),board.stand(p,q,dt,all),p.body.pose(dt,q,h.cam))sound.walker(q.x,q.y,q.z,p.body.sp>4.4,q.f&CAB?'stepscab':q.f&OPEN?'out':'stepsin')}
+    board.update(); greet.update(body); for(const p of all.values()){const q=p.now=where(p,now-(skew??0)-LATE); p.body.root.visible=!!q; if(!q)continue; p.body.say(p.name,p.mic&&voice.talking(p.id)); const car=fleet?.of(p.id)??fleet?.aside(p.id); p.drives=!!car; if(car){const o=car.o.position, hip=SEATS[car.kind]?.hip, seat=h.ride?.(), side=car.n.side===p.id?1:0; if(hip)v.set(side?-hip[0]:hip[0],0,hip[2]).applyQuaternion(car.o.quaternion).add(o); else v.copy(o); q.x=v.x; q.y=-v.z; q.z=o.y; p.body.ride(dt,car,h.cam,side,Math.atan2(Math.sin(q.yaw-car.r.yaw),Math.cos(q.yaw-car.r.yaw)),!!seat?.inside&&seat.car===car,seat?.inside&&seat.car===car?seat.light:0)} else if(q.seat=sitting(p,q,s),board.stand(p,q,dt,all),p.body.pose(dt,q,h.cam))sound.walker(q.x,q.y,q.z,p.body.sp>4.4,q.f&CAB?'stepscab':q.f&OPEN?'out':'stepsin')}
   }
   own(dt,s); voice.update(dt); tick+=dt; if(tick>.12){tick=0; show()}}
 // where somebody is, for guide.js. undefined when they left, null while there is no news yet
-export const whereIs=id=>{const p=all.get(id); return p?p.now&&{x:p.now.x,y:p.now.y,z:p.now.z,car:!!fleet?.of(id)}:undefined};
+export const whereIs=id=>{const p=all.get(id); return p?p.now&&{x:p.now.x,y:p.now.y,z:p.now.z,car:!!(fleet?.of(id)??fleet?.aside(id))}:undefined};
 export const dots=()=>live()?[...all.values()].filter(p=>p.now).map(p=>[p.now.x,p.now.y,p.now.z,colour(p.look)]):[];
 
 // ---------------------------------------------------------------- the microphone button and V. a short press switches, a long press talks until you let go
