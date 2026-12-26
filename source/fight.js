@@ -16,9 +16,9 @@ export const away=(a,b)=>{const x=b.x-a.x, y=b.y-a.y, d=Math.hypot(x,y); return 
 export class Fights{
   constructor(){this.rest=new Map(); this.hurt=new Map()}
   down(id,now){return (this.hurt.get(id)?.up??0)>now}
-  // id presses the key, at somebody or into the air. at(id) says where people stand, busy(id) who shakes a hand or pets a cat right now. returns a list of messages for everybody
-  want(id,to,kick,at,busy,now){const k=kick?1:0, A=at(id); if(!stands(A)||busy(id)||this.down(id,now)||(this.rest.get(id)??0)>now)return []; this.rest.set(id,now+WAIT[k]-LATE);
-    const B=id===to?null:at(to), h=this.hurt.get(to), m={t:'punch',a:id,b:0,kick:!!k,x:0,y:0,fall:false}; if(!reaches(A,B,true)||busy(to)||h?.up&&now<h.up+SAFE)return [m];
+  // id presses the key, at somebody or into the air, with the right or the left fist or foot. that only counts for the picture. at(id) says where people stand, busy(id) who shakes a hand or pets a cat right now. returns a list of messages for everybody
+  want(id,to,{kick,left},at,busy,now){const k=kick?1:0, A=at(id); if(!stands(A)||busy(id)||this.down(id,now)||(this.rest.get(id)??0)>now)return []; this.rest.set(id,now+WAIT[k]-LATE);
+    const B=id===to?null:at(to), h=this.hurt.get(to), m={t:'punch',a:id,b:0,kick:!!k,left:!!left,x:0,y:0,fall:false}; if(!reaches(A,B,true)||busy(to)||h?.up&&now<h.up+SAFE)return [m];
     const n=(h&&!h.up&&now-h.t<FORGET?h.n:0)+WORTH[k], fall=n>=FALL, [x,y]=away(A,B); this.hurt.set(to,{n,t:now,up:fall?now+(HIT[k]+DOWN)*1000:0}); return [{...m,b:to,x:+x.toFixed(3),y:+y.toFixed(3),fall}]}
   left(id){this.rest.delete(id); this.hurt.delete(id)}
 }

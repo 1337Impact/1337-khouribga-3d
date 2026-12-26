@@ -1,36 +1,37 @@
-// The right hand: fingers that bend, and a palm that knows where its skin is, so two hands can really hold each other.
-// The characters come with one bone for the whole hand. This file finds the five fingers in the shape of the skin and gives each of them three more bones.
+// The hands: fingers that bend, and a palm that knows where its skin is, so two hands can really hold each other. The right one shakes hands and strokes cats, and both make fists.
+// The characters come with one bone for each whole hand. This file finds the five fingers in the shape of the skin and gives each of them three more bones.
 // wear.js hangs the skin on them, people.js bends them. Lengths are metres on the mean body, and every body measures its own joints.
 import * as THREE from 'three';
-export const HAND=17, FIRST=22, COUNT=15;   // HAND: the number of RightHand in moves.json. the finger bones follow after the last one there: thumb, index, middle, ring, little, from the palm to the tip
+export const COUNT=15, HANDS=[{bone:17,first:22,out:1},{bone:9,first:37,out:-1}];   // the right hand, then the left. bone: its number in moves.json. first: where its finger bones begin. they follow after the last one there: thumb, index, middle, ring, little, from the palm to the tip. out: the left hand is a mirror image, so its palm looks the other way
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1); return t*t*(3-2*t)}, at=(P,i)=>V(P[i*3],P[i*3+1],P[i*3+2]);
 // how far each joint lies from the tip: the last one, the middle one, the knuckle. thumb first
 const JOINTS=[[.027,.054,.088],[.022,.043,.078],[.024,.048,.086],[.022,.045,.080],[.019,.036,.066]], SOFT=.007;
 
 // ---------------------------------------------------------------- once, on the mean body
-// the corners of the hand, and for the corners of a finger: which finger, how far from its tip along the skin, and the pull of its three bones
-export function rig(g,P){if(g.rig)return g.rig; const {src,idx,si,sw,h}=g, nb=new Map(), pure=new Set(); for(let i=0;i<h.skin;i++)for(let j=0;j<4;j++)if(si[i*4+j]===HAND&&sw[i*4+j]>127){nb.set(i,new Set()); if(sw[i*4+j]>250)pure.add(i)}
+// both hands. the corners of a hand, and for the corners of a finger: which finger, how far from its tip along the skin, and the pull of its three bones
+export const rig=(g,P)=>g.rig??=HANDS.map(H=>find(g,P,H));
+function find(g,P,H){const {src,idx,si,sw,h}=g, nb=new Map(), pure=new Set(); for(let i=0;i<h.skin;i++)for(let j=0;j<4;j++)if(si[i*4+j]===H.bone&&sw[i*4+j]>127){nb.set(i,new Set()); if(sw[i*4+j]>250)pure.add(i)}
   for(let i=0;i<h.lod[0];i+=3){const t=[src[idx[i]],src[idx[i+1]],src[idx[i+2]]]; for(const a of t)for(const b of t)if(a!==b&&nb.has(a)&&nb.has(b))nb.get(a).add(b)}
   const X=new Map([...nb.keys()].map(i=>[i,at(P,i)])), far=(from,max=9)=>{const d=new Map(from.map(i=>[i,0])), open=new Set(from); while(open.size){let x=null; for(const q of open)if(x===null||d.get(q)<d.get(x))x=q; open.delete(x); if(d.get(x)<max)for(const y of nb.get(x)){const e=d.get(x)+X.get(x).distanceTo(X.get(y)); if(e<(d.get(y)??9)-1e-9){d.set(y,e); open.add(y)}}} return d};
-  // the tips are the places from which every way leads back to the wrist
-  const wrist=[...nb.keys()].filter(i=>nb.get(i).size&&!pure.has(i)), G=far(wrist.length?wrist:[[...nb.keys()].filter(i=>nb.get(i).size).sort((a,b)=>X.get(b).y-X.get(a).y)[0]]), tips=[]; for(const i of [...G.keys()].filter(i=>[...nb.get(i)].every(j=>G.get(j)<=G.get(i))).sort((a,b)=>G.get(b)-G.get(a)))if(tips.length<5&&tips.every(t=>X.get(t).distanceTo(X.get(i))>.012))tips.push(i);
+  // the tips are the places from which every way leads back to the wrist. along the skin two tips are far apart, so a bump on a finger is none
+  const wrist=[...nb.keys()].filter(i=>nb.get(i).size&&!pure.has(i)), G=far(wrist.length?wrist:[[...nb.keys()].filter(i=>nb.get(i).size).sort((a,b)=>X.get(b).y-X.get(a).y)[0]]), tips=[], near=new Set(); for(const i of [...G.keys()].filter(i=>[...nb.get(i)].every(j=>G.get(j)<=G.get(i))).sort((a,b)=>G.get(b)-G.get(a)))if(tips.length<5&&!near.has(i)){tips.push(i); for(const j of far([i],.05).keys())near.add(j)}
   // the thumb is the tip nearest to the front, then they stand in a row
   const mid=tips.reduce((v,i)=>v.add(X.get(i)),V()).divideScalar(5), thumb=tips.reduce((a,b)=>X.get(a).distanceTo(mid)>X.get(b).distanceTo(mid)?a:b), row=[thumb,...tips.filter(i=>i!==thumb).sort((a,b)=>X.get(a).distanceTo(X.get(thumb))-X.get(b).distanceTo(X.get(thumb)))];
   const of=new Map(); row.forEach((t,f)=>{for(const [i,s] of far([t],.12))if(pure.has(i)&&s<(of.get(i)?.s??9))of.set(i,{f,s})});
   // rings of corners around each finger, counted from the tip. their middles are the line the bones follow
   const rings=row.map(t=>{const seen=new Set([t]), out=[]; let edge=[t]; for(let n=0;n<5;n++){const next=[]; for(const x of edge)for(const y of nb.get(x))if(!seen.has(y)){seen.add(y); next.push(y)} edge=next; if(n>1)out.push({c:edge,s:edge.reduce((s,i)=>s+(of.get(i)?.s??0),0)/edge.length})} return out});
   for(const o of of.values()){const J=JOINTS[o.f]; o.w=J.map((j,k)=>1-smooth(j-SOFT*(1+k*.5),j+SOFT*(1+k*.5),o.s))}   // from the tip: last, middle, knuckle
-  return g.rig={of,row,rings,corners:[...nb.keys()].filter(i=>nb.get(i).size)}}
+  return {...H,of,row,rings,corners:[...nb.keys()].filter(i=>nb.get(i).size)}}
 // the bones and weights of one corner of the skin, or null when the file is right already
-export function hang(rig,i){const o=rig.of.get(i); if(!o||o.w[2]<=0)return null; const b=FIRST+o.f*3, [c,m,k]=o.w, w=[Math.round((1-k)*255),Math.round((k-m)*255),Math.round((m-c)*255)]; return {i:[HAND,b,b+1,b+2],w:[...w,255-w[0]-w[1]-w[2]]}}
+export function hang(rigs,i){const r=rigs.find(r=>r.of.has(i)), o=r?.of.get(i); if(!o||o.w[2]<=0)return null; const b=r.first+o.f*3, [c,m,k]=o.w, w=[Math.round((1-k)*255),Math.round((k-m)*255),Math.round((m-c)*255)]; return {i:[r.bone,b,b+1,b+2],w:[...w,255-w[0]-w[1]-w[2]]}}
 
-// ---------------------------------------------------------------- once for each body
+// ---------------------------------------------------------------- once for each body and hand
 // where the joints are, around what they bend, and the frame of the palm: along the fingers, towards the thumb, out of the skin
 export function measure(rig,P,wrist){const w=V(...wrist);
   const line=JOINTS.map(([a,b,c],f)=>{const L=[{p:at(P,rig.row[f]),s:0},...rig.rings[f].map(r=>({p:r.c.reduce((v,i)=>v.add(at(P,i)),V()).divideScalar(r.c.length),s:r.s}))], on=s=>{let i=0; while(i<L.length-2&&s>L[i+1].s)i++; return L[i].p.clone().lerp(L[i+1].p,(s-L[i].s)/(L[i+1].s-L[i].s))}; return [on(c),on(b),on(a),L[0].p]});
-  const along=line[2][0].clone().sub(w).normalize(), up=line[1][0].clone().sub(line[4][0]); up.addScaledVector(along,-up.dot(along)).normalize(); const out=up.clone().cross(along).normalize();
+  const along=line[2][0].clone().sub(w).normalize(), up=line[1][0].clone().sub(line[4][0]); up.addScaledVector(along,-up.dot(along)).normalize(); const out=up.clone().cross(along).multiplyScalar(rig.out).normalize();
   const spot=[], turn=[], hung=[]; line.forEach(L=>{let was=0; for(let k=0;k<3;k++){spot.push(L[k]); const d=L[k+1].clone().sub(L[k]).normalize(), lift=Math.asin(clamp(d.dot(out),-1,1)), now=d.dot(along)<0?Math.PI-lift:lift; hung.push(now-was); was=now; turn.push(d.cross(out).normalize())}});
-  const long=line[2][0].distanceTo(w); return {w,line,along,up,out,spot,turn,hung,long,step:spot.map((p,i)=>p.clone().sub(i%3?spot[i-1]:w)),
+  const long=line[2][0].distanceTo(w); return {side:rig.out,w,line,along,up,out,spot,turn,hung,long,step:spot.map((p,i)=>p.clone().sub(i%3?spot[i-1]:w)),
     // the skin of the palm at a place in that frame
     skin:(a,u)=>{const p=w.clone().addScaledVector(along,a).addScaledVector(up,u), q=V(); let best=-9; for(const i of rig.corners){if((rig.of.get(i)?.w[2]??0)>.5&&rig.of.get(i).f)continue; q.set(P[i*3],P[i*3+1],P[i*3+2]).sub(p); const h=q.dot(out); if(Math.hypot(q.dot(along),q.dot(up))<.016&&h>best)best=h} return p.addScaledVector(out,best)}}}
 

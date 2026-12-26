@@ -52,5 +52,5 @@ export function update(body){own=body; if(!h)return; const T=now(), id=h.id(); i
   for(const o of open){const b=B(o.a); if(b&&S(o.a))b.hand={out:true}}
   // the hands meet in the middle, go up and down three times and let go
   for(const o of on){const a=S(o.a), b=S(o.b), t=(T-o.t)/1000; if(!a||!b||t>LONG/1000-.45||Math.hypot(a.x-b.x,a.y-b.y)>2.9)continue; const A=B(o.a), C=B(o.b), way=Math.atan2(-(b.x-a.x),b.y-a.y), bob=Math.sin((t-1)*Math.PI*2*2.1)*.04*ease((t-1)/.25)*ease((2.45-t)/.25);
-    const at={x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2+UP*(tall(A)+tall(C))/2+bob}; const long=q=>q?.b?.h.hand.long; if(A)A.hand={...at,face:way,long:long(C)}; if(C)C.hand={...at,face:way+Math.PI,long:long(A)}}}
+    const at={x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2+UP*(tall(A)+tall(C))/2+bob}; const long=q=>q?.b?.h.hands[0].long; if(A)A.hand={...at,face:way,long:long(C)}; if(C)C.hand={...at,face:way+Math.PI,long:long(A)}}}
 export const debug={get yaw(){return h.me().yaw},get open(){return open},get on(){return on},get over(){return over}};

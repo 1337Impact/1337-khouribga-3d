@@ -7,7 +7,7 @@ import {WAIT,HIT,LAST,FELL,LIE,RISE,DOWN,reaches} from './fight.js';
 import * as npc from './npc.js';
 import * as sound from './sound.js';
 const LOW=.52, SPEED=[3.6,5.6], DRAG=6, DIZZY=.7, TIRED=.5, ROOM=2.3, WIDE=.45, TALL=1.75, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1); return t*t*(3-2*t)};   // LOW: how high your eyes are when you lie. lower than this app2.js would take you for somebody on the floor below. SPEED: metres a second after a punch and after a kick. TIRED: how much of it is left for somebody who falls
-let h=null, can=false, asked=false, shown=null, next=0, told=false; const blows=new Map(), hits=new Map(), falls=new Map(), due=[], speed=[0,0];
+let h=null, can=false, asked=false, shown=null, next=0, told=false; const left=[false,false], blows=new Map(), hits=new Map(), falls=new Map(), due=[], speed=[0,0];
 const now=()=>performance.now()/1000, who=id=>{for(const p of h.all())if(p.id===id)return p; return null}, self=()=>{const s=h.me(); return {x:s.x,y:s.y,z:s.z,yaw:s.yaw,f:(s.wet?2:0)|(s.sit?16:0)}}, spot=p=>p?.now&&!p.drives?p.now:null, place=id=>id===h.id()?self():spot(who(id));
 // h: send, say, live, id(), me() and all() like in crowd.js, cam, wake, wall(a,b), box with the buttons of a phone, still for people who want no motion
 export function init(hooks){h=hooks}
@@ -22,14 +22,14 @@ function show(){if(can!==shown){shown=can; h.box.classList.toggle('on',can)}}
 // the nearest one your fist can reach, or null
 export function target(){const me=self(); let best=9, one=null; const see=(p,s)=>{if(!s||!reaches(me,s))return; const d=Math.hypot(s.x-me.x,s.y-me.y); if(d<best&&!h.wall(eye.copy(h.cam.position),at.set(s.x,s.z+1.2,-s.y))){best=d; one=p}};
   if(h.live())for(const p of h.all())if(!p.body.fall&&!p.body.pet&&!p.body.hand)see(p,spot(p)); see(npc,npc.spot()); return one}
-// F and R. false when you cannot do that right now
-export function act(kick){const T=now(), k=kick?1:0; if(!can)return false; if(T<next)return true; next=T+WAIT[k]/1000; h.wake(); swing(h.id(),k,T); const p=target(); if(p===npc)due.push({npc:true,k,t:T+HIT[k]}); if(h.live())h.send({t:'punch',to:p?.id??0,kick:!!kick});
+// F and R. right and left take turns, the fists for themselves and the feet for themselves. false when you cannot do that right now
+export function act(kick){const T=now(), k=kick?1:0; if(!can)return false; if(T<next)return true; next=T+WAIT[k]/1000; h.wake(); const side=left[k]; left[k]=!side; swing(h.id(),k,side,T); const p=target(); if(p===npc)due.push({npc:true,k,t:T+HIT[k]}); if(h.live())h.send({t:'punch',to:p?.id??0,kick:!!kick,left:side});
   if(p?.id&&!told){told=true; window.watch?.('somebody_punched',{kick:!!kick})} return true}
-function swing(id,k,t){blows.set(id,{k,t}); const s=place(id); if(s)sound.punch(s.x,s.y,s.z+1.2,'swing')}
+function swing(id,k,left,t){blows.set(id,{k,left,t}); const s=place(id); if(s)sound.punch(s.x,s.y,s.z+1.2,'swing')}
 
 // ---------------------------------------------------------------- what the server says
 // your own blow already began when you pressed the key, so only its landing comes from here
-export function news(m){const k=m.kick?1:0, T=now(), own=m.a===h.id(), b=own&&blows.get(m.a), t=b&&T-b.t<LAST[k]?b.t:T; if(!own)swing(m.a,k,T); if(m.b)due.push({...m,k,t:Math.max(T,t+HIT[k])})}
+export function news(m){const k=m.kick?1:0, T=now(), own=m.a===h.id(), b=own&&blows.get(m.a), t=b&&T-b.t<LAST[k]?b.t:T; if(!own)swing(m.a,k,!!m.left,T); if(m.b)due.push({...m,k,t:Math.max(T,t+HIT[k])})}
 // the line is gone. your own blow goes on, and everything the server said is forgotten
 export function lost(){for(const i of blows.keys())if(i!==h.id())blows.delete(i); hits.clear(); falls.clear(); due.length=0; speed.fill(0)}
 function land(m,T){if(m.npc)return npc.hit(m.k,self()); const s=place(m.b), me=m.b===h.id(); if(!s)return; sound.punch(s.x,s.y,s.z+1.2,m.fall?'fall':'hit'); hits.set(m.b,{x:m.x,y:m.y,kick:!!m.kick,t:T}); if(me){const v=SPEED[m.k]*(m.fall?TIRED:1); speed[0]=m.x*v; speed[1]=m.y*v}
@@ -46,7 +46,7 @@ function bed({x:X0,y:Y0,z,yaw},{x,y,k}){let g=SPEED[k]*TIRED/DRAG; while(g>0&&h.
 export function update(dt,body){if(!h)return; const T=now(), id=h.id(); if(!asked){can=false; show()} asked=false;
   for(let i=due.length;i--;)if(T>=due[i].t){const m=due[i]; due.splice(i,1); land(m,T)}
   const set=(b,i)=>{const w=blows.get(i), q=hits.get(i), f=falls.get(i); if(w&&T-w.t>LAST[w.k])blows.delete(i); if(q&&T-q.t>DIZZY)hits.delete(i); if(f&&T-f.t>DOWN)falls.delete(i); if(!b)return;
-    b.blow=blows.has(i)?{kick:w.k===1,t:T-w.t}:null; b.jolt=hits.has(i)?{...q,k:smooth(0,.07,T-q.t)*(1-smooth(.12,DIZZY,T-q.t))}:null; b.fall=falls.has(i)?{...f,t:T-f.t}:null};
+    b.blow=blows.has(i)?{kick:w.k===1,left:w.left,t:T-w.t}:null; b.jolt=hits.has(i)?{...q,k:smooth(0,.07,T-q.t)*(1-smooth(.12,DIZZY,T-q.t))}:null; b.fall=falls.has(i)?{...f,t:T-f.t}:null};
   set(body,id); for(const p of h.all())set(p.drives?null:p.body,p.id); for(const M of [blows,hits,falls])for(const i of M.keys())if(i!==id&&!who(i))M.delete(i);
   const k=Math.exp(-dt*DRAG); speed[0]*=k; speed[1]*=k; if(Math.hypot(...speed)<.05)speed.fill(0)}
 // how fast the last hit still moves you, for the steps in app2.js

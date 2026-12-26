@@ -41,7 +41,7 @@ const {chromium}=require('playwright'), path=require('node:path'); let bad=0; co
   await p.evaluate(()=>{const s=T.npc.debug.s; T.put([s.x,9.6,11.8,0]); T.draw(); T.lookAt(s.x,12,-s.y)}); await frames(3); await shot('down'); ok('nobody hits him on the floor',!await aimed());
   await p.waitForFunction("T.npc.debug.s.mode!=='down'",null,{timeout:60000}); ok('he gets up and runs',await n('mode')==='flee'); await frames(3); await shot('up'); await p.evaluate(()=>{T.npc.debug.s.hits=0});
   // your own fist, and the wall behind him
-  await stand(1.2); await p.waitForTimeout(500); await frames(4); await p.keyboard.press('f'); await p.waitForFunction(()=>T.crowd.debug.body?.root.visible&&T.crowd.debug.body.solo==='punch',null,{timeout:20000}); ok('your own fist shows',true);
+  await stand(1.2); await p.waitForTimeout(500); await frames(4); await p.keyboard.press('f'); await p.waitForFunction(()=>T.crowd.debug.body?.root.visible&&/^punch/.test(T.crowd.debug.body.solo),null,{timeout:20000}); ok('your own fist shows',true);
   const inside=await p.evaluate(()=>T.npc.free(T.npc.debug.s.x,T.npc.debug.s.y)); ok('he stands in the open',inside);
   // you cannot walk through him, and chairs still work beside him
   const pass=await p.evaluate(()=>{T.pause=true; T.npc.debug.s.mode='meet'; Object.assign(T.npc.debug.s,{x:10.6,y:9.2}); T.put([11.7,9.2,11.8,90]); for(let i=0;i<150;i++)T.step(.01,0,1,false); T.pause=false; const q=T.pos(); return Math.hypot(q[0]-10.6,q[1]-9.2)}); ok('he is solid',pass>.4,pass.toFixed(2));
