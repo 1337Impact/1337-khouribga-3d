@@ -25,6 +25,7 @@ This guide covers all controls, multiplayer features, campus activities, and aud
 | Stand up from an iMac | Stand up under the screen, a click on the room, Log Out in the menu, or Esc on the login | B | Stand up button |
 | Get into a vehicle | E beside it | X or B | Tap the hint |
 | People and login | Hold Tab | | People button |
+| Walk to somebody | Hold Tab, then Go beside the name | | People button, then Go |
 | Your character | C | | Shirt button |
 | Buy a snack, a drink or a coffee | Look at it, then E or click | Look at it, then X or B | Tap it |
 | Open your bag to eat or drink | I | Y | Bag button |
@@ -45,6 +46,8 @@ Everybody who opens the link walks on the same campus. Doors, the elevator, vehi
 Unless you choose a character, the server picks one of 21 at random, preferring characters nobody else is using. They differ in height (1.52 to 1.95 m), skin, hair, and clothes, and they walk and run with the recorded steps of real people. Everybody else sees the same character, and you can see your own in the elevator mirror. You can also choose the same character as a friend.
 
 Type your login in the first menu and everybody sees it above your head. Nothing checks it, so anybody can type any login. Without one you are `user_` and four random letters, such as `user_kdmt`. To change it while you walk, hold **Tab**, or tap the **people** icon on a phone. You see your login and the list of people while the campus goes on behind it. The page keeps your login in your browser. The menu also lists who is here, with a mute button for each person. The small map shows others as coloured dots.
+
+The list also says how many metres away each person is. Press **Go** beside a name and you walk there by yourself, up the stairs and through the doors. If they move, you follow until you stand next to them. Walk, jump, pause or tap the line at the bottom to stop. You never take the elevator that way, and at the wheel you get out first.
 
 Press **Enter** at any time while walking or driving on desktop to type in the global text chat at the bottom-right of the screen (or open **Chat** from the menu on a phone); everybody in the room sees your message regardless of distance. A message from somebody else rings with one soft note. Type `@` to pick a person from a list and ping them—everybody still reads the message, but the person you name hears two notes and sees it highlighted in yellow. On a phone, a short line also shows who wrote what while the chat is closed. While you look at another tab, the page title counts new messages. Whoever you mute makes no sound in the chat either.
 
