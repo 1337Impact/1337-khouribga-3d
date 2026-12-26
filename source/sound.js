@@ -79,6 +79,7 @@ function door(d,ev){if(twin(d,ev))return; const h=d.b[5]-d.b[2], small=h<1.3, to
   if(small){if(ev==='open'){puff(to,t,.04,{f:2900,q:3,v:.5}); tone(to,t+.02,.3,{f:640,f1:780,v:.04,type:'triangle',att:.08})} if(ev==='shut'){puff(to,t,.05,{f:2300,q:3,v:.7}); tone(to,t,.35,{f:1240,v:.08}); tone(to,t,.25,{f:2015,v:.05})} return}
   if(ev==='close')return; play(to,(d.stall?'cubicle':'door')+ev,{v:ev==='open'?.55:.85,rate:rnd(.95,1.05)})}
 const CX=22.35, CY=15.2;
+export const swung=(d,ev)=>{if(ctx)door(d,ev==='shut'?'shut':'open')};   // the doors of the student residence, see dorm.js
 function liftDoor(z,ev){const to=spot(CX,14.65,z+1.1,.85,3,false,.5,'doors'); if(!to)return; count('lift '+ev);
   if(ev!=='shut')swap(lift,play(to,ev==='open'?'liftopen':'liftshut',{v:.48,skip:.15}))}
 function ding(z){const to=spot(CX,14.4,z+2.2,.85,4,false,.9,'doors'); if(!to)return; const t=ctx.currentTime; count('ding'); [[1318.5,0],[1046.5,.34]].forEach(([f,d])=>{tone(to,t+d,1.3,{f,v:.34}); tone(to,t+d,.8,{f:f*2.01,v:.09}); tone(to,t+d,.35,{f:f*3.98,v:.04})})}

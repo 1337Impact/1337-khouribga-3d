@@ -51,7 +51,11 @@ const TASKS = {
   'guide:0':      {cmd: ['node', 'test_guide.js'], env: {PART: '0/3'}, type: 'browser'},
   'guide:1':      {cmd: ['node', 'test_guide.js'], env: {PART: '1/3'}, type: 'browser'},
   'guide:2':      {cmd: ['node', 'test_guide.js'], env: {PART: '2/3'}, type: 'browser'},
+  'dorm:phone':   {cmd: ['node', 'test_dorm.js', 'phone'], type: 'browser'},
   'out':          {cmd: ['node', 'test_out.js'], type: 'browser'},
+  'dorm:walk':    {cmd: ['node', 'test_dorm.js', 'walk'], type: 'browser'},
+  'dorm:rooms':   {cmd: ['node', 'test_dorm.js', 'rooms'], type: 'browser'},
+  'dorm:page':    {cmd: ['node', 'test_dorm.js', 'page'], type: 'browser'},
   'ui:pc':        {cmd: ['node', 'ui2.js', 'pc'], type: 'browser'},
   'ui:phone':     {cmd: ['node', 'ui2.js', 'phone'], type: 'browser'},
   'mac:pc':       {cmd: ['node', 'test_mac.js', 'pc'], type: 'browser'},
@@ -91,6 +95,7 @@ const GROUPS = {
   walk: ['walk:0', 'walk:1', 'walk:2'],
   guide: ['guide:0', 'guide:1', 'guide:2', 'net:go'],
   out: ['out'],
+  dorm: ['dorm:walk', 'dorm:rooms', 'dorm:page', 'dorm:phone'],
   ui: ['ui:pc', 'ui:phone'],
   mac: ['mac:pc', 'mac:phone', 'mac:memory'],
   drive: ['drive:routes', 'drive:sim', 'unit:fleet', 'net:drive'],
@@ -122,7 +127,7 @@ const GROUPS = {
 const IGNORED_RE = /^(README\.md|CLAUDE\.md|CREDITS\.md|\.gitignore|docs\/|site\/|plan\/|model\/|\.github\/|source\/out\/)/;
 
 // Files that require a full model/asset rebuild (not just `pack2.sh --page`).
-const FULL_BUILD_RE = /^source\/(build|furn|mk|parking|outside|residence|lamps|mats|export|assets|pics|o_tex|tex\d*)\.py$|^source\/squeeze\.mjs$|^source\/(tex|light|site_plan)\//;
+const FULL_BUILD_RE = /^source\/(build|furn|mk|parking|outside|residence|dorm|lamps|mats|export|assets|pics|o_tex|tex\d*)\.py$|^source\/squeeze\.mjs$|^source\/(tex|light|site_plan)\//;
 
 // Ordered file -> impacted test tasks mapping. First matching rules accumulate.
 const RULES = [
@@ -158,6 +163,9 @@ const RULES = [
   // Indoor geometry & lighting
   [/^source\/(build|furn|mk|parking|export|mats|assets|tex\d*)\.py$/, ['walk:0', 'walk:1', 'walk:2', 'cats:way', 'drive:routes', 'mac:pc']],
   [/^source\/light\/(light|night)_(0|1|2|3|arcade|park)\./, ['walk:0', 'walk:1', 'walk:2']],
+
+  // The inside of the student residence
+  [/^source\/(dorm|test_dorm|solid|app2|chair)\.js$|^source\/(dorm|residence|mats|export)\.py$|^source\/(light\/(light|night)_(room|dorm)|tex\/o_d_)/, ['dorm:walk', 'dorm:rooms', 'dorm:page', 'dorm:phone']],
 
   // Outside geometry, lighting & textures
   [/^source\/(outside|residence|lamps|o_tex)\.py$|^source\/site_plan\//, ['out', 'drive:routes', 'view']],

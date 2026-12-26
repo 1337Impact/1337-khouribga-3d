@@ -38,7 +38,7 @@ export function show(x,y,z,yaw){at=[x,y,z]; const now=performance.now(); if(!o||
   c.setTransform(1,0,0,1,S/2,S/2); const u=S/132, a=yaw+Math.PI/2-.119, r=S/2-9*u; c.fillStyle='#fff'; c.font=`700 ${10.5*u}px system-ui,sans-serif`; c.textAlign='center'; c.textBaseline='middle'; c.lineWidth=3*u; c.strokeStyle='rgba(16,24,32,.75)'; c.strokeText('N',Math.sin(a)*r,-Math.cos(a)*r); c.fillText('N',Math.sin(a)*r,-Math.cos(a)*r);
   const g=c.createRadialGradient(0,0,0,0,0,34*u); g.addColorStop(0,'rgba(255,255,255,.75)'); g.addColorStop(1,'rgba(255,255,255,0)'); c.fillStyle=g; c.beginPath(); c.moveTo(0,0); c.arc(0,0,34*u,-Math.PI/2-.62,-Math.PI/2+.62); c.fill();
   c.beginPath(); c.arc(0,0,5.2*u,0,7); c.fillStyle='#e5482d'; c.fill(); c.lineWidth=2*u; c.strokeStyle='#fff'; c.stroke();
-  const s='Map. You are '+(out&&z<2?'outside':'on: '+o.level(z)); if(s!==said){said=s; cv.setAttribute('aria-label',s)}}
+  const s='Map. You are '+(out&&z<2&&!o.home()?'outside':'on: '+o.level(z)); if(s!==said){said=s; cv.setAttribute('aria-label',s)}}
 // how far the map shows other people, in metres. way.js points at everybody beyond that
 export const reach=()=>zoom*.94;
 // the pictures got sharper, so take them again

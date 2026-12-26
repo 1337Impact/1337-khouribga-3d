@@ -113,10 +113,10 @@ def charts(me):   # flat faces one by one. the sides of round things roll out in
                 x0=at[k[0]][0]; side=1 if sum(x for x,_ in c)/len(c)<x0 else -1; o=V[k[0]].co; l=[(x0+side*((V[i].co-o)-ax*(V[i].co-o).dot(ax)).length,V[i].co.dot(ax)) for i in q.vertices]; seen.add(q.index); out.append((q,l)); todo.append((q,l))
         yield out
 def inside(x,y): return (y-ff(x))>-.05 and (rf(x)-y)>-.05 and x-eL(y)>-.05 and eR(y)-x>-.05
-NOLM={'glass','frost','water','o_water','lamp','glow','led','scr','o_hnet','o_spoil'}; ATL={}; HX={}; SIZE=2048; GRD=[[],[],[],[],[]]
+NOLM={'glass','frost','water','o_water','lamp','glow','led','scr','o_hnet','o_spoil','o_d_led','o_d_frost'}; ATL={}; HX={}; SIZE=2048; GRD=[[],[],[],[],[]]
 for lv,n,o in STAT:
     if n in NOLM or n.startswith('img:') and float(n.split(':')[2])>0: continue
-    a={'0 Outside':'site','0 Around':'around','0 Town':'town','0 Home':'home','0 Yard':'yard'}[lv] if lv in('0 Outside','0 Around','0 Town','0 Home','0 Yard') else 'arcade' if lv in('0 Arcade','4 Roof') else 'park' if lv[0]=='5' else lv[0]; me=o.data; me.uv_layers.new(name='Light'); o['atlas']=a
+    a={'0 Outside':'site','0 Around':'around','0 Town':'town','0 Home':'home','0 Yard':'yard'}[lv] if lv in('0 Outside','0 Around','0 Town','0 Home','0 Yard') else 'arcade' if lv in('0 Arcade','4 Roof') else 'park' if lv[0]=='5' else ('room' if lv[2:] in('RoomA','RoomB','Door') else 'dorm') if lv[0]=='6' else lv[0]; me=o.data; me.uv_layers.new(name='Light'); o['atlas']=a
     if a=='yard':   # the ground of the student residence, and the land beyond everything
         for p in me.polygons: GRD[4 if p.area>9e3 else 3].extend((me,i,*me.vertices[me.loops[i].vertex_index].co[:2]) for i in p.loop_indices)
         continue
@@ -131,6 +131,7 @@ for lv,n,o in STAT:
         elif a=='home': m=.15 if n in('o_slat','o_hbox','o_lou3','steel','steelD','alu','grey','o_hgrey','o_hblue') else .4 if n in('o_hroof','o_conc','o_pane') or N_.z<-.5 or c.z>14.6 else .1 if hfarp(p.center) else 1
         elif a in('site','arcade'): m=.12 if n.startswith('o_lou') else .6 if n!='plaza' or -30<p.center.x<72 and -62<p.center.y<30 else .01
         elif a=='park': m=.02 if N_.z<-.9 and n=='p_floor' or n in('p_wall','p_floor') and (c.x<PX0-.1 or c.x>PX1+.1 or c.y<PY0-.1 or c.y>PY1+.3 and not PT0-.1<c.x<PT1+.1) else .3 if N_.z<-.5 or n in('steel','steelD','red','dark') else 1
+        elif a in('room','dorm'): m=1 if A_>.25 else .7 if A_>.03 else .4   # each part lies around its own zero
         elif not inside(c.x,c.y): m=.45
         elif abs(N_.z)<.1 and A_<.02: m=.6
         if n=='plaza' and N_.z<.9 or lv[2:]=='Floor' and N_.z<-.5 and n not in('slab','dark'): m=.02
@@ -193,7 +194,10 @@ json.dump(LAY,open(OUT+'_layout.json','w'))   # says which light pictures still 
 print('triangles building',sum(tri(p) for l,p in G_.items() if l[0]!='T'),'pieces',sum(T_[i[0]][1] for i in INST),'collider',sum(len(q)-2 for q in COL[1]))
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in main]
 bpy.ops.export_scene.gltf(filepath=OUT+'.glb',export_format='GLB',use_selection=True,export_yup=True,export_animations=False,export_extras=True,export_image_format='NONE',export_vertex_color='ACTIVE',export_active_vertex_color_when_no_material=True)
-json.dump({'dyn':DYN,'inst':[[i[0],int(i[1]),*[round(c,3) for c in i[2:]]] for i in INST],'lamps':NL},open(OUT+'.json','w'),separators=(',',':'))
+json.dump(DORMCOL,open(os.path.dirname(OUT)+'/dormcol.json','w'),separators=(',',':'))   # what stops you in there, for dorm.js
+json.dump({'dyn':DYN,'inst':[[i[0],int(i[1]),*[round(c,3) for c in i[2:]]] for i in INST],'lamps':NL,'dorm':DORM},open(OUT+'.json','w'),separators=(',',':'))
+for lv,n,o in STAT:   # the page puts the inside of the residence where it needs it. here it stands where its light is baked
+    if lv in HPLACE: x,y,z,r_=HPLACE[lv]; o.location=(x,y,z); o.rotation_euler=(0,0,math.radians(r_))
 for o in tm: bpy.data.objects.remove(o)
 bpy.data.collections.remove(cols.pop('Library'))
 for k,(n,lv,x,y,z,r,*s_) in enumerate(INST): o=bpy.data.objects.new(n,T_[n][0]); o.location=(x,y,z); o.scale=(s_[0] if s_ else 1,)*3; o.rotation_euler=(0,0,math.radians(r)); link(o,f'{lv} Furniture')

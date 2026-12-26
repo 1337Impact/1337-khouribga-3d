@@ -20,7 +20,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/build.py`, `source/furn.py`, `source/mk.py`, `source/parking.py`
 * `source/ride.js`, `source/drive.js`, `source/drive.css`, `source/engine.js`, `source/engines.py`, `source/rides.py`, `source/rides.mjs`, `source/rides.js`, `source/test_drive.js`, `source/fleet.js`, `source/test_fleet.mjs`
 * `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`, `source/tex5.py`, `source/tex6.py`
-* `source/light`, except the files of `site`, `around`, `town`, `home` and `yard`
+* `source/light`, except the files of `site`, `around`, `town`, `home`, `yard`, `room` and `dorm`
 * `source/test2.js`, `source/ui2.js`, `source/shot.js`, `source/sound.js`, `source/mix.js`, `source/test_mix.js`, `source/map.js`, `source/solid.js`, `source/vend.js`, `source/items.json`, `source/test_vend.js`, `source/wallet.js`, `source/bank.js`, `source/reward.js`, `source/rich.js`, `source/test_wallet.js`, `source/test_bank.mjs`, `source/test_lost.js`
 * `source/menu.js`, `source/font`
 * `source/disco.js`, `source/show.js`, `source/disco.py`, `source/test_disco.js`, `source/view.js`, `source/test_view.js`
@@ -33,9 +33,9 @@ Two agents work on this repository. One owns the main building. The other owns t
 
 **Outside agent.** The ground, pool, fountains, trees, sky, louvres, tower and all other buildings.
 
-* `source/outside.py`, `source/residence.py`, `source/lamps.py`, `source/nature.js`, `source/way.js`, `source/sky.js`
-* `source/o_tex.py`, `source/site_plan`, `source/test_out.js`
-* The `light_` and `night_` files of `site`, `around`, `town`, `home` and `yard` in `source/light`
+* `source/outside.py`, `source/residence.py`, `source/dorm.py`, `source/dorm.js`, `source/test_dorm.js`, `source/lamps.py`, `source/nature.js`, `source/way.js`, `source/sky.js`
+* `source/o_tex.py`, `source/o_dorm_tex.py`, `source/site_plan`, `source/test_out.js`
+* The `light_` and `night_` files of `site`, `around`, `town`, `home`, `yard`, `room` and `dorm` in `source/light`
 * `docs/OUTSIDE.md`, `docs/site_plan.html`, `docs/outside_map.svg`, `docs/residence_map.svg`, `docs/reference/outside`
 * New pictures in `source/tex` whose names start with `o_`
 
@@ -119,6 +119,10 @@ The sky, the clock and the lamps sit in `sky.js`, the fog distance and the sun t
 * `PLACES` in `bank.js` holds the places of the tour in plan metres. If you move the cantine, a cluster, the stage, the parking or the dormitory, change it there too.
 * Every task needs a check on the server that a script cannot skip, see `docs/DEVELOPMENT.md`. `till` in a wallet is the moment up to which its minutes are paid, so never pay time without it. Every message that reads the database first asks `purseOk`.
 * `rich.js` shows the richest people. The server sends names, sums and a place, never the id of a wallet. Only a typed login goes into the database, never `user_` names, see `label` in `server.js`. Put a name on the page only as text.
+* `dorm.py` draws the inside of the student residence once, in the metres of a bar, and `dorm.js` puts it into the bar you are at. Its parts are the levels `6 Ground`, `6 Floor`, `6 Stair`, `6 Top`, `6 RoomA`, `6 RoomB`, `6 Door` and `6 Rest`. They arrive in the pack `dorm` when you come within `NEAR` metres, so their pictures must start with `o_d_`, or everybody at the school downloads them.
+* What stops you in there comes from `out/dormcol.json` through `annex` in `solid.js`, not from the collision shape of the model. Until it arrives solid boxes stand for the buildings. Doors are not in it, `block` in `dorm.js` holds them.
+* Nobody else hears that you opened the door of a room. It opens by itself for everybody who stands in it. The colour of a room is the same for everybody: `colour` in `dorm.js` works it out from the number of the room, so never use `Math.random` there. Only the materials `o_d_tint`, `o_d_tintc` and `o_d_swirl` take the colour, and they are baked white.
+* If you move an entrance, change `HDOOR` in `residence.py`, `gates` in `dorm.py` and `AREAS` in `dorm.js` together. After a change in there run `node test_dorm.js`.
 * `disco.js` adds its light to three.js' own shader pieces (`opaque_fragment` and `lights_physical_pars_fragment`), so it reaches every standard material without a new bake. Its beats, bars and padding stand in `disco.py` too, and `HOUSE` in `show.js` is the same speed. Change all three.
 * The disco light acts as if a ball hung every 12.6 m on every floor. Each point takes only its nearest ball, and every second ball is the mirror image of its neighbour, so the light has no straight cut between them. Never add up several balls for one pixel, it made a frame up to 45 percent slower. The heights in `disco()` copy the floors.
 * The video on the stage lies behind the canvas, and `disco.js` cuts a hole where the screen is. `TV` in `disco.js` copies the place of the stage screen in `furn.py`. Move both together. Never seek before the player plays, or it stays stuck. A seek can hang too. Then the built-in music fills in and the song starts from its beginning, so nobody dances in silence. All songs share one player (`deck`), because a phone gives the sound to a player only after a tap. Never build a new one for each song.
