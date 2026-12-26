@@ -1,0 +1,193 @@
+# Visitor Guide
+
+This guide covers all controls, multiplayer features, campus activities, and audio/visual settings in **1337 Khouribga in 3D**.
+
+## Controls
+
+| Action | Keyboard and mouse | Game controller | Phone |
+| --- | --- | --- | --- |
+| Walk | W A S D or arrows, Shift to run | Left stick, trigger to run | Round stick |
+| Look | Mouse | Right stick | Drag |
+| Jump | Space | A | Arrow button |
+| Doors and elevator | E or click | X or B | Tap |
+| Microphone | V turns it on or off, hold V to talk | | Microphone button |
+| Sit on a chair | Look at it, then E or click | Look at it, then X or B | Tap the popup |
+| Stand up from a chair | E, Space, or walk | X, B or A, or walk | Tap the hint, or walk |
+| Shake hands | Stand face to face, then E. X refuses | Stand face to face, then X. B refuses | Tap the hint |
+| Pet a cat | Look at it from close by, then E or click | Look at it, then X or B | Tap the cat or the hint |
+| Let go of the cat | E, Space, or walk | X, B or A, or walk | Tap the hint, or walk |
+| Punch the member of staff of the bocal, floor 3 | Stand close, then E or click | Stand close, then X or B | Tap him |
+| Talk to the guard or the cook | Stand close, then E or click. 1 to 4 answer, L changes the language, X ends it | Stand close, then X or B. Up and down choose, A answers, Y changes the language, B ends it | Tap the hint, then an answer |
+| Chat | Enter to type and send | | Chat button |
+| Ping somebody in the chat | @ and the name | | @ and the name |
+| Log in to an iMac | E or click | X or B, then A | Tap |
+| Stand up from an iMac | Stand up under the screen, a click on the room, Log Out in the menu, or Esc on the login | B | Stand up button |
+| Get into a vehicle | E beside it | X or B | Tap the hint |
+| People and login | Hold Tab | | People button |
+| Your character | C | | Shirt button |
+| Buy a snack, a drink or a coffee | Look at it, then E or click | Look at it, then X or B | Tap it |
+| Open your bag to eat or drink | I | Y | Bag button |
+| Toggle personal night / disco | N (night/day), B (disco) | | Sky/disco button |
+| Mute / unmute sound | M | | Sound button |
+| Pause and menu | Esc | Start | Two bars button |
+
+The round map shows where you are and turns with you.
+
+---
+
+## Multiplayer, Characters & Voice
+
+Everybody who opens the link walks on the same campus. Doors, the elevator, vehicles, chess games, and campus events are shared in real time.
+
+### Visitors, Logins & Chat
+
+Unless you choose a character, the server picks one of 21 at random, preferring characters nobody else is using. They differ in height (1.52 to 1.95 m), skin, hair, and clothes, and they walk and run with the recorded steps of real people. Everybody else sees the same character, and you can see your own in the elevator mirror. You can also choose the same character as a friend.
+
+Type your login in the first menu and everybody sees it above your head. Nothing checks it, so anybody can type any login. Without one you are `user_` and four random letters, such as `user_kdmt`. To change it while you walk, hold **Tab**, or tap the **people** icon on a phone. You see your login and the list of people while the campus goes on behind it. The page keeps your login in your browser. The menu also lists who is here, with a mute button for each person. The small map shows others as coloured dots.
+
+Press **Enter** at any time while walking or driving on desktop to type in the global text chat at the bottom-right of the screen (or open **Chat** from the menu on a phone); everybody in the room sees your message regardless of distance. A message from somebody else rings with one soft note. Type `@` to pick a person from a list and ping them—everybody still reads the message, but the person you name hears two notes and sees it highlighted in yellow. On a phone, a short line also shows who wrote what while the chat is closed. While you look at another tab, the page title counts new messages. Whoever you mute makes no sound in the chat either.
+
+### Customizing Your Character
+
+Press **C** on foot or tap the **shirt** icon in the menu (you can also customize before you start walking; while driving, **C** switches cameras). Your character stands beside the panel, and you can drag to turn it.
+
+1. **Person**: one of the 21 characters. The last one is Santa.
+2. **Skin**: a skin colour.
+3. **Head**: 20 cuts or none, a hair colour, and a Santa hat that fits everybody.
+4. **Clothes**: 17 tops and outfits, 6 kinds of trousers and skirts, 7 pairs of shoes. Santa's coat, trousers, and boots are among them. Each one takes any colour. The staff hoodie has `STAFF` in green on the back.
+
+Everybody online sees a change after about half a second. The page keeps your choice in your browser, and **Reset** gives the character its first look back. Anybody can wear the staff hoodie, so it does not prove that somebody works here.
+
+### Rooms
+
+One campus holds 32 people; the next visitor starts a second instance. For a private meeting, add a room name to the link, such as `?room=friday`. Only people with the same link meet there (anybody who guesses the word can join).
+
+### Proximity Voice
+
+The microphone is off until you turn it on (**V** toggles it, or hold **V** to push-to-talk). Voices go straight from browser to browser via WebRTC, so no server hears or stores them.
+
+You hear people within about 50 metres—or as far as you [choose in the sound mixer](#sound)—louder when they are close and from the side where they stand. Nobody hears you from further away than your own `My voice reaches` slider allows (default 50 metres; when you widen it, the page displays a notice once your microphone is on). Because a direct call reveals your network address to the peer you talk to, the page refuses calls outside that distance, and the server passes no call from further than 102 metres or while both microphones are off. One page talks to at most ten others at the same time (the nearest ones).
+
+> For network administrators: if school, office, or mobile networks block direct peer-to-peer calls, see [Cloudflare TURN setup](DEPLOYMENT.md#voice-and-cloudflare-turn).
+
+---
+
+## Sound
+
+Press **M** to mute or unmute all audio, or press **Esc** and open the button with the three sliders (on a phone the button is always visible).
+
+- **Voices**: sets how loud you hear other people, up to twice as loud.
+- **Hear people within**: sets how far away you hear them (10 to 90 metres).
+- **My voice reaches**: sets how far away others can hear you (10 to 90 metres).
+- **Chat messages**: sets how loud a new chat message rings.
+- **All surroundings**: turns all environmental sounds down together while leaving voices and chat untouched.
+- **Individual sliders**: steps, water, wind and leaves, birds, cats, doors and the elevator, machines and objects, vehicles, and disco music.
+
+The page saves your mixer preferences in your browser.
+
+---
+
+## Day, Night & Personal Overrides
+
+### Campus Clock
+
+The campus follows the real-time clock of Khouribga, so everybody online sees the same sky. The sun sets at 18:00 behind the school and rises at 6:00 behind the student residence. At night the lanterns glow yellow, the street lamps blue-white, and the rooms office-white. Every fountain has a lamp that changes colour, and the lights at the top of the tower move.
+
+Add a time parameter to the URL to preview another hour, such as `?time=18:00`, `?time=21:30`, or `?time=6:10`. The clock then stands still, and only you see it.
+
+### Your Own Night and Disco
+
+The box under the icons lets you override the time of day and disco mode for yourself only. Its first icon shows the time of day you currently see. Hover or tap it to choose between sunrise, day, sunset, and night. Your choice persists until you change it, with a green dot indicating you are viewing a different sky than everyone else; click the clock icon in the box to sync back to the shared campus time.
+
+While walking, press **N** to switch between night and day and **B** to toggle disco mode on or off. When a campus-wide disco ends, your view follows everyone else again.
+
+---
+
+## Driving
+
+Take the elevator to **P**, use the stairs, or walk down the ramp behind the building. The underground parking holds nine cars, a motorbike, and a bicycle. You can drive all of them up the ramp and over the whole campus.
+
+| Action | Keyboard | Game controller | Phone |
+| --- | --- | --- | --- |
+| Gas, brake and reverse | W and S, or arrows | Triggers | Gas and Brake buttons |
+| Steer | A and D, or arrows | Left stick | Round stick |
+| Handbrake | Space | A or right bumper | Hand brake button |
+| Full power, the wheels may spin | Shift | X or left bumper | Drift button |
+| Look around | Mouse | Right stick | Drag |
+| Camera, reset, lights, horn | C, R, L, H | Pad up, pad down, none, B | Camera and Reset buttons |
+| Get out | E | Y | Get out button |
+
+### Tips & Multiplayer Vehicles
+
+- **Donut**: stand still, turn the wheel all the way, and hold **Shift + W**.
+- **Drift**: drive at 40 km/h or more, turn, tap the handbrake (**Space**), then hold **Shift + W** and steer against the slide.
+- **Respawn**: press **R** twice to put the vehicle back in its parking spot.
+
+Everybody online shares the same vehicles. You see and hear others drive, complete with tyre marks, lamps, and horns. One person can sit in a vehicle at a time, and you can collide with each other or push parked cars. Vehicles remain where you leave them until the last visitor leaves the room, when all vehicles reset to their spots.
+
+Black tyre marks stay until you leave the page (newcomers do not see older marks). After 9,000 pieces—more than a kilometre—the oldest marks fade out.
+
+---
+
+## Campus Activities
+
+### Chess
+
+Every table in the playgrounds on floors 1 and 2 has a chess set, and so does one of the round tables in front of the building, right of the main door. Come close and a popup shows above the table. Press **E** to sit down, and the table waits for an opponent as long as you sit there.
+
+Whoever walks up reads your name and joins with **E**. Both players get a game window: the player on the white side starts, and each player has 10 minutes for all moves. Click a piece and then a square, or drag the piece. Press **Esc** to hide the window and **E** to show it again. You can offer a draw, resign, and rematch with swapped colours. Standing up during a game forfeits it (walking is locked until the game ends). After a lost connection you have 30 seconds to return. Spectators around the table can see who is playing and watch the 3D pieces move on the board in real time.
+
+### Shaking Hands
+
+Stand less than two metres from another visitor and look at each other. A hint at the bottom prompts you to press **E** to offer a handshake. The other person sees who is asking and accepts with **E** or refuses with **X**. On acceptance, both step together and shake hands while everyone nearby watches. An offer expires after 10 seconds or when either person walks away, and refusing sets a 20-second cooldown with that person. Handshakes are disabled while sitting, driving, or in the pool.
+
+### Sitting on Chairs
+
+Look down at a chair, armchair, stool, bean bag, pouf, or bench and a popup appears above it. While sitting you can look around, talk, and open your bag. When you stand up, you return to where you stood before. Everybody online sees you sit, and nobody else can take your seat. From an iMac chair you can log in directly without standing up first.
+
+### Using an iMac
+
+Walk up to an iMac and look at it until the popup appears. Click or press **E** to sit down and see the login screen. Type `guest` as the login and `guest` as the password—**never your real credentials**.
+
+Once logged in, you get a lightweight simulated desktop with a terminal, code editor, browser, Finder, notes, and wallpaper switcher. The browser opens to this repository; clicking the repository title or **Star** button opens GitHub in a new tab (the button refreshes the public star count every two minutes via `/stars`). The simulation never sends or saves what you type and resets completely when you stand up. Everybody online sees you sit at the desk as the chair rolls in beneath you.
+
+### Guard, Cook & Bocal Staff
+
+A security guard patrols between the gates, the reception desk, and the yellow chairs, and can give you directions around campus. A cook works at the cantine counter and in the kitchen. They greet you when you approach, appear in the same place for everyone online, and pause while talking so nearby visitors can read the answers above their head. Walking away or saying nothing for 45 seconds ends the conversation.
+
+Visitors in Morocco read dialogue in Moroccan Darija (written in Latin letters), including the grumpy bocal staff member on floor 3; everybody else reads English. `functions/lang.js` checks Cloudflare's country header and returns only the language code—it stores no IP address or country. Press **L** (or **Y** on a controller, or tap the language button) to switch languages at any time; your choice is saved in `localStorage`, and each visitor sees lines in their own language.
+
+### Campus Cats
+
+Eight cats live on the campus. A silver Scottish Fold never leaves the bocal on floor 3, while the others roam near the start, on the gravel and terrace in front of 1337, in the garden, in the cantine, on floor 1, and at the student residence. They sit, groom, play with their paws, and silently meow. They look at you when you come close, step aside for pedestrians and cars, and stand on their hind legs to dance during disco mode. Everybody online sees every cat in the same place.
+
+To pet a cat, stand within two metres, look at it, and press **E**. You kneel down and stroke it from head to tail while it leans into your hand and purrs; the camera switches to third-person so you can orbit around with the mouse. Press **E** or move to stand up, or wait 40 seconds until the cat has had enough. Only one person can pet a given cat at a time, and cats cannot be petted while dancing in disco mode.
+
+### Vending Machines, Bag & Wallet
+
+Every floor has a coffee machine, and the cantine and floor 1 also have a snack machine (biscuits on the top three shelves, drinks on the bottom three).
+
+- **Prices**: biscuits and water cost **2 DH**, sodas **4 DH**, and hot drinks **1 DH**.
+- **Wallet**: everybody starts with **20 DH**, displayed at the top of the screen and saved in `localStorage`. It is play money and does not refill automatically yet.
+- **Bag**: purchased items go into your bag (press **I** / **Y** / bag button to eat or drink). The bag is stored locally in `localStorage` and never sent to the server, though PostHog analytics counts purchases and eat/drink actions on the live site. If you reload while an item is still falling from the machine, it is already saved in your bag.
+
+The cantine and floor 1 machines are modelled after the **Necta Kikko** (coffee) and **Necta Snakky** (snacks), with dimensions and drink labels taken from [Necta's leaflet](https://newebcdn-necta.evocagroup.com/sites/necta/files/2020-02/KIKKO_FRA_0.pdf) (with `Double espresso` replacing long coffee to match the real campus machine). The coffee machine on floors 2 and 3 follows a video frame of floor 3 and sells the same drinks.
+
+### Disco Mode
+
+Occasionally the whole campus switches into disco mode. Daylight fades, coloured lights sweep across every floor, mirror balls spin in the entrance hall and in front of the floor 3 stage, pool lamps cycle through four choreographed shows, and idle visitors and cats dance to the beat. Everybody online experiences disco mode starting and ending simultaneously without reloading, keeping their location, vehicle, and voice call.
+
+Music plays either as a custom procedural loop or a YouTube video projected on the floor 3 stage screen (loudest in front of the stage; mute with **M** or the sound mixer). When a video plays, your browser loads the embed from `youtube-nocookie.com` (so YouTube sees the visit); if YouTube blocks playback, the built-in loop takes over. If your OS enables reduced motion, lights rotate slowly without pulsing.
+
+---
+
+## Architectural Accuracy ("What Is Guessed")
+
+While much of the campus is modelled from plans, photos, videos, and satellite imagery, several details are estimates or placeholders:
+
+- Room sizes and pool dimensions are estimates.
+- The underground parking layout, parked vehicles, and exact path of the ramp are guesses (satellite imagery shows the road behind the building, but trees hide where it descends).
+- The kitchen, ground-floor toilets, cubicle and shower order, rooftop stair room, and furniture in the nurse and prayer rooms are made up.
+- The dark room is empty, and the room behind the screens on floor 1 is empty and locked.
+- The size and furniture of the second room on the cantine deck and the last meeting room on floors 1 and 2 are guesses.
+- Some mural positions still need verification.
