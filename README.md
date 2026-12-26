@@ -26,7 +26,7 @@ npx wrangler pages dev -c wrangler.jsonc -c rooms/wrangler.jsonc
 | Pet a cat | Look at it from close by, then E or click | Look at it, then X or B | Tap the cat or the hint |
 | Let go of the cat | E, Space, or walk | X, B or A, or walk | Tap the hint, or walk |
 | Punch the member of staff of the bocal, floor 3 | Stand close, then E or click | Stand close, then X or B | Tap him |
-| Talk to the guard or the cook | Stand close, then E or click. 1 to 4 answer, X ends it | Stand close, then X or B. Up and down choose, A answers, B ends it | Tap the hint, then an answer |
+| Talk to the guard or the cook | Stand close, then E or click. 1 to 4 answer, L changes the language, X ends it | Stand close, then X or B. Up and down choose, A answers, Y changes the language, B ends it | Tap the hint, then an answer |
 | Stand up from a chair | E, Space, or walk | X, B or A, or walk | Tap the hint, or walk |
 | Chat | Enter to type and send | | Chat button |
 | Log in to an iMac | E or click | X or B, then A | Tap |
@@ -88,9 +88,11 @@ Walk up to an iMac and look at it. A popup shows above it. Click, and you sit do
 
 ## Guard and cook
 
-A security guard walks between the gates, the reception desk and the yellow chairs. He tells you where to find things. A cook works at the counter of the cantine and in the kitchen. Everybody online sees both of them at the same place. While you talk to one of them, that one waits, and people nearby read the answers above their head. Walk away or say nothing for 45 seconds and the talk is over.
+A security guard walks between the gates, the reception desk and the yellow chairs. He tells you where to find things. A cook works at the counter of the cantine and in the kitchen. They say hello when you come close. Everybody online sees both of them at the same place. While you talk to one of them, that one waits, and people nearby read the answers above their head. Walk away or say nothing for 45 seconds and the talk is over.
 
-To change what they say or where they walk, edit `TALK` and `STAFF` in `source/staff.js`. Then run `node test_staff.mjs` and `node test_talk.js` inside `source`.
+Visitors in Morocco read all of this in Moroccan Darija, written in French letters, and so they do with the member of staff of the bocal. Everybody else reads English. `functions/lang.js` asks Cloudflare for the country of the request and answers with nothing but the language. It keeps no address and no country. L, Y or a tap on the button in the talk window changes the language, and the browser remembers that in `localStorage`. Each visitor reads every line in their own language, also the answers of others.
+
+To change the Darija, edit `source/darija.js`. To change the English or where they walk, edit `TALK` and `STAFF` in `source/staff.js`, and `BOCAL` in `source/npc.js` for the bocal. Then run `node test_staff.mjs` and `node test_talk.js` inside `source`.
 
 ## Cats
 
