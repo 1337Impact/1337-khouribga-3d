@@ -3,7 +3,7 @@
 export const REACH=2, ASK=10e3, LONG=3400, REST=20e3;   // metres. then milliseconds: how long a hand stays out, how long a handshake takes, and how long you leave somebody alone who said no
 const SLACK=.7, WET=2, SIT=16, LOOK=.77, LOOSE=.5;      // the server hears of a step a little late, so it is less strict than the page
 // somebody is {x,y,z,yaw,f}, with f like the last byte of a position in crowd.js. null is somebody at a wheel
-const sees=(a,b,d,cos)=>(-Math.sin(a.yaw)*(b.x-a.x)+Math.cos(a.yaw)*(b.y-a.y))>=d*cos;
+export const sees=(a,b,d,cos)=>(-Math.sin(a.yaw)*(b.x-a.x)+Math.cos(a.yaw)*(b.y-a.y))>=d*cos;
 export const close=(a,b,more=0)=>!!a&&!!b&&!((a.f|b.f)&(SIT|WET))&&Math.abs(a.z-b.z)<.6&&Math.hypot(a.x-b.x,a.y-b.y)<REACH+more;
 // close, and each of them looks at the other one
 export const facing=(a,b,late=false)=>{if(!close(a,b,late?SLACK:0))return false; const d=Math.hypot(a.x-b.x,a.y-b.y), cos=late?LOOSE:LOOK; return d>.2&&sees(a,b,d,cos)&&sees(b,a,d,cos)};

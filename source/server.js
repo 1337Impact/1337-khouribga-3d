@@ -8,6 +8,7 @@ import {LOOKS,tidy} from './looks.js';
 import {Garage} from './fleet.js';
 import {Hands} from './shake.js';
 import {Pets} from './pet.js';
+import {Shoves} from './push.js';
 import {Boards} from './chess.js';
 import {mix,news} from './show.js';
 const MAX=32, TICK=80, POS=16, GONE=150e3, STUN=[{urls:'stun:stun.cloudflare.com:3478'}];
@@ -19,7 +20,7 @@ const say=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').
 export default {fetch:()=>new Response('Not found',{status:404})};
 
 export class Campus extends DurableObject{
-  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.pets=new Pets(); this.boards=new Boards(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null;
+  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.pets=new Pets(); this.shoves=new Shoves(); this.boards=new Boards(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null;
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
     // the object sleeps while nobody moves. each socket carries its visitor, so nothing is lost
     this.all=new Map(); for(const ws of ctx.getWebSockets()){const p=ws.deserializeAttachment(); if(p)this.all.set(ws,p)}
@@ -48,7 +49,7 @@ export class Campus extends DurableObject{
     for(const i of this.cars.expired(Date.now()))this.tell({t:'park',i});
     this.nextPark=null; this.cars.dirty=true; this.park()
   }
-  // where somebody stands, for the handshakes in shake.js and the cats in pet.js. nobody does that at the wheel
+  // where somebody stands, for the handshakes in shake.js, the cats in pet.js and the pushes in push.js. nobody does that at the wheel
   spot(id){const a=this.all.get(this.find(id))?.at; return !a||Object.values(this.cars.c).some(c=>c.by===id)?null:{x:a[0],y:a[1],z:a[5]&4?this.lift.z+a[2]:a[2],yaw:a[3]/1e4,f:a[5]}}
   say(list){for(const m of list)this.tell(m)}
   // the news of the chess tables, see chess.js. every one knows whom it is for, 0 means everybody
@@ -75,8 +76,9 @@ export class Campus extends DurableObject{
     else if(o.t==='seat'){const [all,one]=this.cars.seat(p.id,o,Date.now()); if(all)this.tell(all); if(one)ws.send(JSON.stringify(one)); this.park()}
     else if(o.t==='hit'){const m=this.cars.hit(o,Date.now()), to=m&&m[0]!==p.id&&this.find(m[0]); if(to)try{to.send(JSON.stringify(m[1]))}catch{}}
     else if(o.t==='noise'){const m=this.cars.noise(p.id,o,Date.now()); if(m)this.tell(m,ws)}
-    else if(o.t==='shake'){if(Number.isInteger(o.to)&&this.find(o.to))this.say(o.no===true?this.hands.stop(p.id,o.to,Date.now()):this.hands.want(p.id,o.to,id=>this.pets.has(id,Date.now())?null:this.spot(id),Date.now()))}
-    else if(o.t==='pet')this.say(o.no===true?this.pets.stop(p.id):news(this.show,Date.now())||this.hands.busy(p.id,Date.now())?[]:this.pets.want(p.id,o,id=>this.spot(id),Date.now()))
+    else if(o.t==='shake'){if(Number.isInteger(o.to)&&this.find(o.to))this.say(o.no===true?this.hands.stop(p.id,o.to,Date.now()):this.hands.want(p.id,o.to,id=>this.pets.has(id,Date.now())||this.shoves.down(id,Date.now())?null:this.spot(id),Date.now()))}
+    else if(o.t==='pet')this.say(o.no===true?this.pets.stop(p.id):news(this.show,Date.now())||this.hands.busy(p.id,Date.now())||this.shoves.down(p.id,Date.now())?[]:this.pets.want(p.id,o,id=>this.spot(id),Date.now()))
+    else if(o.t==='push'){const now=Date.now(), list=this.shoves.want(p.id,o.to,o.kick===true,id=>this.spot(id),id=>this.pets.has(id,now)||this.hands.busy(id,now),now); this.say(list); for(const m of list)if(m.fall)this.say(this.hands.end(o=>o.a===m.b||o.b===m.b))}   // whoever falls takes the hand back
     else if(o.t==='chess'){const now=Date.now(); this.chess(o.do==='sit'?this.boards.sit(p.id,p.key,p.name,o.i,o.s,now):o.do==='up'?this.boards.leave(p.id,now):this.boards.hear(p.id,o,now))}
     else if(o.t==='chat'){const text=say(o.text); if(text&&this.chatOk(ws))this.tell({t:'chat',id:p.id,name:p.name,text})}
     else if(o.t==='rtc'){const to=this.find(o.to); if(to)try{to.send(JSON.stringify({t:'rtc',from:p.id,n:o.n,kind:o.kind,data:o.data}))}catch{}}
@@ -101,7 +103,7 @@ export class Campus extends DurableObject{
   // a laptop that went to sleep never says goodbye. every page sends a ping, so silence means it is gone
   sweep(){const now=this.swept=Date.now(); for(const ws of this.ctx.getWebSockets()){const a=this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime()??0, b=this.budget.get(ws)?.t??0, t=Math.max(a,b); if(t&&now-t>GONE)this.drop(ws,4003,'silent')}}
   drop(ws,code,why){this.left(ws); try{ws.close(code,why)}catch{}}
-  left(ws){const p=this.all.get(ws); this.all.delete(ws); this.moved.delete(ws); this.budget.delete(ws); this.chat.delete(ws); if(!p)return; this.hands.left(p.id); this.pets.left(p.id); this.tell({t:'leave',id:p.id}); for(const m of this.cars.left(p.id,Date.now()))this.tell(m); this.chess(this.boards.left(p.id,Date.now())); if(!this.all.size)this.cars.empty(); this.park()}
+  left(ws){const p=this.all.get(ws); this.all.delete(ws); this.moved.delete(ws); this.budget.delete(ws); this.chat.delete(ws); if(!p)return; this.hands.left(p.id); this.pets.left(p.id); this.shoves.left(p.id); this.tell({t:'leave',id:p.id}); for(const m of this.cars.left(p.id,Date.now()))this.tell(m); this.chess(this.boards.left(p.id,Date.now())); if(!this.all.size)this.cars.empty(); this.park()}
   webSocketClose(ws,code){this.left(ws); try{ws.close(code===1005||code===1006?1000:code)}catch{}}
   webSocketError(ws){this.left(ws)}
   // some networks, like a school or a phone provider, block voices between browsers. a TURN key from Cloudflare helps there. without one, most people still hear each other

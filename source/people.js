@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import * as files from './files.js';
 import * as wear from './wear.js';
 import * as hand from './hand.js';
+import * as brawl from './brawl.js';
 const GRIP=hand.GRIP;
 // people sit on their own layer, so the small map and the pictures of the surroundings never catch one. SELF is you, and only the mirror shows it
 export const LAYER=2, SELF=3, ARM=4;   // ARM: your own arm in front of your eyes, during a handshake
@@ -85,9 +86,10 @@ const TWIST=.30, flat=p=>{const q=p.air*.25; out.set(-.12,-1,-.22+q).normalize()
 const base=V(0,0,0), over=V(0,0,0), was=Q(); function lean(p,id,tilt,spine,k){const {rest}=p.b, W=p.W, S=id.RightShoulder, long=(rest[id.RightForeArm].length()+rest[id.RightHand].length())*.975; flat(p); for(let n=0;n<3;n++){was.copy(W[S]); tilt(S,UP,TWIST*k); joint(p,id.RightArm,sh); W[S].copy(was); way.copy(p.to).sub(v.copy(hand.middle(p.b.h.hand)).applyQuaternion(qh)).sub(sh); const short=way.length()-long; if(short<=0)return;
   joint(p,id.Spine,base); over.copy(sh).sub(base).cross(way.normalize()); const l=over.length(); if(l<.05)return; over.divideScalar(l); const a=Math.min(.3,short/l)*k; for(const [i,f] of [[spine[0],.7],[spine[1],1],[spine[2],1.1],[S,1.1],[id.LeftShoulder,1.1],[id.Neck,.6]])tilt(i,over,a*f)}}
 function strokes(p,id,tilt,k){tilt(id.RightShoulder,UP,TWIST*k); flat(p); carry(p,id,p.to,pole.set(-.9,-.15,-.55),k)}
-// only the triangles of the right arm, for your own eyes
-function onlyArm(b){const o=b.lod[0], n=new THREE.BufferGeometry(), I=o.index.array, si=o.attributes.skinIndex.array, sw=o.attributes.skinWeight.array, ids=new Set([b.id.RightShoulder,b.id.RightArm,b.id.RightForeArm,b.id.RightHand]), out=[]; const arm=i=>{let k=i*4; for(let j=1;j<4;j++)if(sw[i*4+j]>sw[k])k=i*4+j; return ids.has(si[k])||si[k]>=hand.FIRST};
-  for(const q in o.attributes)n.setAttribute(q,o.attributes[q]); for(const g of o.groups){const from=out.length; for(let i=g.start;i<g.start+g.count;i+=3)if(arm(I[i])&&arm(I[i+1])&&arm(I[i+2]))out.push(I[i],I[i+1],I[i+2]); if(out.length>from)n.addGroup(from,out.length-from,g.materialIndex)}
+// only the triangles of the right arm, of both arms or of the right leg, for your own eyes
+const ARMS=s=>['Shoulder','Arm','ForeArm','Hand'].map(n=>s+n), OWN={hand:[3,ARMS('Right')],push:[4,[...ARMS('Left').slice(1),...ARMS('Right').slice(1)]],kick:[5,['UpLeg','Leg','Foot','ToeBase'].map(n=>'Right'+n)]};
+function only(b,part){const o=b.lod[0], n=new THREE.BufferGeometry(), I=o.index.array, si=o.attributes.skinIndex.array, sw=o.attributes.skinWeight.array, ids=new Set(OWN[part][1].map(n=>b.id[n])), fingers=part!=='kick', out=[]; const mine=i=>{let k=i*4; for(let j=1;j<4;j++)if(sw[i*4+j]>sw[k])k=i*4+j; return ids.has(si[k])||fingers&&si[k]>=hand.FIRST};
+  for(const q in o.attributes)n.setAttribute(q,o.attributes[q]); for(const g of o.groups){const from=out.length; for(let i=g.start;i<g.start+g.count;i+=3)if(mine(I[i])&&mine(I[i+1])&&mine(I[i+2]))out.push(I[i],I[i+1],I[i+2]); if(out.length>from)n.addGroup(from,out.length-from,g.materialIndex)}
   n.setIndex(new THREE.BufferAttribute(new Uint16Array(out),1)); n.boundingSphere=o.boundingSphere; return n}
 // dancing: knees and hips on the beat, and one of three things for the arms, a new one every eight beats. everybody starts somewhere else. tilt turns a bone in the space of the body, so a forearm does not follow its arm
 function dance(p,id,tilt,spine,k){const b=groove.beat+p.odd*.013, seed=Math.floor(p.odd*7.3), part=Math.floor(b/8), into=clamp((b%8+8)%8*1.6,0,1), dip=.5-.5*Math.cos(b*Math.PI*2), side=Math.sin(b*Math.PI), size=p.height/1.75, knee=.36*dip*k;
@@ -100,7 +102,7 @@ function dance(p,id,tilt,spine,k){const b=groove.beat+p.odd*.013, seed=Math.floo
 export class Person{
   constructor(look,name,self=false,prepare=null,style=null){const g=this.root=new THREE.Group(); this.prepare=prepare; this.self=self; this.gone=false; this.height=1.75; const [p,q]=shade(); this.blob=new THREE.Mesh(p,q); this.blob.position.y=.02; g.add(this.blob);
     if(!self){const s=this.tag=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,fog:false,toneMapped:false})); s.userData.c=document.createElement('canvas'); g.add(s); this.say(name,false)}
-    this.t=Math.random()*60; this.odd=Math.random()*7; this.phase=0; this.w=[1,0,0,0,0]; this.chair=null; this.turn=null; this.last=null; this.sp=0; this.look_=0; this.hand=null; this.arm=0; this.lean=0; this.to=V(0,0,0); this.grip=0; this.other=undefined; this.askew=0; this.solo=false; this.all=false; this.pet=null; this.kneel=0; this.layer(g); this.wear(look,style)}
+    this.t=Math.random()*60; this.odd=Math.random()*7; this.phase=0; this.w=[1,0,0,0,0]; this.chair=null; this.turn=null; this.last=null; this.sp=0; this.look_=0; this.hand=null; this.arm=0; this.lean=0; this.to=V(0,0,0); this.grip=0; this.other=undefined; this.askew=0; this.solo=false; this.all=false; this.pet=null; this.kneel=0; this.blow=this.jolt=this.fall=null; this.flat=[0,0]; this.layer(g); this.wear(look,style)}
   layer(o){o.traverse(x=>x.layers.set(this.self?SELF:LAYER))}
   // change the character, the clothes or the colours. the old ones stay until the new ones are here, and only the last wish counts
   wear(look,style){this.look=look; this.style=style; const key=wear.shape(look,style), now=this.wish; if(now?.key===key){now.style=style; if(this.b?.key===key)wear.paint(this.b,look,style); return this.ready} const wish=this.wish={key,style};
@@ -118,7 +120,7 @@ export class Person{
   pose(dt,s,cam){if(this.seat){this.seat=false; this.w=[1,0,0,0,0]; this.mesh.position.set(0,0,0)} const g=this.root, L=this.last, on=s.seat; if(on){if(!L){this.w=[0,0,0,0,1]; this.turn=on.yaw??s.yaw} else if(!this.chair)this.turning=true; this.chair=on} else if(this.w[SIT]<.004)this.chair=null; let dx=0, dy=0; if(L){dx=s.x-L[0]; dy=s.y-L[1]} const go=Math.hypot(dx,dy), far=go>1.5; this.last=[s.x,s.y]; g.position.set(s.x,s.z,-s.y);
     const now=far||dt<=0?0:Math.min(8,go/dt); this.sp=mix(this.sp,now,1-Math.exp(-dt*11)); const sp=this.sp, moving=sp>.2;
     // the hips turn to where the feet go, the eyes stay where the person looks. backwards the same steps run the other way
-    const ahead=-Math.sin(s.yaw)*dx+Math.cos(s.yaw)*dy, side=Math.cos(s.yaw)*dx+Math.sin(s.yaw)*dy, back=ahead<-Math.abs(side)*.35; let face=this.hand?.face??this.pet?.face, goal=on?.yaw??face??s.yaw; if(on&&on.yaw!==null||face!==undefined)this.turning=true; if(!on&&moving&&!far&&go>1e-4)goal-=clamp(Math.atan2(back?-side:side,Math.abs(ahead)),-1.05,1.05); this.turn??=s.yaw; const off=around(goal-this.turn); if(!on&&moving||Math.abs(around(goal-this.turn))>.8)this.turning=true; if(this.turning){this.turn+=off*(1-Math.exp(-dt*(moving?9:5))); if(!moving&&Math.abs(off)<.04)this.turning=false} g.rotation.set(0,this.turn,0); this.look_=mix(this.look_,clamp(around(s.yaw-this.turn),-1.25,1.25),1-Math.exp(-dt*14)); this.t+=dt;
+    const ahead=-Math.sin(s.yaw)*dx+Math.cos(s.yaw)*dy, side=Math.cos(s.yaw)*dx+Math.sin(s.yaw)*dy, back=ahead<-Math.abs(side)*.35; let face=this.fall?.face??this.hand?.face??this.pet?.face, goal=on?.yaw??face??s.yaw; if(on&&on.yaw!==null||face!==undefined)this.turning=true; if(!on&&moving&&!far&&go>1e-4&&!this.fall)goal-=clamp(Math.atan2(back?-side:side,Math.abs(ahead)),-1.05,1.05); this.turn??=s.yaw; const off=around(goal-this.turn); if(!on&&moving||Math.abs(around(goal-this.turn))>.8)this.turning=true; if(this.turning){this.turn+=off*(1-Math.exp(-dt*(this.fall?14:moving?9:5))); if(!moving&&Math.abs(off)<.04)this.turning=false} if(this.self&&this.blow&&!this.fall)this.turn=s.yaw; g.rotation.set(0,this.turn,0); this.look_=mix(this.look_,clamp(around(s.yaw-this.turn),-1.25,1.25),1-Math.exp(-dt*14)); this.t+=dt;
     const w=this.w, k=1-Math.exp(-dt*9), a=s.ground?0:1, up=on?0:1, step=smooth(.12,1.0,sp), fast=smooth(1.5,5.4,sp); [(1-step)*(1-a)*up,step*(1-fast)*(1-a)*up,step*fast*(1-a)*up,a*up,1-up].forEach((x,i)=>w[i]=mix(w[i],x,i===AIR?1-Math.exp(-dt*13):on||w[SIT]>.02?1-Math.exp(-dt*7):k));
     // pet comes from stroke.js: null, or how far down on the knee somebody is, where they look, and the place on the cat the right hand touches
     {const q=this.pet, goal=q?.k??0; this.kneel=L?this.kneel+clamp(goal-this.kneel,-dt*2,dt*2):goal}
@@ -127,14 +129,16 @@ export class Person{
       // the fingers close when the palms are there, and let go before the arm goes down
       const held=h&&!h.out&&!cat; if(held)this.other=h.long; this.grip=mix(this.grip,cat?.22:held&&this.arm>.9&&v.distanceTo(this.to)<.05?1:0,1-Math.exp(-dt*(held?9:16))); this.askew=held?clamp(around(h.face-this.turn),-.3,.3):this.askew*Math.exp(-dt*7)}
     this.blob.visible=!s.wet&&s.ground&&(!this.self||this.all); const seen=!cam||(v.copy(cam.position).sub(g.position),!(Math.hypot(v.x,v.z)<.42&&v.y>-.3&&v.y<2.2)), d=cam?v.length():2; let foot=false;
-    if(this.b){const b=this.b, sum=w[WALK]+w[RUN], fr=sum>.001?w[RUN]/sum:0, stride=mix(b.walk.stride,b.run.stride,fr), was=this.phase; if(!far&&s.ground)this.phase+=(back?-1:1)*go/(stride*g.scale.x); foot=moving&&!on&&s.ground&&!s.wet&&!far&&Math.floor(was*2+.5)!==Math.floor(this.phase*2+.5); this.phase%=1e3;
-      this.mesh.visible=seen; if(seen){this.mesh.geometry=this.solo?b.lod[3]??=onlyArm(b):b.lod[d<9?0:d<28?1:2]; this.move(b,w,s,d)}}
-    if(cam&&this.tag){const t=this.tag; t.visible=d<45&&seen; const q=clamp(d*.026,.115,.62); t.scale.set(q*t.userData.ratio,q,1); t.position.y=this.height+.1+q*.62-(this.b&&this.chair?w[SIT]*(this.b.idle.hips.y-this.chair.h-.09):0)-smooth(0,1,this.kneel)*.62*this.height/1.75}
+    if(this.b){const b=this.b, sum=w[WALK]+w[RUN], fr=sum>.001?w[RUN]/sum:0, stride=mix(b.walk.stride,b.run.stride,fr), was=this.phase; if(!far&&s.ground)this.phase+=(back?-1:1)*go/(stride*g.scale.x); foot=moving&&!on&&s.ground&&!s.wet&&!far&&!this.fall&&Math.floor(was*2+.5)!==Math.floor(this.phase*2+.5); this.phase%=1e3;
+      this.mesh.visible=seen; if(seen){this.mesh.geometry=this.solo?b.lod[OWN[this.solo][0]]??=only(b,this.solo):b.lod[d<9?0:d<28?1:2]; this.move(b,w,s,d)}}
+    // whoever lies on the ground has the shadow and the name above the body, not above the heels
+    {const [k,z]=this.flat; this.blob.position.z=-z*k; this.blob.scale.set(1,1,1+1.3*k); if(this.mesh)this.mesh.frustumCulled=!this.fall}
+    if(cam&&this.tag){const t=this.tag; t.visible=d<45&&seen; const q=clamp(d*.026,.115,.62); t.scale.set(q*t.userData.ratio,q,1); t.position.y=this.height+.1+q*.62-(this.b&&this.chair?w[SIT]*(this.b.idle.hips.y-this.chair.h-.09):0)-smooth(0,1,this.kneel)*.62*this.height/1.75-this.flat[0]*(this.height-.5); t.position.z=-this.flat[1]*this.flat[0]}
     return foot}
   // in a car, which carries the whole body. on two wheels drive.js draws the rider. pose() takes over again after getting out
-  ride(dt,car,cam){const g=this.root, o=car.o, s=SEAT[car.kind]; g.position.copy(o.position); g.quaternion.copy(o.quaternion); this.t+=dt; this.sp=0; this.last=null; this.turn=null; this.look_=0; this.arm=0; this.kneel=0; this.blob.visible=false; const d=v.copy(cam.position).sub(g.position).length();
+  ride(dt,car,cam){const g=this.root, o=car.o, s=SEAT[car.kind]; g.position.copy(o.position); g.quaternion.copy(o.quaternion); this.t+=dt; this.sp=0; this.last=null; this.turn=null; this.look_=0; this.arm=0; this.kneel=0; this.flat=[0,0]; this.blob.visible=false; const d=v.copy(cam.position).sub(g.position).length();
     if(this.b){const m=this.mesh; m.visible=!!s&&d<40; if(m.visible){m.geometry=this.b.lod[d<9?1:2]; m.position.set(...s); this.seat=true; this.chair=null; this.w=[0,0,0,0,0]; this.move(this.b,this.w,{pitch:0},d)}}
-    const t=this.tag; t.visible=d<90; const q=clamp(d*.026,.115,.9); t.scale.set(q*t.userData.ratio,q,1); t.position.y=(car.r.s.two?1.85:1.5)+.1+q*.62}
+    const t=this.tag; t.visible=d<90; const q=clamp(d*.026,.115,.9); t.scale.set(q*t.userData.ratio,q,1); t.position.y=(car.r.s.two?1.85:1.5)+.1+q*.62; t.position.z=0}
   move(b,w,s,d){const {W,bones}=this, id=b.id, N=bones.length, t=this.t; let sum=0; hipA.set(0,0,0); for(let i=0;i<N;i++)W[i].set(0,0,0,0);
     const add=(p,x)=>{for(let i=0;i<N;i++){const q=p.W[i], o=W[i], f=o.x*q.x+o.y*q.y+o.z*q.z+o.w*q.w<0?-x:x; o.x+=q.x*f; o.y+=q.y*f; o.z+=q.z*f; o.w+=q.w*f} hipA.addScaledVector(p.hips,x); sum+=x};
     const clip=(m,x)=>{if(x<.004)return; const F=m.frames.length-1; let f=((this.phase+m.start)%1+1)%1*F; const i=Math.min(F-1,Math.floor(f)); f-=i; add(m.frames[i],x*(1-f)); add(m.frames[i+1],x*f)}; if(w[0]>.004)add(b.idle,w[0]); clip(b.walk,w[1]); clip(b.run,w[2]); if(w[3]>.004)add(b.air,w[3]); if(this.seat)add(b.sit,1); const sits=this.chair?w[SIT]:0; if(sits>.004)add(b.seated(this.chair.h,!!this.chair.desk),sits); hipA.multiplyScalar(1/sum); for(const q of W)q.normalize();
@@ -148,9 +152,11 @@ export class Person{
     if(this.kneel>.002&&!this.seat&&!sits)kneel(this,id,tilt,spine,this.kneel);
     if(this.arm>.004&&!this.seat){const k=smooth(0,1,this.arm); if(this.soft)strokes(this,id,tilt,k); else reach(this,id,tilt,spine,k)}
     {const k=this.seat?0:smooth(0,1,this.arm); if(k||this.bent)hand.bend(b.h.hand,this.fingers,k,smooth(0,1,this.grip),this.other); this.bent=k>0}
+    // a push, a kick, a hit and a fall come from shove.js, see brawl.js
+    if(!this.seat&&!sits){if(this.jolt)brawl.stagger(this,this.jolt,tilt); if(this.blow&&!this.fall)brawl.strike(this,this.blow,tilt)} this.flat=this.fall&&!this.seat?brawl.fall(this,this.fall,hipA):[0,0];
     this.act?.(W,id,b,tilt);   // npc.js adds its own poses here
     bones[0].position.copy(hipA); for(let i=0;i<N;i++){const p=b.up[i]; if(p<0)bones[i].quaternion.copy(W[i]); else bones[i].quaternion.copy(qc.copy(W[p]).conjugate().multiply(W[i]))}}
-  // of yourself, show only the right arm, on a layer that no mirror sees. or all of you like anybody else, while the camera is outside
+  // of yourself, show only one part of OWN, on a layer that no mirror sees. or all of you like anybody else, while the camera is outside
   alone(yes,all=false){if(yes===this.solo&&all===this.all||!this.mesh)return; this.solo=yes; this.all=all; this.root.traverse(o=>o.layers.set(all?LAYER:SELF)); if(yes)this.mesh.layers.set(ARM)}
   free(){this.gone=true; this.tag?.material.map.dispose(); this.tag?.material.dispose(); this.undress()}
 }

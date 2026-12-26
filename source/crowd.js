@@ -11,6 +11,7 @@ import * as mix from './mix.js';
 import * as chair from './chair.js';
 import * as greet from './greet.js';
 import * as stroke from './stroke.js';
+import * as shove from './shove.js';
 import * as board from './board.js';
 // what the vehicles need, see fleet.js. they load late, so this keeps the news until they are there
 const cars=new Map(), key=crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''); let fleet=null;
@@ -29,7 +30,7 @@ export const call=k=>send({t:'lift',k}), door=(i,on)=>send({t:'door',i,on}), cha
 
 // h: sc, cam, L, dyn, warm, touch, me() with where you stand, up() stands you up, place(taken) to find a free spot, change() when you go on or off line
 export function init(hooks){h=hooks; h.cam.layers.enable(LAYER); h.cam.layers.enable(ARM);
-  stroke.init({...h.pet,send,live,id:()=>me?.id??0,all:()=>all.values(),me:h.me,cam:h.cam,wake,touch:h.touch}); if(!able)return; document.body.classList.add('online'); h.sc.add(group);
+  stroke.init({...h.pet,send,live,id:()=>me?.id??0,all:()=>all.values(),me:h.me,cam:h.cam,wake,touch:h.touch}); shove.init({...h.push,send,live,id:()=>me?.id??0,all:()=>all.values(),me:h.me,cam:h.cam,wake,touch:h.touch,say:h.say,wall:h.wall,box:$('#shove')}); if(!able)return; document.body.classList.add('online'); h.sc.add(group);
   try{name=$('#name').value=localStorage.getItem('name')??''}catch{} room=(new URLSearchParams(location.search).get('room')??'').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,30);
   voice.init({send,id:()=>me?.id??0,sound:()=>sound.S.ctx&&sound.S.voices?{ctx:sound.S.ctx,out:sound.S.voices}:null, radius:mix.radius,reach:mix.reach,people:()=>[...all.values()].filter(p=>p.now).map(p=>({id:p.id,mic:p.mic,far:away(p)})),
     ear:id=>{const p=all.get(id); if(!p?.now)return null; v.set(p.now.x,p.now.z+1.6,-p.now.y).applyMatrix4(h.cam.matrixWorldInverse); return {x:v.x,y:v.y,z:v.z,level:Math.abs(p.now.z-h.me().z)<2.4}}});
@@ -56,7 +57,7 @@ function share(){clearTimeout(telling); if(state!=='on')return; Object.assign(me
 export function enter(){if(!able)return; rename(); window.watchLogin?.(name); if(state==='off')join()}
 function join(){clearTimeout(retry); state='wait'; const r=(room||'campus')+(part>1?'-'+part:''), s=ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/ws?room='+r); s.binaryType='arraybuffer'; heard=performance.now();
   s.onopen=()=>{asked=name; const w=mine??me; said=mine&&JSON.stringify(mine); send({t:'hello',key,name:name||me?.name,look:w?.look,style:w?.style})}; s.onmessage=e=>{if(s!==ws)return; heard=performance.now(); if(typeof e.data!=='string')moves(e.data); else if(e.data!=='pong')got(JSON.parse(e.data))};
-  s.onclose=e=>{if(s!==ws)return; ws=null; const was=state; state='wait'; for(const id of [...all.keys()])leave(id); voice.reset(); greet.lost(); stroke.lost(); board.lost(); if(was==='on'){fleet?.lost(); h.change()} if(e.code===4001&&part<20){part++; return join()} if(tries>3)part=1; retry=setTimeout(join,Math.min(30e3,1000*2**tries++)*(.7+Math.random()*.6)); show()}}
+  s.onclose=e=>{if(s!==ws)return; ws=null; const was=state; state='wait'; for(const id of [...all.keys()])leave(id); voice.reset(); greet.lost(); stroke.lost(); shove.lost(); board.lost(); if(was==='on'){fleet?.lost(); h.change()} if(e.code===4001&&part<20){part++; return join()} if(tries>3)part=1; retry=setTimeout(join,Math.min(30e3,1000*2**tries++)*(.7+Math.random()*.6)); show()}}
 setInterval(()=>{if(ws?.readyState===1){if(performance.now()-heard>150e3)ws.close(); else ws.send('ping')}},25e3);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hidden=voice.S.on; if(hidden)talk(false)} else{if(hidden)talk(true); hidden=false; if(state==='wait'&&!ws){tries=0; join()}}}); let hidden=false;   // nobody hears you while you read another tab
 function got(m){const p=all.get(m.id);
@@ -65,7 +66,7 @@ function got(m){const p=all.get(m.id);
   else if(m.t==='car'){for(const r of m.c){const c=cars.get(r[0]); if(c)c.r=r; else cars.set(r[0],{by:0,r})} fleet?.news(m)} else if(m.t==='seat'){const c=cars.get(m.i); if(c)c.by=m.by; else cars.set(m.i,{by:m.by,r:null}); fleet?.seat(m)} else if(m.t==='hit')fleet?.hit(m); else if(m.t==='noise')fleet?.noise(m)
   else if(m.t==='join'){add(m.p); tell(m.p.name+' joined')} else if(m.t==='leave'){if(p){tell(p.name+' left'); leave(m.id)}}
   else if(m.t==='name'){if(p){p.name=m.name} else if(m.id===me?.id){me.name=m.name; note(); tell('You are now '+m.name)}} else if(m.t==='mic'){if(p)p.mic=m.on} else if(m.t==='look'){if(p){p.look=m.look; p.style=tidy(m.style); p.body.wear(p.look,p.style)}}
-  else if(m.t==='shake')greet.news(m); else if(m.t==='pet')stroke.news(m); else if(m.t==='chess')board.news(m); else if(m.t==='disco')party(m.s); else if(m.t==='lift')cabin(m.s); else if(m.t==='door'){const d=h.dyn[m.i]; if(d?.man&&!d.lock)d.on=m.on}
+  else if(m.t==='shake')greet.news(m); else if(m.t==='pet')stroke.news(m); else if(m.t==='push')shove.news(m); else if(m.t==='chess')board.news(m); else if(m.t==='disco')party(m.s); else if(m.t==='lift')cabin(m.s); else if(m.t==='door'){const d=h.dyn[m.i]; if(d?.man&&!d.lock)d.on=m.on}
   else if(m.t==='chat'){const own=m.id===me?.id, look=own?me?.look:p?.look; h.chat?.({id:m.id,name:m.name,text:m.text,own,color:Number.isInteger(look)?`hsl(${30+Math.round(look*111)%300} 72% 72%)`:''})}
   else if(m.t==='rtc'){if(all.has(m.from))voice.hear(m)} else if(m.t==='ice')voice.gotIce(m.servers)}
 let met=false, partied=false;   // PostHog hears of the first person and the first disco of a visit
@@ -74,7 +75,7 @@ const cabin=s=>{clock(s.t); liftSync(h.L,s,(h.last()-s.t-skew)/1000)};   // the 
 function add(q){if(all.has(q.id))return; const style=tidy(q.style), p={...q,style,body:new Person(q.look,q.name,false,warm,style),buf:[],now:null}; p.body.root.visible=false; group.add(p.body.root); all.set(p.id,p); if(!met){met=true; window.watch?.('people_met')} if(q.at)p.buf.push(read(q.at,-1e9))}
 function leave(id){const p=all.get(id); if(!p)return; voice.drop(id); if(p.spot)chair.back(p.spot); group.remove(p.body.root); p.body.free(); all.delete(id)}
 const read=([x,y,z,yaw,pitch,f],t)=>({t,x,y,z,yaw:yaw/1e4,pitch:pitch/80,f});
-// your own body. alone you get one as soon as you pet a cat
+// your own body. alone you get one as soon as you pet a cat, push or kick
 function wake(){if(body||state==='wait'&&!tries||!/^https?:$/.test(location.protocol))return; const {look,style}=state==='on'?me:preview(); body=new Person(look,'',true,warm,style??null); h.sc.add(body.root)}
 // how far our clock is from the one of the server. the fastest news tells it best
 function clock(t){const off=performance.now()-t; if(skew===null||Math.abs(off-skew)>5000||off<skew)skew=off; else skew+=(off-skew)*.01}
@@ -88,9 +89,9 @@ function where(p,t){const B=p.buf; if(!B.length)return null; while(B.length>1&&B
 function sitting(p,q,s){const spot=q.f&SIT?p.spot&&Math.hypot(p.spot.x-q.x,p.spot.y-q.y)<.3&&Math.abs(p.spot.z-q.z)<.5?p.spot:chair.at(q.x,q.y,q.z):null, desk=!!(q.f&DESK); if(p.spot&&p.spot!==spot)chair.back(p.spot); p.spot=spot;
   if(spot){if(desk)chair.roll(spot,q.x,q.y,q.yaw); else chair.back(spot); if(s.sit&&p.id<me.id&&chair.at(s.x,s.y,s.z)===spot)h.up()}
   return q.f&SIT?{h:spot?.h??.475,yaw:desk?q.yaw:spot?.yaw??null,desk}:null}
-// you see yourself only in the mirror of the cabin, your own arm while you give somebody your hand, and all of you while you pet a cat
-function own(dt,s){if(!body)return; const pet=!!body.pet||body.kneel>.002, arm=!s.cab&&!pet&&(!!body.hand||body.arm>.02); body.alone(arm,pet); body.root.visible=s.cab||arm||pet; if(s.cab||arm||pet)body.pose(dt,s,pet?h.cam:null); else{body.arm=body.kneel=0; body.last=body.turn=null}}
-let tick=0; export function update(dt){const now=performance.now(), s=h.me(); stroke.update(body); if(!able||state==='off')return own(dt,s);
+// you see yourself only in the mirror of the cabin, your own arm while you give somebody your hand, both arms or the leg while you push or kick, and all of you while you pet a cat
+function own(dt,s){if(!body)return; const pet=!!body.pet||body.kneel>.002, arm=s.cab||pet||body.fall?false:body.blow?body.blow.kick?'kick':'push':(!!body.hand||body.arm>.02)&&'hand'; body.alone(arm,pet); body.root.visible=s.cab||!!arm||pet; if(s.cab||arm||pet)body.pose(dt,s,pet?h.cam:null); else{body.arm=body.kneel=0; body.last=body.turn=null}}
+let tick=0; export function update(dt){const now=performance.now(), s=h.me(); stroke.update(body); shove.update(dt,body); if(!able||state==='off')return own(dt,s);
   if(state==='on'){
     if(now-sentAt>=SEND){const f=(s.ground?G:0)|(s.wet?WET:0)|(s.cab?CAB:0)|(s.open?OPEN:0)|(s.sit?SIT:0)|(s.desk?DESK:0), z=s.cab?s.z-h.L.z:s.z, yaw=Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw)), key=[s.x.toFixed(2),s.y.toFixed(2),z.toFixed(2),yaw.toFixed(2),s.pitch.toFixed(2),f].join(); if(key!==sent&&ws?.readyState===1){sent=key; sentAt=now; const d=new DataView(new ArrayBuffer(16)); d.setFloat32(0,s.x,true); d.setFloat32(4,s.y,true); d.setFloat32(8,z,true); d.setInt16(12,Math.round(yaw*1e4),true); d.setInt8(14,Math.round(s.pitch*80)); d.setUint8(15,f); ws.send(d.buffer)}}
     board.update(); greet.update(body); for(const p of all.values()){const q=p.now=where(p,now-(skew??0)-LATE); p.body.root.visible=!!q; if(!q)continue; p.body.say(p.name,p.mic&&voice.talking(p.id)); const car=fleet?.of(p.id); p.drives=!!car; if(car){const o=car.o.position; q.x=o.x; q.y=-o.z; q.z=o.y; p.body.ride(dt,car,h.cam)} else if(q.seat=sitting(p,q,s),p.body.pose(dt,q,h.cam))sound.walker(q.x,q.y,q.z,p.body.sp>4.4,q.f&CAB?'stepscab':q.f&OPEN?'out':'stepsin')}

@@ -1,0 +1,30 @@
+// node test_push.mjs   checks the rules of pushing and kicking and what the real room makes of them, without a network
+import assert from 'node:assert/strict';
+import {createRequire} from 'module';
+import {writeFileSync,mkdirSync} from 'fs';
+import {reaches,away,Shoves,REACH,WAIT,WORTH,FALL,FORGET,SAFE,DOWN,HIT} from './push.js';
+const P=(x,y,deg=0,f=1,z=0)=>({x,y,z,yaw:deg*Math.PI/180,f}), A=P(0,0), T=1e12;   // 0 looks along +y, 180 back
+assert.ok(reaches(A,P(0,1.4))); assert.ok(reaches(A,P(0,1.4,180)),'from behind and from the front'); assert.ok(!reaches(A,P(0,REACH+.05)),'too far'); assert.ok(!reaches(A,P(0,-1)),'behind you'); assert.ok(!reaches(A,P(1,.1)),'beside you'); assert.ok(reaches(A,P(0,-.1)),'right on you');
+for(const f of [1|16,2])assert.ok(!reaches(A,P(0,1,0,f))&&!reaches(P(0,0,0,f),P(0,1)),'not on a chair and not in the pool'); assert.ok(!reaches(A,P(0,1,0,1,3.2)),'not through a floor'); assert.ok(!reaches(A,null)&&!reaches(null,A),'nobody at the wheel');
+assert.deepEqual(away(A,P(0,1)),[0,1]); assert.ok(away(P(0,0,90),P(0,0)).every((v,i)=>Math.abs(v-[-1,0][i])<1e-9));
+{const where={1:A,2:P(0,1.2),3:P(.4,.1,-20),4:P(9,9)}, at=id=>where[id]??null, no=()=>false, UPAGAIN=(HIT[0]+DOWN)*1000; let h=new Shoves(), t=T; const push=(a=1,b=2,kick=false,busy=no)=>h.want(a,b,kick,at,busy,t)[0], later=()=>t+=WAIT[1];
+  let m=push(); assert.deepEqual(m,{t:'push',a:1,b:2,kick:false,x:0,y:1,fall:false}); assert.equal(push(),undefined,'not twice at once'); assert.equal(push(3,2)?.b,2,'but two people can push');
+  for(let i=2;i<FALL-1;i++){later(); assert.equal(push().fall,false)} later(); m=push(); assert.equal(m.fall,true,'too many of them, whoever they come from'); assert.ok(h.down(2,t)); later(); assert.equal(push(2,1),undefined,'whoever lies there pushes nobody'); assert.equal(push().b,0,'and nobody hits somebody who lies there');
+  const fell=h.hurt.get(2).t; t=fell+UPAGAIN+10; assert.ok(!h.down(2,t)); assert.equal(push(2,4).b,0,'on the feet again'); later(); assert.equal(push().b,0,'a moment of peace'); t=fell+UPAGAIN+SAFE+WAIT[1]; assert.equal(push().fall,false,'then it begins from the start');
+  h=new Shoves(); for(let i=0;i<FALL/WORTH[1];i++){later(); m=push(1,2,true); assert.equal(m.kick,true)} assert.equal(m.fall,true,'a kick counts like two pushes');
+  h=new Shoves(); for(let i=0;i<FALL*3;i++){t+=FORGET+1; assert.equal(push().fall,false,'a push now and then is forgotten')}
+  h=new Shoves(); assert.equal(push(1,4).b,0,'nobody there, so it goes into the air'); later(); for(const b of [1,99,null,'x',{}]){assert.equal(push(1,b).b,0,'nonsense'); later()} assert.equal(push(1,2,false,id=>id===2).b,0,'a hand or a cat is a safe place'); later(); assert.equal(push(1,2,false,id=>id===1),undefined); assert.equal(push(99,2),undefined);
+  later(); push(); h.left(1); h.left(2); assert.equal(h.rest.size+h.hurt.size,0)}
+// the real room
+const esbuild=createRequire(import.meta.url)('esbuild'); mkdirSync(new URL('out',import.meta.url),{recursive:true});
+const built=await esbuild.build({entryPoints:[new URL('server.js',import.meta.url).pathname],bundle:true,write:false,format:'esm',plugins:[{name:'cf',setup(b){b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'cf',namespace:'cf'})); b.onLoad({filter:/.*/,namespace:'cf'},()=>({contents:'export class DurableObject{constructor(c,e){this.ctx=c;this.env=e}}'}))}}]});
+const out=new URL('out/t_push.mjs',import.meta.url); writeFileSync(out,built.outputFiles[0].text); globalThis.WebSocketRequestResponsePair??=class{}; const {Campus}=await import(out);
+let done; const room=new Campus({storage:{get:async()=>undefined,put:async()=>{},delete:async()=>{},setAlarm(){},deleteAlarm(){}},getWebSockets:()=>[],setWebSocketAutoResponse(){},blockConcurrencyWhile:f=>done=f()},{}); await done;
+const join=async at=>{const got=[], w={got,send:m=>{if(typeof m==='string')got.push(JSON.parse(m))},serializeAttachment(){},close(){},say:o=>room.webSocketMessage(w,JSON.stringify(o)),go:(x,y,yaw,f=1)=>{const d=new DataView(new ArrayBuffer(16)); d.setFloat32(0,x,true); d.setFloat32(4,y,true); d.setInt16(12,yaw*1e4,true); d.setUint8(15,f); return room.webSocketMessage(w,d.buffer)},all:t=>got.filter(m=>m.t===t),last:t=>got.filter(m=>m.t===t).at(-1)}; await w.say({t:'hello'}); w.id=got[0].id; if(at)await w.go(...at); return w};
+const real=Date.now; let ahead=0; Date.now=()=>real()+ahead; const a=await join([0,0,0]), b=await join([0,1.2,Math.PI]), c=await join([0,2.4,Math.PI]);
+await a.say({t:'push',to:b.id,kick:false}); for(const w of [a,b,c])assert.deepEqual(w.last('push'),{t:'push',a:a.id,b:b.id,kick:false,x:0,y:1,fall:false},'everybody hears it'); await a.say({t:'push',to:b.id}); assert.equal(c.all('push').length,1,'not twice at once');
+await c.say({t:'shake',to:b.id}); assert.equal(c.last('shake'),undefined,'b looks away from c'); await b.say({t:'shake',to:a.id}); assert.equal(a.last('shake').s,'ask'); ahead+=1000; await a.say({t:'push',to:b.id,kick:true}); assert.equal(c.last('push').fall,false); ahead+=1000; await a.say({t:'push',to:b.id,kick:'yes'}); assert.deepEqual([c.last('push').kick,c.last('push').fall],[false,true],'b falls'); assert.equal(a.last('shake').s,'off','and the hand goes down');
+await b.say({t:'push',to:a.id}); await b.say({t:'shake',to:a.id}); await b.say({t:'pet',i:3,late:1,off:[0,0],yaw:0,side:0,walk:.5}); assert.equal(a.last('push').a,a.id); assert.equal(a.last('shake').s,'off'); assert.equal(a.last('pet'),undefined,'whoever lies there does nothing');
+ahead+=(HIT[1]+DOWN)*1000+SAFE+100; await b.say({t:'shake',to:a.id}); await a.say({t:'shake',to:b.id}); assert.equal(a.last('shake').s,'yes','up again'); ahead+=500; const n=c.all('push').length; await a.say({t:'push',to:b.id}); assert.equal(c.all('push').length,n,'no push during a handshake'); await c.say({t:'push',to:b.id}); assert.equal(c.last('push').b,0,'and nobody disturbs one');
+room.webSocketClose(b,1000); room.webSocketClose(a,1000); room.webSocketClose(c,1000); assert.equal(room.shoves.rest.size+room.shoves.hurt.size,0); Date.now=real;
+console.log('push: all fine'); process.exit(0);
