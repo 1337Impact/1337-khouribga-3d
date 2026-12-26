@@ -4,16 +4,45 @@ import numpy as np,subprocess,os
 SR=44100; BPM=118; BARS=32; PAD=.5; BEAT=60/BPM; N=round(BARS*4*BEAT*SR); R=np.random.default_rng(1337); TAU=2*np.pi
 def env(n,a,d,s=0,r=.02,hold=0):   # attack, decay to s, release at the end
     t=np.arange(n)/SR; e=np.minimum(1,t/max(a,1e-4))*np.where(t<a+hold,1,s+(1-s)*np.exp(-(t-a-hold)/d)); k=min(n,int(r*SR)); e[-k:]*=np.linspace(1,0,k); return e
-def band(x,lo,hi):
-    f=np.fft.rfftfreq(len(x),1/SR); g=1/np.sqrt(1+(f/hi)**6); g=g*(1/np.sqrt(1+(lo/np.maximum(f,1))**6) if lo else 1); return np.fft.irfft(np.fft.rfft(x)*g,len(x))
+def _smooth(n):
+    best=1<<n.bit_length()
+    p5=1
+    while p5<best:
+        p3=p5
+        while p3<best:
+            m=p3
+            while m<n: m<<=1
+            if m<best: best=m
+            p3*=3
+        p5*=5
+    return best
+def band(x,lo,hi,wrap=False):
+    n=len(x)
+    if wrap and n>65536:
+        M=_smooth(n+4096); pad=M-n; p0=pad>>1; p1=pad-p0
+        y=np.concatenate([x[-p0:],x,x[:p1]]) if p0 else np.concatenate([x,x[:p1]])
+        f=np.fft.rfftfreq(M,1/SR); g=1/np.sqrt(1+(f/hi)**6); g=g*(1/np.sqrt(1+(lo/np.maximum(f,1))**6) if lo else 1)
+        return np.fft.irfft(np.fft.rfft(y)*g,M)[p0:p0+n]
+    f=np.fft.rfftfreq(n,1/SR); g=1/np.sqrt(1+(f/hi)**6); g=g*(1/np.sqrt(1+(lo/np.maximum(f,1))**6) if lo else 1); return np.fft.irfft(np.fft.rfft(x)*g,n)
 hz=lambda m:440*2**((m-69)/12)
-def saw(f,n,cut,ph=None):   # a sum of overtones, so nothing folds back. cut darkens it
-    t=np.arange(n)/SR; o=np.zeros(n)
-    for k in range(1,int(min(15000,cut*3)/f)+1): o+=np.sin(TAU*f*k*t+(0 if ph is None else ph*k))/k/np.sqrt(1+(f*k/cut)**4)
-    return o*.6
+_SAW_TAB={}; _SAW_M=4096
+def saw(f,n,cut,ph=None):   # bandlimited sawtooth via single-cycle IFFT wavetable + linear interpolation
+    key=(round(f,2),cut); tab=_SAW_TAB.get(key)
+    if tab is None:
+        K=int(min(15000,cut*3)/f); S=np.zeros(_SAW_M//2+1,complex)
+        if K>=1:
+            k=np.arange(1,K+1,dtype=float)
+            S[1:K+1]=-0.5j*_SAW_M*(0.6/(k*np.sqrt(1.0+(f*k/cut)**4)))
+        t=np.fft.irfft(S,_SAW_M); tab=np.empty(_SAW_M+1); tab[:-1]=t; tab[-1]=t[0]; _SAW_TAB[key]=tab
+    pos=((np.arange(n)*(f/SR)+(0.0 if ph is None else ph/TAU))%1.0)*_SAW_M
+    i0=pos.astype(np.int32); frac=pos-i0
+    return tab[i0]+frac*(tab[i0+1]-tab[i0])
 L=np.zeros((N,2))
 def put(bus,x,beat,g=1,pan=0):   # the end of a note goes on at the start of the loop
-    i=int(round(beat*BEAT*SR))%N; idx=(i+np.arange(len(x)))%N; bus[idx,0]+=x*g*np.cos((pan+1)*np.pi/4)*1.414; bus[idx,1]+=x*g*np.sin((pan+1)*np.pi/4)*1.414
+    i=int(round(beat*BEAT*SR))%N; m=len(x); gl=g*np.cos((pan+1)*np.pi/4)*1.414; gr=g*np.sin((pan+1)*np.pi/4)*1.414
+    if i+m<=N: bus[i:i+m,0]+=x*gl; bus[i:i+m,1]+=x*gr
+    else:
+        k=N-i; bus[i:,0]+=x[:k]*gl; bus[i:,1]+=x[:k]*gr; bus[:m-k,0]+=x[k:]*gl; bus[:m-k,1]+=x[k:]*gr
 bus=lambda:np.zeros((N,2)); drums,bass,keys,strs,lead=[bus() for _ in range(5)]
 # drums
 n=int(.34*SR); t=np.arange(n)/SR; kick=np.sin(TAU*(48*t+(150/38)*(1-np.exp(-38*t))))*np.exp(-t*9)+band(R.normal(size=n),2000,7000)*np.exp(-t*300)*.25; kick=np.tanh(kick*1.5)*env(n,.001,9)
@@ -57,8 +86,12 @@ for bar in range(BARS):
 ph=(np.arange(N)/SR/BEAT)%1; on=np.repeat([0 if b in range(16,22) else 1 for b in range(BARS)],4); on=on[np.minimum((np.arange(N)/SR/BEAT).astype(int),BARS*4-1)]; duck=(1-.62*on*np.exp(-ph*5.5))[:,None]
 out=drums*.9+bass*(.35+.65*duck)+keys*(.5+.5*duck)+strs*duck+lead*(.6+.4*duck)
 wet=np.zeros_like(out); src=keys*.5+strs*.5+lead*.8+drums*.05; ir=R.normal(size=(int(1.6*SR),2))*np.exp(-np.arange(int(1.6*SR))/SR*4.2)[:,None]   # a room, around the end of the loop as well
-for c in(0,1): wet[:,c]=np.fft.irfft(np.fft.rfft(src[:,c])*np.fft.rfft(np.pad(band(ir[:,c],250,6500),(0,N-len(ir)))),N)
-out+=wet*.018; mid=out.mean(1,keepdims=True); low=np.stack([band(out[:,c]-mid[:,0],140,20000) for c in(0,1)],1); out=mid+low   # the lowest notes stay in the middle
+# N=2870237 is prime; linear convolution at smooth FFT length M wrapped mod N is exact and avoids Bluestein fallback
+M_conv=_smooth(N+len(ir)-1)
+for c in(0,1):
+    y=np.fft.irfft(np.fft.rfft(src[:,c],M_conv)*np.fft.rfft(band(ir[:,c],250,6500),M_conv),M_conv)
+    wet[:,c]=y[:N]; wet[:len(ir)-1,c]+=y[N:N+len(ir)-1]
+out+=wet*.018; mid=out.mean(1,keepdims=True); low=np.stack([band(out[:,c]-mid[:,0],140,20000,wrap=True) for c in(0,1)],1); out=mid+low   # the lowest notes stay in the middle
 out*=.17/np.sqrt((out**2).mean()); out=np.tanh(out*1.05)*.94
 p=int(PAD*SR); a=np.concatenate([out[-p:],out,out[:p]]).astype(np.float32); os.makedirs('audio',exist_ok=True)
 subprocess.run(['ffmpeg','-y','-loglevel','error','-f','f32le','-ar',str(SR),'-ac','2','-i','-','-b:a','112k','-map_metadata','-1','audio/disco.mp3'],input=a.tobytes(),check=True)
