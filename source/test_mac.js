@@ -7,6 +7,7 @@ async function test(b,kind){const c=await b.newContext(KINDS[kind]), p=await c.n
   await p.routeWebSocket(/^ws:\/\/localhost\/ws/,()=>{}); // Keep the multiplayer room offline in this fixture.
   await p.route('http://localhost/',r=>r.fulfill({path:__dirname+'/out/walk2.html'}));
   await p.route('http://localhost/a/**',r=>r.fulfill({path:__dirname+'/out/site'+new URL(r.request().url()).pathname}));   // the characters
+  await p.route('http://localhost/lang',r=>r.fulfill({body:''}));
   await p.route('http://localhost/stars',r=>r.fulfill({json:{stars}}));
   await p.goto('http://localhost/'); await p.waitForFunction('window.T&&T.ready&&T.furnished',null,{timeout:120000});
   // a computer without a graphics card draws two frames a second. so it draws only what goes into a picture, and counts what it would have drawn
