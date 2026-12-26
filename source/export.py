@@ -12,12 +12,14 @@ def mat(n):
     if n.startswith('img:'): _,im,em,al=n.split(':'); em=float(em); h,a,ro,me,gl='ffffff',1,.6,0,0; tx=im
     else: h,a,ro,me,gl=MATS[n]; em=0; al='0'; tx=TEX.get(n,(None,))[0]
     c=[lin(int(h[i:i+2],16)/255) for i in(0,2,4)]; s.inputs['Base Color'].default_value=(*c,1); s.inputs['Roughness'].default_value=ro; s.inputs['Metallic'].default_value=me; s.inputs['Alpha'].default_value=a; m.diffuse_color=(*c,a)
+    pic={}
     if tx:
         t=nt.nodes.new('ShaderNodeTexImage'); t.image=image(tx)
-        if em: nt.links.new(t.outputs[0],s.inputs['Emission Color']); s.inputs['Emission Strength'].default_value=em; s.inputs['Base Color'].default_value=(.02,.02,.02,1); s.inputs['Roughness'].default_value=.25
-        else: nt.links.new(t.outputs[0],s.inputs['Base Color'])
+        if em: nt.links.new(t.outputs[0],s.inputs['Emission Color']); s.inputs['Emission Color'].default_value=(1,1,1,1); s.inputs['Emission Strength'].default_value=em; s.inputs['Base Color'].default_value=(.02,.02,.02,1); s.inputs['Roughness'].default_value=.25; pic['emissive']=tx
+        else: nt.links.new(t.outputs[0],s.inputs['Base Color']); s.inputs['Base Color'].default_value=(1,1,1,1); pic['map']=tx
         if al=='1': nt.links.new(t.outputs[1],s.inputs['Alpha'])
-    if n in REL: rn,rs=REL[n]; q=nt.nodes.new('ShaderNodeTexImage'); q.image=image(rn); q.image.colorspace_settings.name='Non-Color'; w=nt.nodes.new('ShaderNodeNormalMap'); w.inputs[0].default_value=rs; nt.links.new(q.outputs[0],w.inputs[1]); nt.links.new(w.outputs[0],s.inputs['Normal'])
+    if n in REL: rn,rs=REL[n]; q=nt.nodes.new('ShaderNodeTexImage'); q.image=image(rn); q.image.colorspace_settings.name='Non-Color'; w=nt.nodes.new('ShaderNodeNormalMap'); w.inputs[0].default_value=rs; nt.links.new(q.outputs[0],w.inputs[1]); nt.links.new(w.outputs[0],s.inputs['Normal']); pic['normal']=rn; (pic.update(bump=float(rs)) if rs!=1 else None)
+    if pic: m['pic']=pic
     if gl: s.inputs['Emission Color'].default_value=(*c,1); s.inputs['Emission Strength'].default_value=gl
     if a<1 or al=='1': m.surface_render_method='BLENDED'
     bm[n]=m; return m
@@ -46,12 +48,22 @@ def libparts(L,lo,swap={}):
             ids=sorted({j for p in ps for j in p.vertices}); q={j:k for k,j in enumerate(ids)}; out.append((mn,[vs[j] for j in ids],[tuple(q[j] for j in p.vertices) for p in ps],None if mn in TEX else [tuple(uv[k].uv) for p in ps for k in p.loop_indices]))
     return out
 SOFT={'palm','tree','jet','snack','disc','discw','ring','tube','star','sqlamp','framelamp','spot','boxbaf','bafb','bafl','bafw','imac','snackc','coffee','coffeeart','chess'}|{n for n in FOOT if n[:5]=='item_'}
-def soften(ps):   # small rounded edges, so light catches them
-    out=[]
+import bmesh,numpy as np
+def soften(ps):   # small rounded edges, so light catches them (in-memory bmesh, no depsgraph rebuild)
+    out=[]; ang=math.radians(52)
     for n,v,f,uv in ps:
         if n.startswith('img:'): out.append((n,v,f,uv)); continue
-        me=bpy.data.meshes.new('s'); me.from_pydata(v,[],f); me.update(); o=bpy.data.objects.new('s',me); sc.collection.objects.link(o); m=o.modifiers.new('b','BEVEL'); m.width=.007; m.segments=2; m.limit_method='ANGLE'; m.angle_limit=math.radians(52); m.use_clamp_overlap=True
-        r=bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); out.append((n,[tuple(x.co) for x in r.vertices],[tuple(p.vertices) for p in r.polygons],None)); bpy.data.objects.remove(o)
+        bm_=bmesh.new()
+        for co in v: bm_.verts.new(co)
+        bm_.verts.ensure_lookup_table()
+        for q in f:
+            try: bm_.faces.new([bm_.verts[i] for i in q])
+            except ValueError: pass
+        bm_.normal_update()
+        edges=[e for e in bm_.edges if len(e.link_faces)==2 and e.calc_face_angle(0)>ang]
+        if edges: bmesh.ops.bevel(bm_,geom=edges,offset=.007,offset_type='OFFSET',segments=2,profile=.5,affect='EDGES',clamp_overlap=True)
+        bm_.verts.index_update()
+        out.append((n,[tuple(x.co) for x in bm_.verts],[tuple(x.index for x in p.verts) for p in bm_.faces],None)); bm_.free()
     return out
 cols={}
 def link(o,coll):
@@ -148,20 +160,39 @@ for a,L in ATL.items():
 cm=bpy.data.meshes.new('COLLIDER'); cm.from_pydata(COL[0],[],COL[1]); cm.polygons.foreach_set('use_smooth',[True]*len(COL[1])); co=link(bpy.data.objects.new('COLLIDER',cm),'Collider'); main.append(co)
 tm=[]
 for n,(me,_) in T_.items(): o=link(bpy.data.objects.new('T|'+n,me),'Library'); tm.append(o); main.append(o)
-sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=24; w=bpy.data.worlds.new('ao'); sc.world=w; w.light_settings.distance=.45
-gp=bpy.data.meshes.new('gp'); gp.from_pydata([(-4,-4,-.001),(4,-4,-.001),(4,4,-.001),(-4,4,-.001)],[],[(0,1,2,3)]); gp=bpy.data.objects.new('gp',gp); sc.collection.objects.link(gp); [setattr(o,'hide_render',True) for o in main if o.name[:2]!='T|']
-for o in tm: o.hide_render=True
+ao_dir=os.path.join(os.path.dirname(os.path.abspath(OUT)),'ao_cache'); os.makedirs(ao_dir,exist_ok=True); ao_mem={}; ao_ready=False; gp=None
+def ao_hash(me):
+    h=hashlib.md5(b'ao24_0.45_v1')
+    v=np.empty(len(me.vertices)*3,'f4'); me.vertices.foreach_get('co',v); h.update(v.tobytes())
+    l=np.empty(len(me.loops),'i4'); me.loops.foreach_get('vertex_index',l); h.update(l.tobytes())
+    p=np.empty(len(me.polygons),'i4'); me.polygons.foreach_get('loop_total',p); h.update(p.tobytes())
+    return h.hexdigest()[:16]
 for o in tm:
     n=o.name[2:]
     if n in SOFT-{'imac','chess'} or n[:2]=='o_' or n[-3:]=='~lo': continue
-    ca=o.data.color_attributes.new('Col','BYTE_COLOR','POINT'); o.data.color_attributes.active_color=ca; o.hide_render=False; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active=o
-    bpy.ops.object.bake(type='AO',target='VERTEX_COLORS'); o.hide_render=True
-    q=[0.0]*(4*len(ca.data)); ca.data.foreach_get('color',q); q=[1.0 if i%4==3 else .28+.72*min(1,c*1.05) for i,c in enumerate(q)]; ca.data.foreach_set('color',q)
-bpy.data.objects.remove(gp); [setattr(o,'hide_render',False) for o in main]
+    me=o.data; ca=me.color_attributes.new('Col','BYTE_COLOR','POINT'); me.color_attributes.active_color=ca
+    h=ao_hash(me); cf=os.path.join(ao_dir,h+'.npy'); q=ao_mem.get(h)
+    if q is None and os.path.exists(cf):
+        try:
+            q=np.load(cf)
+            if len(q)!=4*len(ca.data): q=None
+        except Exception: q=None
+    if q is None:
+        if not ao_ready:
+            sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=24; w=bpy.data.worlds.new('ao'); sc.world=w; w.light_settings.distance=.45
+            gpm=bpy.data.meshes.new('gp'); gpm.from_pydata([(-4,-4,-.001),(4,-4,-.001),(4,4,-.001),(-4,4,-.001)],[],[(0,1,2,3)]); gp=bpy.data.objects.new('gp',gpm); sc.collection.objects.link(gp)
+            for u in main: u.hide_render=True
+            ao_ready=True
+        o.hide_render=False; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active=o
+        bpy.ops.object.bake(type='AO',target='VERTEX_COLORS'); o.hide_render=True
+        q=np.empty(4*len(ca.data),'f4'); ca.data.foreach_get('color',q); q=q.reshape(-1,4); q[:,:3]=.28+.72*np.minimum(1.0,q[:,:3]*1.05); q[:,3]=1.0; q=q.ravel()
+        np.save(cf,q)
+    ao_mem[h]=q; ca.data.foreach_set('color',q)
+if ao_ready: bpy.data.objects.remove(gp); [setattr(o,'hide_render',False) for o in main]
 json.dump(LAY,open(OUT+'_layout.json','w'))   # says which light pictures still fit
 print('triangles building',sum(tri(p) for l,p in G_.items() if l[0]!='T'),'pieces',sum(T_[i[0]][1] for i in INST),'collider',sum(len(q)-2 for q in COL[1]))
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in main]
-bpy.ops.export_scene.gltf(filepath=OUT+'.glb',export_format='GLB',use_selection=True,export_yup=True,export_animations=False,export_extras=True,export_image_format='WEBP',export_image_quality=82,export_vertex_color='ACTIVE',export_active_vertex_color_when_no_material=True)
+bpy.ops.export_scene.gltf(filepath=OUT+'.glb',export_format='GLB',use_selection=True,export_yup=True,export_animations=False,export_extras=True,export_image_format='NONE',export_vertex_color='ACTIVE',export_active_vertex_color_when_no_material=True)
 json.dump({'dyn':DYN,'inst':[[i[0],int(i[1]),*[round(c,3) for c in i[2:]]] for i in INST],'lamps':NL},open(OUT+'.json','w'),separators=(',',':'))
 for o in tm: bpy.data.objects.remove(o)
 bpy.data.collections.remove(cols.pop('Library'))

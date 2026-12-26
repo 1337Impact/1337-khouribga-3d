@@ -1,6 +1,6 @@
 # 1337 Khouribga in 3D
 
-A first person walkthrough of the 1337 campus in Khouribga. Scripts build a Blender model and one web page. `README.md` explains how to build it. `docs/OUTSIDE.md` is the guide for the outside.
+A first person walkthrough of the 1337 campus in Khouribga. Scripts build a Blender model and one web page. `README.md` explains how to build it. `docs/OUTSIDE.md` is the guide for the outside. `docs/PERFORMANCE.md` documents the benchmarks and performance optimizations across the runtime and build pipeline.
 
 Two agents work on this repository. One owns the main building. The other owns the outside.
 
@@ -44,7 +44,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/mats.py`, `source/export.py`, `source/app2.js`, `source/page2.html`, `source/posthog.js`
 * `source/bake.py`, `source/light.py`, `source/page.py`, `source/pack2.sh`, `source/pics.py`, `source/squeeze.mjs`, `source/files.js`, `source/test.mjs`
 * `source/requirements.txt`, `source/package.json`, `source/package-lock.json`
-* `CREDITS.md`, `CLAUDE.md`, `.gitignore`
+* `CREDITS.md`, `CLAUDE.md`, `AGENTS.md`, `agent.md`, `docs/PERFORMANCE.md`, `.gitignore`
 
 The sky, the clock and the lamps sit in `sky.js`, the fog distance and the sun that throws shadows in `app2.js`. The water, fountains, splashes, wind and moving trees sit in `nature.js`. The outside agent decides how they look, but still follows the shared file rule. To change a file the other agent owns, ask for it instead of editing it.
 
@@ -114,6 +114,27 @@ The sky, the clock and the lamps sit in `sky.js`, the fog distance and the sun t
 * The video on the stage lies behind the canvas, and `disco.js` cuts a hole where the screen is. `TV` in `disco.js` copies the place of the stage screen in `furn.py`. Move both together. Never seek before the player plays, or it stays stuck. A seek can hang too. Then the built-in music fills in and the song starts from its beginning, so nobody dances in silence. All songs share one player (`deck`), because a phone gives the sound to a player only after a tap. Never build a new one for each song.
 * `view.js` holds the box for the time of day and the disco. `HOURS` in `sky.js` says which hour each choice shows, and `moodAt` from when to when everybody has it. Change both together. They change only what this visitor sees, so nothing of it may go to the server. What others see, like the headlights in `fleet.tell`, asks `darkForAll` and not `dark`. `sky.js` and `disco.js` each keep the choice in `own`, and `null` means the same as everybody.
 * `shade(0)` in `disco.js` is daylight. It dims the sky, the haze and the light on the water through `dim` in `sky.js`. `pools` in `disco.js` says how the lamps in the fountains move with the music, and `lights` in `nature.js` shows it. Keep it to soft pulses, once a beat at most. Call it before you draw something that must not go dark, like the map, the closet or the surroundings.
+
+## Performance guidelines for future features
+
+Keep the browser at 60 fps (including integrated GPUs and mobile) and keep `pack2.sh` incremental builds fast. See `docs/PERFORMANCE.md` for baseline/after numbers and rationale.
+
+### Browser runtime & WebGL (`source/*.js`)
+
+* **Never mutate `lod()`'s `g.want` cache in a secondary render pass.** `render()` runs `lod()` before `reflect()`, so the reflection pass reuses the main camera's uploaded `InstancedMesh` matrices. Calling `lod()` with a different camera inside `reflect()` thrashes `g.want` and triggers hundreds of kilobytes of `gl.bufferSubData` uploads every stationary frame.
+* **No per-frame heap allocations in `render()`, `reflect()`, or `tick()`.** Hoist scratch `THREE.Vector3`, `THREE.Matrix4`, `THREE.Plane`, `THREE.Sphere`, and typed arrays to module scope.
+* **No $O(N \times M)$ scans over mesh vertices, triangles, or scene objects.** Use a flat typed-array spatial hash grid (like `grid()` in `wear.js`, cached on the source object and reused across passes) or a flat BVH built with $O(N)$ Hoare partitioning and preallocated typed arrays (like `solid.js`, never `.sort()` inside recursion or `.splice()` inside a build loop).
+* **Gate GPU simulations and particle passes by zone, proximity, and activity.** Skip GPU render-target ping-pong passes when the camera is underground (`park`/`tunnel`/`cab`) or far from the effect (e.g., `waterBox.distanceToPoint(cam.position) >= 140` in `nature.js`), and track an `active`/`dirty` flag so idle particle pools do zero per-frame JS work.
+* **Keep `frustumCulled = true` with accurate bounding volumes on custom shaders and `THREE.Points`.** Explicitly hide outdoor transparent/particle layers during indoor `reflect()` and indoor PMREM `capture()` passes (saving and restoring previous visibility).
+* **Defer heavy boot-time GPU warmups when spawning far away.** If a feature is not visible from `/dormitory` (`AWAY`), defer synchronous multi-step GPU warmups until the visitor enters range.
+
+### Build, asset, bake & validation pipeline (`source/*.py`, `source/squeeze.mjs`)
+
+* **Check content-hash caches *before* decoding pixels, dithering, or resizing.** In `pics.py` and similar asset scripts, hash raw bytes and inspect lazy image headers (`Image.open().size`/`.mode`) and cached metadata (`out/pics.json`) first so warm runs skip all image decoding and `LANCZOS` resampling.
+* **Never embed discarded textures in `out/full.glb`.** `export.py` writes material texture metadata to `extras.pic` and exports `out/full.glb` with `export_image_format='NONE'` (keeping packed images only for `out/full.blend`). Readers (`pics.py`, `squeeze.mjs`) should parse only the GLB JSON chunk header when binary buffers are not needed.
+* **Deduplicate and cache expensive offline Blender operations.** Cache deterministic per-template bakes (like Cycles AO in `out/ao_cache/` keyed by geometry MD5), and prefer in-memory `bmesh` operations over scene-linked modifiers + `evaluated_depsgraph_get()`.
+* **Keep `bake.py` fast without altering lighting.** Cull distant shells, furniture, and night lamps across the ~300 m gap between the main school and the student residence, and never spawn above-ground outdoor lamps into `park`. Always compare baked `mean` and `p99` against baseline after any culling change (e.g., keep `5 Parking` and `0 Town` visible during ground-floor school bakes). Enable Cycles adaptive sampling for production sample counts (`SPP > 16`), and avoid probing unavailable GPU libraries on CPU-only machines.
+* **Vectorize NumPy geometry/audio code and avoid prime-length FFTs.** Precompute static triangle AABBs outside loops, use vectorized fast paths for small/interior triangles and block-pruned distance queries (`cats_way.py`), use contiguous slice indexing instead of modulo index arrays, replace harmonic `np.sin()` loops with single-cycle `irfft` wavetables, and pad large FFTs to 5-smooth lengths (`2^a 3^b 5^c`) so NumPy never falls back to Bluestein's algorithm (`disco.py`).
 
 ## Testing and before you merge
 
