@@ -57,6 +57,7 @@ const TASKS = {
   'disco:ui':     {cmd: ['node', 'test_disco.js'], type: 'browser'},
   'voice:sim':    {cmd: ['node', 'test_voice.js'], type: 'browser'},
   'mix':          {cmd: ['node', 'test_mix.js'], type: 'browser'},
+  'signs':        {cmd: ['node', 'test_signs.js'], type: 'browser'},
   'npc':          {cmd: ['node', 'test_npc.js'], type: 'browser'},
   'watch':        {cmd: ['node', 'test_watch.js'], type: 'browser'},
   'view':         {cmd: ['node', 'test_view.js'], type: 'browser'},
@@ -100,6 +101,7 @@ const GROUPS = {
   menu: ['ui:pc', 'ui:phone', 'net:menu'],
   lost: ['lost'],
   npc: ['npc'],
+  signs: ['signs'],
   watch: ['watch', 'unit:visitor'],
   net: ALL_NET_IDS,
 };
@@ -125,6 +127,7 @@ const RULES = [
   [/^source\/test_voice\.js$/, ['voice:sim']],
   [/^source\/(mix|sound)\.js$/, ['mix', 'disco:ui', 'net:radius']],
   [/^source\/(test_npc|npc|people)\.js$|^source\/npc\.py$/, ['npc']],
+  [/^source\/(test_signs|signs)\.js$/, ['signs']],
   [/^source\/test_cats\.js$/, ['cats:sim']],
   [/^source\/(test_watch|trail|posthog|sit|mac|view|chair|stroke|vend|mix)\.js$/, ['watch']],
   [/^source\/test_closet\.js$/, ['closet:ui']],
