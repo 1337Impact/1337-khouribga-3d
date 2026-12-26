@@ -1,21 +1,22 @@
-// The grumpy member of staff in the bocal on floor 3. He is 1.50 m tall, walks all over floor 3, looks down on everybody from below, and you can punch him. After FLEE punches he runs away from you, after HITS he falls.
+// The grumpy member of staff in the bocal on floor 3. He is 1.50 m tall, walks all over floor 3, looks down on everybody from below, and you can punch and kick him. After FLEE punches he runs away from you, after HITS he falls. fight.js says what a kick counts.
 // His face is the one in the imported references: warm tan skin, dark brown curls, a moustache and goatee rather than a full beard,
 // thick squarer glasses on a slimmer, longer face, and the staff's hoodie in the slate blue of the reference. Body 21 and its skin are made by npc.py.
-// No photograph is part of the game. Every page moves its own one, so nobody else sees your punches. He needs the files in people/, so he is missing in out/walk2.html. test_npc.js checks him.
-// app2.js calls setup() once, update() and look() in every frame, block() while you walk and follow() when the camera stands where it should.
+// No photograph is part of the game. Every page moves its own one, so nobody else sees him fall. He needs the files in people/, so he is missing in out/walk2.html. test_npc.js checks him.
+// app2.js calls setup() once, update() in every frame and block() while you walk. fists.js asks spot() who stands in front of you and calls hit().
 import * as THREE from 'three';
 import {Person,LAYER} from './people.js';
 import * as sound from './sound.js';
-const NAME='Bocal staff', TALL=1.5, Z=11.8, REACH=1.55, NOTICE=3.4, HITS=6, LOOK=21, BEARD=.6, SLIM_X=.5, SLIM_Z=.6,   // starved-thin: the whole body, clothes and hair are squeezed to half width and 60% depth
+import {REACH,WORTH} from './fight.js';
+const NAME='Bocal staff', TALL=1.5, Z=11.8, NOTICE=3.4, HITS=6, LOOK=21, BEARD=.6, SLIM_X=.5, SLIM_Z=.6,   // starved-thin: the whole body, clothes and hair are squeezed to half width and 60% depth
   STYLE={top:'hoodie',legs:'jeans',shoes:'s3',hat:'none',hair:'bocal',hairc:'#36271e',skin:'#d6a786',eyes:'brown',beard:BEARD,print:0,glasses:0,topc:'#4d587e',legsc:'#3f5167',shoesc:'#242321'};
 const HOME=[12.1,9.3], AREA=[-1.6,-2,47,20.4], CELL=.25, FLEE=4, WALK=.95, RUN=4.3, BORED=14;   // he starts in the lounge. AREA is floor 3 in plan metres. you walk with 3.1 m/s and run with 6.2, so only a runner catches him
 const HELLO=['Badge? Where is your badge?','The bocal is for staff. Bye.','Did you read the subject? No.','Ask your neighbour. Not me.','No food near the iMacs!','I am busy. Being important.','Your chair. Push it back in.','Is that a coffee? In here?'],
   OUCH=['Excuse me?!','That is a TIG!','My hoodie!','I will close your account!','Do you know who I am?!','Black hole for you!'], DOWN='I need... a coffee...', UP_='This goes in my report.', HELP=['Enough! I am leaving!','Security! SECURITY!','Stop following me!','I will call the bocal! I AM the bocal!','Somebody close his account!'], SAFE='Pff. He is gone.';
 const V=(x,y,z)=>new THREE.Vector3(x,y,z), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), ease=t=>t*t*(3-2*t), FRONT=V(0,0,1), SIDE=V(1,0,0), UP=V(0,1,0), able=/^https?:$/.test(location.protocol);
-let app=null, man=null, ready=false, target=false, bubble=null, fist=null;
-const s={x:HOME[0],y:HOME[1],z:Z,yaw:0,way:[],mode:'walk',met_:0,bored:0,ran:0,plan:0,dash:0,stuck:0,ahead:0,bed:null,t:0,wait:0,hits:0,calm:0,jolt:0,side:1,push:[0,0],met:false,said:0,line:0}, blow={t:9,side:1,kind:0,at:.1};   // kind: 0 a punch, 1 a push, 2 a kick. at: when it lands
-export const aimed=()=>target;
+let app=null, man=null, ready=false, talk_=null;
+const s={x:HOME[0],y:HOME[1],z:Z,yaw:0,way:[],mode:'walk',met_:0,bored:0,ran:0,plan:0,dash:0,stuck:0,ahead:0,bed:null,t:0,wait:0,hits:0,calm:0,jolt:0,side:1,push:[0,0],met:false,said:0,line:0};
 export const free=(x,y)=>app.free(x,y,Z);
+export const free0=(x,y,z)=>app.free(x,y,z);   // for test_talk.js
 
 export function setup(a){app=a}
 // a door that opens by itself opens for him too, and earlier when he runs, because it takes half a second
@@ -60,8 +61,8 @@ function specs(man){const g=new THREE.Group(), mat=new THREE.MeshStandardMateria
     g.add(tube([V(s*.0555,1.601,.1584),V(s*.063,1.5985,.148),V(s*.070,1.595,.112),V(s*.077,1.589,.073),V(s*.0815,1.5815,.047)],.00175,false,6));}
   g.add(tube([V(-.0157,1.6007,.1598),V(-.0095,1.6032,.1602),V(0,1.6041,.1604),V(.0095,1.6032,.1602),V(.0157,1.6007,.1598)],.00215,false,6));
   g.traverse(o=>o.layers.set(LAYER)); g.position.set(-J[0],-J[1]-.0045,-J[2]+.006); man.bones[man.b.id.Head].add(g); return g}
-function arrive(){man=new Person(LOOK,NAME,false,g=>app.warm(g).catch(()=>{}),STYLE); man.root.visible=false; app.sc.add(man.root); bubble=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,fog:false,toneMapped:false})); bubble.visible=false; bubble.layers.set(LAYER); man.root.add(bubble);
-  man.ready.then(()=>{if(!man.mesh)return; man.root.scale.setScalar(TALL/man.height); man.mesh.scale.set(SLIM_X,1,SLIM_Z); sneer(man); man.b.parts.skin.userData.u.beard.value=BEARD; man.specs=specs(man); man.act=act; fist=arm(); app.sc.add(fist); ready=true})}
+function arrive(){man=new Person(LOOK,NAME,false,g=>app.warm(g).catch(()=>{}),STYLE); man.root.visible=false; app.sc.add(man.root); talk_=bubble(); man.root.add(talk_);
+  man.ready.then(()=>{if(!man.mesh)return; man.root.scale.setScalar(TALL/man.height); man.mesh.scale.set(SLIM_X,1,SLIM_Z); sneer(man); man.b.parts.skin.userData.u.beard.value=BEARD; man.specs=specs(man); man.act=act; ready=true})}
 
 // ---------------------------------------------------------------- his face and his poses
 // one eyebrow up and a small closed-mouth smile, like the references rather than the old scowl. the eyes tell where everything is
@@ -74,15 +75,20 @@ const POSE={cross:{Arm:[[.10,-.84,.50],[.10,-.80,.58]],ForeArm:[[-.90,.36,.22],[
   talk:{Arm:[[.62,-.76,-.18],[.25,-.72,.64]],ForeArm:[[-.72,-.60,.34],[.05,.72,.69]],Hand:[[-.75,-.55,.35],[.02,.85,.52]]},
   guard:{Arm:[.28,-.62,.73],ForeArm:[-.32,.86,.39],Hand:[-.2,.95,.1]},
   lie:{Arm:[[.86,-.42,-.10],[.72,-.62,-.08]],ForeArm:[[.70,.70,-.05],[.88,-.40,-.04]],Hand:[[.5,.86,0],[.9,-.4,0]],UpLeg:[[.16,-.98,.04],[.24,-.90,.34]],Leg:[[.12,-.99,0],[.10,-.93,-.34]]}}, have={cross:0,talk:0,guard:0,lie:0}, turns=new Map();
+// bring the limbs into the poses. have: how much of each, from 0 to 1. turns remembers the rotations, one map for each body
+export function strike(W,id,b,have,POSE,turns){for(const p in POSE){const k=ease(clamp(have[p],0,1)); if(k<.01)continue; for(const n in POSE[p])for(const [S,i] of [['Left',1],['Right',-1]]){const key=p+S+n; if(!turns.has(key)){const o=POSE[p][n], d=Array.isArray(o[0])?o[i>0?0:1]:o; turns.set(key,b.swing(S+n,V(d[0]*i,d[1],d[2])))} W[id[S+n]].slerp(turns.get(key),k)}}}
 function act(W,id,b,tilt){const body=[id.Spine,id.Spine1,id.Spine2,id.Neck,id.Head];
-  for(const p in POSE){const k=ease(clamp(have[p],0,1)); if(k<.01)continue; for(const n in POSE[p])for(const [S,i] of [['Left',1],['Right',-1]]){const key=p+S+n; if(!turns.has(key)){const o=POSE[p][n], d=Array.isArray(o[0])?o[i>0?0:1]:o; turns.set(key,b.swing(S+n,V(d[0]*i,d[1],d[2])))} W[id[S+n]].slerp(turns.get(key),k)}}
+  strike(W,id,b,have,POSE,turns);
   const wag=have.talk*Math.sin(s.t*9)*.16; if(Math.abs(wag)>.01)for(const n of ['RightForeArm','RightHand'])tilt(id[n],FRONT,wag);
   if(s.mode==='meet'){tilt(id.Head,FRONT,.13*Math.sin(s.t*.8)); tilt(id.Head,UP,.10*Math.sin(s.t*1.3))}
   if(s.jolt>.01){const j=s.jolt; body.forEach((i,n)=>{tilt(i,SIDE,-j*(.05+.08*n)); tilt(i,UP,s.side*j*(.04+.13*n))})}}
 
 // ---------------------------------------------------------------- what he says
-let words='', until=0; function say(text,sec=3.2){words=text; until=sec; s.said=0; const c=document.createElement('canvas'), g=c.getContext('2d'), F='600 40px Quicksand,system-ui,sans-serif'; g.font=F; const w=c.width=Math.ceil(g.measureText(text).width)+60, h=c.height=104; g.font=F; g.fillStyle='#fff'; g.beginPath(); g.roundRect(0,0,w,80,34); g.fill(); g.beginPath(); g.moveTo(w/2-16,78); g.lineTo(w/2+16,78); g.lineTo(w/2,102); g.fill(); g.fillStyle='#12201a'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,w/2,42);
-  bubble.material.map?.dispose(); bubble.material.map=new THREE.CanvasTexture(c); bubble.material.map.colorSpace=THREE.SRGBColorSpace; bubble.material.needsUpdate=true; bubble.userData.ratio=w/h}
+let until=0; function say(text,sec=3.2){until=sec; s.said=0; talk_.userData.say(text)}
+// an empty bubble. userData.say puts words into it, userData.ratio is how wide it is for its height. talk.js uses it too
+export function bubble(){const o=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,fog:false,toneMapped:false})); o.visible=false; o.layers.set(LAYER);
+  o.userData.say=text=>{const c=document.createElement('canvas'), g=c.getContext('2d'), F='600 40px Quicksand,system-ui,sans-serif'; g.font=F; const w=c.width=Math.ceil(g.measureText(text).width)+60, h=c.height=104; g.font=F; g.fillStyle='#fff'; g.beginPath(); g.roundRect(0,0,w,80,34); g.fill(); g.beginPath(); g.moveTo(w/2-16,78); g.lineTo(w/2+16,78); g.lineTo(w/2,102); g.fill(); g.fillStyle='#12201a'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,w/2,42);
+    const m=o.material; m.map?.dispose(); m.map=new THREE.CanvasTexture(c); m.map.colorSpace=THREE.SRGBColorSpace; m.needsUpdate=true; o.userData.ratio=w/h}; return o}
 const next=A=>A[s.line++%A.length];
 
 // ---------------------------------------------------------------- every frame. me: where you stand
@@ -94,10 +100,9 @@ function along(dt,v,me,near=.55){let left=v*dt, moved=false; while(s.way.length&
 const lies=(x,y,yaw,wide=true)=>{const a=Math.sin(yaw), b=-Math.cos(yaw); for(let l=-.1;l<1.45;l+=.12)for(const w of !wide?[0]:l>.5?[-.36,-.18,0,.18,.36]:[-.1,0,.1])if(!room(cell(x+a*l+b*w,y+b*l-a*w)))return false; return true};
 function bed(){const at=[s.x,s.y,s.yaw]; if(!map.done)return at; let best=at, m=1e9; for(const wide of [true,false])if(m===1e9)for(let r=0;r<=4&&r*1.2<m;r+=.2)for(let k=0;k<(r?12:1);k++){const x=s.x+r*Math.cos(k*Math.PI/6), y=s.y+r*Math.sin(k*Math.PI/6); if(r&&!straight([s.x,s.y],[x,y]))continue; for(let t=0;t<=12;t++)for(const i of t%12?[1,-1]:[1]){const q=r*1.2+t*.12; if(q<m&&lies(x,y,s.yaw+i*t*Math.PI/12,wide)){m=q; best=[x,y,s.yaw+i*t*Math.PI/12]}}} return best}
 const flee=()=>{s.mode='flee'; s.ran=0; s.plan=9; s.dash=0; s.stuck=0; s.way=[]; say(next(HELP),2.6)};
-export function update(dt,me){if(!app)return; blow.t+=dt; const near=Math.abs(me.z-Z)<2.4; if(!man){if(able&&Math.abs(me.z-Z)<3.5)arrive(); return} man.root.visible=ready&&near; if(!ready||!near){target=false; return}
+export function update(dt,me){if(!app)return; const near=Math.abs(me.z-Z)<2.4; if(!man){if(able&&Math.abs(me.z-Z)<3.5)arrive(); return} man.root.visible=ready&&near; if(!ready||!near)return;
   s.t+=dt; s.said+=dt; s.calm+=dt; until-=dt; s.jolt*=Math.exp(-dt*5); if(s.calm>25)s.hits=0; if(!map.done)explore(THINK); s.bored-=dt;
   const d=Math.hypot(me.x-s.x,me.y-s.y), sees=d<NOTICE&&!app.blocked(s.x,s.y,Z+1.3,me.x,me.y,me.z+1.5); let walk=false, fall=0, face=null;
-  if(blow.due&&blow.t>blow.at){blow.due=false; land(me)}
   const slide=Math.hypot(...s.push); if(slide>.05){go(s.push[0]*dt,s.push[1]*dt); const k=Math.exp(-dt*7); s.push[0]*=k; s.push[1]*=k}
   if(s.mode==='down'){s.wait+=dt; const [bx,by,bw]=s.bed, f=1-Math.exp(-dt*9); s.x+=(bx-s.x)*f; s.y+=(by-s.y)*f; s.yaw+=far(s.yaw,bw)*f; const q=s.wait; fall=q<.55?(q/.55)**2:q<5.5?1:1-ease(clamp((q-5.5)/1.1,0,1)); if(q>6.6){s.hits=FLEE; s.calm=0; flee(); say(UP_)}}
   else if(s.mode==='hurt'){face=towards(me.x,me.y); s.wait-=dt; if(s.wait<0)s.hits>=FLEE&&map.done?flee():s.mode='meet'}
@@ -112,27 +117,17 @@ export function update(dt,me){if(!app)return; blow.t+=dt; const near=Math.abs(me
   if(s.mode==='down'){man.turn=s.yaw; man.root.rotation.y=s.yaw}   // the hips of somebody who stands turn late, but he has to lie exactly where there is room
   // a fall turns the whole body around the heels
   man.mesh.quaternion.setFromAxisAngle(SIDE,fall*Math.PI/2).multiply(turned); man.mesh.position.y=fall*.13; man.blob.visible=fall<.3; if(fall>.02)man.tag.position.y-=(man.height-.85)*ease(fall);
-  bubble.visible=until>0&&man.tag.visible; if(bubble.visible){const q=man.tag.scale.y*1.25; bubble.scale.set(q*bubble.userData.ratio,q,1); bubble.position.y=man.tag.position.y+q*1.05}}
+  talk_.visible=until>0&&man.tag.visible; if(talk_.visible){const q=man.tag.scale.y*1.25; talk_.scale.set(q*talk_.userData.ratio,q,1); talk_.position.y=man.tag.position.y+q*1.05}}
 const turned=new THREE.Quaternion().setFromAxisAngle(UP,Math.PI);
 
-// ---------------------------------------------------------------- your fist
-// do you stand in front of him. he is short and you look over his head, so only the direction counts and not the height
-const dir=V(0,0,0); export function look(free){target=false; if(!ready||!free||!man.root.visible||s.mode==='down')return; const c=app.cam.position, x=s.x-c.x, z=-s.y-c.z, d=Math.hypot(x,z); if(d>REACH)return; app.cam.getWorldDirection(dir); const l=Math.hypot(dir.x,dir.z)||1; target=(x*dir.x+z*dir.z)/d/l>.86&&dir.y>-.93&&!app.blocked(s.x,s.y,Z+1.2,c.x,-c.z,c.y)}
-const ray=new THREE.Raycaster(), ball=new THREE.Sphere(V(0,0,0),.55);
-// a tap or a free mouse has to meet him. returns true when the click was for him, also while the fist still comes back
-export function punch(nx=0,ny=0){if(!target)return false; if(nx||ny){ray.setFromCamera(new THREE.Vector2(nx,ny),app.cam); ball.center.set(s.x,Z+1.05,-s.y); if(!ray.ray.intersectsSphere(ball))return false} if(blow.t<.38)return true; blow.t=0; blow.kind=0; blow.at=.1; blow.side*=-1; blow.due=true; sound.punch(s.x,s.y,Z+1.3,'swing'); return true}
-// F and R work on him too, see shove.js. a kick counts like two punches and sends him further
-export function shove(kick,at){if(!target)return false; if(blow.t<.38)return true; Object.assign(blow,{t:0,kind:kick?2:1,at,side:-blow.side,due:true}); return true}
-let known=false; function land(me){if(s.mode==='down')return; const d=Math.hypot(s.x-me.x,s.y-me.y)||1; if(d>REACH+.4)return; if(!known){known=true; window.watch?.('staff_punched')} s.hits+=blow.kind===2?2:1; s.calm=0; s.jolt=1; s.side=blow.side; const end=s.hits>=HITS, f=end?2.6:[1.5,2.6,3.6][blow.kind]; s.push=[(s.x-me.x)/d*f,(s.y-me.y)/d*f]; sound.punch(s.x,s.y,Z+1.3,end?'fall':'hit');
-  if(end){s.mode='down'; s.dash=0; s.wait=0; target=false; s.yaw=man.turn??s.yaw; s.push=[0,0]; const w=s.yaw; s.yaw=towards(me.x,me.y); s.bed=bed(); s.yaw=w; say(DOWN,4)} else{s.mode='hurt'; s.dash=0; s.wait=s.hits>FLEE?.35:.9; s.met=true; say(OUCH[(s.hits-1)%OUCH.length],2.4)}}
-function arm(){const g=new THREE.Group(), self=app.self(), skin=new THREE.MeshStandardMaterial({color:self.style?.skin??'#c99672',roughness:.7}), cloth=new THREE.MeshStandardMaterial({color:self.style?.topc??'#26282c',roughness:.9}), add=(geo,m,x,y,z,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); o.rotation.set(rx,ry,rz); g.add(o)};
-  add(new THREE.SphereGeometry(.043,20,14).scale(1,.86,.95),skin,0,0,.012); for(let i=0;i<4;i++){const x=-.0315+i*.021; add(new THREE.CapsuleGeometry(.0118,.030,5,12),skin,x,.012,-.030,.25); add(new THREE.CapsuleGeometry(.0112,.022,5,12),skin,x,.024,-.012,1.35)} add(new THREE.CapsuleGeometry(.0125,.036,5,12),skin,-.012,-.022,-.036,0,0,1.25);
-  add(new THREE.CylinderGeometry(.027,.031,.09,20),skin,0,-.004,.075,Math.PI/2); add(new THREE.CylinderGeometry(.040,.056,.34,24),cloth,0,-.008,.27,Math.PI/2); g.traverse(o=>o.layers.set(LAYER)); g.visible=false; return g}
-// it hangs on the camera, so it moves after the camera has moved
-const at=V(0,0,0), spin=new THREE.Quaternion(), e=new THREE.Euler();
-export function follow(){if(!fist)return; const t=blow.t/.36; fist.visible=t<1&&!blow.kind; if(!fist.visible)return; const k=t<.3?ease(t/.3):1-ease((t-.3)/.7), i=blow.side; at.set(i*(.30-.24*k),-.36+.25*k,-.22-.42*k); fist.position.copy(at.applyMatrix4(app.cam.matrixWorld)); fist.quaternion.copy(app.cam.quaternion).multiply(spin.setFromEuler(e.set(.35-.25*k,i*(.1+.25*k),i*-.5*k))); fist.scale.set(-i,1,1)}
+// ---------------------------------------------------------------- your fist and your foot, see fists.js
+// where he stands, or null when nobody can hit him
+export const spot=()=>ready&&man.root.visible&&s.mode!=='down'?{x:s.x,y:s.y,z:Z,yaw:s.yaw,f:1}:null;
+// k: 0 a punch, 1 a kick. me: where you stand when it lands. he may be gone by then
+let known=false; export function hit(k,me){if(!spot())return; const d=Math.hypot(s.x-me.x,s.y-me.y)||1; if(d>REACH+.4)return; if(!known){known=true; window.watch?.('staff_punched')} s.hits+=WORTH[k]; s.calm=0; s.jolt=1; s.side*=-1; const end=s.hits>=HITS, f=end?2.6:[1.8,3.6][k]; s.push=[(s.x-me.x)/d*f,(s.y-me.y)/d*f]; sound.punch(s.x,s.y,Z+1.3,end?'fall':'hit');
+  if(end){s.mode='down'; s.dash=0; s.wait=0; s.yaw=man.turn??s.yaw; s.push=[0,0]; const w=s.yaw; s.yaw=towards(me.x,me.y); s.bed=bed(); s.yaw=w; say(DOWN,4)} else{s.mode='hurt'; s.dash=0; s.wait=s.hits>FLEE?.35:.9; s.met=true; say(OUCH[(s.hits-1)%OUCH.length],2.4)}}
 // he is as solid as you are. returns how far you have to step back
 export function block(x,y,z,r){if(!ready||!man.root.visible||s.mode==='down'||s.dash>0||Math.abs(y-Z)>1.5)return null; const dx=x-s.x, dz=z+s.y, d=Math.hypot(dx,dz), m=r+.2; return d>=m||d<1e-4?null:[dx/d*(m-d),dz/d*(m-d)]}
 // for test_npc.js
 const whole=g=>{let r; do r=g.next(); while(!r.done); return r.value};
-export const debug={s,get man(){return man},get ready(){return ready},get fist(){return fist},HITS,FLEE,SLIM_X,SLIM_Z,map,cell,room,route,blocked:(...q)=>app.blocked(...q),lies,bed,along,THINK,plans:{trip,escape,slip},whole,get job(){return job},way:b=>whole(function*(){return yield* route(yield* spread(closest(s.x,s.y)),closest(...b))}())};
+export const debug={s,get man(){return man},get ready(){return ready},HITS,FLEE,SLIM_X,SLIM_Z,map,cell,room,route,blocked:(...q)=>app.blocked(...q),lies,bed,along,THINK,plans:{trip,escape,slip},whole,get job(){return job},way:b=>whole(function*(){return yield* route(yield* spread(closest(s.x,s.y)),closest(...b))}())};

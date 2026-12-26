@@ -41,7 +41,9 @@ export const GRIP={
   open:[[0,0,0],[8,10,6],[9,12,6],[11,13,7],[13,14,8]],
   hold:[[0,39,25],[0,10,12],[13,36,14],[19,44,17],[32,50,18]],
   size:[[0,53,-8],[-30,15,20],[-40,-8,50],[-65,48,5],[22,-5,-12]],     // and how much that changes when the other hand is twice as long
-  thumb:{open:[.6,.75,.15],hold:[.85,.05,.68],size:[1.49,1.35,1.19]}};      // where the thumb points: along the fingers, up, out of the palm
+  fist:[null,[82,98,62],[84,100,64],[86,100,64],[88,98,62]],     // closed around nothing, for a punch
+  thumb:{open:[.6,.75,.15],hold:[.85,.05,.68],size:[1.49,1.35,1.19],
+    fist:[[.9,.2,.4],[.4,-.7,.6],[-.1,-1,.15]]}};      // where the thumb points: along the fingers, up, out of the palm
 const qa=new THREE.Quaternion(), qb=new THREE.Quaternion(), a=V(), b=V(), m=new THREE.Matrix4(), n=new THREE.Matrix4();
 // the turn that brings the hand of this body to these directions
 export function aimed(H,along,up,out,q){m.makeBasis(H.along,H.up,H.out).transpose(); n.makeBasis(along,up,out).multiply(m); return q.setFromRotationMatrix(n)}
@@ -50,3 +52,7 @@ const thumb=(H,d,q,s=d,r=0)=>{a.copy(H.line[0][1]).sub(H.line[0][0]).normalize()
 // k: 0 as it hangs, 1 held out. g: 0 open, 1 around the other hand. other: how long that hand is. a small hand cannot close as far around a big one
 export function bend(H,bones,k,g,other=H.long){const r=clamp(other/H.long,.7,1.4)-1; for(let i=0;i<COUNT;i++){const f=i/3|0, j=i%3, o=bones[i].quaternion; if(!k){o.identity(); continue}
     if(!i){thumb(H,GRIP.thumb.open,qa).slerp(thumb(H,GRIP.thumb.hold,qb,GRIP.thumb.size,r),g); o.identity().slerp(qa,k)} else o.setFromAxisAngle(H.turn[i],((GRIP.open[f][j]*(1-g)+(GRIP.hold[f][j]+GRIP.size[f][j]*r)*g)*Math.PI/180-(f?H.hung[i]:0))*k)}}
+// the hand closes to a fist, from however bend left it. k: 0 not at all, 1 all the way. all three joints of the thumb have a direction, so it folds over the fingers
+const folded=H=>{const T=GRIP.thumb.fist.map(([x,y,z],j)=>{const q=new THREE.Quaternion(); return q.setFromUnitVectors(a.copy(H.line[0][j+1]).sub(H.line[0][j]).normalize(),b.set(0,0,0).addScaledVector(H.along,x).addScaledVector(H.up,y).addScaledVector(H.out,z).normalize())});
+  return H.turn.map((t,i)=>i<3?i?T[i-1].clone().conjugate().multiply(T[i]):T[0]:new THREE.Quaternion().setFromAxisAngle(t,GRIP.fist[i/3|0][i%3]*Math.PI/180-H.hung[i]))};
+export function clench(H,bones,k){(H.fist??=folded(H)).forEach((q,i)=>bones[i].quaternion.slerp(q,k))}

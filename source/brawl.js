@@ -1,8 +1,9 @@
-// How a body pushes, kicks, staggers, falls and gets up again. shove.js says when, and people.js calls this in every frame, after the steps and before the bones.
+// How a body punches, kicks, staggers, falls and gets up again. fists.js says when, and people.js calls this in every frame, after the steps and before the bones.
 // Every bone gets its place in the axes of the body: x to its left, y up, z to the front. Lengths are parts of the body, so it fits every character.
 import * as THREE from 'three';
-import {HIT,FELL,LIE,RISE,DOWN} from './push.js';
-const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), Q=()=>new THREE.Quaternion(), SIDE=V(1,0,0), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1); return t*t*(3-2*t)}, lerp=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+import {HIT,FELL,LIE,RISE,DOWN} from './fight.js';
+import * as hand from './hand.js';
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), Q=()=>new THREE.Quaternion(), SIDE=V(1,0,0), UPWARDS=V(0,1,0), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1); return t*t*(3-2*t)}, lerp=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
 const TRUNK=['Hips','Spine','Spine1','Spine2','Neck','Head'], LIMBS=[['Arm','ForeArm','Hand'],['UpLeg','Leg','Foot']];
 
 // ---------------------------------------------------------------- the fall
@@ -27,7 +28,7 @@ const film=(b,back)=>{let f=kept.get(b); if(!f)kept.set(b,f={}); return f[back]?
 const THICK={Hips:.105,Spine:.105,Spine1:.11,Spine2:.11,Neck:.06,Head:.09,Shoulder:.06,Arm:.07,ForeArm:.05,Hand:.035,UpLeg:.10,Leg:.06};
 function round(b){return b.thick??=b.up.map((_,i)=>{const n=Object.keys(b.id).find(k=>b.id[k]===i).replace(/^(Left|Right)/,''); return THICK[n]!==undefined?THICK[n]*b.h.height/1.75:b.h.joints[i][1]})}
 const at=[];   // where every joint is, with the hips at 0
-// fall comes from shove.js: t in seconds, back or on the face, and how far the body has to come back because a wall is behind it. returns how much of somebody lies, from 0 to 1, and where the middle of the body is
+// fall comes from fists.js: t in seconds, back or on the face, and how far the body has to come back because a wall is behind it. returns how much of somebody lies, from 0 to 1, and where the middle of the body is
 export function fall(p,f,hips){const {b,W}=p, t=f.t, P=film(b,f.back), k=smooth(0,.14,t)*(1-smooth(TIMES[5],DOWN,t)), lies=smooth(FELL*.3,FELL,t)*(1-smooth(UP+RISE*.1,UP+RISE*.7,t)); let i=0; while(i<TIMES.length-1&&TIMES[i+1]<=t)i++; const j=Math.min(i+1,P.length-1), a=TIMES[i], c=TIMES[j], down=t<FELL, s=j===i?0:down?((t-a)/(c-a))**(i?1.25:1):smooth(a,c,t);
   for(let n=0;n<W.length;n++)W[n].slerp(qb.copy(P[i][n]).slerp(P[j][n],s),k);
   // somebody who lies there still breathes
@@ -37,25 +38,31 @@ export function fall(p,f,hips){const {b,W}=p, t=f.t, P=film(b,f.back), k=smooth(
   // a small bounce when the back hits the ground
   if(t>FELL)hips.y+=Math.abs(Math.sin((t-FELL)*14))*.05*Math.exp(-(t-FELL)*9); return [lies,hips.z]}
 
-// ---------------------------------------------------------------- the push and the kick
+// ---------------------------------------------------------------- the punch and the kick
 const put=(p,name,dir,k,on)=>{const W=p.W[p.b.id[name]]; W.slerp(aim(p.b,name,dir,on,qb),k)}, NONE=Q();
 const lean=(p,tilt,axis,r,names)=>{for(const [n,f] of names)tilt(p.b.id[n],axis,r*f)}, TORSO=[['Spine',.4],['Spine1',.7],['Spine2',1],['LeftShoulder',1],['RightShoulder',1],['Neck',.7],['Head',.4]];
-// your eyes have the same height in every body, so in your own view the hands and the foot end SEEN metres above the floor. from, long: where the limb begins and how long it is, as parts of the height. otherwise the angle is usual
-const SEEN=[1.46,1.22], rise=(p,from,long,to,usual)=>p.solo?clamp((to/p.height-from)/long,usual,.6):usual;
-// blow comes from shove.js: whether it is a kick, and t in seconds
+// how far the right hand is closed. hand.js bends the fingers
+export const fist=t=>smooth(0,.06,t)*(1-smooth(.42,.62,t));
+// the right fist from the chin to the front. the back of the hand turns up on the way
+const GUARD=[V(.25,.78,.57),V(1,0,0)], hq=Q(), hr=Q(), tw=Q(), up=V(), palm=V(), along=V();
+const held=(p,dir,out,q)=>{along.copy(dir).normalize(); palm.copy(out).addScaledVector(along,-out.dot(along)).normalize(); up.copy(along).cross(palm); return hand.aimed(p.b.h.hand,along,up,palm,q)};
+// blow comes from fists.js: whether it is a kick, and t in seconds
 export function strike(p,{kick,t},tilt){const {b,W}=p, id=b.id; if(!kick){
-    // both hands come up to the chest and then shoot forward, the palms to the front
-    const k=smooth(0,.09,t)*(1-smooth(.36,.62,t)), e=smooth(.07,HIT[0],t)*(1-smooth(.30,.56,t)), r=rise(p,.82,.33,SEEN[0],-.16); if(!p.solo)lean(p,tilt,SIDE,.30*e*k,TORSO);   // with your own eyes the shoulders stay behind you, or you look into your sleeves
-    for(const [s,i] of [['Left',1],['Right',-1]]){const m=v=>[v[0]*i,v[1],v[2]], F=m(lerp([-.20,.42,.88],[-.05,Math.max(.06,r),1],e)); put(p,s+'Arm',m(lerp([.42,-.80,-.25],[.12,r,.98],e)),k,NONE); put(p,s+'ForeArm',F,k,NONE);
-      // the forearm turns the palm down, then the wrist bends the fingers up
-      const H=W[id[s+'Hand']]; d.set(...F).normalize(); w.set(...m(lerp([-.05,.70,.70],[-.04,.94,.34],e))).normalize(); qb.copy(b.swing(s+'Hand',d)).premultiply(qa.setFromAxisAngle(d,i*1.0)).premultiply(qa.setFromUnitVectors(d,w)); H.slerp(qb,k); W[id[s+'ForeArm']].premultiply(qa.setFromAxisAngle(d,i*.5*k))} return}
+    const k=smooth(0,.08,t)*(1-smooth(.34,.60,t)), e=smooth(.06,HIT[0],t)*(1-smooth(.24,.50,t));
+    // the right shoulder goes with the fist. with your own eyes it stays behind you and the elbow stays low, or you look into your sleeve
+    const own=!!p.solo; if(!own){lean(p,tilt,SIDE,.16*e*k,TORSO); lean(p,tilt,UPWARDS,(.62*e-.20)*k,TORSO.slice(0,5))}
+    const F=lerp([.34,.80,.50],own?[.30,.40,.90]:[.16,.03,1],e); put(p,'RightArm',lerp([-.34,-.86,.10],own?[.02,-.30,.95]:[.10,.03,.99],e),k,NONE); put(p,'RightForeArm',F,k,NONE);
+    // half of the turn of the hand belongs to the forearm, or the wrist looks wrung out
+    held(p,GUARD[0],GUARD[1],hq); held(p,d.set(...F),w.set(.25,-1,0),hr); hq.slerp(hr,e); d.set(...F).normalize(); tw.copy(b.swing('RightHand',d)).conjugate().premultiply(hq); W[id.RightHand].slerp(hq,k); W[id.RightForeArm].premultiply(qa.identity().slerp(tw,.5*k*e));
+    // the left one stays in front of the face
+    put(p,'LeftArm',[.30,-.80,.52],k,NONE); put(p,'LeftForeArm',[-.30,.80,.52],k,NONE); put(p,'LeftHand',[-.25,.90,.35],k,NONE); return}
   // the right knee comes up, the foot shoots forward into the belly, and the body leans back
-  const k=smooth(0,.14,t)*(1-smooth(.55,.85,t)), e=smooth(.17,HIT[1],t)*(1-smooth(.40,.58,t)), r=rise(p,.52,.46,SEEN[1],.10); lean(p,tilt,SIDE,-.34*k,TORSO);
-  put(p,'RightUpLeg',lerp([-.05,.18,.98],[.0,r,.99],e),k,NONE); put(p,'RightLeg',lerp([0,-.92,-.38],[.02,Math.max(.16,r),.98],e),k,W[id.RightUpLeg]); put(p,'RightFoot',lerp([-.05,-.45,.89],[-.03,.86,.50],e),k,W[id.RightLeg]); W[id.RightToeBase].slerp(W[id.RightFoot],k);
+  const k=smooth(0,.14,t)*(1-smooth(.55,.85,t)), e=smooth(.17,HIT[1],t)*(1-smooth(.40,.58,t)), r=p.solo?.42:.10; lean(p,tilt,SIDE,-.34*k,TORSO);
+  put(p,'RightUpLeg',lerp([-.05,.18,.98],[.0,r,.99],e),k,NONE); put(p,'RightLeg',lerp([0,-.92,-.38],[.02,r+.06,.98],e),k,W[id.RightUpLeg]); put(p,'RightFoot',lerp([-.05,-.45,.89],[-.03,.86,.50],e),k,W[id.RightLeg]); W[id.RightToeBase].slerp(W[id.RightFoot],k);
   for(const [s,i] of [['Left',1],['Right',-1]]){put(p,s+'Arm',[.38*i,-.80,i>0?.46:-.20],k,NONE); put(p,s+'ForeArm',[-.25*i,.25,.93],k,NONE); put(p,s+'Hand',[-.25*i,.35,.9],k,NONE)}}
 
 // ---------------------------------------------------------------- what a hit does to somebody who still stands
-// jolt comes from shove.js: the way of the push as the plan sees it, how strong it still is from 0 to 1, and whether it was a foot
+// jolt comes from fists.js: the way of the hit as the plan sees it, how strong it still is from 0 to 1, and whether it was a foot
 export function stagger(p,{x,y,k,kick},tilt){const s=Math.sin(p.turn??0), c=Math.cos(p.turn??0), X=-c*x-s*y, Z=-s*x+c*y; o.set(Z,0,-X); if(o.lengthSq()<1e-6)return; o.normalize();
-  // a push throws the chest back and the head follows. a kick folds the body around the foot. the arms stay behind
+  // a punch throws the chest back and the head follows. a kick folds the body around the foot. the arms stay behind
   lean(p,tilt,o,(kick?-.45:.42)*k,TORSO); for(const n of ['LeftArm','RightArm'])tilt(p.b.id[n],o,.55*k); for(const n of ['LeftForeArm','RightForeArm','LeftHand','RightHand'])tilt(p.b.id[n],o,.95*k)}
