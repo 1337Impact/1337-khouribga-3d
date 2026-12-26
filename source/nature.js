@@ -33,7 +33,7 @@ const pass=(mat,rt,clear)=>{quad.material=mat; R.setRenderTarget(rt); if(clear)R
 const SIM=SMALL?320:512, SIZE=24, CELL=SIZE/SIM;
 const S={on:{value:0},tex:{value:null},c:{value:new THREE.Vector2(1e4,1e4)}};
 let wave=[], mask, stepMat, dropMat, hitMat, rings, hits, hitPos, hitVal, nHits=0;
-const HITS=256, waterTris=[], waterMeshes=[];
+const HITS=256, waterTris=[], waterMeshes=[], waterBox=new THREE.Box3();
 const WAVEV='varying vec2 vU; void main(){vU=uv; gl_Position=vec4(position.xy,0.,1.);}';
 function makeWaves(){
   const o={type:THREE.HalfFloatType,format:THREE.RGBAFormat,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false};
@@ -104,7 +104,7 @@ export function materials(U){
    float fg=smoothstep(150.,560.,d); if(fg>0.)c=mix(c,skyAt(-V)*skyDim(),fg); gl_FragColor=vec4(c,1.);${OUT}}`});
   waterMat=m(poolJ); rillMat=m(rillJ)}
 // tell the physics where the water is. y is the height of its surface
-export function addWater(m,y){waterMeshes.push(m); const p=m.geometry.attributes.position, ix=m.geometry.index, v=new THREE.Vector3(), at=i=>{v.fromBufferAttribute(p,ix?ix.getX(i):i).applyMatrix4(m.matrixWorld); return [v.x,v.z]}; for(let i=0,n=ix?ix.count:p.count;i<n;i+=3)waterTris.push([at(i),at(i+1),at(i+2),y]); const q=new THREE.Mesh(m.geometry,maskMat); q.matrixAutoUpdate=false; q.matrix.copy(m.matrixWorld); q.frustumCulled=false; maskScene.add(q)}
+export function addWater(m,y){waterMeshes.push(m); waterBox.expandByObject(m); const p=m.geometry.attributes.position, ix=m.geometry.index, v=new THREE.Vector3(), at=i=>{v.fromBufferAttribute(p,ix?ix.getX(i):i).applyMatrix4(m.matrixWorld); return [v.x,v.z]}; for(let i=0,n=ix?ix.count:p.count;i<n;i+=3)waterTris.push([at(i),at(i+1),at(i+2),y]); const q=new THREE.Mesh(m.geometry,maskMat); q.matrixAutoUpdate=false; q.matrix.copy(m.matrixWorld); q.frustumCulled=false; maskScene.add(q)}
 // height of the water at a place, or null on dry land
 export function waterAt(x,z){for(const [a,b,c,y] of waterTris){const s=(p,q)=>(q[0]-p[0])*(z-p[1])-(q[1]-p[1])*(x-p[0]), u=s(a,b), v=s(b,c), w=s(c,a); if(u>=0&&v>=0&&w>=0||u<=0&&v<=0&&w<=0)return y} return null}
 
@@ -151,7 +151,7 @@ function makeDrops(){
     else {s=(bit?mix(.0035,.008,K.z):mix(.005,.0125,K.z*K.z))*(.55+.45*big); len=1.+min(sl*.010/s,7.); a=.92;}
     float px=-mv.z*.00085; if(s<px){a*=max(.25,s/px); s=px;} a*=smoothstep(.12,.5,-mv.z);
     mv.xy+=nr*position.x*s+dir*position.y*s*len; vU=position.xy; vB=K.z; vA=a; vD=-mv.z; vL=.5+.5*dot(normalize(rel.xz+vec2(.0001)),normalize(uS.xz))*smoothstep(0.,.03,length(rel.xz)); vC=uLed[int((J.w<50.?J.w:J.w-50.)/2.1+.5)+(J.w<50.?0:${NJ})]*(1.25*exp(-rel.y*1.6)+.30); gl_Position=projectionMatrix*mv;}`,
-   fragmentShader:DROPF})); spray.frustumCulled=false; spray.renderOrder=3; sc.add(spray)}
+   fragmentShader:DROPF})); const jb=new THREE.Box3(); for(const j of jets){jb.expandByPoint(new THREE.Vector3(j.x-4,j.y-.5,j.z-4)); jb.expandByPoint(new THREE.Vector3(j.x+4,j.y+j.h+3,j.z+4))} waterBox.union(jb); g.boundingBox=jb; g.boundingSphere=jb.getBoundingSphere(new THREE.Sphere()); spray.frustumCulled=true; spray.renderOrder=3; sc.add(spray)}
 // how a drop looks. white broken water, or a clear bead with a bright edge and a dark middle, or a breath of mist
 const DROPF=`varying vec3 vC; varying vec2 vU; varying float vA,vK,vB,vD,vL; ${GLSL}${NOISE}
  void main(){float r=dot(vU,vU); if(r>1.)discard; float a; vec3 c;
@@ -161,13 +161,13 @@ const DROPF=`varying vec3 vC; varying vec2 vU; varying float vA,vK,vB,vD,vL; ${G
   c=c*uSky[6].rgb+vC*dot(c,vec3(.45)); c=mix(c,uSky[0].rgb,smoothstep(150.,560.,vD)); gl_FragColor=vec4(c,a);${OUT}}`;
 
 // ---------------------------------------------------------------- splashes: these drops are few, so the processor moves them
-const NB=SMALL?900:2200, bits=Array.from({length:NB},()=>({t:9,life:0})); let nextBit=0, bitP, bitV, bitMesh; const me=new THREE.Vector4(0,-99,0,0);
+const NB=SMALL?900:2200, bits=Array.from({length:NB},()=>({t:9,life:0})); let nextBit=0, bitP, bitV, bitMesh, bitsOn=false; const me=new THREE.Vector4(0,-99,0,0);
 function makeBits(){const g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3)); g.setIndex([0,1,2,0,2,3]); bitP=new THREE.InstancedBufferAttribute(new Float32Array(NB*4),4); bitV=new THREE.InstancedBufferAttribute(new Float32Array(NB*4),4); for(const b of [bitP,bitV])b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP',bitP); g.setAttribute('aV',bitV); g.instanceCount=0;
   bitMesh=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uSky:{value:SKY},uJ:poolJ,uLed:{value:LED.subarray(0,NJ*3)}},vertexShader:`attribute vec4 aP,aV; uniform vec4 uJ[${NJ}]; uniform vec3 uLed[${NJ}]; varying vec3 vC; varying vec2 vU; varying float vA,vK,vB,vD,vL;
    void main(){vec4 mv=viewMatrix*vec4(aP.xyz,1.); vec3 vv=(viewMatrix*vec4(aV.xyz,0.)).xyz; float sl=length(vv.xy), s=aP.w, k=floor(aV.w), a=fract(aV.w); vec2 dir=sl>.05?vv.xy/sl:vec2(0.,1.), nr=vec2(-dir.y,dir.x); float px=-mv.z*.00085; if(s<px){a*=max(.3,s/px);s=px;} a*=k<.5?smoothstep(.10,.55,-mv.z):smoothstep(.45,1.5,-mv.z); float len=k>1.5?1.:1.+min(sl*(k>.5?.016:.012)/s,8.); mv.xy+=nr*position.x*s+dir*position.y*s*len; vU=position.xy; vA=a; vK=k; vB=fract(aP.w*977.); vL=.65; vD=-mv.z; vC=vec3(0.); for(int i=0;i<${NJ};i++){vec2 o=aP.xz-uJ[i].xy; vC+=uLed[i]*step(.01,uJ[i].w)*.8/(1.+dot(o,o)*1.2);} gl_Position=projectionMatrix*mv;}`,fragmentShader:DROPF})); bitMesh.frustumCulled=false; bitMesh.renderOrder=3; sc.add(bitMesh)}
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 // kind 0 a clear drop, 1 a lump of white water, 2 mist. wait lets it start later
-function bit(x,y,z,vx,vy,vz,s,kind,wait=0){const b=bits[nextBit]; nextBit=(nextBit+1)%NB; Object.assign(b,{x,y,z,vx,vy,vz,s,kind,t:-wait,life:kind===2?rand(.5,1.1):3,wy:waterAt(x,z)??-.02})}
+function bit(x,y,z,vx,vy,vz,s,kind,wait=0){bitsOn=true; const b=bits[nextBit]; nextBit=(nextBit+1)%NB; Object.assign(b,{x,y,z,vx,vy,vz,s,kind,t:-wait,life:kind===2?rand(.5,1.1):3,wy:waterAt(x,z)??-.02})}
 // somebody lands in the water. power is the speed of the fall in m/s, vx and vz how fast he moves along
 export function splash(x,y,z,power,vx=0,vz=0){const p=Math.min(1,power/5), n=Math.round((SMALL?.45:1)*(60+1150*p)), w=rand(6.28), R0=.26+.10*p;
   // the body pushes the water down and out. the hole closes, and a second jet jumps up in the middle
@@ -179,10 +179,10 @@ const late=[]; let stride=0, leg=1;
 // walking through it: a wave in front of the legs, a trail of foam, and a small splash with every step. returns true when a foot comes down
 export function wade(dt,x,y,z,vx,vz){const v=Math.hypot(vx,vz); if(v<.15){stride=.3;return false} const k=Math.min(1,v/2.2), ux=vx/v, uz=vz/v; for(const s of [-1,1]){hitWater(x+ux*.24-uz*s*.13,z+uz*.24+ux*s*.13,.17,0,1.9*k*dt*60*.10,.035*k); hitWater(x-ux*.18-uz*s*.12,z-uz*.18+ux*s*.12,.16,0,-1.7*k*dt*60*.10,.02*k)}
   stride+=v*dt; if(stride<.62)return false; stride=0; leg=-leg; const fx=x+ux*.3-uz*leg*.13, fz=z+uz*.3+ux*leg*.13; hitWater(fx,fz,.24,-.012,-.5*k,.35*k); for(let i=0;i<(SMALL?20:48)*k;i++){const a=rand(6.283), f=rand(.3,1); bit(fx+Math.cos(a)*.1,y+.01,fz+Math.sin(a)*.1,Math.cos(a)*f*.8+ux*f*1.3*k,rand(.5,1.9)*k,Math.sin(a)*f*.8+uz*f*1.3*k,i%4?rand(.0018,.0055):rand(.008,.020),i%4?0:1,rand(.05))} return true}
-function moveBits(dt){for(let i=late.length-1;i>=0;i--)if((late[i][0]-=dt)<=0){late[i][1]();late.splice(i,1)}
-  for(const b of bits){if(b.t>=b.life)continue; b.t+=dt; if(b.t<0)continue; const gu=.35+2.6*gust(b.x,b.z), k=b.kind===2?2.2:b.kind?.05:.11, qx=b.vx-WX*gu*.6, qz=b.vz-WZ*gu*.6, l=Math.hypot(qx,b.vy,qz)*k; b.vx-=qx*l*dt; b.vy-=(G*(b.kind===2?.35:1)+b.vy*l)*dt; b.vz-=qz*l*dt; b.x+=b.vx*dt; b.y+=b.vy*dt; b.z+=b.vz*dt;
-    if(b.y<b.wy&&b.vy<0){const w=waterAt(b.x,b.z); if(w!==null&&b.kind!==2)hitWater(b.x,b.z,b.kind?.10:.07,0,b.kind?-.45:-.28,b.kind?.16:.05); b.life=0}}}
-function drawBits(late_){let n=0; for(const b of bits){if(b.t>=b.life||b.t<0)continue; bitP.setXYZW(n,b.x+b.vx*late_,b.y+b.vy*late_,b.z+b.vz*late_,b.kind===2?b.s*(1+b.t*1.5):b.s); bitV.setXYZW(n,b.vx,b.vy,b.vz,b.kind+(b.kind===2?.12*(1-b.t/b.life):b.kind?.62:.85)); n++} bitMesh.geometry.instanceCount=n; bitMesh.visible=n>0; if(n)bitP.needsUpdate=bitV.needsUpdate=true}
+function moveBits(dt){if(!bitsOn&&!late.length)return; for(let i=late.length-1;i>=0;i--)if((late[i][0]-=dt)<=0){late[i][1]();late.splice(i,1)}
+  let any=false; for(const b of bits){if(b.t>=b.life)continue; any=true; b.t+=dt; if(b.t<0)continue; const gu=.35+2.6*gust(b.x,b.z), k=b.kind===2?2.2:b.kind?.05:.11, qx=b.vx-WX*gu*.6, qz=b.vz-WZ*gu*.6, l=Math.hypot(qx,b.vy,qz)*k; b.vx-=qx*l*dt; b.vy-=(G*(b.kind===2?.35:1)+b.vy*l)*dt; b.vz-=qz*l*dt; b.x+=b.vx*dt; b.y+=b.vy*dt; b.z+=b.vz*dt;
+    if(b.y<b.wy&&b.vy<0){const w=waterAt(b.x,b.z); if(w!==null&&b.kind!==2)hitWater(b.x,b.z,b.kind?.10:.07,0,b.kind?-.45:-.28,b.kind?.16:.05); b.life=0}} bitsOn=any}
+function drawBits(late_){if(!bitsOn){if(bitMesh.visible){bitMesh.geometry.instanceCount=0; bitMesh.visible=false} return} let n=0; for(const b of bits){if(b.t>=b.life||b.t<0)continue; bitP.setXYZW(n,b.x+b.vx*late_,b.y+b.vy*late_,b.z+b.vz*late_,b.kind===2?b.s*(1+b.t*1.5):b.s); bitV.setXYZW(n,b.vx,b.vy,b.vz,b.kind+(b.kind===2?.12*(1-b.t/b.life):b.kind?.62:.85)); n++} bitMesh.geometry.instanceCount=n; bitMesh.visible=n>0; if(n)bitP.needsUpdate=bitV.needsUpdate=true}
 
 // ---------------------------------------------------------------- trees in the wind
 // height, how far the top leans, how often it swings in a second, how far a branch moves, how much a leaf turns, 1 for hanging leaves or 2 for fan leaves of a palm
@@ -232,14 +232,19 @@ export function windy(mesh,name){const P=PLANTS[name.replace('~lo','')]; if(!P)r
   m.onBeforeCompile=(s,r)=>{before.call(m,s,r); Object.assign(s.uniforms,{uT:time,uTree,uLeaf}); s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+SWAY).replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nvec3 swayed=position; sway(swayed,objectNormal);').replace('#include <begin_vertex>','vec3 transformed=swayed;')}; m.customProgramCacheKey=()=>key+'wind'+(card?1:0); mesh.material=m}
 
 // ---------------------------------------------------------------- start and every picture
+let warmed=false;
 export function init(r,scene,camera_){R=r; sc=scene; cam=camera_}
-export function start(){makeBits(); ok=jets.length>0&&(R.extensions.has('EXT_color_buffer_float')||R.extensions.has('EXT_color_buffer_half_float')); if(ok){makeDrops(); makeWaves(); S.on.value=1} time.value=1; if(ok)for(let i=0;i<70;i++)oneStep()}
+export function start(defer=false){makeBits(); ok=jets.length>0&&(R.extensions.has('EXT_color_buffer_float')||R.extensions.has('EXT_color_buffer_half_float')); if(ok){makeDrops(); makeWaves(); S.on.value=1} time.value=1; warmed=false; if(ok&&!defer){warmed=true; for(let i=0;i<70;i++)oneStep()} else if(spray)spray.visible=false}
+export function setSpray(on){if(!spray)return false; const prev=spray.visible; spray.visible=!!(on&&warmed); return prev}
 // one sixtieth of a second for everything that flows
 function oneStep(){const c=R.autoClear, rt=R.getRenderTarget(); R.autoClear=false; time.value=(time.value+STEP)%7200;
   if(ok){const u=moveMat.uniforms, [a,b]=state; u.uT.value=time.value; u.uMe.value.copy(me); pass(moveMat,b); dropMat.uniforms.uP0.value=u.uP.value; dropMat.uniforms.uV0.value=u.uV.value; u.uP.value=b.textures[0]; u.uV.value=b.textures[1]; dropMat.uniforms.uP1.value=b.textures[0]; state=[b,a];
     follow(); stepMat.uniforms.uA.value=wave[0].texture; pass(stepMat,wave[1]); wave.reverse(); R.setRenderTarget(wave[0]); R.render(rings,camera);
     if(nHits){hits.geometry.setDrawRange(0,nHits); hitPos.needsUpdate=hitVal.needsUpdate=true; R.render(hits,camera)}}
   nHits=0; moveBits(STEP); R.setRenderTarget(rt); R.autoClear=c}
-// x, y, z are the feet of the visitor
-export function tick(now,x,y,z){const dt=Math.min(.07,Math.max(0,now-clock)); clock=now; lights(time.value); me.set(x,y,z,1); acc+=dt; let n=0; while(acc>=STEP&&n++<5){acc-=STEP; oneStep()} if(ok){S.tex.value=wave[0].texture; const u=spray.material.uniforms; u.uP.value=state[0].textures[0]; u.uV.value=state[0].textures[1]; u.uLate.value=acc} if(bitMesh)drawBits(acc)}
+// x, y, z are the feet of the visitor. skip GPU water/fountain passes when underground or far from the pools
+export function tick(now,x,y,z,away=false){const dt=Math.min(.07,Math.max(0,now-clock)); clock=now; const near=!away&&!waterBox.isEmpty()&&waterBox.distanceToPoint(cam.position)<140;
+  if(!near&&!bitsOn&&!late.length&&!nHits){time.value=(time.value+dt)%7200; if(spray)spray.visible=false; return}
+  if(ok&&near&&!warmed){warmed=true; for(let i=0;i<70;i++)oneStep()}
+  lights(time.value); me.set(x,y,z,1); acc+=dt; let n=0; while(acc>=STEP&&n++<5){acc-=STEP; oneStep()} if(ok){S.tex.value=wave[0].texture; const u=spray.material.uniforms; u.uP.value=state[0].textures[0]; u.uV.value=state[0].textures[1]; u.uLate.value=acc; spray.visible=near} if(bitMesh)drawBits(acc)}
 export const debug={get ok(){return ok},get drops(){return DT.n},get bits(){return bits.filter(b=>b.t<b.life).length},read(){const c=new Float32Array(SIM*SIM*4), h=new Uint16Array(SIM*SIM*4); R.readRenderTargetPixels(wave[0],0,0,SIM,SIM,h); for(let i=0;i<h.length;i++)c[i]=THREE.DataUtils.fromHalfFloat(h[i]); return c},SIM,SIZE,centre:S.c.value};

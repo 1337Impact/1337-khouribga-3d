@@ -5,14 +5,28 @@ import {Octree} from 'three/examples/jsm/math/Octree.js';
 const LEAF=6, line=new Ray(), spot=new Vector3();
 export class Solid extends Octree{
   build(){
-    const T=this.triangles, n=T.length, B=new Float64Array(n*6), ids=this.ids=Uint32Array.from({length:n},(_,i)=>i), nodes=[];
-    T.forEach(({a,b,c},i)=>{B.set([Math.min(a.x,b.x,c.x),Math.min(a.y,b.y,c.y),Math.min(a.z,b.z,c.z),Math.max(a.x,b.x,c.x),Math.max(a.y,b.y,c.y),Math.max(a.z,b.z,c.z)],i*6)});
-    // node: box, then the first triangle and how many, or the two children and 0
-    const grow=(from,to)=>{const at=nodes.length/9, b=[1e9,1e9,1e9,-1e9,-1e9,-1e9], m=[1e9,1e9,1e9,-1e9,-1e9,-1e9]; nodes.push(0,0,0,0,0,0,0,0,0);
-      for(let i=from;i<to;i++){const o=ids[i]*6; for(let k=0;k<3;k++){b[k]=Math.min(b[k],B[o+k]); b[k+3]=Math.max(b[k+3],B[o+k+3]); const c=B[o+k]+B[o+k+3]; m[k]=Math.min(m[k],c); m[k+3]=Math.max(m[k+3],c)}}
-      let p=from,q=0; if(to-from<=LEAF)p=from,q=to-from; else {let k=0; for(const j of [1,2])if(m[j+3]-m[j]>m[k+3]-m[k])k=j; ids.subarray(from,to).sort((i,j)=>B[i*6+k]+B[i*6+k+3]-B[j*6+k]-B[j*6+k+3]||i-j); const mid=from+to>>1; p=grow(from,mid); q=-grow(mid,to)}
-      nodes.splice(at*9,9,...b,p,q,0); return at};
-    if(n)grow(0,n); this.nodes=Float64Array.from(nodes); this.boxes=B; this.stack=[]; return this}
+    const T=this.triangles, n=T.length, B=new Float64Array(n*6), C=new Float64Array(n*3), ids=this.ids=new Uint32Array(n), nodes=new Float64Array(Math.max(1,n*2)*9); let nc=0;
+    for(let i=0;i<n;i++){ids[i]=i; const {a,b,c}=T[i], o=i*6, co=i*3;
+      const x0=a.x<b.x?(a.x<c.x?a.x:c.x):(b.x<c.x?b.x:c.x), y0=a.y<b.y?(a.y<c.y?a.y:c.y):(b.y<c.y?b.y:c.y), z0=a.z<b.z?(a.z<c.z?a.z:c.z):(b.z<c.z?b.z:c.z);
+      const x1=a.x>b.x?(a.x>c.x?a.x:c.x):(b.x>c.x?b.x:c.x), y1=a.y>b.y?(a.y>c.y?a.y:c.y):(b.y>c.y?b.y:c.y), z1=a.z>b.z?(a.z>c.z?a.z:c.z):(b.z>c.z?b.z:c.z);
+      B[o]=x0; B[o+1]=y0; B[o+2]=z0; B[o+3]=x1; B[o+4]=y1; B[o+5]=z1; C[co]=x0+x1; C[co+1]=y0+y1; C[co+2]=z0+z1}
+    // node: box, then the first triangle and how many, or the two children and 0. O(N log N) midpoint partition on preallocated typed arrays
+    const grow=(from,to)=>{const at=nc++, no=at*9;
+      let bx0=1e9,by0=1e9,bz0=1e9,bx1=-1e9,by1=-1e9,bz1=-1e9, mx0=1e9,my0=1e9,mz0=1e9,mx1=-1e9,my1=-1e9,mz1=-1e9;
+      for(let i=from;i<to;i++){const id=ids[i], o=id*6, co=id*3;
+        if(B[o]<bx0)bx0=B[o]; if(B[o+1]<by0)by0=B[o+1]; if(B[o+2]<bz0)bz0=B[o+2];
+        if(B[o+3]>bx1)bx1=B[o+3]; if(B[o+4]>by1)by1=B[o+4]; if(B[o+5]>bz1)bz1=B[o+5];
+        const cx=C[co],cy=C[co+1],cz=C[co+2];
+        if(cx<mx0)mx0=cx; if(cx>mx1)mx1=cx; if(cy<my0)my0=cy; if(cy>my1)my1=cy; if(cz<mz0)mz0=cz; if(cz>mz1)mz1=cz}
+      nodes[no]=bx0; nodes[no+1]=by0; nodes[no+2]=bz0; nodes[no+3]=bx1; nodes[no+4]=by1; nodes[no+5]=bz1;
+      let p=from,q=0;
+      if(to-from<=LEAF){p=from; q=to-from}
+      else{const dx=mx1-mx0, dy=my1-my0, dz=mz1-mz0, k=dx>=dy&&dx>=dz?0:dy>=dz?1:2, split=(k===0?mx0+mx1:k===1?my0+my1:mz0+mz1)*.5;
+        let l=from, r=to-1;
+        while(l<=r){if(C[ids[l]*3+k]<split)l++; else{const t=ids[l]; ids[l]=ids[r]; ids[r]=t; r--}}
+        const mid=l>from&&l<to?l:(from+to)>>1; p=grow(from,mid); q=-grow(mid,to)}
+      nodes[no+6]=p; nodes[no+7]=q; nodes[no+8]=0; return at};
+    if(n)grow(0,n); this.nodes=nodes.subarray(0,nc*9); this.boxes=B; this.stack=[]; return this}
   // every triangle whose box touches the box of the capsule, in the order of the model
   getCapsuleTriangles(c,out){const N=this.nodes; if(!N.length)return; const r=c.radius,s=c.start,e=c.end, x0=Math.min(s.x,e.x)-r,y0=Math.min(s.y,e.y)-r,z0=Math.min(s.z,e.z)-r,x1=Math.max(s.x,e.x)+r,y1=Math.max(s.y,e.y)+r,z1=Math.max(s.z,e.z)+r, B=this.boxes, S=this.stack, hit=[]; S.push(0);
     while(S.length){const o=S.pop()*9; if(N[o]>x1||N[o+3]<x0||N[o+1]>y1||N[o+4]<y0||N[o+2]>z1||N[o+5]<z0)continue; const p=N[o+6],q=N[o+7]; if(q<0){S.push(p,-q);continue}
