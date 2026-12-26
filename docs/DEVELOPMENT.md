@@ -50,7 +50,7 @@ rm -rf ../site/a && cp -r out/site/. ../site/ && cp out/full.blend ../model/1337
 - **Night lightmaps**: bake separately with `NIGHT=1 bash pack2.sh --bake 48`. After changing static geometry, bake both day and night so lamps align with walls.
 - **Furniture / color changes**: run `bash pack2.sh` to reuse existing lightmaps in `light/`. If static walls/floors changed, the build prints a warning listing each atlas that needs rebaking.
 - **Single-atlas bake**: `ATLAS=2 bash pack2.sh --bake 48` bakes only floor 2. Valid atlas names are `0`, `1`, `2`, `3`, `arcade`, `site`, `around`, `town`, `home`, `yard`, and `park`.
-- **Fast web-only rebuild**: run `bash pack2.sh --page` when you only edited browser JS/HTML/CSS/fonts/cats assets (`closet.js`, `looks.js`, `wear.js`, `app2.js`, `sky.js`, `nature.js`, `map.js`, `sound.js`, `mix.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `chair.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `crowd.js`, `chat.js`, `ping.js`, `people.js`, `voice.js`, `lift.js`, `cats.js`, `cats`, `posthog.js`, or `page2.html`).
+- **Fast web-only rebuild**: run `bash pack2.sh --page` when you only edited browser JS/HTML/CSS/fonts/cats assets (`closet.js`, `looks.js`, `wear.js`, `app2.js`, `sky.js`, `nature.js`, `map.js`, `sound.js`, `mix.js`, `files.js`, `solid.js`, `menu.js`, `font`, `sit.js`, `chair.js`, `mac.js`, `mac.css`, `vend.js`, `wallet.js`, `reward.js`, `rich.js`, `crowd.js`, `guide.js`, `chat.js`, `ping.js`, `people.js`, `voice.js`, `lift.js`, `cats.js`, `cats`, `posthog.js`, or `page2.html`).
 
 ### Running Tests
 
@@ -94,22 +94,23 @@ node test.mjs --all
 13. `nature.js`, `map.js`, `solid.js` — wind, GPU water simulation, fountains, splashes, and swaying trees (`nature.js`); minimap (`map.js`); collision BVH (`solid.js`).
 14. `sound.js`, `mix.js`, `audio.py` — spatial sound playback (`sound.js`) and audio mixer panel (`mix.js`). Ambient recordings in `audio/` were generated with ElevenLabs via `audio.py`; the pool sounds are cut by `cues.py` from recordings in [CREDITS.md](../CREDITS.md); splashes, buttons, chimes, hall gates, and machine sounds are synthesized in code.
 15. `sit.js`, `chair.js`, `mac.js`, `mac.css` — seating (`chair.js`), iMac interaction & screen alignment (`sit.js`), and the simulated desktop OS (`mac.js`, `mac.css`).
-16. `vend.js`, `items.json`, `wallet.js` — vending machines and bag (`vend.js`, `items.json`) and local play-money wallet (`wallet.js`).
+16. `vend.js`, `items.json`, `wallet.js`, `bank.js`, `reward.js`, `rich.js` — vending machines and bag (`vend.js`, `items.json`), the wallet of the page (`wallet.js`), the rules and the database behind it (`bank.js`, also on the server), the card for a reward and the iMac counter (`reward.js`), and the box with the richest people and the tasks (`rich.js`).
 17. `disco.js`, `show.js`, `disco.py`, `view.js` — disco lighting, stage screen/YouTube player (`disco.js`), show schedule (`show.js`), procedural audio loop `audio/disco.mp3` (`disco.py`), and personal sky/disco override UI (`view.js`).
 
 ### Multiplayer, Avatars, Vehicles, NPCs & Cats
 
-18. `crowd.js`, `server.js`, `chat.js`, `ping.js`, `voice.js`, `lift.js` — multiplayer state sync (`crowd.js` ↔ `server.js`), global chat (`chat.js`), `@` ping matching (`ping.js`), WebRTC proximity voice (`voice.js`), and shared elevator (`lift.js`).
+18. `crowd.js`, `server.js`, `chat.js`, `ping.js`, `voice.js`, `lift.js` — multiplayer state sync (`crowd.js` ↔ `server.js`), global chat (`chat.js`), `@` ping matching (`ping.js`), WebRTC proximity voice (`voice.js`), and shared elevator (`lift.js`). `guide.js` walks you to somebody from the list of people.
 19. `people.js`, `greet.js`, `shake.js`, `hand.js`, `closet.js`, `wear.js`, `looks.js`, `wear.json` — avatar rendering, animation, and dancing (`people.js`), handshakes (`greet.js`, `shake.js`, `hand.js`), and character customization (`closet.js`, `wear.js`, `looks.js`, `wear.json`). `humans.py`, `humans.mjs`, `cast.py`, `santa.py`, and `thumbs.js` build avatar/garment binaries in `people/` and closet thumbnails (see comments at the top of `humans.py` for MakeHuman/CMU downloads; `santa.py` needs no downloads).
-20. `board.js`, `pieces.js`, `chess.js` — 3D chess tables, pieces, and shared client/server chess rules. `games.js` puts pool and table football next to them: `pool.js`, `foos.js` and `tables.js` (shared rules), `play.js` (popup, camera, controls), `felt.js` (3D tables), `stance.js` (how other people walk around a table, bend over the cue or hold the rods).
-21. `staff.js`, `talk.js`, `darija.js`, `lang.js`, `npc.js`, `npc.py`, `signs.js` — guard and cook dialogue/routes (`staff.js`, `talk.js`, `darija.js`, `lang.js`), floor 3 bocal NPC (`npc.js`, `npc.py`), and road signs (`signs.js`).
-22. `rides.py`, `rides.mjs`, `rides.js`, `ride.js`, `drive.js`, `drive.css`, `engine.js`, `engines.py`, `fleet.js` — vehicle model packing (`rides.py`, `rides.mjs` → `lib/rides.bin`, loaded by `rides.js`), vehicle physics (`ride.js`), visual cars/HUD/tyre marks/smoke (`drive.js`, `drive.css`), engine audio (`engine.js`, loops cut via `engines.py` from recordings in [CREDITS.md](../CREDITS.md)), and multiplayer fleet sync (`fleet.js`).
-23. `cats.js`, `cats.py`, `cats.mjs`, `cats_way.py`, `stroke.js`, `pet.js` — cat movement, animations, and interaction (`cats.js`, `stroke.js`, `pet.js`), procedural walk/trot/dance/purr baking from downloaded models (`cats.py`, `cats.mjs`), and route collision verification (`cats_way.py`).
+20. `fight.js`, `fists.js`, `brawl.js` — punching and kicking: shared client/server rules (`fight.js`), keys, buttons, sounds and your own view (`fists.js`), and the poses of the bodies (`brawl.js`).
+21. `board.js`, `pieces.js`, `chess.js` — 3D chess tables, pieces, and shared client/server chess rules. `games.js` puts pool and table football next to them: `pool.js`, `foos.js` and `tables.js` (shared rules), `play.js` (popup, camera, controls), `felt.js` (3D tables), `stance.js` (how other people walk around a table, bend over the cue or hold the rods).
+22. `staff.js`, `talk.js`, `darija.js`, `lang.js`, `npc.js`, `npc.py`, `signs.js` — guard and cook dialogue/routes (`staff.js`, `talk.js`, `darija.js`, `lang.js`), floor 3 bocal NPC (`npc.js`, `npc.py`), and road signs (`signs.js`).
+23. `rides.py`, `rides.mjs`, `rides.js`, `ride.js`, `drive.js`, `drive.css`, `engine.js`, `engines.py`, `fleet.js` — vehicle model packing (`rides.py`, `rides.mjs` → `lib/rides.bin`, loaded by `rides.js`), vehicle physics (`ride.js`), visual cars/HUD/tyre marks/smoke (`drive.js`, `drive.css`), engine audio (`engine.js`, loops cut via `engines.py` from recordings in [CREDITS.md](../CREDITS.md)), and multiplayer fleet sync (`fleet.js`).
+24. `cats.js`, `cats.py`, `cats.mjs`, `cats_way.py`, `stroke.js`, `pet.js` — cat movement, animations, and interaction (`cats.js`, `stroke.js`, `pet.js`), procedural walk/trot/dance/purr baking from downloaded models (`cats.py`, `cats.mjs`), and route collision verification (`cats_way.py`).
 
 ### Test Suite Scripts
 
-- **Playwright integration tests**: `test2.js` (routes & elevator), `ui2.js` (desktop & mobile UI/sound), `test_mac.js` (iMac desktop & leak check), `test_vend.js` (vending & bag), `test_mix.js` (audio mixer attenuation), `test_npc.js` (bocal staff), `test_disco.js` (disco visuals/audio), `test_view.js` (sky/disco overrides), `test_talk.js` (guard/cook dialogue & routes), `test_closet.js` (character asset loads & switching), `test_drive.js` (driving, crashes, donuts, marks; e.g. `node test_drive.js road`), `test_cats.js` (full cat rounds & disco), `test_net.js` (two-client live server test — run after `bash pack2.sh`), `test_lost.js` (forced WebGL context loss & mobile memory budget), `shot.js` (screenshots).
-- **Fast Node-only tests**: `test_voice.js` (32-visitor voice routing & peer caps), `test_wallet.js` (wallet rules), `test_fleet.mjs` (slow-network vehicle sync), `test_staff.mjs` (staff dialogue & Darija parity), `test_chess.mjs`, `test_tables.mjs`, `test_pet.mjs`, `test_shake.mjs`, `test_chat.mjs`.
+- **Playwright integration tests**: `test2.js` (routes & elevator), `ui2.js` (desktop & mobile UI/sound), `test_mac.js` (iMac desktop & leak check), `test_vend.js` (vending & bag), `test_mix.js` (audio mixer attenuation), `test_npc.js` (bocal staff), `test_disco.js` (disco visuals/audio), `test_view.js` (sky/disco overrides), `test_talk.js` (guard/cook dialogue & routes), `test_closet.js` (character asset loads & switching), `test_drive.js` (driving, crashes, donuts, marks; e.g. `node test_drive.js road`), `test_cats.js` (full cat rounds & disco), `test_guide.js` (the button Go, on routes between all floors, the parking and the residence; `PART=0/3` runs a third), `test_net.js` (two-client live server test — run after `bash pack2.sh`), `test_lost.js` (forced WebGL context loss & mobile memory budget), `shot.js` (screenshots).
+- **Fast Node-only tests**: `test_voice.js` (32-visitor voice routing & peer caps), `test_wallet.js` (the wallet of the page), `test_bank.mjs` (wallet rules, database, server checks, and cheaters), `test_fleet.mjs` (slow-network vehicle sync), `test_staff.mjs` (staff dialogue & Darija parity), `test_chess.mjs`, `test_tables.mjs`, `test_pet.mjs`, `test_shake.mjs`, `test_fight.mjs`, `test_chat.mjs`.
 
 ---
 
@@ -151,18 +152,27 @@ python3 tex5.py && bash pack2.sh
 
 ### Wallet API
 
-`source/wallet.js` is decoupled from vending machines so any new paid or rewarding feature can reuse it:
+`source/wallet.js` knows nothing about vending machines, so any new paid feature can reuse it:
 
 ```js
 import * as wallet from './wallet.js';
 
-if (wallet.pay(4, 'Fanta')) give();      // deducts and returns true, or does nothing and returns false
-wallet.earn(10, 'Won a game');           // adds dirhams
-wallet.can(4);                           // checks if balance >= amount
+if (wallet.pay(4, 'Fanta', 'fanta')) give(); // takes the money and returns true, or does nothing and returns false. the last word is the id in items.json
+wallet.ready();                              // false while the server is away
+wallet.can(4);                               // checks if balance >= amount
 wallet.on(({ balance, change, what }) => {}); // listens for every balance change
 ```
 
-Amounts are whole dirhams, and `START` sets the starting balance (20 DH). Because the balance lives in `localStorage`, treat it strictly as play money.
+Only the server gives money. A new task goes into `PAY` in `bank.js`, `server.js` decides when it is done, and `WORDS` in `reward.js` holds the words of the card. `node test_net.js money` plays everything with two visitors and a real local database.
+
+**What stops a cheater.** A page never says how much it gets, only what it does. The server then checks:
+
+- **iMac**: you sit at a desk in the main building, and the clock of the server counts the minutes. A wallet never gets paid twice for the same minute, also with two pages open, and at most 600 DH a day.
+- **Chess**: the server knows every move, both players need different wallets, and a game under a minute pays nothing.
+- **Tour**: a few seconds in each place, at least 15 seconds between two places, and once per wallet.
+- **Floods**: a page gets 20 wallet questions at once, then one a second. A room opens at most 60 new wallets at once, then one every two seconds.
+
+A script that behaves like a person still earns like a person. Only a real login could stop that.
 
 ### Disco & View Controls
 

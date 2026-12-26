@@ -8,7 +8,9 @@ This guide covers all controls, multiplayer features, campus activities, and aud
 | --- | --- | --- | --- |
 | Walk | W A S D or arrows, Shift to run | Left stick, trigger to run | Round stick |
 | Look | Mouse | Right stick | Drag |
-| Jump | Space | A | Arrow button |
+| Jump | Space | A | Jump button |
+| Punch | F | Left bumper | Fist button |
+| Kick | R | Right bumper | Kick button |
 | Doors and elevator | E or click | X or B | Tap |
 | Microphone | V turns it on or off, hold V to talk | | Microphone button |
 | Sit on a chair | Look at it, then E or click | Look at it, then X or B | Tap the popup |
@@ -16,7 +18,6 @@ This guide covers all controls, multiplayer features, campus activities, and aud
 | Shake hands | Stand face to face, then E. X refuses | Stand face to face, then X. B refuses | Tap the hint |
 | Pet a cat | Look at it from close by, then E or click | Look at it, then X or B | Tap the cat or the hint |
 | Let go of the cat | E, Space, or walk | X, B or A, or walk | Tap the hint, or walk |
-| Punch the member of staff of the bocal, floor 3 | Stand close, then E or click | Stand close, then X or B | Tap him |
 | Talk to the guard or the cook | Stand close, then E or click. 1 to 4 answer, L changes the language, X ends it | Stand close, then X or B. Up and down choose, A answers, Y changes the language, B ends it | Tap the hint, then an answer |
 | Chat | Enter to type and send | | Chat button |
 | Ping somebody in the chat | @ and the name | | @ and the name |
@@ -24,6 +25,7 @@ This guide covers all controls, multiplayer features, campus activities, and aud
 | Stand up from an iMac | Stand up under the screen, a click on the room, Log Out in the menu, or Esc on the login | B | Stand up button |
 | Get into a vehicle | E beside it | X or B | Tap the hint |
 | People and login | Hold Tab | | People button |
+| Walk to somebody | Hold Tab, then Go beside the name | | People button, then Go |
 | Your character | C | | Shirt button |
 | Buy a snack, a drink or a coffee | Look at it, then E or click | Look at it, then X or B | Tap it |
 | Open your bag to eat or drink | I | Y | Bag button |
@@ -45,6 +47,8 @@ Unless you choose a character, the server picks one of 21 at random, preferring 
 
 Type your login in the first menu and everybody sees it above your head. Nothing checks it, so anybody can type any login. Without one you are `user_` and four random letters, such as `user_kdmt`. To change it while you walk, hold **Tab**, or tap the **people** icon on a phone. You see your login and the list of people while the campus goes on behind it. The page keeps your login in your browser. The menu also lists who is here, with a mute button for each person. The small map shows others as coloured dots.
 
+The list also says how many metres away each person is. Press **Go** beside a name and you walk there by yourself, up the stairs and through the doors. If they move, you follow until you stand next to them. Walk, jump, pause or tap the line at the bottom to stop. You never take the elevator that way, and at the wheel you get out first.
+
 Press **Enter** at any time while walking or driving on desktop to type in the global text chat at the bottom-right of the screen (or open **Chat** from the menu on a phone); everybody in the room sees your message regardless of distance. A message from somebody else rings with one soft note. Type `@` to pick a person from a list and ping them—everybody still reads the message, but the person you name hears two notes and sees it highlighted in yellow. On a phone, a short line also shows who wrote what while the chat is closed. While you look at another tab, the page title counts new messages. Whoever you mute makes no sound in the chat either.
 
 ### Customizing Your Character
@@ -57,6 +61,14 @@ Press **C** on foot or tap the **shirt** icon in the menu (you can also customiz
 4. **Clothes**: 17 tops and outfits, 6 kinds of trousers and skirts, 7 pairs of shoes. Santa's coat, trousers, and boots are among them. Each one takes any colour. The staff hoodie has `STAFF` in green on the back.
 
 Everybody online sees a change after about half a second. The page keeps your choice in your browser, and **Reset** gives the character its first look back. Anybody can wear the staff hoodie, so it does not prove that somebody works here.
+
+### Punching & Kicking
+
+**F** punches and **R** kicks, whenever you stand on your feet, also into the air. On a phone two buttons beside the one for jumping do the same. A message tells you about the keys once, after you start on a computer, and nothing on the screen ever asks you to hit somebody.
+
+Right and left take turns, with the fists and with the feet. Whoever stands close in front of you flies back, and further after a kick. A kick counts like two punches. Whoever takes four punches in a row falls over, lies there for two seconds and gets up again. They land on the back when it came from the front, and on their hands when it came from behind. After eight seconds without a hit all is forgotten, and for three seconds after getting up nobody can hit you again.
+
+Everybody online sees it. You see your own arm or your own leg, and when you fall your view drops to the ground. It does not work on somebody who sits, drives, stands in the pool, shakes a hand or pets a cat. The same keys work on the member of staff in the bocal on floor 3. He runs away after four punches and falls after six. The guard and the cook do not feel anything.
 
 ### Rooms
 
@@ -186,10 +198,27 @@ To pet a cat, stand within two metres, look at it, and press **E**. You kneel do
 Every floor has a coffee machine, and the cantine and floor 1 also have a snack machine (biscuits on the top three shelves, drinks on the bottom three).
 
 - **Prices**: biscuits and water cost **2 DH**, sodas **4 DH**, and hot drinks **1 DH**.
-- **Wallet**: everybody starts with **20 DH**, displayed at the top of the screen and saved in `localStorage`. It is play money and does not refill automatically yet.
+- **Wallet**: the money comes out of your wallet at the top of the screen, see below.
 - **Bag**: purchased items go into your bag (press **I** / **Y** / bag button to eat or drink). The bag is stored locally in `localStorage` and never sent to the server, though PostHog analytics counts purchases and eat/drink actions on the live site. If you reload while an item is still falling from the machine, it is already saved in your bag.
 
 The cantine and floor 1 machines are modelled after the **Necta Kikko** (coffee) and **Necta Snakky** (snacks), with dimensions and drink labels taken from [Necta's leaflet](https://newebcdn-necta.evocagroup.com/sites/necta/files/2020-02/KIKKO_FRA_0.pdf) (with `Double espresso` replacing long coffee to match the real campus machine). The coffee machine on floors 2 and 3 follows a video frame of floor 3 and sells the same drinks.
+
+### Wallet & Rewards
+
+Every student starts with a scholarship of **1,000 DH**. A card says so on the first visit, coins fly into the wallet at the top of the screen, and the number counts up.
+
+| Task | Money |
+| --- | --- |
+| Log in to an iMac in a cluster and use it | 10 DH a minute, up to 600 DH a day |
+| Finish a game of chess against somebody | 30 DH, or 100 DH if you win, three games a day |
+| Come to campus | 50 DH a day |
+| See the cantine, the clusters on floors 1 and 2, the stage, the parking and the dormitory | 200 DH once |
+
+- **Point at the wallet**, or tap it on a phone, to open two lists. **Top wallets** shows the ten people with the most money and your own place. **Earn more** shows the tasks and how far you are. Only people who typed a login are in the list. Whoever empties the login leaves the list.
+- **The counter at the iMac** starts with the login and stops when you stand up. It pauses when you do nothing for three minutes. The seconds run on your page, but the dirhams come from the server. When the connection breaks, the counter says so and goes on when it is back. A break of up to two and a half minutes costs you nothing.
+- **A game of chess** pays when it lasted at least a minute. **A place of the tour** counts after a few seconds in it.
+- **Other wallets**: point at a name in the list of people to see what is in that wallet. On a phone, tap the name.
+- The browser keeps a secret in `localStorage` that opens your wallet. If you clear the browser or take another one, you start again with 1,000 DH, because there is no real login yet. For the same reason a login in the list proves nothing about who somebody is. Without a connection you see your last balance, but cannot spend or earn. The money is play money.
 
 ### Disco Mode
 

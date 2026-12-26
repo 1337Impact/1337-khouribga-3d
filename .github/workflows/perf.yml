@@ -1,0 +1,88 @@
+# Checks deterministic performance budgets on every pull request touching site/ or source/.
+# Runs on standard ubuntu-latest (free on public repos) using SwiftShader WebGL counters,
+# asset size budgets, unit tests, and same-runner CPU microbenchmarks (base vs PR).
+name: Performance
+
+on:
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'source/**'
+      - '.github/workflows/perf.yml'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: perf-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  perf:
+    name: Performance budgets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout PR head
+        uses: actions/checkout@v5
+        with:
+          path: pr
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout base branch
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.base_ref }}
+          path: base
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pr/source/package-lock.json
+
+      - name: Install source dependencies
+        working-directory: pr/source
+        run: npm ci
+
+      - name: Run instant unit tests
+        working-directory: pr/source
+        run: node test.mjs --unit
+
+      - name: Measure base and PR performance
+        id: measure
+        continue-on-error: true
+        run: |
+          node pr/source/perf_ci.mjs base/site base/source /tmp/perf_base.json
+          node pr/source/perf_ci.mjs pr/site   pr/source   /tmp/perf_pr.json
+          node pr/source/perf_ci.mjs --compare /tmp/perf_base.json /tmp/perf_pr.json --out /tmp/perf_comment.md
+
+      - name: Publish job summary
+        if: always()
+        run: |
+          [ -f /tmp/perf_comment.md ] && cat /tmp/perf_comment.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Comment performance report on PR
+        if: always() && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          [ -f /tmp/perf_comment.md ] || exit 0
+          CID=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | contains("<!-- perf-ci-report -->")) | .id' | tail -n 1)
+          if [ -n "$CID" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$CID" -F body=@/tmp/perf_comment.md >/dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@/tmp/perf_comment.md >/dev/null
+          fi
+
+      - name: Enforce performance budgets
+        if: steps.measure.outcome == 'failure'
+        run: |
+          echo "::error::One or more performance budgets failed. See the Performance Check report above."
+          exit 1
