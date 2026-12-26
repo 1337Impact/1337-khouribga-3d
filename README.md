@@ -23,8 +23,8 @@ npx wrangler pages dev -c wrangler.jsonc -c rooms/wrangler.jsonc
 | Microphone | V turns it on or off, hold V to talk | | Microphone button |
 | Sit on a chair | Look at it, then E or click | Look at it, then X or B | Tap the popup |
 | Shake hands | Stand face to face, then E. X refuses | Stand face to face, then X. B refuses | Tap the hint |
-| Push somebody | Stand close and look at them, then F | Left bumper | Tap Push |
-| Kick somebody | Stand close and look at them, then R | Right bumper | Tap Kick |
+| Push somebody | Stand close and look at them, then F | Left bumper | Tap the push icon |
+| Kick somebody | Stand close and look at them, then R | Right bumper | Tap the kick icon |
 | Pet a cat | Look at it from close by, then E or click | Look at it, then X or B | Tap the cat or the hint |
 | Let go of the cat | E, Space, or walk | X, B or A, or walk | Tap the hint, or walk |
 | Punch the member of staff of the bocal, floor 3 | Stand close, then E or click | Stand close, then X or B | Tap him |
