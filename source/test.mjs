@@ -23,7 +23,7 @@ const SOURCE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SOURCE, '..');
 const PY = process.env.PY || (existsSync(path.join(SOURCE, 'v/bin/python')) ? 'v/bin/python' : 'python3');
 
-const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess'];
+const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'staff'];
 
 // All runnable test tasks.
 const TASKS = {
@@ -37,6 +37,7 @@ const TASKS = {
   'unit:shake':  {cmd: ['node', 'test_shake.mjs'], type: 'unit'},
   'unit:pet':    {cmd: ['node', 'test_pet.mjs'], type: 'unit'},
   'unit:chess':  {cmd: ['node', 'test_chess.mjs'], type: 'unit'},
+  'unit:staff':  {cmd: ['node', 'test_staff.mjs'], type: 'unit'},
 
   // Python geometry check (needs out/full.glb)
   'cats:way':    {cmd: [PY, '-I', 'cats_way.py'], type: 'py', needsFull: true},
@@ -59,6 +60,8 @@ const TASKS = {
   'mix':          {cmd: ['node', 'test_mix.js'], type: 'browser'},
   'signs':        {cmd: ['node', 'test_signs.js'], type: 'browser'},
   'npc':          {cmd: ['node', 'test_npc.js'], type: 'browser'},
+  'talk:pc':      {cmd: ['node', 'test_talk.js', 'pc'], type: 'browser'},
+  'talk:phone':   {cmd: ['node', 'test_talk.js', 'phone'], type: 'browser'},
   'watch':        {cmd: ['node', 'test_watch.js'], type: 'browser'},
   'view':         {cmd: ['node', 'test_view.js'], type: 'browser'},
   'cats:sim':     {cmd: ['node', 'test_cats.js'], type: 'browser'},
@@ -102,6 +105,7 @@ const GROUPS = {
   lost: ['lost'],
   npc: ['npc'],
   signs: ['signs'],
+  staff: ['unit:staff', 'talk:pc', 'talk:phone', 'net:staff'],
   watch: ['watch', 'unit:visitor'],
   net: ALL_NET_IDS,
 };
@@ -126,7 +130,8 @@ const RULES = [
   [/^source\/test_mix\.js$/, ['mix']],
   [/^source\/test_voice\.js$/, ['voice:sim']],
   [/^source\/(mix|sound)\.js$/, ['mix', 'disco:ui', 'net:radius']],
-  [/^source\/(test_npc|npc|people)\.js$|^source\/npc\.py$/, ['npc']],
+  [/^source\/(test_npc|npc|people)\.js$|^source\/npc\.py$/, ['npc', 'talk:pc']],
+  [/^source\/(staff|talk|test_talk)\.js$/, ['talk:pc', 'talk:phone', 'net:staff']],
   [/^source\/(test_signs|signs)\.js$/, ['signs']],
   [/^source\/test_cats\.js$/, ['cats:sim']],
   [/^source\/(test_watch|trail|posthog|sit|mac|view|chair|stroke|vend|mix)\.js$/, ['watch']],
@@ -134,7 +139,7 @@ const RULES = [
   [/^source\/test_lost\.js$/, ['lost']],
   [/^source\/test_net\.js$/, ALL_NET_IDS],
   [/^source\/cats_way\.py$/, ['cats:way']],
-  [/^source\/test_(wallet|visitor|trail|lift|chat|fleet|shake|pet|chess)\.(m?js)$/, []], // covered by always-on unit tests
+  [/^source\/test_(wallet|visitor|trail|lift|chat|fleet|shake|pet|chess|staff)\.(m?js)$/, []], // covered by always-on unit tests
   [/^source\/test\.mjs$/, []],
 
   // Indoor geometry & lighting

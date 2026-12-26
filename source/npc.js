@@ -12,10 +12,11 @@ const HOME=[12.1,9.3], AREA=[-1.6,-2,47,20.4], CELL=.25, FLEE=4, WALK=.95, RUN=4
 const HELLO=['Badge? Where is your badge?','The bocal is for staff. Bye.','Did you read the subject? No.','Ask your neighbour. Not me.','No food near the iMacs!','I am busy. Being important.','Your chair. Push it back in.','Is that a coffee? In here?'],
   OUCH=['Excuse me?!','That is a TIG!','My hoodie!','I will close your account!','Do you know who I am?!','Black hole for you!'], DOWN='I need... a coffee...', UP_='This goes in my report.', HELP=['Enough! I am leaving!','Security! SECURITY!','Stop following me!','I will call the bocal! I AM the bocal!','Somebody close his account!'], SAFE='Pff. He is gone.';
 const V=(x,y,z)=>new THREE.Vector3(x,y,z), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), ease=t=>t*t*(3-2*t), FRONT=V(0,0,1), SIDE=V(1,0,0), UP=V(0,1,0), able=/^https?:$/.test(location.protocol);
-let app=null, man=null, ready=false, target=false, bubble=null, fist=null;
+let app=null, man=null, ready=false, target=false, talk_=null, fist=null;
 const s={x:HOME[0],y:HOME[1],z:Z,yaw:0,way:[],mode:'walk',met_:0,bored:0,ran:0,plan:0,dash:0,stuck:0,ahead:0,bed:null,t:0,wait:0,hits:0,calm:0,jolt:0,side:1,push:[0,0],met:false,said:0,line:0}, blow={t:9,side:1};
 export const aimed=()=>target;
 export const free=(x,y)=>app.free(x,y,Z);
+export const free0=(x,y,z)=>app.free(x,y,z);   // for test_talk.js
 
 export function setup(a){app=a}
 // a door that opens by itself opens for him too, and earlier when he runs, because it takes half a second
@@ -60,7 +61,7 @@ function specs(man){const g=new THREE.Group(), mat=new THREE.MeshStandardMateria
     g.add(tube([V(s*.0555,1.601,.1584),V(s*.063,1.5985,.148),V(s*.070,1.595,.112),V(s*.077,1.589,.073),V(s*.0815,1.5815,.047)],.00175,false,6));}
   g.add(tube([V(-.0157,1.6007,.1598),V(-.0095,1.6032,.1602),V(0,1.6041,.1604),V(.0095,1.6032,.1602),V(.0157,1.6007,.1598)],.00215,false,6));
   g.traverse(o=>o.layers.set(LAYER)); g.position.set(-J[0],-J[1]-.0045,-J[2]+.006); man.bones[man.b.id.Head].add(g); return g}
-function arrive(){man=new Person(LOOK,NAME,false,g=>app.warm(g).catch(()=>{}),STYLE); man.root.visible=false; app.sc.add(man.root); bubble=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,fog:false,toneMapped:false})); bubble.visible=false; bubble.layers.set(LAYER); man.root.add(bubble);
+function arrive(){man=new Person(LOOK,NAME,false,g=>app.warm(g).catch(()=>{}),STYLE); man.root.visible=false; app.sc.add(man.root); talk_=bubble(); man.root.add(talk_);
   man.ready.then(()=>{if(!man.mesh)return; man.root.scale.setScalar(TALL/man.height); man.mesh.scale.set(SLIM_X,1,SLIM_Z); sneer(man); man.b.parts.skin.userData.u.beard.value=BEARD; man.specs=specs(man); man.act=act; fist=arm(); app.sc.add(fist); ready=true})}
 
 // ---------------------------------------------------------------- his face and his poses
@@ -74,15 +75,20 @@ const POSE={cross:{Arm:[[.10,-.84,.50],[.10,-.80,.58]],ForeArm:[[-.90,.36,.22],[
   talk:{Arm:[[.62,-.76,-.18],[.25,-.72,.64]],ForeArm:[[-.72,-.60,.34],[.05,.72,.69]],Hand:[[-.75,-.55,.35],[.02,.85,.52]]},
   guard:{Arm:[.28,-.62,.73],ForeArm:[-.32,.86,.39],Hand:[-.2,.95,.1]},
   lie:{Arm:[[.86,-.42,-.10],[.72,-.62,-.08]],ForeArm:[[.70,.70,-.05],[.88,-.40,-.04]],Hand:[[.5,.86,0],[.9,-.4,0]],UpLeg:[[.16,-.98,.04],[.24,-.90,.34]],Leg:[[.12,-.99,0],[.10,-.93,-.34]]}}, have={cross:0,talk:0,guard:0,lie:0}, turns=new Map();
+// bring the limbs into the poses. have: how much of each, from 0 to 1. turns remembers the rotations, one map for each body
+export function strike(W,id,b,have,POSE,turns){for(const p in POSE){const k=ease(clamp(have[p],0,1)); if(k<.01)continue; for(const n in POSE[p])for(const [S,i] of [['Left',1],['Right',-1]]){const key=p+S+n; if(!turns.has(key)){const o=POSE[p][n], d=Array.isArray(o[0])?o[i>0?0:1]:o; turns.set(key,b.swing(S+n,V(d[0]*i,d[1],d[2])))} W[id[S+n]].slerp(turns.get(key),k)}}}
 function act(W,id,b,tilt){const body=[id.Spine,id.Spine1,id.Spine2,id.Neck,id.Head];
-  for(const p in POSE){const k=ease(clamp(have[p],0,1)); if(k<.01)continue; for(const n in POSE[p])for(const [S,i] of [['Left',1],['Right',-1]]){const key=p+S+n; if(!turns.has(key)){const o=POSE[p][n], d=Array.isArray(o[0])?o[i>0?0:1]:o; turns.set(key,b.swing(S+n,V(d[0]*i,d[1],d[2])))} W[id[S+n]].slerp(turns.get(key),k)}}
+  strike(W,id,b,have,POSE,turns);
   const wag=have.talk*Math.sin(s.t*9)*.16; if(Math.abs(wag)>.01)for(const n of ['RightForeArm','RightHand'])tilt(id[n],FRONT,wag);
   if(s.mode==='meet'){tilt(id.Head,FRONT,.13*Math.sin(s.t*.8)); tilt(id.Head,UP,.10*Math.sin(s.t*1.3))}
   if(s.jolt>.01){const j=s.jolt; body.forEach((i,n)=>{tilt(i,SIDE,-j*(.05+.08*n)); tilt(i,UP,s.side*j*(.04+.13*n))})}}
 
 // ---------------------------------------------------------------- what he says
-let words='', until=0; function say(text,sec=3.2){words=text; until=sec; s.said=0; const c=document.createElement('canvas'), g=c.getContext('2d'), F='600 40px Quicksand,system-ui,sans-serif'; g.font=F; const w=c.width=Math.ceil(g.measureText(text).width)+60, h=c.height=104; g.font=F; g.fillStyle='#fff'; g.beginPath(); g.roundRect(0,0,w,80,34); g.fill(); g.beginPath(); g.moveTo(w/2-16,78); g.lineTo(w/2+16,78); g.lineTo(w/2,102); g.fill(); g.fillStyle='#12201a'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,w/2,42);
-  bubble.material.map?.dispose(); bubble.material.map=new THREE.CanvasTexture(c); bubble.material.map.colorSpace=THREE.SRGBColorSpace; bubble.material.needsUpdate=true; bubble.userData.ratio=w/h}
+let until=0; function say(text,sec=3.2){until=sec; s.said=0; talk_.userData.say(text)}
+// an empty bubble. userData.say puts words into it, userData.ratio is how wide it is for its height. talk.js uses it too
+export function bubble(){const o=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,fog:false,toneMapped:false})); o.visible=false; o.layers.set(LAYER);
+  o.userData.say=text=>{const c=document.createElement('canvas'), g=c.getContext('2d'), F='600 40px Quicksand,system-ui,sans-serif'; g.font=F; const w=c.width=Math.ceil(g.measureText(text).width)+60, h=c.height=104; g.font=F; g.fillStyle='#fff'; g.beginPath(); g.roundRect(0,0,w,80,34); g.fill(); g.beginPath(); g.moveTo(w/2-16,78); g.lineTo(w/2+16,78); g.lineTo(w/2,102); g.fill(); g.fillStyle='#12201a'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,w/2,42);
+    const m=o.material; m.map?.dispose(); m.map=new THREE.CanvasTexture(c); m.map.colorSpace=THREE.SRGBColorSpace; m.needsUpdate=true; o.userData.ratio=w/h}; return o}
 const next=A=>A[s.line++%A.length];
 
 // ---------------------------------------------------------------- every frame. me: where you stand
@@ -112,7 +118,7 @@ export function update(dt,me){if(!app)return; blow.t+=dt; const near=Math.abs(me
   if(s.mode==='down'){man.turn=s.yaw; man.root.rotation.y=s.yaw}   // the hips of somebody who stands turn late, but he has to lie exactly where there is room
   // a fall turns the whole body around the heels
   man.mesh.quaternion.setFromAxisAngle(SIDE,fall*Math.PI/2).multiply(turned); man.mesh.position.y=fall*.13; man.blob.visible=fall<.3; if(fall>.02)man.tag.position.y-=(man.height-.85)*ease(fall);
-  bubble.visible=until>0&&man.tag.visible; if(bubble.visible){const q=man.tag.scale.y*1.25; bubble.scale.set(q*bubble.userData.ratio,q,1); bubble.position.y=man.tag.position.y+q*1.05}}
+  talk_.visible=until>0&&man.tag.visible; if(talk_.visible){const q=man.tag.scale.y*1.25; talk_.scale.set(q*talk_.userData.ratio,q,1); talk_.position.y=man.tag.position.y+q*1.05}}
 const turned=new THREE.Quaternion().setFromAxisAngle(UP,Math.PI);
 
 // ---------------------------------------------------------------- your fist
