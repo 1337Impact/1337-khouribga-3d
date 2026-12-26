@@ -19,7 +19,7 @@ const rows=new Map(); let again=null;
 const far=k=>k==='radius'||k==='reach', text=k=>far(k)?M[k]+' m':M[k]+'%';
 function draw(){for(const [k,{range,out}] of rows){const [,a,b]=LIMIT[k]; range.value=M[k]; range.style.setProperty('--at',(M[k]-a)/(b-a)); range.setAttribute('aria-valuetext',far(k)?M[k]+' metres':text(k)); out.textContent=text(k)} if(again)again.disabled=Object.entries(LIMIT).every(([k,l])=>M[k]===l[0])}
 function slider(k,name){const row=document.createElement('label'), label=document.createElement('span'), out=document.createElement('small'), range=document.createElement('input'), [,min,max,step]=LIMIT[k];
-  row.className='slide'; label.textContent=name; Object.assign(range,{type:'range',min,max,step}); range.dataset.mix=k; range.oninput=()=>set(k,+range.value); row.append(label,out,range); rows.set(k,{range,out}); return row}
+  row.className='slide'; label.textContent=name; Object.assign(range,{type:'range',min,max,step}); range.dataset.mix=k; range.oninput=()=>set(k,+range.value); range.onchange=()=>window.watch?.('sound_changed',{what:k,to:M[k]}); row.append(label,out,range); rows.set(k,{range,out}); return row}
 export function panel(box){const head=t=>{const h=document.createElement('h3'); h.textContent=t; return h}, end=document.createElement('div'); again=document.createElement('button'); again.type='button'; again.textContent='Reset'; again.onclick=reset; end.className='undo'; end.append(again);
   const people=document.createElement('div'); people.className='net'; people.append(head('People'),slider('voices','Voices'),slider('radius','Hear people within'),slider('reach','My voice reaches'));
   box.append(people,head('Around you'),slider('all','All surroundings'),...KINDS.map(([k,n])=>slider(k,n)),end);

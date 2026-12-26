@@ -25,4 +25,4 @@ window.watchLogin=name=>{const login=String(name??'').trim().slice(0,18), v=me?.
   if(old)v.changes++; v.logins=[...v.logins.filter(l=>l!==login),login].slice(-20); me.about.login=login; try{localStorage.setItem('visitor',JSON.stringify(v))}catch{}
   person(); posthog.capture('login_set',{login,previous_login:old??null,login_changes:v.changes,past_logins:v.logins.slice(0,-1)})};
 if(me?.v.logins.length)person();
-window.watch=(name,about)=>posthog.capture(name,about); window.watchError=e=>posthog.captureException(e)})();
+window.watch=(name,about,how)=>posthog.capture(name,about,how); window.watchError=e=>posthog.captureException(e)})();

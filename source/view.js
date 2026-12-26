@@ -12,10 +12,10 @@ function open(yes){box.classList.toggle('open',yes); for(const b of B){const on=
 // the line at the bottom, in the place and the look of the hints
 function tell(){const m=sky.mood(), all=sky.moodForAll(), b=document.createElement('b'), s=document.createElement('span'), p=document.querySelector('#pill').getBoundingClientRect(); b.textContent=m; s.textContent=`Everybody else still sees ${all}.`; line.replaceChildren('You see ',b,...sky.apart()?['. ',s]:[', like everybody.']); line.style.setProperty('--up',Math.round(innerHeight-p.top+12)+'px'); line.classList.add('on'); clearTimeout(quiet); quiet=setTimeout(()=>line.classList.remove('on'),STAY)}
 // first the pictures of the light, then the change, or you would stand in the dark. the last choice counts
-async function time(m){sky.wish(m); draw(); if(wait)return; wait=true; try{let w; do{w=sky.wished(); await load()}while(w!==sky.wished()); sky.mine(w)}finally{sky.wish(null); wait=false; draw(); tell()}}
+async function time(m){window.watch?.('time_changed',{to:m}); sky.wish(m); draw(); if(wait)return; wait=true; try{let w; do{w=sky.wished(); await load()}while(w!==sky.wished()); sky.mine(w)}finally{sky.wish(null); wait=false; draw(); tell()}}
 // the icon you chose stays, the others close around it, and so it slides to the place of the old one
 function pick(m){for(const b of B)b.style.order=b.classList.contains('now')?9:0; clearTimeout(slide); slide=setTimeout(()=>{for(const b of B)b.style.order=''},SLIDE); shut=true; open(false); time(m)}
-export function flip(k){if(!box)return; if(k==='disco'){disco.mine(!disco.S.show); draw()} else time(sky.mood()==='night'?'day':'night')}
+export function flip(k){if(!box)return; if(k==='disco'){disco.mine(!disco.S.show); window.watch?.('disco_switched',{on:!!disco.S.show}); draw()} else time(sky.mood()==='night'?'day':'night')}
 // ready: loads the light that sky.js needs next
 export function init(root,ready){load=ready; box=root.querySelector('#mood'); B=[...box.children]; ball=root.querySelector('[data-v=disco]'); line=document.querySelector('#sees');
   ball.onclick=e=>{flip('disco'); if(e.detail)ball.blur()}; const mouse=e=>e.pointerType==='mouse', leave=()=>{clearTimeout(late); late=setTimeout(()=>open(false),260)};

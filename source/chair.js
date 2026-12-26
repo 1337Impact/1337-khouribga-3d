@@ -35,7 +35,7 @@ export function paint(){if(!target)return; tip.set(target.x,target.z+target.h+.5
 export function click(nx,ny){if(!target||cur)return false; if(nx||ny){ray.setFromCamera(new THREE.Vector2(nx,ny),app.cam); ball.center.set(target.x,target.z+target.h+.15,-target.y); if(!ray.ray.intersectsSphere(ball))return false} start(); return true}
 
 // ---------------------------------------------------------------- down and up
-export function start(){if(!target||cur)return; const s=target, c=app.cam, e=c.position, yaw=c.rotation.y, to=s.yaw??(s.kind==='stool'?yaw:Math.atan2(-(e.x-s.x),-e.z-s.y));
+export function start(){if(!target||cur)return; window.watch?.('seat_taken',{seat:target.g?.name??target.kind}); const s=target, c=app.cam, e=c.position, yaw=c.rotation.y, to=s.yaw??(s.kind==='stool'?yaw:Math.atan2(-(e.x-s.x),-e.z-s.y));
   cur={s,t:app.still?1:0,up:false,armed:false,from:[e.x,e.y,e.z],yaw,pitch:c.rotation.x,to:near(yaw,to),turned:false}; show(null); app.calm(); app.sound(true)}
 export function stand(){if(!cur||cur.up)return; cur.up=true; if(app.still)cur.t=0; app.sound(false)}
 // one frame. go says that you want to walk. a key you still hold from the way here does not count

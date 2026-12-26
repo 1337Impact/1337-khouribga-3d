@@ -24,7 +24,7 @@ export const some=f=>{for(const p of all.values())if(p.now&&f(p.now.x,p.now.y,p.
 const send=o=>{if(ws?.readyState===1)ws.send(JSON.stringify(o))};
 // does somebody else sit on that seat
 export const sits=s=>{for(const p of all.values())if(p.spot===s)return true; return false};
-export const call=k=>send({t:'lift',k}), door=(i,on)=>send({t:'door',i,on}), chat=text=>send({t:'chat',text});
+export const call=k=>send({t:'lift',k}), door=(i,on)=>send({t:'door',i,on}), chat=text=>{send({t:'chat',text}); window.watch?.('chat_sent',{people:all.size+1})};   // PostHog hears that you wrote, never what
 
 // h: sc, cam, L, dyn, warm, touch, me() with where you stand, up() stands you up, place(taken) to find a free spot, change() when you go on or off line
 export function init(hooks){h=hooks; h.cam.layers.enable(LAYER); h.cam.layers.enable(ARM);
@@ -66,9 +66,10 @@ function got(m){const p=all.get(m.id);
   else if(m.t==='shake')greet.news(m); else if(m.t==='pet')stroke.news(m); else if(m.t==='disco')party(m.s); else if(m.t==='lift')cabin(m.s); else if(m.t==='door'){const d=h.dyn[m.i]; if(d?.man&&!d.lock)d.on=m.on}
   else if(m.t==='chat'){const own=m.id===me?.id, look=own?me?.look:p?.look; h.chat?.({id:m.id,name:m.name,text:m.text,own,color:Number.isInteger(look)?`hsl(${30+Math.round(look*111)%300} 72% 72%)`:''})}
   else if(m.t==='rtc'){if(all.has(m.from))voice.hear(m)} else if(m.t==='ice')voice.gotIce(m.servers)}
-let dancing=false; const party=s=>{if(s){clock(s.t); if(!dancing)tell('Disco! The stage is on floor 3',7)} dancing=!!s; h.disco?.(s??null)};   // see disco.js
+let met=false, partied=false;   // PostHog hears of the first person and the first disco of a visit
+let dancing=false; const party=s=>{if(s){clock(s.t); if(!partied){partied=true; window.watch?.('disco_seen')} if(!dancing)tell('Disco! The stage is on floor 3',7)} dancing=!!s; h.disco?.(s??null)};   // see disco.js
 const cabin=s=>{clock(s.t); liftSync(h.L,s,(h.last()-s.t-skew)/1000)};   // the news may have waited while the page was busy
-function add(q){if(all.has(q.id))return; const style=tidy(q.style), p={...q,style,body:new Person(q.look,q.name,false,warm,style),buf:[],now:null}; p.body.root.visible=false; group.add(p.body.root); all.set(p.id,p); if(q.at)p.buf.push(read(q.at,-1e9))}
+function add(q){if(all.has(q.id))return; const style=tidy(q.style), p={...q,style,body:new Person(q.look,q.name,false,warm,style),buf:[],now:null}; p.body.root.visible=false; group.add(p.body.root); all.set(p.id,p); if(!met){met=true; window.watch?.('people_met')} if(q.at)p.buf.push(read(q.at,-1e9))}
 function leave(id){const p=all.get(id); if(!p)return; voice.drop(id); if(p.spot)chair.back(p.spot); group.remove(p.body.root); p.body.free(); all.delete(id)}
 const read=([x,y,z,yaw,pitch,f],t)=>({t,x,y,z,yaw:yaw/1e4,pitch:pitch/80,f});
 // your own body. alone you get one as soon as you pet a cat
