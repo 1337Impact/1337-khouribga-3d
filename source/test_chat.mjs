@@ -1,7 +1,8 @@
-// node test_chat.mjs   checks the server chat rate limiter with a fake clock, and which calls between browsers the server passes on
+// node test_chat.mjs   checks the server chat rate limiter with a fake clock, which calls between browsers the server passes on, and whom an @ in the chat pings
 import assert from 'node:assert/strict';
 import {createRequire} from 'module';
 import {writeFileSync,mkdirSync} from 'fs';
+import {marks,calls,typing,fits} from './ping.js';
 
 const esbuild=createRequire(import.meta.url)('esbuild');
 mkdirSync(new URL('out',import.meta.url),{recursive:true});
@@ -32,6 +33,19 @@ const {Campus}=await import(out);
   A.at=null; B.at=at(0); assert.deepEqual(send('offer'),refuse,'somebody without a place');
   A.at=at(0); assert.deepEqual(send('offer',99),refuse,'nobody has this number');
   room.lift.z=50; A.at=at(0,0,5); assert.deepEqual(send('offer'),refuse,'the height of the cabin counts');
+}
+
+// pings: whom an @ calls, and which names the list offers while you type
+{
+  const all=['ali','ali baba','user_kdmt','Zoé','<b>Bilal</b>'], who=t=>marks(t,all).map(m=>m[2]);
+  assert.deepEqual(marks('hi @ali, hi',all),[[3,7,'ali']]); assert.deepEqual(who('@ALI @Ali Baba!'),['ali','ali baba'],'the longest name wins, capitals do not matter');
+  for(const t of ['ali','me@ali.ma','@alia','@ali2','@ali_b','@ali-b','@ali.b','@','@ ali','@nobody'])assert.deepEqual(who(t),[],t);
+  for(const t of ['@ali','(@ali)','@ali?','@ali.','@ali - yes','@@ali'])assert.deepEqual(who(t),['ali'],t);
+  assert.deepEqual(who('@user_kdmt @zoé @<b>bilal</b>'),['user_kdmt','Zoé','<b>Bilal</b>']);
+  assert.equal(calls('@ali baba',all,'ali'),false,'a longer name is somebody else'); assert.equal(calls('@ali baba',['bob'],'ali'),true,'unless nobody has it'); assert.equal(calls('@ali',all,''),false); assert.equal(calls('hey @Me',all,'me'),true);
+  assert.deepEqual(typing('hi @al',6),{at:3,q:'al'}); assert.deepEqual(typing('hi @al',4),{at:3,q:''}); assert.deepEqual(typing('@ali ba',7),{at:0,q:'ali ba'}); for(const t of ['hi','a@b','at @ 5','@'+'x'.repeat(30)])assert.equal(typing(t,t.length),null,t);
+  assert.deepEqual(fits('ali',all),['ali','ali baba']); assert.deepEqual(fits('ali ',all),[],'a complete name with a space is done'); assert.deepEqual(fits('ali b',all),['ali baba']); assert.deepEqual(fits('KD',all),['user_kdmt']); assert.deepEqual(fits('hello there',all),[]); assert.equal(fits('',[...all,...all,'x','y']).length,5);
+  console.log('Ping checks passed');
 }
 
 const realNow=Date.now;
