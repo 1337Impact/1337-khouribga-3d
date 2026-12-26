@@ -31,7 +31,7 @@ They look like the animals that Google shows in its search, so the uploader may 
 
 The font is [Quicksand](https://github.com/andrew-paglinawan/QuicksandFamily) by The Quicksand Project Authors, under the [SIL Open Font License 1.1](source/font/LICENSE).
 
-The recordings in `source/audio` were generated with [ElevenLabs](https://elevenlabs.io) sound effects. The squeal of the tyres is one of them.
+Most recordings in `source/audio` were generated with [ElevenLabs](https://elevenlabs.io) sound effects. The squeal of the tyres is one of them.
 
 The engines are recordings of real ones from Freesound, all in the public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). They were cut into loops.
 
@@ -41,6 +41,8 @@ The engines are recordings of real ones from Freesound, all in the public domain
 | Golf | [BMW 320 1988](https://freesound.org/s/173005/), and the M4 at high revs | ninebilly |
 | Getz | [Car Starting and Accelerating](https://freesound.org/s/433584/) | jackthemurray |
 | Motorbike | [Single Cylinder Motorcycle](https://freesound.org/s/361407/) | richwise |
+
+The pool balls, cue, cushions and pockets are real recordings from the [Pool And Billiards SFX Pack](https://papapleygames.itch.io/pool-and-billiards) by Suraj Kispotta, in the public domain (CC0). `source/cues.py` cut them.
 
 The page makes the horns, brakes and crashes with maths. The disco music is made with maths too, by `source/disco.py`. Videos on the stage belong to whoever published them on YouTube.
 

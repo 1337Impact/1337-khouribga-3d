@@ -14,6 +14,7 @@ A multiplayer first-person 3D walkthrough of the **1337 Khouribga** campus built
 - **Interactive Campus Life**:
   - **Simulated iMacs**: Sit at any iMac (`guest` / `guest`) to use a local desktop with terminal, code editor, browser, Finder, and notes.
   - **Multiplayer 3D Chess**: Challenge another visitor at the playground and terrace chess tables with live 3D pieces and 10-minute clocks.
+  - **Pool and Babyfoot**: Play 8-ball pool or table football at the real tables of the playgrounds, against another visitor or alone.
   - **Vending Machines & Wallet**: Buy coffee, snacks, and drinks with your 20 DH play-money wallet and carry them in your bag.
   - **Campus Staff & Cats**: Talk to the security guard and cook (in Moroccan Darija or English), visit the bocal staff on floor 3, and pet 8 roaming campus cats.
 - **Dynamic Sky, Weather & Disco Mode**: Real-time Khouribga day/night cycle, wind-driven trees and GPU water simulation, plus synchronized campus-wide disco events with mirror balls, dancing, and stage music.

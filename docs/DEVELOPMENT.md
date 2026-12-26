@@ -92,7 +92,7 @@ node test.mjs --all
 
 12. `app2.js`, `page2.html`, `menu.js` — main Three.js walkthrough, loading screen SVG/drawing, HUD menus, and Tab view. Uses the Quicksand font in `font/`.
 13. `nature.js`, `map.js`, `solid.js` — wind, GPU water simulation, fountains, splashes, and swaying trees (`nature.js`); minimap (`map.js`); collision BVH (`solid.js`).
-14. `sound.js`, `mix.js`, `audio.py` — spatial sound playback (`sound.js`) and audio mixer panel (`mix.js`). Ambient recordings in `audio/` were generated with ElevenLabs via `audio.py`; splashes, buttons, chimes, hall gates, and machine sounds are synthesized in code.
+14. `sound.js`, `mix.js`, `audio.py` — spatial sound playback (`sound.js`) and audio mixer panel (`mix.js`). Ambient recordings in `audio/` were generated with ElevenLabs via `audio.py`; the pool sounds are cut by `cues.py` from recordings in [CREDITS.md](../CREDITS.md); splashes, buttons, chimes, hall gates, and machine sounds are synthesized in code.
 15. `sit.js`, `chair.js`, `mac.js`, `mac.css` — seating (`chair.js`), iMac interaction & screen alignment (`sit.js`), and the simulated desktop OS (`mac.js`, `mac.css`).
 16. `vend.js`, `items.json`, `wallet.js` — vending machines and bag (`vend.js`, `items.json`) and local play-money wallet (`wallet.js`).
 17. `disco.js`, `show.js`, `disco.py`, `view.js` — disco lighting, stage screen/YouTube player (`disco.js`), show schedule (`show.js`), procedural audio loop `audio/disco.mp3` (`disco.py`), and personal sky/disco override UI (`view.js`).
@@ -101,7 +101,7 @@ node test.mjs --all
 
 18. `crowd.js`, `server.js`, `chat.js`, `ping.js`, `voice.js`, `lift.js` — multiplayer state sync (`crowd.js` ↔ `server.js`), global chat (`chat.js`), `@` ping matching (`ping.js`), WebRTC proximity voice (`voice.js`), and shared elevator (`lift.js`).
 19. `people.js`, `greet.js`, `shake.js`, `hand.js`, `closet.js`, `wear.js`, `looks.js`, `wear.json` — avatar rendering, animation, and dancing (`people.js`), handshakes (`greet.js`, `shake.js`, `hand.js`), and character customization (`closet.js`, `wear.js`, `looks.js`, `wear.json`). `humans.py`, `humans.mjs`, `cast.py`, `santa.py`, and `thumbs.js` build avatar/garment binaries in `people/` and closet thumbnails (see comments at the top of `humans.py` for MakeHuman/CMU downloads; `santa.py` needs no downloads).
-20. `board.js`, `pieces.js`, `chess.js` — 3D chess tables, pieces, and shared client/server chess rules.
+20. `board.js`, `pieces.js`, `chess.js` — 3D chess tables, pieces, and shared client/server chess rules. `games.js` puts pool and table football next to them: `pool.js`, `foos.js` and `tables.js` (shared rules), `play.js` (popup, camera, controls), `felt.js` (3D tables), `stance.js` (how other people walk around a table, bend over the cue or hold the rods).
 21. `staff.js`, `talk.js`, `darija.js`, `lang.js`, `npc.js`, `npc.py`, `signs.js` — guard and cook dialogue/routes (`staff.js`, `talk.js`, `darija.js`, `lang.js`), floor 3 bocal NPC (`npc.js`, `npc.py`), and road signs (`signs.js`).
 22. `rides.py`, `rides.mjs`, `rides.js`, `ride.js`, `drive.js`, `drive.css`, `engine.js`, `engines.py`, `fleet.js` — vehicle model packing (`rides.py`, `rides.mjs` → `lib/rides.bin`, loaded by `rides.js`), vehicle physics (`ride.js`), visual cars/HUD/tyre marks/smoke (`drive.js`, `drive.css`), engine audio (`engine.js`, loops cut via `engines.py` from recordings in [CREDITS.md](../CREDITS.md)), and multiplayer fleet sync (`fleet.js`).
 23. `cats.js`, `cats.py`, `cats.mjs`, `cats_way.py`, `stroke.js`, `pet.js` — cat movement, animations, and interaction (`cats.js`, `stroke.js`, `pet.js`), procedural walk/trot/dance/purr baking from downloaded models (`cats.py`, `cats.mjs`), and route collision verification (`cats_way.py`).
@@ -109,7 +109,7 @@ node test.mjs --all
 ### Test Suite Scripts
 
 - **Playwright integration tests**: `test2.js` (routes & elevator), `ui2.js` (desktop & mobile UI/sound), `test_mac.js` (iMac desktop & leak check), `test_vend.js` (vending & bag), `test_mix.js` (audio mixer attenuation), `test_npc.js` (bocal staff), `test_disco.js` (disco visuals/audio), `test_view.js` (sky/disco overrides), `test_talk.js` (guard/cook dialogue & routes), `test_closet.js` (character asset loads & switching), `test_drive.js` (driving, crashes, donuts, marks; e.g. `node test_drive.js road`), `test_cats.js` (full cat rounds & disco), `test_net.js` (two-client live server test — run after `bash pack2.sh`), `test_lost.js` (forced WebGL context loss & mobile memory budget), `shot.js` (screenshots).
-- **Fast Node-only tests**: `test_voice.js` (32-visitor voice routing & peer caps), `test_wallet.js` (wallet rules), `test_fleet.mjs` (slow-network vehicle sync), `test_staff.mjs` (staff dialogue & Darija parity), `test_chess.mjs`, `test_pet.mjs`, `test_shake.mjs`, `test_chat.mjs`.
+- **Fast Node-only tests**: `test_voice.js` (32-visitor voice routing & peer caps), `test_wallet.js` (wallet rules), `test_fleet.mjs` (slow-network vehicle sync), `test_staff.mjs` (staff dialogue & Darija parity), `test_chess.mjs`, `test_tables.mjs`, `test_pet.mjs`, `test_shake.mjs`, `test_chat.mjs`.
 
 ---
 
