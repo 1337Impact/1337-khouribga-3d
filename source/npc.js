@@ -7,11 +7,14 @@ import * as THREE from 'three';
 import {Person,LAYER} from './people.js';
 import * as sound from './sound.js';
 import {REACH,WORTH} from './fight.js';
+import {ask,darija} from './lang.js';
+import {BOCAL as DARIJA} from './darija.js';
 const NAME='Bocal staff', TALL=1.5, Z=11.8, NOTICE=3.4, HITS=6, LOOK=21, BEARD=.6, SLIM_X=.5, SLIM_Z=.6,   // starved-thin: the whole body, clothes and hair are squeezed to half width and 60% depth
   STYLE={top:'hoodie',legs:'jeans',shoes:'s3',hat:'none',hair:'bocal',hairc:'#36271e',skin:'#d6a786',eyes:'brown',beard:BEARD,print:0,glasses:0,topc:'#4d587e',legsc:'#3f5167',shoesc:'#242321'};
 const HOME=[12.1,9.3], AREA=[-1.6,-2,47,20.4], CELL=.25, FLEE=4, WALK=.95, RUN=4.3, BORED=14;   // he starts in the lounge. AREA is floor 3 in plan metres. you walk with 3.1 m/s and run with 6.2, so only a runner catches him
-const HELLO=['Badge? Where is your badge?','The bocal is for staff. Bye.','Did you read the subject? No.','Ask your neighbour. Not me.','No food near the iMacs!','I am busy. Being important.','Your chair. Push it back in.','Is that a coffee? In here?'],
-  OUCH=['Excuse me?!','That is a TIG!','My hoodie!','I will close your account!','Do you know who I am?!','Black hole for you!'], DOWN='I need... a coffee...', UP_='This goes in my report.', HELP=['Enough! I am leaving!','Security! SECURITY!','Stop following me!','I will call the bocal! I AM the bocal!','Somebody close his account!'], SAFE='Pff. He is gone.';
+// what he says. darija.js holds the same lists for visitors in Morocco
+export const BOCAL={hello:['Badge? Where is your badge?','The bocal is for staff. Bye.','Did you read the subject? No.','Ask your neighbour. Not me.','No food near the iMacs!','I am busy. Being important.','Your chair. Push it back in.','Is that a coffee? In here?'],
+  ouch:['Excuse me?!','That is a TIG!','My hoodie!','I will close your account!','Do you know who I am?!','Black hole for you!'], down:['I need... a coffee...'], up:['This goes in my report.'], help:['Enough! I am leaving!','Security! SECURITY!','Stop following me!','I will call the bocal! I AM the bocal!','Somebody close his account!'], safe:['Pff. He is gone.']};
 const V=(x,y,z)=>new THREE.Vector3(x,y,z), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), ease=t=>t*t*(3-2*t), FRONT=V(0,0,1), SIDE=V(1,0,0), UP=V(0,1,0), able=/^https?:$/.test(location.protocol);
 let app=null, man=null, ready=false, talk_=null;
 const s={x:HOME[0],y:HOME[1],z:Z,yaw:0,way:[],mode:'walk',met_:0,bored:0,ran:0,plan:0,dash:0,stuck:0,ahead:0,bed:null,t:0,wait:0,hits:0,calm:0,jolt:0,side:1,push:[0,0],met:false,said:0,line:0};
@@ -61,7 +64,7 @@ function specs(man){const g=new THREE.Group(), mat=new THREE.MeshStandardMateria
     g.add(tube([V(s*.0555,1.601,.1584),V(s*.063,1.5985,.148),V(s*.070,1.595,.112),V(s*.077,1.589,.073),V(s*.0815,1.5815,.047)],.00175,false,6));}
   g.add(tube([V(-.0157,1.6007,.1598),V(-.0095,1.6032,.1602),V(0,1.6041,.1604),V(.0095,1.6032,.1602),V(.0157,1.6007,.1598)],.00215,false,6));
   g.traverse(o=>o.layers.set(LAYER)); g.position.set(-J[0],-J[1]-.0045,-J[2]+.006); man.bones[man.b.id.Head].add(g); return g}
-function arrive(){man=new Person(LOOK,NAME,false,g=>app.warm(g).catch(()=>{}),STYLE); man.root.visible=false; app.sc.add(man.root); talk_=bubble(); man.root.add(talk_);
+function arrive(){ask(); man=new Person(LOOK,NAME,false,g=>app.warm(g).catch(()=>{}),STYLE); man.root.visible=false; app.sc.add(man.root); talk_=bubble(); man.root.add(talk_);
   man.ready.then(()=>{if(!man.mesh)return; man.root.scale.setScalar(TALL/man.height); man.mesh.scale.set(SLIM_X,1,SLIM_Z); sneer(man); man.b.parts.skin.userData.u.beard.value=BEARD; man.specs=specs(man); man.act=act; ready=true})}
 
 // ---------------------------------------------------------------- his face and his poses
@@ -89,7 +92,7 @@ let until=0; function say(text,sec=3.2){until=sec; s.said=0; talk_.userData.say(
 export function bubble(){const o=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,fog:false,toneMapped:false})); o.visible=false; o.layers.set(LAYER);
   o.userData.say=text=>{const c=document.createElement('canvas'), g=c.getContext('2d'), F='600 40px Quicksand,system-ui,sans-serif'; g.font=F; const w=c.width=Math.ceil(g.measureText(text).width)+60, h=c.height=104; g.font=F; g.fillStyle='#fff'; g.beginPath(); g.roundRect(0,0,w,80,34); g.fill(); g.beginPath(); g.moveTo(w/2-16,78); g.lineTo(w/2+16,78); g.lineTo(w/2,102); g.fill(); g.fillStyle='#12201a'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,w/2,42);
     const m=o.material; m.map?.dispose(); m.map=new THREE.CanvasTexture(c); m.map.colorSpace=THREE.SRGBColorSpace; m.needsUpdate=true; o.userData.ratio=w/h}; return o}
-const next=A=>A[s.line++%A.length];
+const next=k=>{const A=(darija()?DARIJA:BOCAL)[k]; return A[s.line++%A.length]};
 
 // ---------------------------------------------------------------- every frame. me: where you stand
 const far=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a)), towards=(x,y)=>Math.atan2(-(x-s.x),y-s.y);
@@ -99,16 +102,16 @@ function along(dt,v,me,near=.55){let left=v*dt, moved=false; while(s.way.length&
 // where he can lie: his heels at x y, his head 1.5 m behind him, his arms beside him. he turns and shuffles as little as he can, so no part of him ends up in a wall or a desk
 const lies=(x,y,yaw,wide=true)=>{const a=Math.sin(yaw), b=-Math.cos(yaw); for(let l=-.1;l<1.45;l+=.12)for(const w of !wide?[0]:l>.5?[-.36,-.18,0,.18,.36]:[-.1,0,.1])if(!room(cell(x+a*l+b*w,y+b*l-a*w)))return false; return true};
 function bed(){const at=[s.x,s.y,s.yaw]; if(!map.done)return at; let best=at, m=1e9; for(const wide of [true,false])if(m===1e9)for(let r=0;r<=4&&r*1.2<m;r+=.2)for(let k=0;k<(r?12:1);k++){const x=s.x+r*Math.cos(k*Math.PI/6), y=s.y+r*Math.sin(k*Math.PI/6); if(r&&!straight([s.x,s.y],[x,y]))continue; for(let t=0;t<=12;t++)for(const i of t%12?[1,-1]:[1]){const q=r*1.2+t*.12; if(q<m&&lies(x,y,s.yaw+i*t*Math.PI/12,wide)){m=q; best=[x,y,s.yaw+i*t*Math.PI/12]}}} return best}
-const flee=()=>{s.mode='flee'; s.ran=0; s.plan=9; s.dash=0; s.stuck=0; s.way=[]; say(next(HELP),2.6)};
+const flee=()=>{s.mode='flee'; s.ran=0; s.plan=9; s.dash=0; s.stuck=0; s.way=[]; say(next('help'),2.6)};
 export function update(dt,me){if(!app)return; const near=Math.abs(me.z-Z)<2.4; if(!man){if(able&&Math.abs(me.z-Z)<3.5)arrive(); return} man.root.visible=ready&&near; if(!ready||!near)return;
   s.t+=dt; s.said+=dt; s.calm+=dt; until-=dt; s.jolt*=Math.exp(-dt*5); if(s.calm>25)s.hits=0; if(!map.done)explore(THINK); s.bored-=dt;
   const d=Math.hypot(me.x-s.x,me.y-s.y), sees=d<NOTICE&&!app.blocked(s.x,s.y,Z+1.3,me.x,me.y,me.z+1.5); let walk=false, fall=0, face=null;
   const slide=Math.hypot(...s.push); if(slide>.05){go(s.push[0]*dt,s.push[1]*dt); const k=Math.exp(-dt*7); s.push[0]*=k; s.push[1]*=k}
-  if(s.mode==='down'){s.wait+=dt; const [bx,by,bw]=s.bed, f=1-Math.exp(-dt*9); s.x+=(bx-s.x)*f; s.y+=(by-s.y)*f; s.yaw+=far(s.yaw,bw)*f; const q=s.wait; fall=q<.55?(q/.55)**2:q<5.5?1:1-ease(clamp((q-5.5)/1.1,0,1)); if(q>6.6){s.hits=FLEE; s.calm=0; flee(); say(UP_)}}
+  if(s.mode==='down'){s.wait+=dt; const [bx,by,bw]=s.bed, f=1-Math.exp(-dt*9); s.x+=(bx-s.x)*f; s.y+=(by-s.y)*f; s.yaw+=far(s.yaw,bw)*f; const q=s.wait; fall=q<.55?(q/.55)**2:q<5.5?1:1-ease(clamp((q-5.5)/1.1,0,1)); if(q>6.6){s.hits=FLEE; s.calm=0; flee(); say(next('up'))}}
   else if(s.mode==='hurt'){face=towards(me.x,me.y); s.wait-=dt; if(s.wait<0)s.hits>=FLEE&&map.done?flee():s.mode='meet'}
-  else if(s.mode==='flee'){s.ran+=dt; s.plan+=dt; if(s.said>4&&d<7)say(next(HELP),2.6); s.dash-=dt; if(s.dash<=0&&!job&&(s.plan>1.2&&(d<5||!s.way.length)||s.plan>4))plan(escape,me); think(me); walk=along(dt,RUN,me,s.dash>0?0:.55); s.stuck=walk?0:s.stuck+dt; if(s.stuck>.5&&d<3&&job?.how!==slip){s.stuck=0; plan(slip,me)} face=walk&&s.way.length?towards(...s.way[0]):towards(me.x,me.y); if(s.ran>4&&(d>11&&!sees||s.ahead>16||d>18)){s.mode='walk'; s.dash=0; s.way=[]; s.wait=3; say(SAFE)}}
+  else if(s.mode==='flee'){s.ran+=dt; s.plan+=dt; if(s.said>4&&d<7)say(next('help'),2.6); s.dash-=dt; if(s.dash<=0&&!job&&(s.plan>1.2&&(d<5||!s.way.length)||s.plan>4))plan(escape,me); think(me); walk=along(dt,RUN,me,s.dash>0?0:.55); s.stuck=walk?0:s.stuck+dt; if(s.stuck>.5&&d<3&&job?.how!==slip){s.stuck=0; plan(slip,me)} face=walk&&s.way.length?towards(...s.way[0]):towards(me.x,me.y); if(s.ran>4&&(d>11&&!sees||s.ahead>16||d>18)){s.mode='walk'; s.dash=0; s.way=[]; s.wait=3; say(next('safe'))}}
   else if(sees&&s.hits>=FLEE&&map.done)flee();   // he has not forgotten you
-  else if(s.bored<=0&&(sees||s.mode==='meet'&&d<NOTICE+.8)){if(s.mode!=='meet'){s.mode='meet'; s.met=false; s.met_=0} s.met_+=dt; if(s.met_>BORED&&map.done){s.bored=20; s.mode='walk'; s.way=[]; s.wait=0} face=towards(me.x,me.y); if(!s.met&&Math.abs(far(s.yaw,face))<.5||s.said>7.5){s.met=true; say(next(HELLO))}}
+  else if(s.bored<=0&&(sees||s.mode==='meet'&&d<NOTICE+.8)){if(s.mode!=='meet'){s.mode='meet'; s.met=false; s.met_=0} s.met_+=dt; if(s.met_>BORED&&map.done){s.bored=20; s.mode='walk'; s.way=[]; s.wait=0} face=towards(me.x,me.y); if(!s.met&&Math.abs(far(s.yaw,face))<.5||s.said>7.5){s.met=true; say(next('hello'))}}
   else{s.mode='walk'; if(s.wait>0)s.wait-=dt; else if(map.done){if(!s.way.length&&!job)plan(trip,me); think(me); if(s.way.length){face=towards(...s.way[0]); if(Math.abs(far(s.yaw,face))<.6)walk=along(dt,WALK,me); if(!s.way.length)s.wait=2+Math.random()*4}}}   // he looks around where he arrives
   {const c=cell(s.x,s.y), h=room(c)?map.floor[c]:Z; s.z+=(h-s.z)*(1-Math.exp(-dt*10))}
   if(face!==null)s.yaw+=far(s.yaw,face)*(1-Math.exp(-dt*(s.mode==='flee'?12:6)));
@@ -125,7 +128,7 @@ const turned=new THREE.Quaternion().setFromAxisAngle(UP,Math.PI);
 export const spot=()=>ready&&man.root.visible&&s.mode!=='down'?{x:s.x,y:s.y,z:Z,yaw:s.yaw,f:1}:null;
 // k: 0 a punch, 1 a kick. me: where you stand when it lands. he may be gone by then
 let known=false; export function hit(k,me){if(!spot())return; const d=Math.hypot(s.x-me.x,s.y-me.y)||1; if(d>REACH+.4)return; if(!known){known=true; window.watch?.('staff_punched')} s.hits+=WORTH[k]; s.calm=0; s.jolt=1; s.side*=-1; const end=s.hits>=HITS, f=end?2.6:[1.8,3.6][k]; s.push=[(s.x-me.x)/d*f,(s.y-me.y)/d*f]; sound.punch(s.x,s.y,Z+1.3,end?'fall':'hit');
-  if(end){s.mode='down'; s.dash=0; s.wait=0; s.yaw=man.turn??s.yaw; s.push=[0,0]; const w=s.yaw; s.yaw=towards(me.x,me.y); s.bed=bed(); s.yaw=w; say(DOWN,4)} else{s.mode='hurt'; s.dash=0; s.wait=s.hits>FLEE?.35:.9; s.met=true; say(OUCH[(s.hits-1)%OUCH.length],2.4)}}
+  if(end){s.mode='down'; s.dash=0; s.wait=0; s.yaw=man.turn??s.yaw; s.push=[0,0]; const w=s.yaw; s.yaw=towards(me.x,me.y); s.bed=bed(); s.yaw=w; say(next('down'),4)} else{s.mode='hurt'; s.dash=0; s.wait=s.hits>FLEE?.35:.9; s.met=true; say((darija()?DARIJA:BOCAL).ouch[(s.hits-1)%BOCAL.ouch.length],2.4)}}
 // he is as solid as you are. returns how far you have to step back
 export function block(x,y,z,r){if(!ready||!man.root.visible||s.mode==='down'||s.dash>0||Math.abs(y-Z)>1.5)return null; const dx=x-s.x, dz=z+s.y, d=Math.hypot(dx,dz), m=r+.2; return d>=m||d<1e-4?null:[dx/d*(m-d),dz/d*(m-d)]}
 // for test_npc.js
