@@ -45,7 +45,7 @@ def libparts(L,lo,swap={}):
             if not ps: continue
             ids=sorted({j for p in ps for j in p.vertices}); q={j:k for k,j in enumerate(ids)}; out.append((mn,[vs[j] for j in ids],[tuple(q[j] for j in p.vertices) for p in ps],None if mn in TEX else [tuple(uv[k].uv) for p in ps for k in p.loop_indices]))
     return out
-SOFT={'palm','tree','jet','snack','disc','discw','ring','tube','star','sqlamp','framelamp','spot','boxbaf','bafb','bafl','bafw','imac','snackc','coffee','coffeeart'}|{n for n in FOOT if n[:5]=='item_'}
+SOFT={'palm','tree','jet','snack','disc','discw','ring','tube','star','sqlamp','framelamp','spot','boxbaf','bafb','bafl','bafw','imac','snackc','coffee','coffeeart','chess'}|{n for n in FOOT if n[:5]=='item_'}
 def soften(ps):   # small rounded edges, so light catches them
     out=[]
     for n,v,f,uv in ps:
@@ -153,7 +153,7 @@ gp=bpy.data.meshes.new('gp'); gp.from_pydata([(-4,-4,-.001),(4,-4,-.001),(4,4,-.
 for o in tm: o.hide_render=True
 for o in tm:
     n=o.name[2:]
-    if n in SOFT-{'imac'} or n[:2]=='o_' or n[-3:]=='~lo': continue
+    if n in SOFT-{'imac','chess'} or n[:2]=='o_' or n[-3:]=='~lo': continue
     ca=o.data.color_attributes.new('Col','BYTE_COLOR','POINT'); o.data.color_attributes.active_color=ca; o.hide_render=False; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active=o
     bpy.ops.object.bake(type='AO',target='VERTEX_COLORS'); o.hide_render=True
     q=[0.0]*(4*len(ca.data)); ca.data.foreach_get('color',q); q=[1.0 if i%4==3 else .28+.72*min(1,c*1.05) for i,c in enumerate(q)]; ca.data.foreach_set('color',q)
@@ -162,7 +162,7 @@ json.dump(LAY,open(OUT+'_layout.json','w'))   # says which light pictures still 
 print('triangles building',sum(tri(p) for l,p in G_.items() if l[0]!='T'),'pieces',sum(T_[i[0]][1] for i in INST),'collider',sum(len(q)-2 for q in COL[1]))
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in main]
 bpy.ops.export_scene.gltf(filepath=OUT+'.glb',export_format='GLB',use_selection=True,export_yup=True,export_animations=False,export_extras=True,export_image_format='WEBP',export_image_quality=82,export_vertex_color='ACTIVE',export_active_vertex_color_when_no_material=True)
-json.dump({'dyn':DYN,'inst':[[i[0],int(i[1]),*[round(c,3) for c in i[2:]]] for i in INST]},open(OUT+'.json','w'),separators=(',',':'))
+json.dump({'dyn':DYN,'inst':[[i[0],int(i[1]),*[round(c,3) for c in i[2:]]] for i in INST],'lamps':NL},open(OUT+'.json','w'),separators=(',',':'))
 for o in tm: bpy.data.objects.remove(o)
 bpy.data.collections.remove(cols.pop('Library'))
 for k,(n,lv,x,y,z,r,*s_) in enumerate(INST): o=bpy.data.objects.new(n,T_[n][0]); o.location=(x,y,z); o.scale=(s_[0] if s_ else 1,)*3; o.rotation_euler=(0,0,math.radians(r)); link(o,f'{lv} Furniture')

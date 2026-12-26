@@ -1,7 +1,8 @@
 // Every sound of the walkthrough. Most of it is recorded, see audio.py. The buttons, the chime, the gates in the hall and the machines are made with maths.
 // app2.js calls setup() once and update() every frame. This file only watches the doors, the elevator and the player, it never changes them.
 // Positions are plan metres: x to the right, y to the back, z up.
-import {get} from './files.js';
+import {get} from './files.js'; import {now} from './sky.js';
+import * as mix from './mix.js';
 // the recordings in audio/. they come over the network after the first click
 const CLIPS=['stepsout','stepsrun','stepsgrass','stepsin','stepscab','dooropen','doorshut','slideopen','slideshut','cubicleopen','cubicleshut','liftopen','liftshut','bulbul'], LOOPS=['fountain','leaves','wind','air','ride'];
 const SLOT={bulbul:4,stepsin:.5,stepsout:.5,stepsrun:.5,stepsgrass:.5,stepscab:.5}; // these files hold several pieces, one every so many seconds. audio.py must say the same
@@ -18,28 +19,34 @@ function level(a,rms){let s=0; for(const v of a)s+=v*v; const k=rms/Math.sqrt(s/
 // blend the tail into the start, so a loop has no click
 function loop(a,sec=.5,rate=RATE){const m=Math.floor(sec*rate), n=a.length-m, o=a.slice(0,n); for(let i=0;i<m;i++){const t=i/m; o[i]=a[i]*Math.sqrt(t)+a[n+i]*Math.sqrt(1-t)} return o}
 function build(){const L=s=>Math.floor((s+.5)*RATE), two=f=>[loop(f()),loop(f())];
-  return {fan:two(()=>{const a=level(low(high(white(L(5)),350),1900),.1); for(let i=0;i<a.length;i++)a[i]+=.018*Math.sin(TAU*236*i/RATE)+.01*Math.sin(TAU*472*i/RATE); return a}),noise:[white(RATE*2)]}}
+  return {fan:two(()=>{const a=level(low(high(white(L(5)),350),1900),.1); for(let i=0;i<a.length;i++)a[i]+=.018*Math.sin(TAU*236*i/RATE)+.01*Math.sin(TAU*472*i/RATE); return a}),noise:[white(RATE*2)],purr:[purring()]}}
+// one breath of a purring cat, in and out: soft little knocks, 26 a second while it breathes in and 23 while it breathes out
+function purring(){const a=high(low(white(Math.floor(RATE*2.6)),420),45); let p=0; for(let i=0;i<a.length;i++){const t=i/RATE, into=t<1.2, u=into?t/1.2:(t-1.32)/1.22, e=u>0&&u<1?Math.min(1,u*5,(1-u)*4)*(into?.8:1):0; p=(p+(into?26:23)/RATE)%1; const k=Math.exp(-p*6.5)*Math.min(1,p*40); a[i]=e*(a[i]*k*3+.12*k*Math.sin(TAU*62*t))} return level(a,.09)}
 function load(){raw??=build(); for(const k in raw){const b=bufs[k]=ctx.createBuffer(raw[k].length,raw[k][0].length,RATE); raw[k].forEach((a,i)=>b.copyToChannel(a,i))} raw=null}
 
 // ---------------------------------------------------------------- the desk
 const gain=(v,to)=>{const g=ctx.createGain(); g.gain.value=v; if(to)g.connect(to); return g};
 const filt=(type,f,q,to)=>{const b=ctx.createBiquadFilter(); b.type=type; b.frequency.value=f; b.Q.value=q; if(to)b.connect(to); return b};
-const ease=(p,v,t=.12)=>p.setTargetAtTime(v,ctx.currentTime,t);
+const ease=(p,v,t=.12)=>Number.isFinite(v)&&p.setTargetAtTime(v,ctx.currentTime,t);   // a number that is none would stop the whole page
 // a stereo bed whose left and right follow where the sources stand
 function bed(name,to,f=18000){const s=ctx.createBufferSource(); s.buffer=bufs[name]; s.loop=true; const sp=ctx.createChannelSplitter(2), m=ctx.createChannelMerger(2), l=gain(0), r=gain(0), q=filt('lowpass',f,.3,to); s.connect(sp); sp.connect(l,0); sp.connect(r,1); l.connect(m,0,0); r.connect(m,0,1); m.connect(q); s.start(0,rnd(4)); return {speed:s.playbackRate,l:l.gain,r:r.gain,f:q.frequency,set(a,b=a,t=.12){ease(this.l,a,t);ease(this.r,b,t)}}}
 // the recordings from audio/ join in as soon as the browser has unpacked them
 const unpack=(name,bytes=get('audio/'+name))=>Promise.resolve(bytes).then(b=>new Promise((ok,no)=>{const p=ctx.decodeAudioData(b.slice().buffer,ok,no); p?.catch?.(()=>{})})).catch(e=>console.warn('no '+name,e));
 async function recordings(){for(const k of CLIPS)unpack(k).then(b=>{if(b)bufs[k]=b});
-  for(const k of LOOPS){const b=await unpack(k); if(!b)continue; const e=Math.floor(.06*b.sampleRate), ch=[0,1].map(i=>loop(b.getChannelData(Math.min(i,b.numberOfChannels-1)).slice(e,-e),1.5,b.sampleRate)), o=bufs[k]=ctx.createBuffer(2,ch[0].length,b.sampleRate); ch.forEach((a,i)=>o.copyToChannel(a,i)); N[k]=bed(k,k==='air'||k==='ride'?inn:out)}}
+  for(const k of LOOPS){const b=await unpack(k); if(!b)continue; const e=Math.floor(.06*b.sampleRate), ch=[0,1].map(i=>loop(b.getChannelData(Math.min(i,b.numberOfChannels-1)).slice(e,-e),1.5,b.sampleRate)), o=bufs[k]=ctx.createBuffer(2,ch[0].length,b.sampleRate); ch.forEach((a,i)=>o.copyToChannel(a,i)); N[k]=bed(k,{fountain:bus.water.out,leaves:bus.wind.out,wind:bus.wind.out,air:bus.things.inn,ride:bus.doors.inn}[k])}}
+// one channel for each slider in mix.js, with a way to the outside, into the room and into its echo. people have a channel of their own, past all of them
+let bus={}, voices=null;
+const faders=()=>{if(!ctx)return; ease(voices.gain,mix.level('voices'),.03); for(const k in bus)for(const g of Object.values(bus[k]))ease(g.gain,mix.level(k),.03)}; mix.on(faders);
 function start(){
   const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return; ctx=new AC({latencyHint:'interactive'}); load();
   const lim=ctx.createDynamicsCompressor(); lim.threshold.value=-10; lim.ratio.value=8; lim.attack.value=.004; lim.release.value=.2; lim.connect(ctx.destination);
   master=gain(muted?0:.9,lim); N.outGain=gain(1,master); out=filt('lowpass',18000,.3,N.outGain); inn=gain(1,master);
   // the echo of a hard room
   const sr=ctx.sampleRate, ir=ctx.createBuffer(2,Math.floor(1.5*sr),sr); for(let c=0;c<2;c++){const a=low(white(ir.length),3800); for(let i=0;i<a.length;i++)a[i]*=Math.exp(-i/sr*4.6)*Math.min(1,i/200); ir.copyToChannel(level(a,.05),c)} const cv=ctx.createConvolver(); cv.buffer=ir; wet=gain(0); wet.connect(cv); cv.connect(master);
-  N.fan=bed('fan',inn); recordings();
+  voices=gain(mix.level('voices'),master); bus=Object.fromEntries(mix.KINDS.filter(([k])=>k!=='disco').map(([k])=>[k,{out:gain(mix.level(k),out),inn:gain(mix.level(k),inn),wet:gain(mix.level(k),wet)}]));
+  N.fan=bed('fan',bus.things.inn); recordings();
   // compressors of fridges and vending machines: mains hum
-  N.hum=gain(0,inn); for(const [f,v] of [[50,.5],[100,.35],[150,.12],[200,.06]]){const o=ctx.createOscillator(); o.frequency.value=f; o.connect(gain(v,N.hum)); o.start()}
+  N.hum=gain(0,bus.things.inn); for(const [f,v] of [[50,.5],[100,.35],[150,.12],[200,.06]]){const o=ctx.createOscillator(); o.frequency.value=f; o.connect(gain(v,N.hum)); o.start()}
   nextBird=ctx.currentTime+1.5}
 
 // ---------------------------------------------------------------- where the ear is
@@ -49,8 +56,8 @@ const ear={x:0,y:0,z:0,rx:1,ry:0};
 function at(x,y,z,ref){const dx=x-ear.x,dy=y-ear.y,dz=z-ear.z,d=Math.hypot(dx,dy,dz), g=1/(1+(d/ref)**2)**.75, p=d<.05?0:clamp((dx*ear.rx+dy*ear.ry)/d,-1,1)*Math.min(1,d/1.5)*.85; return [g,p,d]}
 function field(list,ref,max=1){let l=0,r=0,m=1e9; for(const s of list){const [g,p,d]=at(s[0],s[1],s[2],ref), e=g*g; l+=e*(1-p)/2; r+=e*(1+p)/2; if(d<m)m=d} l=Math.sqrt(l*2); r=Math.sqrt(r*2); const k=max/Math.max(max,l,r); return [l*k,r*k,m]}
 const live=()=>ctx&&ctx.state==='running'&&!muted;
-// one short sound at a place. returns the node to play into, or null when nobody would hear it
-function spot(x,y,z,vol,ref=2.5,outside=false,echo=.5){if(!live())return null; let [g,p,d]=at(x,y,z,ref); if(Math.abs(z-ear.z)>2.6&&!outside)g*=.3; g*=vol; if(g<.004)return null; const pan=ctx.createStereoPanner?ctx.createStereoPanner():gain(1); if(pan.pan)pan.pan.value=p; const q=filt('lowpass',clamp(16000-d*450,1500,16000),.3,gain(g,pan)); pan.connect(outside?out:inn); if(!outside)pan.connect(gain(echo,wet)); return q}
+// one short sound at a place. kind is the slider it belongs to. returns the node to play into, or null when nobody would hear it
+function spot(x,y,z,vol,ref=2.5,outside=false,echo=.5,kind='things'){if(!live())return null; let [g,p,d]=at(x,y,z,ref); if(Math.abs(z-ear.z)>2.6&&!outside)g*=.3; g*=vol; if(g<.004)return null; const pan=ctx.createStereoPanner?ctx.createStereoPanner():gain(1); if(pan.pan)pan.pan.value=p; const q=filt('lowpass',clamp(16000-d*450,1500,16000),.3,gain(g,pan)); const to=bus[kind]; pan.connect(outside?to.out:to.inn); if(!outside)pan.connect(gain(echo,to.wet)); return q}
 // building blocks: a puff of filtered noise and a tone, both with a soft start and end
 function puff(to,t,dur,{type='bandpass',f=1000,f1=f,q=1,v=.5,att=.005,rel=dur*.6}){const s=ctx.createBufferSource(); s.buffer=bufs.noise; const b=filt(type,f,q,to), g=gain(0); s.connect(g); g.connect(b); b.frequency.setValueAtTime(f,t); b.frequency.exponentialRampToValueAtTime(f1,t+dur); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v,t+att); g.gain.setValueAtTime(v,Math.max(t+att,t+dur-rel)); g.gain.exponentialRampToValueAtTime(1e-4,t+dur); s.start(t,rnd(1.5)*.6); s.stop(t+dur+.02)}
 function tone(to,t,dur,{f=440,f1=f,v=.3,type='sine',att=.003,hold=0}){const o=ctx.createOscillator(), g=gain(0,to); o.type=type; o.connect(g); o.frequency.setValueAtTime(f,t); if(f1!==f)o.frequency.exponentialRampToValueAtTime(f1,t+dur); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v,t+att); if(hold)g.gain.setValueAtTime(v,t+att+hold); g.gain.exponentialRampToValueAtTime(1e-4,t+dur); o.start(t); o.stop(t+dur+.02)}
@@ -65,34 +72,40 @@ function swap(key,g){const o=moving.get(key); if(o)ease(o.gain,0,.04); if(g)movi
 const heard=[]; const count=k=>{S.log[k]=(S.log[k]||0)+1};
 // both halves of a double door move together, one sound is enough
 function twin(d,ev){const t=ctx?ctx.currentTime:0; while(heard.length&&t-heard[0][0]>.12)heard.shift(); if(heard.some(h=>h[3]===ev&&Math.hypot(h[1]-d.c[0],h[2]-d.c[1])<2.2))return true; heard.push([t,d.c[0],d.c[1],ev]); return false}
-function door(d,ev){if(twin(d,ev))return; const h=d.b[5]-d.b[2], small=h<1.3, to=spot(d.c[0],d.c[1],d.c[2]+1,small?1.7:d.k==='slide'?1.5:ev==='shut'?.8:1.1,2.6); if(!to)return; const t=ctx.currentTime; count(ev);
+function door(d,ev){if(twin(d,ev))return; const h=d.b[5]-d.b[2], small=h<1.3, to=spot(d.c[0],d.c[1],d.c[2]+1,small?1.7:d.k==='slide'?1.5:ev==='shut'?.8:1.1,2.6,false,.5,'doors'); if(!to)return; const t=ctx.currentTime; count(ev);
   if(d.k==='slide'){
     if(small){if(ev==='open')tone(to,t,.12,{f:1870,v:.10,hold:.06}); if(ev!=='shut'){puff(to,t,.42,{f:900,f1:1500,q:2.5,v:.22,att:.03}); tone(to,t,.42,{f:210,f1:330,v:.05,type:'triangle',att:.04,hold:.2})} else tone(to,t,.07,{f:170,f1:90,v:.3}); return}
     if(ev==='shut')return; swap(d,play(to,ev==='open'?'slideopen':'slideshut',{v:.42,skip:.42})); return}
   if(small){if(ev==='open'){puff(to,t,.04,{f:2900,q:3,v:.5}); tone(to,t+.02,.3,{f:640,f1:780,v:.04,type:'triangle',att:.08})} if(ev==='shut'){puff(to,t,.05,{f:2300,q:3,v:.7}); tone(to,t,.35,{f:1240,v:.08}); tone(to,t,.25,{f:2015,v:.05})} return}
   if(ev==='close')return; play(to,(d.stall?'cubicle':'door')+ev,{v:ev==='open'?.55:.85,rate:rnd(.95,1.05)})}
 const CX=22.35, CY=15.2;
-function liftDoor(z,ev){const to=spot(CX,14.65,z+1.1,.85,3); if(!to)return; count('lift '+ev);
+function liftDoor(z,ev){const to=spot(CX,14.65,z+1.1,.85,3,false,.5,'doors'); if(!to)return; count('lift '+ev);
   if(ev!=='shut')swap(lift,play(to,ev==='open'?'liftopen':'liftshut',{v:.48,skip:.15}))}
-function ding(z){const to=spot(CX,14.4,z+2.2,.85,4,false,.9); if(!to)return; const t=ctx.currentTime; count('ding'); [[1318.5,0],[1046.5,.34]].forEach(([f,d])=>{tone(to,t+d,1.3,{f,v:.34}); tone(to,t+d,.8,{f:f*2.01,v:.09}); tone(to,t+d,.35,{f:f*3.98,v:.04})})}
-function beep(z,near){const to=near?spot(ear.x+ear.rx*.3,ear.y+ear.ry*.3,ear.z,.4):spot(CX+.85,14.4,z+1.1,.5); if(!to)return; const t=ctx.currentTime; count('button'); puff(to,t,.018,{f:3200,q:2,v:.5}); tone(to,t+.012,.11,{f:988,v:.3,hold:.05})}
-function step(kind,run,z){const t0=ctx.currentTime, side=foot*.12, v=(run?1:.68)*rnd(.8,1.12), to=spot(ear.x+ear.rx*side,ear.y+ear.ry*side,z+.9,v*(kind==='stone'||kind==='grass'?.42:.75),3,kind==='stone'||kind==='grass',.75); foot=-foot; if(!to)return; count('step');
+function ding(z){const to=spot(CX,14.4,z+2.2,.85,4,false,.9,'doors'); if(!to)return; const t=ctx.currentTime; count('ding'); [[1318.5,0],[1046.5,.34]].forEach(([f,d])=>{tone(to,t+d,1.3,{f,v:.34}); tone(to,t+d,.8,{f:f*2.01,v:.09}); tone(to,t+d,.35,{f:f*3.98,v:.04})})}
+function beep(z,near){const to=near?spot(ear.x+ear.rx*.3,ear.y+ear.ry*.3,ear.z,.4,2.5,false,.5,'doors'):spot(CX+.85,14.4,z+1.1,.5,2.5,false,.5,'doors'); if(!to)return; const t=ctx.currentTime; count('button'); puff(to,t,.018,{f:3200,q:2,v:.5}); tone(to,t+.012,.11,{f:988,v:.3,hold:.05})}
+function step(kind,run,z){const t0=ctx.currentTime, side=foot*.12, v=(run?1:.68)*rnd(.8,1.12), to=spot(ear.x+ear.rx*side,ear.y+ear.ry*side,z+.9,v*(kind==='stone'||kind==='grass'?.42:.75),3,kind==='stone'||kind==='grass',.75,'steps'); foot=-foot; if(!to)return; count('step');
   const n=kind==='grass'?'stepsgrass':kind==='metal'?'stepscab':kind==='tile'?'stepsin':run?'stepsrun':'stepsout'; play(to,n,{v:{stepsin:1,stepsout:1.1,stepsrun:.85,stepsgrass:.6,stepscab:.8}[n],rate:rnd(.94,1.06)*(run&&n!=='stepsrun'?1.12:1)})}
 // somebody else walks by. surface is a recording of steps, or 'out' for the ground outside
-export function walker(x,y,z,run,surface){const out_=surface==='out', to=spot(x,y,z+.1,run?.85:.5,2.2,out_,.6); if(!to)return; count('walker'); play(to,out_?run?'stepsrun':'stepsout':surface,{v:.9,rate:rnd(.92,1.08)})}
+export function walker(x,y,z,run,surface){const out_=surface==='out', to=spot(x,y,z+.1,run?.85:.5,2.2,out_,.6,'steps'); if(!to)return; count('walker'); play(to,out_?run?'stepsrun':'stepsout':surface,{v:.9,rate:rnd(.92,1.08)})}
 // water, made with maths: a deep thump, a rush of spray, and bubbles that ring higher while they shrink. force goes from 0 to 1
 function bubbles(to,t,n,sec,v){for(let i=0;i<n;i++){const f=rnd(380,1500), d=rnd(.03,.11), s=t+.04+sec*Math.pow(Math.random(),1.5); tone(to,s,d,{f,f1:f*rnd(1.15,1.6),v:v*rnd(.3,1)*(600/(f+300)),att:.004})}}
-export function splash(force){const to=spot(ear.x,ear.y,ear.z-1.4,1,3,true); if(!to)return; const t=ctx.currentTime, k=.35+.65*force; count('splash');
+export function splash(force){const to=spot(ear.x,ear.y,ear.z-1.4,1,3,true,0,'water'); if(!to)return; const t=ctx.currentTime, k=.35+.65*force; count('splash');
   tone(to,t,.28,{f:120,f1:55,v:.55*force}); puff(to,t,.38*k+.1,{type:'lowpass',f:1500,f1:260,q:.5,v:.95*k,att:.008}); puff(to,t+.02,.75*k+.15,{f:3400,f1:1300,q:.6,v:.50*k,att:.03}); puff(to,t+.16,.55*k+.1,{f:2300,f1:900,q:.7,v:.32*k,att:.09}); bubbles(to,t+.05,Math.round(8+22*force),.9*k,.20); puff(to,t+.42,.8*k,{type:'highpass',f:4200,f1:2600,q:.5,v:.10*k,att:.12})}
 // one step through knee deep water
-export function slosh(force){const side=foot*.15, to=spot(ear.x+ear.rx*side,ear.y+ear.ry*side,ear.z-1.4,1,3,true); foot=-foot; if(!to)return; const t=ctx.currentTime, k=(.3+.7*force)*rnd(.8,1.15); count('slosh'); puff(to,t,.30,{type:'lowpass',f:rnd(700,1000),f1:320,q:.6,v:.42*k,att:.05}); puff(to,t+.05,.34,{f:rnd(1700,2500),f1:1100,q:.8,v:.17*k,att:.08}); bubbles(to,t+.06,3+Math.round(5*force),.3,.12*k)}
+export function slosh(force){const side=foot*.15, to=spot(ear.x+ear.rx*side,ear.y+ear.ry*side,ear.z-1.4,1,3,true,0,'water'); foot=-foot; if(!to)return; const t=ctx.currentTime, k=(.3+.7*force)*rnd(.8,1.15); count('slosh'); puff(to,t,.30,{type:'lowpass',f:rnd(700,1000),f1:320,q:.6,v:.42*k,att:.05}); puff(to,t+.05,.34,{f:rnd(1700,2500),f1:1100,q:.8,v:.17*k,att:.08}); bubbles(to,t+.06,3+Math.round(5*force),.3,.12*k)}
 // push off and come down again
 let place='out'; const floor=()=>place==='out'?'stepsout':place==='cab'?'stepscab':'stepsin';
-export function hop(wet){if(wet)return slosh(.8); const to=spot(ear.x,ear.y,ear.z-1.4,.4,3,place==='out',.5); if(!to)return; count('jump'); play(to,floor(),{v:.55,rate:1.15})}
-export function land(force){const to=spot(ear.x,ear.y,ear.z-1.5,.75,3,place==='out',.8); if(!to)return; const t=ctx.currentTime; count('land'); tone(to,t,.13,{f:105,f1:48,v:.5*force}); play(to,floor(),{v:.9+.5*force,rate:.88}); play(to,floor(),{v:.6,rate:.95,t:t+.035})}
+export function hop(wet){if(wet)return slosh(.8); const to=spot(ear.x,ear.y,ear.z-1.4,.4,3,place==='out',.5,'steps'); if(!to)return; count('jump'); play(to,floor(),{v:.55,rate:1.15})}
+export function land(force){const to=spot(ear.x,ear.y,ear.z-1.5,.75,3,place==='out',.8,'steps'); if(!to)return; const t=ctx.currentTime; count('land'); tone(to,t,.13,{f:105,f1:48,v:.5*force}); play(to,floor(),{v:.9+.5*force,rate:.88}); play(to,floor(),{v:.6,rate:.95,t:t+.035})}
 // a chair takes your weight or lets it go, and an iMac lets you in
 export function sit(down){const to=spot(ear.x,ear.y,ear.z-.8,.6,3,false,.4); if(!to)return; const t=ctx.currentTime; count('sit'); puff(to,t,.3,{type:'lowpass',f:down?700:420,f1:down?240:620,q:.5,v:.5,att:.05}); tone(to,t+.05,.16,{f:down?150:190,f1:down?95:240,v:.12,type:'triangle',att:.03}); puff(to,t+.3,.5,{f:900,f1:600,q:2,v:.09,att:.12})}
+export function purr(x,y,z){const to=spot(x,y,z,.55,1.1,place==='out',.15,'cats'); if(!to)return; count('purr'); play(to,'purr',{rate:rnd(.95,1.05)})}
+// a piece on the board, and a small chord when a game begins or ends
+export function chess(kind){const to=spot(ear.x,ear.y,ear.z-.4,.4,3,false,.3); if(!to)return; const t=ctx.currentTime; count('chess'); if(kind==='start')return [392,523.3].forEach((f,i)=>tone(to,t+i*.12,.5,{f,v:.16,att:.01})); puff(to,t,.05,{f:1900,f1:900,q:1.5,v:.6,att:.002}); tone(to,t,.07,{f:330,f1:190,v:.3,type:'triangle'})}
 export function chime(){const to=spot(ear.x,ear.y,ear.z,.3,3,false,.3); if(!to)return; const t=ctx.currentTime; count('login'); [392,587.3,784].forEach((f,i)=>tone(to,t+i*.07,.9,{f,v:.16,att:.012}))}
+// your fist, and somebody who falls over, see npc.js
+export function punch(x,y,z,kind){const to=spot(x,y,z,kind==='swing'?.5:.9,3,false,.4); if(!to)return; const t=ctx.currentTime; count('punch '+kind); if(kind==='swing')return puff(to,t,.13,{f:500,f1:1500,q:1.2,v:.5,att:.05});
+  tone(to,t,.14,{f:150,f1:58,v:.8}); puff(to,t,.07,{f:1300,f1:500,q:.8,v:.9}); tone(to,t+.05,.2,{f:rnd(300,360),f1:190,v:.10,type:'sawtooth',att:.02}); if(kind==='fall'){tone(to,t+.55,.22,{f:95,f1:42,v:.9}); puff(to,t+.55,.18,{type:'lowpass',f:700,f1:200,q:.6,v:.9})}}
 // the vending machines, and what you eat and drink. p is a place in plan metres, without one it happens in your hand
 const by_=(p,v)=>p?spot(p[0],p[1],p[2],v,2):spot(ear.x+ear.rx*.1,ear.y+ear.ry*.1,ear.z-.15,v,2,false,.25);
 const TREAT={
@@ -109,7 +122,7 @@ const TREAT={
   gulp(to,t){tone(to,t,.1,{f:190,f1:330,v:.4,att:.02}); puff(to,t+.02,.08,{type:'lowpass',f:700,f1:350,q:.7,v:.35}); tone(to,t+.12,.07,{f:260,f1:160,v:.2,att:.01})}};
 export function treat(name,p,arg){const to=by_(p,name==='pour'?.5:.7); if(!to)return; count(name); TREAT[name](to,ctx.currentTime,arg)}
 // a bulbul, common in Khouribga
-function bird(){const p=A.trees.length?A.trees[Math.floor(rnd(A.trees.length))]:null; if(!p)return; const to=spot(p[0],p[1],p[2],.5,13,true); if(to&&play(to,'bulbul',{v:.3,rate:rnd(.95,1.04)}))count('bird')}
+function bird(){const p=A.trees.length?A.trees[Math.floor(rnd(A.trees.length))]:null; if(!p)return; const to=spot(p[0],p[1],p[2],.5,13,true,0,'birds'); if(to&&play(to,'bulbul',{v:.3,rate:rnd(.95,1.04)}))count('bird')}
 
 // ---------------------------------------------------------------- every frame
 // how much of the outside you hear, and how much the room rings. zones come from app2.js
@@ -135,7 +148,7 @@ export function update(dt,s){
   if(N.fountain){const w=field(A.jets,2.6,1.1), f=field(A.jets,7,1.2); N.fountain.set(w[0]*NEAR+f[0]*FAR,w[1]*NEAR+f[1]*FAR,.15); ease(N.fountain.f,clamp(14000-w[2]*450,2500,14000))}
   const l=field(A.trees,3.4,1.5), g=.22+.95*gust; N.leaves?.set(l[0]*g*.35,l[1]*g*.35,.25);
   const high=clamp(ear.z/16,0,1), wv=(.10+.34*gust)*(.55+1.1*high); if(N.wind){N.wind.set(wv*1.6,wv*1.6*(.8+.4*gust),.4); ease(N.wind.f,700+2500*gust+800*high,.5)}
-  if(ctx.currentTime>nextBird){nextBird=ctx.currentTime+rnd(7,20); if(open>.1)bird()}
+  if(ctx.currentTime>nextBird){nextBird=ctx.currentTime+rnd(7,20); if(open>.1&&now.e>-2)bird()}
   // machines on the same floor
   const fl=a=>a.filter(m=>Math.abs(m[2]-p[2])<2.4), r=field(fl(A.racks),1.8,1.5), h=field(fl(A.hums),1.2,1), k=field(fl(A.macs),1.1,1.2); N.fan.set(r[0]*.2+k[0]*.02,r[1]*.2+k[1]*.02); ease(N.hum.gain,Math.max(h[0],h[1])*.03); N.air?.set(q.air*.4,q.air*.4,.3);
   // the motor runs faster and louder with the cabin. through the wall you only hear the low part
@@ -162,5 +175,5 @@ export function setup(data,dyn,button){
   addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||/^(SELECT|INPUT)$/.test(e.target.tagName))return; if(e.key.toLowerCase()==='m'||e.code==='KeyM'&&e.key.charCodeAt(0)>127)toggle()});
   setTimeout(()=>{if(!ctx)raw??=build()},400)} // ready before the first click, so the click does not stutter
 // what engine.js needs to play the vehicles into the same rooms
-export const kit=()=>ctx&&{ctx,inn,wet,puff,tone,live,bufs};
-export const S={log:{},get muted(){return muted},get ctx(){return ctx},get master(){return master},get beds(){return N},get pieces(){return CLIPS.filter(k=>bufs[k]).length}};
+export const kit=()=>ctx&&{ctx,inn:bus.cars.inn,wet:bus.cars.wet,puff,tone,live,bufs};
+export const S={log:{},get muted(){return muted},get quiet(){return quiet()},get ctx(){return ctx},get master(){return master},get voices(){return voices},get bus(){return bus},get disco(){return mix.level('disco')},get beds(){return N},get pieces(){return CLIPS.filter(k=>bufs[k]).length}};

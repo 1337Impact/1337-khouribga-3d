@@ -1,7 +1,8 @@
 # Bakes sunlight, sky and lamps into one light picture per floor. Run: v/bin/python bake.py out/full.blend <0|1|2|3|arcade|site|around|town|home|yard|park> <samples> [size]
-import bpy,sys,math,time,os,numpy as np
+# With NIGHT=1 it bakes the light without the sun. Then every colour means something else: red is the light of yellow lamps, green of white lamps, blue of the sky. sky.js gives each its colour, so one picture does for dusk, night and dawn.
+import bpy,sys,math,time,os,json,numpy as np
 from mathutils import Vector
-F,A,SPP=sys.argv[-4:-1] if sys.argv[-1].isdigit() and sys.argv[-2].isdigit() else sys.argv[-3:]; SZ=int(sys.argv[-1]) if sys.argv[-1].isdigit() and sys.argv[-2].isdigit() else 2048; SPP=int(SPP); SZ={'site':1024,'around':3072}.get(A,SZ); t0=time.time()
+F,A,SPP=sys.argv[-4:-1] if sys.argv[-1].isdigit() and sys.argv[-2].isdigit() else sys.argv[-3:]; SZ=int(sys.argv[-1]) if sys.argv[-1].isdigit() and sys.argv[-2].isdigit() else 2048; SPP=int(SPP); NIGHT=os.environ.get('NIGHT')=='1'; SZ={'site':1024,'around':3072}.get(A,SZ); t0=time.time()
 bpy.ops.wm.open_mainfile(filepath=os.path.abspath(F),load_ui=False); sc=bpy.context.scene; sc.frame_set(1); OUT=os.path.dirname(os.path.abspath(F))
 OUTD=A in('site','around','town','home','yard','park'); SUN,SKY,LAMP=(8.0,1.1,24.0) if OUTD else (5.5,2.2,24.0)   # outside the sun is much stronger than the sky, so trees throw clear shadows
 mine=[o for o in sc.objects if o.type=='MESH' and o.get('atlas')==A]; dg=bpy.context.view_layer
@@ -12,21 +13,39 @@ for m in bpy.data.materials:
     if not s: continue
     s.inputs['Metallic'].default_value=0
     for l in list(s.inputs['Normal'].links): nt.links.remove(l)
+    if NIGHT:   # all paint turns grey, or it would mix the three kinds of light
+        c=s.inputs['Base Color']
+        if c.is_linked: g=nt.nodes.new('ShaderNodeRGBToBW'); nt.links.new(c.links[0].from_socket,g.inputs[0]); nt.links.new(g.outputs[0],c)
+        else: k=c.default_value; v=.2126*k[0]+.7152*k[1]+.0722*k[2]; c.default_value=(v,v,v,1)
+        c=s.inputs['Emission Color']
+        if c.is_linked: [nt.links.remove(l) for l in list(c.links)]; s.inputs['Emission Strength'].default_value*=.3
+        c.default_value=(1,0,0,1) if m.name=='glow' else (0,1,0,1)
+        if m.name not in('lamp','glow'): m.cycles.emission_sampling='NONE'   # hundreds of screens would take the samples away from the lamps
     e=s.inputs['Emission Strength']
     if m.name in('lamp',): e.default_value=LAMP
     elif m.name=='glow': e.default_value=3
     elif m.name.startswith('img:') and e.default_value: e.default_value*=.8
     t=nt.nodes.new('ShaderNodeTexImage'); t.image=im; nt.nodes.active=t; [setattr(n,'select',n==t) for n in nt.nodes]
 # far floors and far furniture only cost time
+LAMPS={'disc','tube','star','sqlamp','framelamp','spot'}
 lv={'0':(-1,5.4),'1':(-1,8.7),'2':(5,11.9),'3':(8.2,17),'arcade':(-1,40),'site':(-1,40),'around':(-1,60),'town':(-1,60),'home':(-1,60),'yard':(-1,60),'park':(-5,-.5)}[A]
 for o in sc.objects:
     if o.type=='LIGHT': o.data.energy=SUN; o.data.angle=.02; o.data.color=(1,.93,.82)
     if o.type=='MESH' and '|' not in o.name and not o.name.startswith('D'):
-        z=o.matrix_world.translation.z
+        z=o.matrix_world.translation.z; n=o.name.split('.')[0]
+        if NIGHT and n in LAMPS and lv[0]<0: continue   # from outside you see the light of the rooms
+        if NIGHT and n in('o_lamp','o_street','o_column'): o.hide_render=True
         if A in('arcade','site','around','town','home','yard') and abs(o.location.x-20)<27 and -1.5<o.location.y<21 and z<15 or not lv[0]-.4<z<lv[1]: o.hide_render=True
         if A=='around' and o.name.startswith('0 Yard'): o.hide_render=True   # lies 2 mm above the edge of the school ground
 w=sc.world; b=w.node_tree.nodes['Background']; b.inputs[0].default_value=(.72,.82,1,1) if OUTD else (.62,.78,1,1); b.inputs[1].default_value=SKY
-s=next(o for o in sc.objects if o.type=='LIGHT'); s.rotation_euler=(Vector((-18,-52,48))-Vector((20,6,4))).to_track_quat('Z','Y').to_euler()
+if NIGHT:
+    b.inputs[0].default_value=(0,0,1,1); b.inputs[1].default_value=1
+    for x,y,z,k,c,w in json.load(open(OUT+'/full.json'))['lamps']:
+        if A in '0123' and not(-25<x<67 and -45<y<45): continue   # too far to reach a room
+        l=bpy.data.lights.new('n','SPOT' if k in(1,3,4) else 'POINT'); l.energy=w; l.color=(0,1,0) if c else (1,0,0); l.shadow_soft_size=.07
+        if l.type=='SPOT': l.spot_size=math.radians(150); l.spot_blend=.7
+        o=bpy.data.objects.new('n',l); o.location=(x,y,z); sc.collection.objects.link(o)
+s=sc.objects['Sun']; s.hide_render=NIGHT; s.rotation_euler=(Vector((-18,-52,48))-Vector((20,6,4))).to_track_quat('Z','Y').to_euler()
 for o in mine:
     me=o.data; me.uv_layers.active=me.uv_layers['Light']; me.uv_layers['UVMap'].active_render=True
 c=sc.cycles; sc.render.engine='CYCLES'; c.device='CPU'; c.samples=SPP; c.use_adaptive_sampling=False; c.max_bounces=7; c.diffuse_bounces=5; c.transparent_max_bounces=16; c.sample_clamp_indirect=6; c.use_light_tree=True; c.caustics_reflective=c.caustics_refractive=False
@@ -38,4 +57,4 @@ bpy.ops.object.join(); j=bpy.context.view_layer.objects.active; j.data.uv_layers
 bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'}); print('baked',round(time.time()-t0),'s')
 a=np.empty(SZ*SZ*4,'f4'); im.pixels.foreach_get(a); a=a.reshape(SZ,SZ,4)
 # patch number per texel, used to keep the noise filter inside each patch
-np.save(f'{OUT}/light_{A}.npy',a.astype('f2')); import json; json.dump(json.load(open(f'{OUT}/full_layout.json'))[A],open(f'{OUT}/bake_{A}.json','w')); print('mean',a[...,:3][a[...,3]>0].mean(),'p99',np.percentile(a[...,:3][a[...,3]>0],99))
+np.save(f"{OUT}/{'night' if NIGHT else 'light'}_{A}.npy",a.astype('f2')); json.dump(json.load(open(f'{OUT}/full_layout.json'))[A],open(f"{OUT}/bake_{'night_'*NIGHT}{A}.json",'w')); print('mean',a[...,:3][a[...,3]>0].mean(),'p99',np.percentile(a[...,:3][a[...,3]>0],99))
