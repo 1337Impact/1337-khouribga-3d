@@ -19,6 +19,8 @@ const $=s=>document.querySelector(s), LATE=170, SEND=95, G=1, WET=2, CAB=4, OPEN
 const able=/^https?:$/.test(location.protocol)&&'WebSocket' in window, all=new Map(), group=new THREE.Group(), v=new THREE.Vector3();
 let h=null, ws=null, state='off', me=null, body=null, name='', room='', part=1, tries=0, skew=null, sent='', sentAt=0, heard=0, retry=0, news=[], list='';
 export const live=()=>state==='on';
+// for the chat: your own name and those of all others, and whom you muted
+export const who=()=>({me:me?.name??'',names:[...all.values()].map(p=>p.name)}), hushed=id=>voice.S.hushed.has(id);
 export const people=()=>all.values();
 export const near=(c,r)=>{for(const p of all.values())if(p.now&&Math.abs(p.now.z-c[2])<1.4&&Math.hypot(p.now.x-c[0],p.now.y-c[1])<r)return true; return false};
 export const some=f=>{for(const p of all.values())if(p.now&&f(p.now.x,p.now.y,p.now.z))return true; return false};
@@ -97,7 +99,7 @@ let tick=0; export function update(dt){const now=performance.now(), s=h.me(); st
   }
   own(dt,s); voice.update(dt); tick+=dt; if(tick>.12){tick=0; show()}}
 // where somebody is, for guide.js. undefined when they left, null while there is no news yet
-export const who=id=>{const p=all.get(id); return p?p.now&&{x:p.now.x,y:p.now.y,z:p.now.z,car:!!fleet?.of(id)}:undefined};
+export const whereIs=id=>{const p=all.get(id); return p?p.now&&{x:p.now.x,y:p.now.y,z:p.now.z,car:!!fleet?.of(id)}:undefined};
 export const dots=()=>live()?[...all.values()].filter(p=>p.now).map(p=>[p.now.x,p.now.y,p.now.z,colour(p.look)]):[];
 
 // ---------------------------------------------------------------- the microphone button and V. a short press switches, a long press talks until you let go

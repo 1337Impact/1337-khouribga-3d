@@ -188,7 +188,7 @@ const RULES = [
   [/^source\/view\.js$/, ['view']],
 
   // Multiplayer features
-  [/^source\/chat\.js$/, ['net:chat']],
+  [/^source\/(chat|ping)\.js$/, ['net:chat']],
   [/^source\/voice\.js$/, ['voice:sim', 'net:voice', 'net:radius']],
   [/^source\/lift\.js$/, ['walk:0', 'drive:routes', 'net:lift']],
   [/^source\/(chess|board|pieces)\.js$/, ['net:chess', 'net:sit']],
