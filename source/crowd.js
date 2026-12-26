@@ -20,7 +20,7 @@ export const some=f=>{for(const p of all.values())if(p.now&&f(p.now.x,p.now.y,p.
 const send=o=>{if(ws?.readyState===1)ws.send(JSON.stringify(o))};
 export const call=k=>send({t:'lift',k}), door=(i,on)=>send({t:'door',i,on});
 
-// h: sc, cam, L, dyn, warm, touch, me() with where you stand, place(taken) to find a free spot, change() when you go on or off line
+// h: sc, cam, L, dyn, warm, touch, me() with where you stand, place(taken) to find a free spot, go(id,name) to walk to somebody, change() when you go on or off line
 export function init(hooks){h=hooks; h.cam.layers.enable(LAYER); if(!able)return; document.body.classList.add('online'); h.sc.add(group);
   try{name=$('#name').value=localStorage.getItem('name')??''}catch{} room=(new URLSearchParams(location.search).get('room')??'').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,30);
   voice.init({send,id:()=>me?.id??0,sound:()=>sound.S.ctx&&sound.S.master?{ctx:sound.S.ctx,out:sound.S.master}:null,people:()=>[...all.values()].filter(p=>p.now).map(p=>({id:p.id,mic:p.mic,far:away(p)})),
@@ -75,6 +75,8 @@ let tick=0; export function update(dt){if(!able||state==='off')return; const now
     for(const p of all.values()){const q=p.now=where(p,now-(skew??0)-LATE); p.body.root.visible=!!q; if(!q)continue; p.body.say(p.name,p.mic&&voice.talking(p.id)); const car=fleet?.of(p.id); if(car){const o=car.o.position; q.x=o.x; q.y=-o.z; q.z=o.y; p.body.ride(dt,car,h.cam)} else if(p.body.pose(dt,q,h.cam))sound.walker(q.x,q.y,q.z,p.body.sp>4.4,q.f&CAB?'stepscab':q.f&OPEN?'out':'stepsin')}
     if(body){body.root.visible=s.cab; if(s.cab)body.pose(dt,s,null)}}
   voice.update(dt); tick+=dt; if(tick>.12){tick=0; show()}}
+// where somebody is, for guide.js. undefined when they left, null while there is no news yet
+export const who=id=>{const p=all.get(id); return p?p.now&&{x:p.now.x,y:p.now.y,z:p.now.z,car:!!fleet?.of(id)}:undefined};
 export const dots=()=>live()?[...all.values()].filter(p=>p.now).map(p=>[p.now.x,p.now.y,p.now.z,colour(p.look)]):[];
 
 // ---------------------------------------------------------------- the microphone button and V. a short press switches, a long press talks until you let go
@@ -83,7 +85,7 @@ async function talk(yes){why=''; try{await voice.mic(yes); if(yes)window.watch?.
 function keys(){const v=e=>e.code==='KeyV'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.target.tagName!=='INPUT'; addEventListener('keydown',e=>{if(!v(e)||e.repeat||!live())return; held=e.timeStamp||1; was=voice.S.on; if(!was)talk(true)}); const up=t=>{if(!held)return; const long=t-held>350; held=0; if(was||long)talk(false)}; addEventListener('keyup',e=>{if(e.code==='KeyV')up(e.timeStamp)}); addEventListener('blur',()=>{if(held){held=0; talk(false)}})}
 
 // ---------------------------------------------------------------- what the screen says. names come from strangers, so they are only ever set as text
-function tell(text,sec=4){news.push([text,performance.now()+sec*1000]); if(news.length>3)news.shift()}
+export function tell(text,sec=4){news.push([text,performance.now()+sec*1000]); if(news.length>3)news.shift()}
 const row=(text,kind)=>{const e=document.createElement('div'); e.textContent=text; e.className=kind; return e};
 let seen=''; function show(){const now=performance.now(), n=all.size, on=voice.S.on; news=news.filter(x=>x[1]>now);
   const lines=[[state==='on'?n?n+1+' people here':'You are the first one here':'Playing alone. Looking for the others.','n'],...(voice.talking()?[['You','t']]:[]),...[...all.values()].filter(p=>p.mic&&voice.talking(p.id)).slice(0,5).map(p=>[p.name,'t']),...news.map(x=>[x[0],'i'])], key=JSON.stringify(lines); if(key!==seen){seen=key; $('#who').replaceChildren(...lines.map(l=>row(...l)))}
@@ -91,8 +93,9 @@ let seen=''; function show(){const now=performance.now(), n=all.size, on=voice.S
   $('#n').textContent=state==='on'?n+1:''; const k=JSON.stringify([me?.name,state,[...all.values()].map(p=>[p.id,p.name,voice.S.hushed.has(p.id)])]), box=$('#here');
   if(k!==list){list=k; note(); box.hidden=state!=='on'; const focus=document.activeElement?.dataset?.id; rows.clear(); box.replaceChildren(...box.hidden?[]:[line(0,me.name),...[...all.values()].map(p=>line(p.id,p.name))]); if(focus)box.querySelector(`[data-id="${focus}"]`)?.focus()}
   for(const [id,r] of rows){const p=all.get(id), far=p?p.now?Math.round(away(p))+' m':'':'You', t=p?!!p.mic&&voice.talking(id):voice.talking(); if(r.far.textContent!==far)r.far.textContent=far; if(r.bars.hidden===t)r.bars.hidden=!t}}
-// one person in the list: name, moving bars while they speak, how far away, and a loudspeaker that mutes them
+// one person in the list: name, moving bars while they speak, how far away, a button that walks you there, and a loudspeaker that mutes them
 const rows=new Map(), icon=(n,c)=>`<svg class="i ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 function line(id,name){const r=document.createElement('div'), m=id&&voice.S.hushed.has(id); r.className='row p'+(m?' mute':''); r.innerHTML='<span></span><div class="bars" hidden><i></i><i></i><i></i></div><small></small>'; r.firstChild.textContent=name; rows.set(id,{bars:r.children[1],far:r.children[2]});
-  if(id){const q=document.createElement('button'); q.type='button'; q.dataset.id=id; q.setAttribute('aria-pressed',String(!m)); q.setAttribute('aria-label','Hear '+name); q.title=m?'Unmute':'Mute'; q.innerHTML=icon('snd','yes')+icon('sndoff','no'); q.onclick=()=>{voice.hush(id,!m); show()}; r.append(q)} return r}
+  if(id){const g=document.createElement('button'); g.type='button'; g.className='go'; g.dataset.id='go'+id; g.textContent='Go'; g.title='Walk there'; g.setAttribute('aria-label','Walk to '+name); g.onclick=()=>h.go(id,name); r.append(g);
+    const q=document.createElement('button'); q.type='button'; q.dataset.id=id; q.setAttribute('aria-pressed',String(!m)); q.setAttribute('aria-label','Hear '+name); q.title=m?'Unmute':'Mute'; q.innerHTML=icon('snd','yes')+icon('sndoff','no'); q.onclick=()=>{voice.hush(id,!m); show()}; r.append(q)} return r}
 export const debug={get state(){return state},get me(){return me},all,voice,talk,get ws(){return ws}};

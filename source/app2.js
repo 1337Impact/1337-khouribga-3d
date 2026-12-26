@@ -9,7 +9,7 @@ import * as sound from './sound.js';
 import * as nature from './nature.js';
 import * as map from './map.js'; import * as way from './way.js';
 import * as crowd from './crowd.js';
-import * as menu from './menu.js';
+import * as menu from './menu.js'; import * as guide from './guide.js';
 import * as closet from './closet.js';
 import {LAYER,SELF} from './people.js';
 import {HZ,CX,newLift,liftCall,liftMove,between} from './lift.js';
@@ -54,7 +54,7 @@ function hit(b,step=.34){const f=foot(),x=X(),y=Y(); if(f>=b[5]-.001&&f>b[5]+.03
 function cabBoxes(){const z=L.z,t=z+2.3; return [[CX-1.2,14.6,z-.4,CX+1.2,17.09,z+.012],[CX-1.25,14.7,z,CX-1.16,17.1,t],[CX+1.16,14.7,z,CX+1.25,17.1,t],[CX-1.2,17.04,z,CX+1.2,17.14,t],[CX-1.2,14.7,z,CX-.55,14.81,t],[CX+.55,14.7,z,CX+1.2,14.81,t]]}
 // jumping and water. WET is the height of the water you stand in, or null. push counts how long the edge of a pool stops you
 const JUMP=4.05; let want=0, coyote=0, fall=0, WET=null, push=0, dip=0, dipV=0; const ev={splash:0,land:0,jump:0,steps:0};
-function jump(){want=.14}
+function jump(){guide.stop(); want=.14}
 function step(dt,fx,fy,run){
   liftStep(dt); doorStep(dt);
   const wade=WET!==null?.5:1, sp=(run?6.2:3.1)*wade, s=Math.sin(yaw), c=Math.cos(yaw), tx=(fx*c-fy*s)*sp, tz=(-fx*s-fy*c)*sp, air=!ground&&coyote<=0, k=1-Math.exp(-(air?2.5:12)*dt);
@@ -103,8 +103,8 @@ let lastDt=0; function loop(at){requestAnimationFrame(loop); const n=at??perform
   if(seat.busy()){gamepad(dt); liftStep(dt); catchUp(raw,dt); doorStep(dt); crowd.update(dt); const p=seat.where(), v=vend.active(); if(v)vend.step(dt); drive?.idle(dt); if(seat.tick(dt)||stale||v){stale=false; cam.updateMatrixWorld(); vend.follow(); render()} sound.update(dt,{cam,L,zone,pos:p,ground:true,cab:false,wet:false,gust:nature.gust(cam.position.x,cam.position.z)}); return}   // sitting at an iMac, see sit.js
   if(drive?.busy()){if(window.T.pause)return; const pad=gamepad(dt); liftStep(dt); catchUp(raw,dt); doorStep(dt); drive.tick(dt,paused()?{hand:true}:pad); vend.step(dt); if(drive.busy())follow(); crowd.update(dt); render(); sound.update(dt,{cam,L,zone,pos:window.T.pos(),ground:false,cab:false,wet:false,gust:nature.gust(cam.position.x,cam.position.z)}); pace(raw); if(begun)report(raw); return}   // at the wheel, see drive.js. with other people around a pause only brakes your car
   drive?.idle(dt);
-  if(!window.T.pause){const pad=gamepad(dt); let fx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+mv.x+pad.x, fy=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+mv.y+pad.y; if(paused()||vend.shown)fx=fy=0; const m=Math.hypot(fx,fy); if(m>1){fx/=m;fy/=m}
-    const k=Math.max(1,Math.ceil(dt/.012)); for(let i=0;i<k;i++)step(dt/k,fx,fy,keys.ShiftLeft||keys.ShiftRight||pad.run); catchUp(raw,dt); seat.look(!paused()&&ground&&WET===null&&!inCab()&&!vend.shown); vend.step(dt); glow(); hint(); sound.update(dt,{cam,L,zone,pos:window.T.pos(),ground,cab:inCab(),wet:WET!==null,gust:nature.gust(cam.position.x,cam.position.z)}); crowd.update(dt);
+  if(!window.T.pause){const pad=gamepad(dt); let fx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+mv.x+pad.x, fy=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+mv.y+pad.y; if(paused()||vend.shown)fx=fy=0; const m=Math.hypot(fx,fy); if(m>.2)guide.stop(); guide.update(dt); if(m>1){fx/=m;fy/=m}
+    const k=Math.max(1,Math.ceil(dt/.012)); for(let i=0;i<k;i++)step(dt/k,...guide.steer(dt/k)??[fx,fy,keys.ShiftLeft||keys.ShiftRight||pad.run]); catchUp(raw,dt); seat.look(!paused()&&ground&&WET===null&&!inCab()&&!vend.shown); vend.step(dt); glow(); hint(); sound.update(dt,{cam,L,zone,pos:window.T.pos(),ground,cab:inCab(),wet:WET!==null,gust:nature.gust(cam.position.x,cam.position.z)}); crowd.update(dt);
     pace(raw); if(begun)report(raw)}
   draw()}
 // you sit in the car, so your place is the place of the car. the map, the doors and the water look at it
@@ -191,10 +191,10 @@ function draw(){const y=me.end.y+r-.1; eye=eye===null||Math.abs(eye-y)>.6||L.go!
 // the menu. it is the start, and later the pause. begun is true after the first start
 let begun=false, stale=false, held=false; const paused=()=>begun&&!$('#in').hidden;
 const go=()=>{if(ready&&!$('#in').hidden){$('#in').hidden=true; once('walk_started',{touch}); if(!begun)closet.clear(); begun=true; menu.walk(); document.body.classList.add('walking'); document.activeElement?.blur?.(); sound.rest(false); crowd.enter()}};
-const calm=()=>{menu.hide(false); for(const k in keys)keys[k]=false; for(const k in pts)delete pts[k]; sid=null; mv.x=mv.y=0; nb.style.transform=''; v.set(0,0,0)};
+const calm=()=>{guide.stop(); menu.hide(false); for(const k in keys)keys[k]=false; for(const k in pts)delete pts[k]; sid=null; mv.x=mv.y=0; nb.style.transform=''; v.set(0,0,0)};
 const stop=()=>{if(!begun||paused()||seat.busy())return; vend.close(); calm(); document.body.classList.remove('walking'); menu.pause(); $('#in').hidden=false; $('#go').focus({preventScroll:true}); sound.rest(!crowd.live()); if(document.pointerLockElement)document.exitPointerLock()};
 addEventListener('resize',()=>stale=true);
-const look=(dx,dy,k)=>{if(drive?.busy())return drive.look(dx*k,dy*k); yaw-=dx*k; pitch=Math.max(-1.45,Math.min(1.45,pitch-dy*k))};
+const look=(dx,dy,k)=>{if(drive?.busy())return drive.look(dx*k,dy*k); guide.looked(); yaw-=dx*k; pitch=Math.max(-1.45,Math.min(1.45,pitch-dy*k))};
 addEventListener('keydown',e=>{if(vend.key(e))return; if(e.target.tagName==='INPUT'){if(e.key==='Enter')$('#go').click(); else if(e.key==='Escape'){if($('#in').hidden)menu.hide(); e.target.blur()} return} if(e.code==='Space'&&e.target.tagName==='BUTTON'&&!$('#in').hidden)return; keys[e.code]=true; if(/Arrow|Space/.test(e.code))e.preventDefault(); if(e.repeat||!ready)return; if(e.code==='Escape'){if(!menu.esc())stop(); return} if(!paused()&&drive?.busy()&&drive.key(e.code))return; if(paused()&&/^(KeyE|KeyG|KeyP|Digit|Numpad)/.test(e.code))return; if(e.code==='Space'){if($('#in').hidden)jump(); else start()} if(!$('#in').hidden&&/^(Key[WASD]|Arrow)/.test(e.code))start(); if(e.code==='KeyE')act(); if(e.code==='KeyI')vend.open(); if(e.code==='KeyC'&&!e.ctrlKey&&!e.metaKey&&!seat.busy()&&document.body.classList.contains('online')){if(closet.on())start(); else{stop(); menu.panel('look')}} const d=/^(?:Digit|Numpad)([0-3])$/.exec(e.code); if(d&&inCab()){L.used=true;call(+d[1])} if(/^Key[GP]$/.test(e.code)&&inCab()){L.used=true;call(e.code==='KeyP'?4:0)}}); addEventListener('keyup',e=>keys[e.code]=false); addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 const cv=R.domElement, pts={}; const touch=matchMedia('(pointer:coarse)').matches; document.body.classList.toggle('touch',touch);
 // press the real buttons on the wall and in the cabin
@@ -260,8 +260,10 @@ async function boot(){
   for(let k=0;k<5;k++){const r=new THREE.Mesh(new THREE.RingGeometry(.073,.084,40),new THREE.MeshBasicMaterial({color:'#ffb020',side:THREE.DoubleSide,toneMapped:false})); r.position.set(CX+.86,0,-14.822); r.rotation.y=Math.PI; r.visible=false; sc.add(r); rings.push(r)}
   await stage(.93,'Filling the pools'); sc.add(g.scene); sc.updateMatrixWorld(true); still(g.scene); nature.start(); await stage(.95,'Drawing the first picture');
   if(AWAY)try{await arrive(data,head,x=>LOAD.set(.95+.03*x,'Walking over to the student residence'))}catch(e){watchError(e); console.error(e)}   // here you start in front of it, so it has to stand first
-  await warm(sc); lod('all'); R.shadowMap.needsUpdate=true; put(START); cull(0,-30,0); crowd.init({sc,cam,L,dyn,warm,me:()=>({x:X(),y:Y(),z:foot(),yaw,pitch,ground,wet:WET!==null,cab:inCab(),open:zone==='out'||zone==='roof'}),place,last:()=>clk.t,change:()=>{if(paused())sound.rest(!crowd.live())}}); map.init({R,sc,dots:crowd.dots,lod,U,level,sky:sc.userData.sky,canvas:$('#map'),outside:()=>zone==='out'||zone==='roof'||!zone}); way.init($('#way'),{people:()=>crowd.live()?[...crowd.people()].filter(p=>p.now):[],reach:map.reach}); ready=true; draw(); await stage(.99,'Drawing the first picture'); draw(); await breathe(); LOAD.done(); $('#go').disabled=false; window.T.ready=true; closet.prime(); watch('campus_loaded',{seconds:Math.round(performance.now()/100)/10,touch,gpu:gpu()});
+  await warm(sc); lod('all'); R.shadowMap.needsUpdate=true; put(START); cull(0,-30,0); crowd.init({sc,cam,L,dyn,warm,me:()=>({x:X(),y:Y(),z:foot(),yaw,pitch,ground,wet:WET!==null,cab:inCab(),open:zone==='out'||zone==='roof'}),place,go:visit,last:()=>clk.t,change:()=>{if(paused())sound.rest(!crowd.live())}}); map.init({R,sc,dots:crowd.dots,lod,U,level,sky:sc.userData.sky,canvas:$('#map'),outside:()=>zone==='out'||zone==='roof'||!zone}); way.init($('#way'),{people:()=>crowd.live()?[...crowd.people()].filter(p=>p.now):[],reach:map.reach}); guide.init({solid:tree,dyn,water:nature.waterAt,block:(...a)=>drive?.block(...a),me:()=>[X(),Y(),foot()],yaw:()=>yaw,pitch:()=>pitch,turn:(a,b)=>{yaw+=a; pitch+=b},who:crowd.who,open:handle,say:crowd.tell,touch}); ready=true; draw(); await stage(.99,'Drawing the first picture'); draw(); await breathe(); LOAD.done(); $('#go').disabled=false; window.T.ready=true; closet.prime(); watch('campus_loaded',{seconds:Math.round(performance.now()/100)/10,touch,gpu:gpu()});
   rest(data,head).catch(e=>{watchError(e); console.error(e)})}
+// the button Go in the list of people. at the wheel you get out first, and a car that still rolls says so itself
+function visit(id,name){vend.close(); if(!menu.done())start(); if(drive?.busy()&&!drive.leave())return; guide.go(id,name)}
 // everybody starts at the same spot. if somebody stands there, step aside
 function place(taken){const x=X(), y=Y(); if(Math.hypot(x-START[0],y-START[1])>1)return; for(let k=0;k<33;k++){const i=k%11, w=(i+1>>1)*(i%2?1:-1)*1.2, b=Math.floor(k/11)*1.2; if(taken(START[0]+w,START[1]-b))continue; if(k){me.start.x+=START[0]+w-x; me.end.x=me.start.x; me.start.z=me.end.z=b-START[1]} return}}
 // things that never move do not need a new position in every frame
@@ -302,5 +304,5 @@ const jobs=[]; let since=0, last=[0,0,0,0]; function chores(dt){const at=[X(),Y(
   if(since<.6||!window.T.full||window.T.pause)return; const c=cam.position, q=ZONES.filter(z=>z[0]!=='cab').map(z=>[Math.hypot(z[1]-c.x,(z[3]-c.y)*2,z[2]+c.z),z]).sort((a,b)=>a[0]-b[0]).slice(0,4).find(([d,z])=>d<30&&!envs[z[0]]); if(q){since=0; capture(q[1])}}
 const wait=()=>document.readyState==='loading'?new Promise(ok=>addEventListener('DOMContentLoaded',ok,{once:true})):Promise.resolve();
 wait().then(boot).catch(oops);
-window.T={get drive(){return drive},getIn,follow,render,seat,sound:sound.S,lookAt:(x,y,z)=>{const c=cam.position; yaw=Math.atan2(-(x-c.x),-(z-c.z)); pitch=Math.atan2(y-c.y,Math.hypot(x-c.x,z-c.z))},sc,cam,press,Q,U,ZONES,envs,pick,click,act,put,step,draw,jump,ev,nature,map,way,crowd,closet,menu,vend,wallet,wet:()=>WET,level:()=>level(foot()),START,L,call,dyn,R,pause:false,go,stop,paused,aim:(x,y)=>{yaw=Math.atan2(-(x-me.start.x),(y+me.start.z))},pos:()=>[me.start.x,-me.start.z,me.start.y-r],view:(x,y,z,h,p)=>{cam.position.set(x,z,-y);cam.rotation.set(p*D2R,h*D2R,0);render()}};
+window.T={get drive(){return drive},getIn,follow,render,seat,sound:sound.S,lookAt:(x,y,z)=>{const c=cam.position; yaw=Math.atan2(-(x-c.x),-(z-c.z)); pitch=Math.atan2(y-c.y,Math.hypot(x-c.x,z-c.z))},sc,cam,press,Q,U,ZONES,envs,pick,click,act,put,step,draw,jump,ev,nature,map,way,guide,crowd,closet,menu,vend,wallet,wet:()=>WET,level:()=>level(foot()),START,L,call,dyn,R,pause:false,go,stop,paused,aim:(x,y)=>{yaw=Math.atan2(-(x-me.start.x),(y+me.start.z))},pos:()=>[me.start.x,-me.start.z,me.start.y-r],view:(x,y,z,h,p)=>{cam.position.set(x,z,-y);cam.rotation.set(p*D2R,h*D2R,0);render()}};
 loop();

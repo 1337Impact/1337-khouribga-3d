@@ -25,6 +25,7 @@ npx wrangler pages dev -c wrangler.jsonc -c rooms/wrangler.jsonc
 | Stand up from an iMac | Stand up under the screen, a click on the room, Log Out in the menu, or Esc on the login | B | Stand up button |
 | Get into a vehicle | E beside it | X or B | Tap the hint |
 | People and login | Hold Tab | | People button |
+| Walk to somebody | Hold Tab, then Go beside the name | | People button, then Go |
 | Your character | C | | Shirt button |
 | Buy a snack, a drink or a coffee | Look at it, then E or click | Look at it, then X or B | Tap it |
 | Open your bag to eat or drink | I | Y | Bag button |
@@ -90,7 +91,11 @@ Amounts are whole dirhams. `START` in that file is what a new visitor gets. The 
 
 Unless you choose a character, the server picks one of 20 at random, preferring characters nobody else is using. They differ in height (1.52 to 1.95 m), skin, hair and clothes, and they walk and run with the recorded steps of real people. Everybody else sees the same character. You see your own in the elevator mirror. You can also choose the same character as a friend.
 
-Type your login in the first menu and everybody sees it above your head. Nothing checks it, so anybody can type any login. Without one you are `user_` and four random letters, such as `user_kdmt`. To change it while you walk, hold Tab, or tap the people icon on a phone. You see the login and the list of people, and the campus goes on behind it. The page keeps your login in your browser. The menu also lists who is here, with a mute button for each person. The small map shows the others as coloured dots. Doors and the elevator are shared.
+Type your login in the first menu and everybody sees it above your head. Nothing checks it, so anybody can type any login. Without one you are `user_` and four random letters, such as `user_kdmt`. To change it while you walk, hold Tab, or tap the people icon on a phone. You see the login and the list of people, and the campus goes on behind it. The page keeps your login in your browser. The menu also lists who is here, with a mute button for each person. The small map shows the others as coloured dots.
+
+The list also says how many metres away each person is. Press Go beside a name and you walk there by yourself, up the stairs and through the doors. If they move, you follow until you stand next to them. Walk, jump, pause or tap the line at the bottom to stop. You never take the elevator that way, and at the wheel you get out first.
+
+Doors and the elevator are shared.
 
 ### Your character
 
@@ -251,7 +256,7 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 13. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `test_mac.js` sits down at an iMac, uses the desktop and checks that it leaves no memory behind. `test_vend.js` buys, eats and drinks. `shot.js` takes pictures. All of them need Playwright. `test_wallet.js` checks the wallet and needs only Node.
 14. `crowd.js` shows the other visitors and talks to `server.js`. `people.js` draws and moves them, `voice.js` carries the voices, `lift.js` is the elevator that the page and the server share, `closet.js` is the panel where you change your character, `wear.js` puts the clothes on a body, and `looks.js` checks what somebody may wear. The server uses `looks.js` too. `wear.json` lists every garment and colour, and what each character wears first.
 15. `humans.py` and `humans.mjs` made the characters in `people` from free MakeHuman bodies and recorded steps. `cast.py` lists their bodies and faces. A garment hangs on the skin, so each one exists once and fits everybody. `node thumbs.js` draws the small pictures for the panel. You only need these files to change a body or a garment. The first lines of `humans.py` say what to download.
-16. `test_net.js` lets two visitors meet on a real server on your computer. They walk, talk, mute each other, share the elevator, change their clothes, drive, hit each other and lose the line. Run it after `bash pack2.sh`. `node test_closet.js` checks which assets load, times a prepared switch and checks rapid changes.
+16. `test_net.js` lets two visitors meet on a real server on your computer. They walk, talk, mute each other, share the elevator, change their clothes, drive, hit each other and lose the line. Run it after `bash pack2.sh`. `test_guide.js` checks the button Go, on routes between all floors, the parking and the student residence. `PART=0/3` runs a third of them. `node test_closet.js` checks which assets load, times a prepared switch and checks rapid changes.
 17. `page2.html` holds the look of the menu and the drawing of the campus that you see while it loads. `menu.js` opens the icons, the panel and the Tab view. The font in `font` is Quicksand.
 18. `rides.py` and `rides.mjs` made `lib/rides.bin`, the vehicles, from the downloaded models. You only need them to change a vehicle. `rides.js` reads it.
 19. `ride.js` holds the physics of the vehicles, without any pictures. `drive.js` with `drive.css` holds the cars you see, the camera, the dials, the marks and the smoke. `engine.js` plays their sounds. `engines.py` cut the engine loops in `audio` from real recordings. You only need it to change them, and you have to download the recordings named in `CREDITS.md` first. `test_drive.js` drives every vehicle, crashes them, makes donuts and checks the marks. `node test_drive.js road` runs one part. `fleet.js` shares the vehicles with everybody online and runs in the page and on the server. `test_fleet.mjs` checks it over a slow line in a second, and needs only Node.

@@ -25,7 +25,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/menu.js`, `source/font`
 * `source/sit.js`, `source/mac.js`, `source/mac.css`, `source/test_mac.js`
 * `source/audio.py`, `source/audio`
-* The other visitors: `source/crowd.js`, `source/people.js`, `source/voice.js`, `source/lift.js`, `source/looks.js`, `source/wear.js`, `source/wear.json`, `source/closet.js`, `source/thumbs.js`, `source/server.js`, `source/humans.py`, `source/humans.mjs`, `source/cast.py`, `source/people`, `source/test_net.js`
+* The other visitors: `source/crowd.js`, `source/people.js`, `source/voice.js`, `source/lift.js`, `source/looks.js`, `source/wear.js`, `source/wear.json`, `source/closet.js`, `source/thumbs.js`, `source/server.js`, `source/guide.js`, `source/test_guide.js`, `source/humans.py`, `source/humans.mjs`, `source/cast.py`, `source/people`, `source/test_net.js`
 * `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`, `redirect`, `functions`, `rooms`, `.github`
 
 **Outside agent.** The ground, pool, fountains, trees, sky, louvres, tower and all other buildings.
@@ -73,14 +73,15 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * `fleet.js` runs in the page and on the server, like `lift.js`. One page at a time works out a vehicle, and all others only play the news. Before you change `r` of a vehicle, ask `fleet.theirs(v)`. A hit between two vehicles goes through `fleet.touch`.
 * Vehicles have numbers, their order in `PARKED`. Everybody online needs the same order, so ask people to reload after a deploy that changes it.
 * The parked places in `drive.js` (`PARKED`) copy the bays of `parking.py`. Move both together.
+* `guide.js` walks you to somebody. It searches with `floor` in `solid.js` and with the same body and step height as `step` in `app2.js`. If you change how you walk or move the stairs (`STAIRS`), run `test_guide.js`.
 * Money goes through `pay` and `earn` in `wallet.js`. Never read or write the key `wallet` in `localStorage` anywhere else.
 
 ## Before you merge
 
-Run these inside `source`. Every route must say ok, `ui2.js`, `test_mac.js` and `test_drive.js` must show no errors, `test_fleet.mjs` must say all fine, and `test_net.js` must end with all ok.
+Run these inside `source`. Every route must say ok, `ui2.js`, `test_mac.js` and `test_drive.js` must show no errors, `test_fleet.mjs` must say all fine, and `test_net.js` and `test_guide.js` must end with all ok.
 
 ```bash
-bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js && node test_drive.js && node test_fleet.mjs && node test_net.js && node test_wallet.js && node test_vend.js
+bash pack2.sh && node test2.js none && node test_out.js && node ui2.js && node test_mac.js && node test_drive.js && node test_fleet.mjs && node test_net.js && node test_wallet.js && node test_vend.js && node test_guide.js
 ```
 
 Do not commit the videos, `source/out`, keys or tokens.

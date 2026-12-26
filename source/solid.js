@@ -18,6 +18,13 @@ export class Solid extends Octree{
     while(S.length){const o=S.pop()*9; if(N[o]>x1||N[o+3]<x0||N[o+1]>y1||N[o+4]<y0||N[o+2]>z1||N[o+5]<z0)continue; const p=N[o+6],q=N[o+7]; if(q<0){S.push(p,-q);continue}
       for(let i=p;i<p+q;i++){const t=this.ids[i], b=t*6; if(B[b]<=x1&&B[b+3]>=x0&&B[b+1]<=y1&&B[b+4]>=y0&&B[b+2]<=z1&&B[b+5]>=z0)hit.push(t)}}
     hit.sort((a,b)=>a-b); for(const t of hit)out.push(this.triangles[t])}
+  // the highest floor at x,z between two heights, or null. walls do not count
+  floor(x,z,top,low){const N=this.nodes, B=this.boxes, S=this.stack; let best=null; if(!N.length)return null; S.push(0);
+    while(S.length){const o=S.pop()*9; if(N[o]>x||N[o+3]<x||N[o+2]>z||N[o+5]<z||N[o+1]>top||N[o+4]<(best??low))continue; const p=N[o+6],q=N[o+7]; if(q<0){S.push(p,-q);continue}
+      for(let i=p;i<p+q;i++){const t=this.ids[i], b=t*6; if(B[b]>x||B[b+3]<x||B[b+2]>z||B[b+5]<z||B[b+1]>top||B[b+4]<(best??low))continue; const {a,b:c,c:d}=this.triangles[t], k=(c.x-a.x)*(d.z-a.z)-(d.x-a.x)*(c.z-a.z); if(Math.abs(k)<1e-9)continue;
+        const u=((x-a.x)*(d.z-a.z)-(d.x-a.x)*(z-a.z))/k, v=((c.x-a.x)*(z-a.z)-(x-a.x)*(c.z-a.z))/k; if(u<-1e-6||v<-1e-6||u+v>1+1e-6)continue; const y=a.y+u*(c.y-a.y)+v*(d.y-a.y); if(y<=top&&y>=low&&(best===null||y>best))best=y}}
+    return best}
+  steep(t){const {a,b,c}=t, x=(b.y-a.y)*(c.z-a.z)-(b.z-a.z)*(c.y-a.y), y=(b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z), z=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x); return y*y<.2*(x*x+y*y+z*z)}   // a wall, not a floor or a ramp
   // is there a wall between two points
   blocked(a,b){const T=[]; this.getCapsuleTriangles({start:a,end:b,radius:0},T); const far=a.distanceTo(b); line.origin.copy(a); line.direction.subVectors(b,a).normalize(); return T.some(t=>line.intersectTriangle(t.a,t.b,t.c,false,spot)&&spot.distanceTo(a)<far)}
 }
