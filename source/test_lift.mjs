@@ -1,6 +1,6 @@
 // node test_lift.mjs
 import assert from 'node:assert/strict';
-import {HZ,restoreLift,liftCall,liftMove,busy} from './lift.js';
+import {HZ,newLift,restoreLift,liftCall,liftMove,liftSync,busy} from './lift.js';
 
 assert.equal(HZ[4],-3.5); // P is a valid saved stop below the ground floor.
 for(const saved of [undefined,...HZ.keys(),HZ.length,-1,1.5,'2',null,NaN]){
@@ -27,4 +27,8 @@ for(const saved of [undefined,...HZ.keys(),HZ.length,-1,1.5,'2',null,NaN]){
     assert.equal(busy(lift),false);
   }
 }
-console.log('Elevator restore, calls and door cycles passed');
+// A page from before an update hears about a floor it does not know. Every number has to stay a number.
+{const lift=newLift(), far=HZ.length, says={z:-6,at:far,v:1,door:0,hold:0,go:far,q:[far,2]};
+  liftSync(lift,says); liftSync(lift,says,3); assert.deepEqual(lift.q.filter(k=>k>=far),[]); for(let i=0;i<500;i++)liftMove(lift,.02,()=>false);
+  for(const k of ['z','at','v','door','hold'])assert.ok(Number.isFinite(lift[k]),k); assert.ok(HZ[lift.at]!==undefined)}
+console.log('Elevator restore, calls, door cycles and unknown floors passed');

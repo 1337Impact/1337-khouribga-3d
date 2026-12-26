@@ -3,6 +3,7 @@
 // Every drop of the fountains is a real particle on the graphics card: thrown up, slowed by the air, pushed by the wind, stopped by you. Where one lands it makes its own ring.
 // Positions here are three.js metres: x to the right, y up, z towards the plaza (minus the plan's y).
 import * as THREE from 'three';
+import {SKY,GLSL,L} from './sky.js';
 const STEP=1/60, G=9.81, SMALL=innerWidth<800;
 export const SUND=new THREE.Vector3(-38,44,58).normalize();
 export const time={value:0};
@@ -19,7 +20,7 @@ const NOISE=`
 float h1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z);}
 vec3 nd(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.),du=30.*f*f*(f*(f-2.)+1.); float a=h1(i),b=h1(i+vec2(1,0)),c=h1(i+vec2(0,1)),d=h1(i+vec2(1,1)); return vec3(a+(b-a)*u.x+(c-a)*u.y+(a-b-c+d)*u.x*u.y,du*(vec2(b-a,c-a)+(a-b-c+d)*u.yx));}
 `;
-const SKYF='vec3(1.35,1.75,2.2)', OUT=`
+const OUT=`
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 `;
@@ -67,13 +68,19 @@ function follow(){cam.getWorldDirection(fw); const l=Math.hypot(fw.x,fw.z)||1, x
   R.setRenderTarget(mask); R.clear(); R.render(maskScene,camera)}
 
 // ---------------------------------------------------------------- how water looks
-const NJ=24, list=()=>({value:Array.from({length:NJ},()=>new THREE.Vector4(0,0,0,0))}), poolJ=list(), rillJ=list();
+// every fountain has a lamp under the water that can take any colour. the show changes twice a minute: blue to pink, a wave through the pools, each on its own, all together
+const NJ=24, LED=new Float32Array(NJ*2*3), hue=h=>[0,2/3,1/3].map(o=>{const c=Math.max(0,Math.min(1,Math.abs(((h+o)%1+1)%1*6-3)-1)); return c*c*(3-2*c)});
+const SHOWS=[(q,t)=>hue(.72+.14*Math.sin(t*.45+q*1.1)),(q,t)=>hue(q*.09-t*.08),(q,t)=>{const a=t/2.5+q*.37, k=Math.floor(a), f=Math.max(0,(a-k-.75)*4); return blend(hue(k*.381+q*.618),hue((k+1)*.381+q*.618),f)},(q,t)=>hue(t*.05+q*.015)], blend=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+let party=null; export const dance=o=>{party=o; for(const m of [waterMat,rillMat,spray?.material,bitMesh?.material])if(m)m.userData.disco=true};   // disco.js, which says how the lamps move with the music. by day it switches them on
+function lights(t){const p=party?.S.on??0, on=Math.max(L.led.value,p)*(1+p*1.4); const a=t/30, n=Math.floor(a), f=Math.max(0,(a-n-.93)/.07); for(let i=0;i<NJ*2;i++){const q=i%NJ, own=blend(SHOWS[n%4](q,t),SHOWS[(n+1)%4](q,t),f); let c=own; if(p){const [h,l]=party.pools(q,NJ); c=blend(own,hue(h).map(v=>v*l),p)} LED.set([c[0]*on,c[1]*.72*on,c[2]*1.35*on],i*3)}}
+export const dark=()=>LED.fill(0);
+const list=()=>({value:Array.from({length:NJ},()=>new THREE.Vector4(0,0,0,0))}), poolJ=list(), rillJ=list();
 export let waterMat, rillMat;
 export function materials(U){
-  const uniforms={uOn:U.on,uM:U.mat,uR:U.tex,uT:time,uS:{value:SUND},uSim:S.tex,uSimOn:S.on,uC:S.c};
-  const m=J=>new THREE.ShaderMaterial({uniforms:{...uniforms,uJ:J},vertexShader:'varying vec3 vW; void main(){vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}',
-   fragmentShader:`varying vec3 vW; uniform float uOn,uT,uSimOn; uniform mat4 uM; uniform sampler2D uR,uSim; uniform vec3 uS; uniform vec2 uC; uniform vec4 uJ[${NJ}];
-  ${WIND}${NOISE}
+  const uniforms={uOn:U.on,uM:U.mat,uR:U.tex,uSky:{value:SKY},uT:time,uS:{value:SUND},uSim:S.tex,uSimOn:S.on,uC:S.c};
+  const m=J=>new THREE.ShaderMaterial({uniforms:{...uniforms,uJ:J,uLed:{value:J===poolJ?LED.subarray(0,NJ*3):LED.subarray(NJ*3)}},vertexShader:'varying vec3 vW; void main(){vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}',
+   fragmentShader:`varying vec3 vW; uniform float uOn,uT,uSimOn; uniform mat4 uM; uniform sampler2D uR,uSim; uniform vec3 uS; uniform vec2 uC; uniform vec4 uJ[${NJ}]; uniform vec3 uLed[${NJ}];
+  ${GLSL}${WIND}${NOISE}
   // slope of the surface: small wind waves, each layer turned and moving on its own. layers that are too fine to see from here become roughness
   vec2 waves(vec2 p,float px,float g0,out float rough){vec2 g=vec2(0.); rough=0.; float k=1.9,a=.052; mat2 m=mat2(.8,.6,-.6,.8); vec2 q=p; mat2 M=mat2(1.); for(int i=0;i<5;i++){float fi=float(i), w=1.-smoothstep(.12,.5,px*k); if(w>0.){vec3 n=nd(q*k+vec2(uT*(.75+.30*fi),uT*.27*(fi+1.))*(mod(fi,2.)<.5?-1.:1.)); g+=(n.yz*M)*a*w;} rough+=a*a*(1.-w*w); q=m*q; M=m*M; k*=2.05; a*=1.02;} float s=.45+.95*g0; rough*=s*s; return g*s;}
   float tile(vec2 p){vec2 f=abs(fract(p*3.3)-.5); float w=fwidth(p.x)*3.3+fwidth(p.y)*3.3; return 1.-smoothstep(.478-w,.478+w,max(f.x,f.y))*clamp(1.-w*2.,0.,1.);}
@@ -85,14 +92,16 @@ export function materials(U){
    // fountains outside the square: rings from a formula, uneven like the real ones
    if(near<1.)for(int i=0;i<${NJ};i++){vec4 j=uJ[i]; if(j.w<.01)continue; vec2 o=p-j.xy; float q=length(o); if(q>6.)continue; vec2 n=o/max(q,.001); float u=nd(p*1.9+j.z+uT*.6).x, A=.16*(1.-near)*min(1.,j.w)*exp(-q*.75)*smoothstep(.05,.5,q)*(.3+1.2*u); g+=n*A*(cos(q*17.-uT*13.+j.z+u*5.)+.6*cos(q*9.-uT*8.+u*4.)); foam=max(foam,(1.-near)*min(1.,j.w)*exp(-q*q/(.10+.12*j.w))*.9);}
    vec3 N=normalize(vec3(-g.x,1.,-g.y)); float nv=max(dot(V,N),.02), sg=sqrt(rough); vec3 r=reflect(-V,N); r.y=abs(r.y)+sg*.7;
-   vec3 c=mix(${SKYF},vec3(.13,.36,1.15),pow(clamp(r.y,0.,1.),.6)); if(uOn>.5){vec4 q=uM*vec4(vW,1.); vec2 u=q.xy/q.w, k=N.xz*vec2(.20,.42)*(1.+4./(1.+d*.2)); u=clamp(u+k+vec2(0.,sg*.10),.002,.998); c=mix(c,textureLod(uR,u,clamp(sg*18.,0.,3.)).rgb,.86);}
+   vec3 A=uSky[6].rgb, c=skyAt(r)*skyDim(); if(uOn>.5){vec4 q=uM*vec4(vW,1.); vec2 u=q.xy/q.w, k=N.xz*vec2(.20,.42)*(1.+4./(1.+d*.2)); u=clamp(u+k+vec2(0.,sg*.10),.002,.998); c=mix(c,textureLod(uR,u,clamp(sg*18.,0.,3.)).rgb,.86);}
    float F=.02+.98*pow(1.-nv,5.*exp(-2.69*sg))/(1.+22.7*pow(sg,1.5));
    // the floor, seen through moving water. waves gather the sunlight into bright lines
-   vec3 t=refract(-V,N,.752); float dep=.40/max(-t.y,.2); vec2 fl=p+t.xz*dep; float w=tile(fl); vec3 bed=mix(vec3(.030,.075,.10),mix(vec3(.030,.125,.215),vec3(.048,.170,.275),h1(floor(fl*3.3))),w); bed*=.58+.55*caus(fl)+clamp(lens*.035,-.3,1.3); vec3 ab=exp(-vec3(1.6,.55,.30)*dep*1.35); vec3 deep=bed*ab*1.6+vec3(.006,.030,.055);
-   c=mix(deep,c,clamp(F,0.,1.)); vec3 H=normalize(V+uS); float nh=max(dot(N,H),0.), sh=mix(900.,120.,clamp(sg*9.,0.,1.)); c+=vec3(9.,8.3,7.2)*pow(nh,sh)*(.2+F*3.)*2.*sh/900.+vec3(1.,.93,.8)*pow(nh,90.)*.07;
+   vec3 t=refract(-V,N,.752); float dep=.40/max(-t.y,.2); vec2 fl=p+t.xz*dep; float w=tile(fl); vec3 bed=mix(vec3(.030,.075,.10),mix(vec3(.030,.125,.215),vec3(.048,.170,.275),h1(floor(fl*3.3))),w); bed*=.58+.55*caus(fl)+clamp(lens*.035,-.3,1.3); vec3 ab=exp(-vec3(1.6,.55,.30)*dep*1.35); vec3 deep=(bed*ab*1.6+vec3(.006,.030,.055))*A, glow=vec3(0.);
+   // the lamps of the fountains light the floor of the pool, the water and the foam
+   if(uSky[6].w<.999)for(int i=0;i<${NJ};i++){if(uJ[i].w<.01)continue; vec2 o=fl-uJ[i].xy; float q=dot(o,o); if(q>90.)continue; vec3 l=uLed[i]*smoothstep(90.,40.,q); deep+=l*(bed*ab*(13.*exp(-q*1.1)+1.1/(1.+q*.7))+vec3(.045)*exp(-q*.5)+vec3(1.1)*exp(-q*26.)); glow+=l*exp(-q*.6);}
+   c=mix(deep,c,clamp(F,0.,1.)); vec3 H=normalize(V+uS); float nh=max(dot(N,H),0.), sh=mix(900.,120.,clamp(sg*9.,0.,1.)); c+=uSky[6].w*(vec3(9.,8.3,7.2)*pow(nh,sh)*(.2+F*3.)*2.*sh/900.+vec3(1.,.93,.8)*pow(nh,90.)*.07);
    // foam is made of bubbles: thick foam covers, thin foam breaks up into lace
-   if(foam>.01){float b=nd(p*13.+g*.5+uT*.15).x*.55+nd(p*31.-uT*.2).x*.45, m1=smoothstep(b*1.1,b*1.1+.55,min(foam,.95)); c=mix(c,vec3(1.35,1.55,1.70)*(.62+.40*max(0.,dot(N,uS)))*(.72+.5*b),clamp(m1*.85+foam*.16,0.,.84));}
-   float fg=smoothstep(150.,560.,d); c=mix(c,${SKYF},fg); gl_FragColor=vec4(c,1.);${OUT}}`});
+   if(foam>.01){float b=nd(p*13.+g*.5+uT*.15).x*.55+nd(p*31.-uT*.2).x*.45, m1=smoothstep(b*1.1,b*1.1+.55,min(foam,.95)); c=mix(c,(vec3(1.35,1.55,1.70)*A+glow*.75)*(.62+.40*max(0.,dot(N,uS)))*(.72+.5*b),clamp(m1*.85+foam*.16,0.,.84));}
+   float fg=smoothstep(150.,560.,d); if(fg>0.)c=mix(c,skyAt(-V)*skyDim(),fg); gl_FragColor=vec4(c,1.);${OUT}}`});
   waterMat=m(poolJ); rillMat=m(rillJ)}
 // tell the physics where the water is. y is the height of its surface
 export function addWater(m,y){waterMeshes.push(m); const p=m.geometry.attributes.position, ix=m.geometry.index, v=new THREE.Vector3(), at=i=>{v.fromBufferAttribute(p,ix?ix.getX(i):i).applyMatrix4(m.matrixWorld); return [v.x,v.z]}; for(let i=0,n=ix?ix.count:p.count;i<n;i+=3)waterTris.push([at(i),at(i+1),at(i+2),y]); const q=new THREE.Mesh(m.geometry,maskMat); q.matrixAutoUpdate=false; q.matrix.copy(m.matrixWorld); q.frustumCulled=false; maskScene.add(q)}
@@ -132,8 +141,8 @@ function makeDrops(){
   state=[new THREE.WebGLRenderTarget(DT.w,DT.h,o),new THREE.WebGLRenderTarget(DT.w,DT.h,o)];
   moveMat=new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,depthTest:false,depthWrite:false,uniforms:{uP:{value:tex(P)},uV:{value:tex(V)},uJ:{value:DT.J},uK:{value:DT.K},uT:{value:0},uDt:{value:STEP},uMe:{value:new THREE.Vector4()}},vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:FLIGHT});
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3)); g.setIndex([0,1,2,0,2,3]); g.instanceCount=n;
-  spray=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uP:{value:null},uV:{value:null},uJ:{value:DT.J},uK:{value:DT.K},uLate:{value:0},uS:{value:SUND}},
-   vertexShader:`uniform sampler2D uP,uV,uJ,uK; uniform float uLate; uniform vec3 uS; varying vec2 vU; varying float vA,vK,vB,vD,vL;
+  spray=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uP:{value:null},uV:{value:null},uJ:{value:DT.J},uK:{value:DT.K},uLate:{value:0},uS:{value:SUND},uSky:{value:SKY},uLed:{value:LED}},
+   vertexShader:`uniform sampler2D uP,uV,uJ,uK; uniform float uLate; uniform vec3 uS; uniform vec3 uLed[${NJ*2}]; varying vec3 vC; varying vec2 vU; varying float vA,vK,vB,vD,vL;
    void main(){ivec2 c=ivec2(gl_InstanceID%${DT.w},gl_InstanceID/${DT.w}); vec4 P=texelFetch(uP,c,0),V=texelFetch(uV,c,0),J=texelFetch(uJ,c,0),K=texelFetch(uK,c,0); bool mist=K.y>.95, core=K.y<.66, bit=V.w>.5; float h=J.z, age=P.w;
     vec3 rel=P.xyz+V.xyz*uLate; rel.y=max(rel.y,.003); vec3 w=vec3(J.x,K.w,J.y)+rel; vec4 mv=viewMatrix*vec4(w,1.); vec3 vv=(viewMatrix*vec4(V.xyz,0.)).xyz; float sl=length(vv.xy); vec2 dir=sl>.05?vv.xy/sl:vec2(0.,1.), nr=vec2(-dir.y,dir.x);
     float big=min(1.,.30+h*.45), s, len, a; vK=bit?0.:core?1.:mist?2.:0.;
@@ -141,21 +150,21 @@ function makeDrops(){
     else if(core&&!bit){float up=clamp(rel.y/h,0.,1.); s=mix(.020,.050,smoothstep(0.,.5,up))*big*(.55+.9*K.z); if(V.y<0.)s*=.72; len=1.+min(sl*.017/s,5.); a=V.y>0.?.62:.50;}
     else {s=(bit?mix(.0035,.008,K.z):mix(.005,.0125,K.z*K.z))*(.55+.45*big); len=1.+min(sl*.010/s,7.); a=.92;}
     float px=-mv.z*.00085; if(s<px){a*=max(.25,s/px); s=px;} a*=smoothstep(.12,.5,-mv.z);
-    mv.xy+=nr*position.x*s+dir*position.y*s*len; vU=position.xy; vB=K.z; vA=a; vD=-mv.z; vL=.5+.5*dot(normalize(rel.xz+vec2(.0001)),normalize(uS.xz))*smoothstep(0.,.03,length(rel.xz)); gl_Position=projectionMatrix*mv;}`,
+    mv.xy+=nr*position.x*s+dir*position.y*s*len; vU=position.xy; vB=K.z; vA=a; vD=-mv.z; vL=.5+.5*dot(normalize(rel.xz+vec2(.0001)),normalize(uS.xz))*smoothstep(0.,.03,length(rel.xz)); vC=uLed[int((J.w<50.?J.w:J.w-50.)/2.1+.5)+(J.w<50.?0:${NJ})]*(1.25*exp(-rel.y*1.6)+.30); gl_Position=projectionMatrix*mv;}`,
    fragmentShader:DROPF})); spray.frustumCulled=false; spray.renderOrder=3; sc.add(spray)}
 // how a drop looks. white broken water, or a clear bead with a bright edge and a dark middle, or a breath of mist
-const DROPF=`varying vec2 vU; varying float vA,vK,vB,vD,vL; ${NOISE}
+const DROPF=`varying vec3 vC; varying vec2 vU; varying float vA,vK,vB,vD,vL; ${GLSL}${NOISE}
  void main(){float r=dot(vU,vU); if(r>1.)discard; float a; vec3 c;
   if(vK>1.5){a=vA*(1.-r)*(1.-r); c=vec3(1.5,1.68,1.85);}
   else if(vK>.5){float n=nd(vU*vec2(1.7,2.3)+vB*91.).x; a=vA*smoothstep(1.05,.25,r+(n-.5)*1.1); c=mix(vec3(.60,.80,1.02),vec3(1.95,1.95,1.93),smoothstep(.1,.95,vL*.62+n*.45+vU.y*.08));}
   else {a=vA*smoothstep(1.,.45,r); float g=length(vU-vec2(-.3,.35)); c=mix(vec3(1.25,1.45,1.65),vec3(.50,.72,.95),smoothstep(.75,.0,r)*.75)+vec3(2.6,2.5,2.3)*smoothstep(.42,.05,g);}
-  c=mix(c,${SKYF},smoothstep(150.,560.,vD)); gl_FragColor=vec4(c,a);${OUT}}`;
+  c=c*uSky[6].rgb+vC*dot(c,vec3(.45)); c=mix(c,uSky[0].rgb,smoothstep(150.,560.,vD)); gl_FragColor=vec4(c,a);${OUT}}`;
 
 // ---------------------------------------------------------------- splashes: these drops are few, so the processor moves them
 const NB=SMALL?900:2200, bits=Array.from({length:NB},()=>({t:9,life:0})); let nextBit=0, bitP, bitV, bitMesh; const me=new THREE.Vector4(0,-99,0,0);
 function makeBits(){const g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3)); g.setIndex([0,1,2,0,2,3]); bitP=new THREE.InstancedBufferAttribute(new Float32Array(NB*4),4); bitV=new THREE.InstancedBufferAttribute(new Float32Array(NB*4),4); for(const b of [bitP,bitV])b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aP',bitP); g.setAttribute('aV',bitV); g.instanceCount=0;
-  bitMesh=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,vertexShader:`attribute vec4 aP,aV; varying vec2 vU; varying float vA,vK,vB,vD,vL;
-   void main(){vec4 mv=viewMatrix*vec4(aP.xyz,1.); vec3 vv=(viewMatrix*vec4(aV.xyz,0.)).xyz; float sl=length(vv.xy), s=aP.w, k=floor(aV.w), a=fract(aV.w); vec2 dir=sl>.05?vv.xy/sl:vec2(0.,1.), nr=vec2(-dir.y,dir.x); float px=-mv.z*.00085; if(s<px){a*=max(.3,s/px);s=px;} a*=k<.5?smoothstep(.10,.55,-mv.z):smoothstep(.45,1.5,-mv.z); float len=k>1.5?1.:1.+min(sl*(k>.5?.016:.012)/s,8.); mv.xy+=nr*position.x*s+dir*position.y*s*len; vU=position.xy; vA=a; vK=k; vB=fract(aP.w*977.); vL=.65; vD=-mv.z; gl_Position=projectionMatrix*mv;}`,fragmentShader:DROPF})); bitMesh.frustumCulled=false; bitMesh.renderOrder=3; sc.add(bitMesh)}
+  bitMesh=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uSky:{value:SKY},uJ:poolJ,uLed:{value:LED.subarray(0,NJ*3)}},vertexShader:`attribute vec4 aP,aV; uniform vec4 uJ[${NJ}]; uniform vec3 uLed[${NJ}]; varying vec3 vC; varying vec2 vU; varying float vA,vK,vB,vD,vL;
+   void main(){vec4 mv=viewMatrix*vec4(aP.xyz,1.); vec3 vv=(viewMatrix*vec4(aV.xyz,0.)).xyz; float sl=length(vv.xy), s=aP.w, k=floor(aV.w), a=fract(aV.w); vec2 dir=sl>.05?vv.xy/sl:vec2(0.,1.), nr=vec2(-dir.y,dir.x); float px=-mv.z*.00085; if(s<px){a*=max(.3,s/px);s=px;} a*=k<.5?smoothstep(.10,.55,-mv.z):smoothstep(.45,1.5,-mv.z); float len=k>1.5?1.:1.+min(sl*(k>.5?.016:.012)/s,8.); mv.xy+=nr*position.x*s+dir*position.y*s*len; vU=position.xy; vA=a; vK=k; vB=fract(aP.w*977.); vL=.65; vD=-mv.z; vC=vec3(0.); for(int i=0;i<${NJ};i++){vec2 o=aP.xz-uJ[i].xy; vC+=uLed[i]*step(.01,uJ[i].w)*.8/(1.+dot(o,o)*1.2);} gl_Position=projectionMatrix*mv;}`,fragmentShader:DROPF})); bitMesh.frustumCulled=false; bitMesh.renderOrder=3; sc.add(bitMesh)}
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 // kind 0 a clear drop, 1 a lump of white water, 2 mist. wait lets it start later
 function bit(x,y,z,vx,vy,vz,s,kind,wait=0){const b=bits[nextBit]; nextBit=(nextBit+1)%NB; Object.assign(b,{x,y,z,vx,vy,vz,s,kind,t:-wait,life:kind===2?rand(.5,1.1):3,wy:waterAt(x,z)??-.02})}
@@ -232,5 +241,5 @@ function oneStep(){const c=R.autoClear, rt=R.getRenderTarget(); R.autoClear=fals
     if(nHits){hits.geometry.setDrawRange(0,nHits); hitPos.needsUpdate=hitVal.needsUpdate=true; R.render(hits,camera)}}
   nHits=0; moveBits(STEP); R.setRenderTarget(rt); R.autoClear=c}
 // x, y, z are the feet of the visitor
-export function tick(now,x,y,z){const dt=Math.min(.07,Math.max(0,now-clock)); clock=now; me.set(x,y,z,1); acc+=dt; let n=0; while(acc>=STEP&&n++<5){acc-=STEP; oneStep()} if(ok){S.tex.value=wave[0].texture; const u=spray.material.uniforms; u.uP.value=state[0].textures[0]; u.uV.value=state[0].textures[1]; u.uLate.value=acc} if(bitMesh)drawBits(acc)}
+export function tick(now,x,y,z){const dt=Math.min(.07,Math.max(0,now-clock)); clock=now; lights(time.value); me.set(x,y,z,1); acc+=dt; let n=0; while(acc>=STEP&&n++<5){acc-=STEP; oneStep()} if(ok){S.tex.value=wave[0].texture; const u=spray.material.uniforms; u.uP.value=state[0].textures[0]; u.uV.value=state[0].textures[1]; u.uLate.value=acc} if(bitMesh)drawBits(acc)}
 export const debug={get ok(){return ok},get drops(){return DT.n},get bits(){return bits.filter(b=>b.t<b.life).length},read(){const c=new Float32Array(SIM*SIM*4), h=new Uint16Array(SIM*SIM*4); R.readRenderTargetPixels(wave[0],0,0,SIM,SIM,h); for(let i=0;i<h.length;i++)c[i]=THREE.DataUtils.fromHalfFloat(h[i]); return c},SIM,SIZE,centre:S.c.value};

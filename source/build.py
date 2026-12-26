@@ -211,7 +211,7 @@ for k in(1,2,3):
         box(40.4,5.2,40.7,FW,z,top,'wall'); wall((40.7,5.275),(eR(5.275)-.1,5.275),z,top); y=FW-.075; wall((40.7,y),(eR(y)-.1,y),z,top,'wall',[(1.1,2.1,z,z+2.1,'steel','locked')])
     else:
         x1=C0-5.6; wall((3.6,5.2),(x1,5.2),z,top); wall((3.6,12.4),(x1,12.4),z,top); wall((3.6,5.2),(3.6,12.4),z,top)
-        wall((x1,5.2),(x1,12.4),z,top,'wall',[(3.2,4.2,z,z+2.1,'bdoor')]); wall((x1-1,5.2),(x1-1,12.4),z,top,'wall',[(1.1,2.1,z,z+2.1,'door')])
+        wall((x1,5.2),(x1,12.4),z,top,'wall',[(3.2,4.2,z,z+2.1,'bdoor')])
         p,q=(x1,12.4),(C0,12.4); pane(p,q,0,2.2,z,top); pane(p,q,3.4,5.6,z,top); pane(p,q,2.2,3.4,z+2.2,top,1.2)
         wall((2.6,2),(x1,2),z,top,'wall',[(3.6,4.5,z,z+2.1,'bdoor'),(7.4,8.3,z,z+2.1,'door')])
         for x in(2.6,8.2,x1): wall((x,ff(x)),(x,2),z,top)

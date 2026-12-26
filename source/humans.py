@@ -4,6 +4,7 @@
 # and the CMU motion capture recordings that the npm package ara3d carries. It only reads their files and never runs their code.
 #   npm pack ara3d-data@1.4.0 ara3d@0.34.0, unpack both, then:  v/bin/python humans.py <ara3d-data>/assets <ara3d>/dist/index.js [tops_tee,hair_bob]
 # The names at the end make only those files again. That works after one full run, which takes three minutes.
+# santa.py makes Santa and what he wears from the files of this one.
 # cast.py holds the bodies, wear.json the clothes, the colours and what each character wears first. Afterwards run node thumbs.js for the pictures in the menu.
 import sys,os,re,json,gzip,struct,base64,subprocess,io
 import numpy as np
@@ -276,7 +277,7 @@ def main():
         J=np.array([joint(P,b[2]+'____head') for b in BONES]); raw(f'body_{i}',dict(kind='body',joints=np.round(J,4).tolist(),height=round(float(P[:13380,1].max()),3),skin='#%02x%02x%02x'%tuple(int(v) for v in np.median(a.reshape(-1,3),0))),pos_f=P); print('body',i,c['sex'],c['height'])
     for slot in ('tops','legs','shoes'):
         for x in WEAR[slot]:
-            if todo(f"{slot}_{x['id']}"): hoodie(x,ref,F) if x['id']=='hoodie' else garment(slot,x,ref)
+            if 'made' not in x and todo(f"{slot}_{x['id']}"): hoodie(x,ref,F) if x['id']=='hoodie' else garment(slot,x,ref)
     for x in WEAR['hair']:
         if not x['src'] or not todo(f"hair_{x['id']}"): continue
         P=ref['male' if x['id'] in('crop','short','fringe','slick','tousled') else 'female']; p=proxy(P,'hair',x['src'],'#ffffff'); t=p['uv'][p['U']]; lo,hi=np.clip(t.reshape(-1,2).min(0),0,1),np.clip(t.reshape(-1,2).max(0),0,1); every=np.ones(len(t),bool); s=min(dense(p,every)*620,640/max(hi-lo)); w,h=[int(np.ceil(v*s/8)*8) for v in hi-lo]; save(crop(bleed(p['im']),lo,hi,w,h),f"hair_{x['id']}",55)
@@ -285,7 +286,7 @@ def main():
     m,a=pack('proxies/eyes_low-poly.pack'); s=np.array([abs(P[q[0],k]-P[q[1],k])/q[2] if q else .1 for k,q in enumerate(m['scale'])]); R=a['refs'].reshape(-1,3); w=a['weights'].reshape(-1,3); X=(P[R]*w[...,None]).sum(1)+a['offsets'].reshape(-1,3)*s; Fe,Ue=quads(a['faceSizes'],a['faceVerts'],a['faceUVs']); K=np.zeros((len(X),len(BONES))); K[:,IDX['Head']]=1; t=a['uvs'].reshape(-1,2)[Ue]
     item('eyes',dict(X=X,W=K,F=Fe),np.ones(len(Fe),bool),np.stack([t[...,0],1-t[...,1]],-1).clip(0,1),refs=(R,w,a['offsets'].reshape(-1,3)),scale=[list(q) if q else None for q in m['scale']])
     E=192; sheet=Image.new('RGB',(E*4,E*3)); [sheet.paste(img(find('eyes',x['src'])['material']['diffuse']).convert('RGB').resize((E,E),Image.LANCZOS),(i%4*E,i//4*E)) for i,x in enumerate(WEAR['eyes'])]; save(sheet,'eyes',70)
-    json.dump(dict(bones=[[b[0],b[1] if b[1] is not None else -1] for b in BONES],moves=moves()),open(OUT+'/moves.json','w'),separators=(',',':')); subprocess.run(['node','humans.mjs'],check=True)
+    json.dump(dict(bones=[[b[0],b[1] if b[1] is not None else -1] for b in BONES],moves=moves()),open(OUT+'/moves.json','w'),separators=(',',':')); subprocess.run(['node','humans.mjs'],check=True); subprocess.run([sys.executable,'santa.py'],check=True)   # Santa grows out of the finished files
 
 # ------------------------------------------------------------ who they are. race mixes the three MakeHuman bodies and skins, so the tones run from light to very dark
 ca=lambda a,s=0:{'caucasian':1-a-s,'african':a,'asian':s}

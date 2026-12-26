@@ -20,6 +20,8 @@ export function liftMove(L,dt,held){let m=0;
   return m}
 // take over what the server says. its news is a little old, so a small difference means that both agree.
 // late is how many seconds before the last picture that was. below zero it came after it, and debt keeps that for the next picture
-export function liftSync(L,s,late=0){if(late>0){s={...s,q:[...s.q]}; for(late=Math.min(late,20);late>0;late-=.05)liftMove(s,Math.min(late,.05),()=>false); late=0} const near=Math.abs(s.z-L.z)<.12&&Math.abs(s.door-L.door)<.4, same=L.go===s.go||(L.go??L.at)===(s.go??s.at); if(!near||!same){L.go=s.go;L.at=s.at;L.v=s.v;L.door=s.door;L.hold=s.hold;L.err=s.z-L.z;L.debt=late}
+// a page from before an update may not know every floor the server knows, so it leaves those out
+const known=k=>HZ[k]!==undefined;
+export function liftSync(L,s,late=0){s={...s,at:known(s.at)?s.at:L.at,go:known(s.go)?s.go:null,q:s.q.filter(known)}; if(late>0){for(late=Math.min(late,20);late>0;late-=.05)liftMove(s,Math.min(late,.05),()=>false); late=0} const near=Math.abs(s.z-L.z)<.12&&Math.abs(s.door-L.door)<.4, same=L.go===s.go||(L.go??L.at)===(s.go??s.at); if(!near||!same){L.go=s.go;L.at=s.at;L.v=s.v;L.door=s.door;L.hold=s.hold;L.err=s.z-L.z;L.debt=late}
   else if(L.go===null&&s.go===null)L.hold=Math.max(L.hold,s.hold);
   L.q=s.q.filter(k=>k!==L.go&&!(k===L.at&&L.go===null))}

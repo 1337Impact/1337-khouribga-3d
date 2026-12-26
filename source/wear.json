@@ -15,14 +15,16 @@
   {"id":"overall","name":"Overalls","src":"male_worksuit01","own":1,"gray":"dye","whole":1},
   {"id":"robe","on":"f","name":"Robe","src":"mindfront_kimono","own":1,"gray":"dye","whole":1},
   {"id":"dress","on":"f","name":"Long dress","src":"aethelraed_flapper_dress","own":1,"gray":"solid","whole":1},
-  {"id":"midi","on":"f","name":"Midi dress","src":"toigo_halter_dress_midi","own":1,"gray":"solid","whole":1}
+  {"id":"midi","on":"f","name":"Midi dress","src":"toigo_halter_dress_midi","own":1,"gray":"solid","whole":1},
+  {"id":"santa","made":"santa","name":"Santa coat","colour":"#b0131d"}
  ],
  "legs":[
   {"id":"jeans","name":"Jeans","src":"male_casualsuit04","own":1,"gray":"dye"},
   {"id":"leggings","name":"Leggings","src":"female_sportsuit01","colour":"#2e3138"},
   {"id":"pleat","name":"Suit trousers","src":"male_elegantsuit01","own":1,"gray":"solid"},
   {"id":"skirt","on":"f","name":"Skirt","src":"female_elegantsuit01","own":1,"gray":"solid"},
-  {"id":"pencil","on":"f","name":"Pencil skirt","src":"toigo_female_suit","own":1,"gray":"solid"}
+  {"id":"pencil","on":"f","name":"Pencil skirt","src":"toigo_female_suit","own":1,"gray":"solid"},
+  {"id":"santa","made":"santa","name":"Santa trousers","colour":"#a5121b"}
  ],
  "shoes":[
   {"id":"s1","name":"Brown leather shoes","src":"shoes01","own":1},
@@ -30,7 +32,8 @@
   {"id":"s3","name":"Black shoes","src":"shoes03","own":1},
   {"id":"s4","name":"Black shoes with socks","src":"shoes04","own":1},
   {"id":"s5","name":"Striped trainers","src":"shoes05","own":1},
-  {"id":"s6","name":"Blue trainers","src":"shoes06","own":1}
+  {"id":"s6","name":"Blue trainers","src":"shoes06","own":1},
+  {"id":"santa","made":"santa","name":"Santa boots","colour":"#2a2726"}
  ],
  "hair":[
   {"id":"bald","name":"No hair","src":""},
@@ -54,6 +57,10 @@
   {"id":"bun","on":"f","back":1,"name":"Low bun","src":"rehmanpolanski_hair_bun_brown"},
   {"id":"wavy","on":"f","name":"Long","src":"long01"},
   {"id":"sleek","on":"f","name":"Long and straight","src":"culturalibre_hair_01"}
+ ],
+ "hats":[
+  {"id":"none","name":"No hat"},
+  {"id":"santa","made":"santa","name":"Santa hat","colour":"#b0131d"}
  ],
  "eyes":[
   {"id":"darkbrown","name":"Dark brown","src":"darkbrown"},
@@ -89,6 +96,7 @@
   {"sex":"m","top":"long","legs":"jeans","shoes":"s2","hair":"crop","eyes":"blue","topc":"#3f6b57","hairc":"#4b3527","glasses":1},
   {"sex":"f","top":"fit","legs":"jeans","shoes":"s3","hair":"bun","eyes":"darkbrown","topc":"#4f9a94","hairc":"#1f1715"},
   {"sex":"m","top":"tee","legs":"jeans","shoes":"s4","hair":"tousled","eyes":"darkbrown","topc":"#8f3f3a","hairc":"#1d1a1a"},
-  {"sex":"f","top":"fit","legs":"jeans","shoes":"s1","hair":"bangs","eyes":"darkbrown","topc":"#e0c9c9","hairc":"#1e1a1c"}
+  {"sex":"f","top":"fit","legs":"jeans","shoes":"s1","hair":"bangs","eyes":"darkbrown","topc":"#e0c9c9","hairc":"#1e1a1c"},
+  {"name":"Santa","sex":"m","top":"santa","legs":"santa","shoes":"santa","hair":"tousled","hat":"santa","eyes":"blue","hairc":"#f4f1ea","beard":0.5,"whiskers":"santa"}
  ]
 }

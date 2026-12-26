@@ -1,0 +1,9 @@
+// what the heat map hears, see trail.js
+import {trail,floorOf} from './trail.js'; let bad=0; const ok=(n,c,x='')=>{console.log(c?'ok  ':'FAIL',n,c?'':x); if(!c)bad++}; const got=[], T=trail((n,a,how)=>got.push([n,a,how]));
+ok('floors',[-3,0,.2,2.75,5.3,8.55,11.8,15].map(floorOf).join()==='5,0,0,1,2,3,4,4',[-3,0,.2,2.75,5.3,8.55,11.8,15].map(floorOf).join());
+for(let i=0;i<30;i++)T.add(1,[3.5,7.2,0],'w'); for(let i=0;i<30;i++)T.add(1,[-.5+i*.5,7.2,5.3],'w'); ok('one event a minute',got.length===1&&got[0][0]==='time_spent'&&got[0][1].seconds===60,JSON.stringify(got));
+ok('time adds up in a square',got[0][1].cells[0]==='0,3,7,w,30'&&got[0][1].cells[1]==='2,-1,7,w,1',got[0][1].cells.slice(0,2).join(' ')); ok('all seconds are there',got[0][1].cells.reduce((s,c)=>s+ +c.split(',')[4],0)===60);
+for(let i=0;i<10;i++)T.add(1,[1,1,0],'m'); T.out({x:1}); ok('the rest goes out at the end',got.length===2&&got[1][1].cells[0]==='0,1,1,m,10'&&got[1][2].x===1,JSON.stringify(got[1])); T.out(); ok('nothing goes out twice',got.length===2);
+got.length=0; for(let i=0;i<240;i++)T.add(1,[1,1,0],'w'); T.out(); const sum=k=>got.flatMap(g=>g[1].cells).filter(c=>c.split(',')[3]===k).reduce((s,c)=>s+ +c.split(',')[4],0); ok('a forgotten page is idle after two minutes',sum('i')>=120&&sum('w')<=121&&sum('i')+sum('w')===240,[sum('w'),sum('i')].join());
+got.length=0; T.awake(); T.add(1,[1,1,0],'w'); T.out(); ok('a key wakes it up',got[0][1].cells[0]==='0,1,1,w,1',JSON.stringify(got)); got.length=0; T.add(9000,[1,1,0],'w'); T.add(NaN,[1,1,0],'w'); T.add(1,[NaN,1,0],'w'); T.out(); ok('a computer that slept does not count',got[0][1].seconds===2,JSON.stringify(got));
+got.length=0; for(let i=0;i<60;i++)T.add(1,[i*22,7,0],'d'); ok('a fast car stays under 1.5 KB',JSON.stringify(got[0][1]).length<1500,JSON.stringify(got[0][1]).length); process.exit(bad?1:0);

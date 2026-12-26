@@ -1,4 +1,4 @@
-# The bodies and faces of the 20 characters. humans.py reads this file. What they wear stands in wear.json, in the same order.
+# The bodies and faces of the first 20 characters. humans.py reads this file. Number 21 is Santa, and santa.py makes his. What they wear stands in wear.json, in the same order.
 # m and f take the height in metres and how much of the dark skin and features goes in (0 to 1). hairdye is the colour of the eyebrows.
 CALM={'mouth/mouth-angles-up':.45}
 nose=lambda w,l=0:{**CALM,'nose/nose-scale-horiz-incr' if w>0 else 'nose/nose-scale-horiz-decr':abs(w),'nose/nose-scale-vert-incr' if l>0 else 'nose/nose-scale-vert-decr':abs(l)}

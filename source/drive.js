@@ -46,7 +46,7 @@ class Smoke{
       }`}); this.o=new X.Points(g,this.m); this.o.frustumCulled=false; this.o.renderOrder=6; this.o.visible=false; app.sc.add(this.o)}
   puff(x,y,z,vx,vy,vz,size,alpha,dust){const p=this.P[this.i]; this.i=(this.i+1)%this.n; Object.assign(p,{x,y,z,vx,vy,vz,size,alpha,dust,life:1,age:0,seed:Math.random(),long:dust?1.3:2.1})}
   tick(dt){let any=0; const A=this.p.array,L=this.a.array; this.P.forEach((p,i)=>{if(p.life>0){p.age+=dt; p.life=1-p.age/p.long; const k=Math.exp(-dt*1.6); p.vx*=k;p.vz*=k; p.vy=p.vy*k+(p.dust?-.1:.32)*dt; p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt; any++} const l=Math.max(0,p.life||0); A.set([p.x||0,p.y||0,p.z||0],i*3); L.set([(p.size||0)*(.5+(1-l)*2.3),(p.alpha||0)*l*Math.min(1,(1-l)*9),p.dust?1:0,p.seed||0],i*4)});
-    this.o.visible=any>0; if(any){this.p.needsUpdate=this.a.needsUpdate=true; this.m.uniforms.px.value=app.R.domElement.height*app.cam.projectionMatrix.elements[5]/2; this.m.uniforms.light.value=app.zone()==='out'?1.25:app.zone()==='park'?.62:.8}}
+    this.o.visible=any>0; if(any){this.p.needsUpdate=this.a.needsUpdate=true; this.m.uniforms.px.value=app.R.domElement.height*app.cam.projectionMatrix.elements[5]/2; this.m.uniforms.light.value=app.zone()==='out'?1.25*app.air():app.zone()==='park'?.62:.8}}
 }
 
 // ---------------------------------------------------------------- the things themselves
@@ -111,7 +111,7 @@ function block(x,y,z,e){let X_=0,Z_=0; for(const v of all){if(v===me)continue; c
 const next=()=>{view=(view+1)%3; ride.orbit=[0,0]};
 let twice=0; function reset(){if(!me)return; const again=t-twice<2; twice=t; if(again){home(me); me.r.awake=true} else {const [x,y,z,a]=me.safe; me.r.place(x,y+.05,z,a)} for(const w of me.r.wheels)w.mark=null}
 function key(c){if(!me)return false; if(c==='KeyE'||c==='KeyF')leave(); else if(c==='KeyC')next(); else if(c==='KeyR')reset(); else if(c==='KeyH')honk(); else if(c==='KeyL')ride.lights=!(ride.lights??lit()); else return /^(Space|Key[GP]|Digit|Numpad)/.test(c); return true}
-const honk=()=>{voice.horn(me.kind); fleet.loud(me,0)}, lit=()=>app.zone()==='park'||app.zone()==='tunnel';
+const honk=()=>{voice.horn(me.kind); fleet.loud(me,0)}, lit=(dark=app.dark())=>app.zone()==='park'||app.zone()==='tunnel'||dark;
 
 // ---------------------------------------------------------------- one frame while you drive
 function tick(dt,pad){t+=dt; others(dt); const k=app.keys, touch=ui.press, r=me.r, s=r.s;
@@ -125,7 +125,7 @@ function tick(dt,pad){t+=dt; others(dt); const k=app.keys, touch=ui.press, r=me.
   ride.lost=r.wetness||r.M[4]<.35?(ride.lost||0)+dt:0; if(ride.lost>2)tell(document.body.classList.contains('touch')?'Tap Reset to get back':'Press R to get back'); else if(ui.till&&t>ui.till){ui.till=0; ui.sub.textContent=ui.about}
   // a good place to come back to
   if(r.M[4]>.97&&Math.abs(r.drift)<.2&&r.speed>1&&t-(me.kept||0)>1.2&&t-(me.hit||-9)>1.5&&r.wheels.every(w=>w.ground&&!w.ground.wet)){me.kept=t; const p=r.point(0,0,0); me.safe=[p[0],p[1],p[2],r.yaw]}
-  const u=me.m.userData.u.lamps.value, on=ride.lights??lit(), brake=r.gear>0?ride.stop:ride.go; if(!s.legs)u.set(on?3.2:.25,(on?.45:.12)+(brake>.1||hand?3:0)); glow(me,on&&!s.legs); fleet.tell((on?LAMPS:0)|(brake>.1||hand?BRAKE:0));
+  const u=me.m.userData.u.lamps.value, on=ride.lights??lit(), brake=r.gear>0?ride.stop:ride.go; if(!s.legs)u.set(on?3.2:.25,(on?.45:.12)+(brake>.1||hand?3:0)); glow(me,on&&!s.legs); fleet.tell((ride.lights??lit(app.darkForAll())?LAMPS:0)|(brake>.1||hand?BRAKE:0));
   camera(dt); score(dt); see(); smoke.tick(dt); voice.tick(dt,r,ride,app.zone(),side); gauge(); return true}
 // physics for you and for everything you have pushed
 function move(dt,input){const n=Math.max(1,Math.ceil(dt/H)), h=dt/n, act=all.filter(v=>v===me||v.r.awake&&!fleet.theirs(v)); for(const v of act)v.w??=world(); let hard=0;

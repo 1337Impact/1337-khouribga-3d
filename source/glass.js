@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {LAYER,SELF} from './people.js';
+import {card} from './files.js';
 // the mirror of the model `sink` in furn.py: how far in front of its middle, half its width, its lower and upper edge. FAR is where it falls asleep, in metres
 const OFF=-.201, HALF=.42, LOW=1.2, HIGH=1.9, FAR=9;
 // the standard shader of three.js makes the picture paler. a mirror only takes a little light away
@@ -20,10 +21,11 @@ export const show=()=>{if(glass)glass.visible=!!now};
 // the nearest mirror in view that no wall hides
 function find(cam){fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)); let best=null, near=FAR; for(const w of walls){const d=w.box.distanceToPoint(cam.position); if(d>=near||v.copy(cam.position).sub(w.o.position).dot(w.n)<.01||!fr.intersectsBox(w.box)||w.see.every(p=>solid.blocked(cam.position,p)))continue; near=d; best=w} return best}
 // lod lists the furniture for one camera, here for the one behind the glass
-export function draw(R,sc,cam,lod){if(!glass)return; now=find(cam); if(!now)return;
+// real is false while the page still starts
+export function draw(R,sc,cam,lod,real){if(!glass)return; now=real?find(cam):null; if(!now)return;
   if(glass.geometry!==now.geo){glass.geometry=now.geo; glass.position.copy(now.o.position); glass.quaternion.copy(now.o.quaternion)} glass.updateMatrixWorld(true);
   const n=now.n, d=-n.dot(now.o.position); flip.set(1-2*n.x*n.x,-2*n.x*n.y,-2*n.x*n.z,-2*n.x*d, -2*n.x*n.y,1-2*n.y*n.y,-2*n.y*n.z,-2*n.y*d, -2*n.x*n.z,-2*n.y*n.z,1-2*n.z*n.z,-2*n.z*d, 0,0,0,1);
   eye.matrixAutoUpdate=eye.matrixWorldAutoUpdate=false; eye.matrixWorld.multiplyMatrices(flip,cam.matrixWorld).multiply(turn); eye.position.setFromMatrixPosition(eye.matrixWorld); eye.projectionMatrix.copy(cam.projectionMatrix); lod(null,eye);
-  R.getDrawingBufferSize(size); const k=Math.min(1,1600/Math.max(size.x,size.y)), w=Math.round(size.x*k), h=Math.round(size.y*k), t=glass.getRenderTarget(); if(t.width!==w||t.height!==h)t.setSize(w,h);
+  R.getDrawingBufferSize(size); const k=Math.min(1,(card.lean?800:1600)/Math.max(size.x,size.y)), w=Math.round(size.x*k), h=Math.round(size.y*k), t=glass.getRenderTarget(), smooth=card.lean?0:4; if(t.samples!==smooth){t.samples=smooth; t.dispose()} if(t.width!==w||t.height!==h)t.setSize(w,h);
   const q=glass.getReflectionCamera(cam).layers; q.enable(LAYER); q.enable(SELF); shoot.call(glass,R,sc,cam); glass.visible=false}
 export const T={walls,find};

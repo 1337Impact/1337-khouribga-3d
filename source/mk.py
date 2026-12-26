@@ -80,4 +80,4 @@ r("wall(FR,BR,z-T,top,'stone',ww,t=.3)","wall(FR,BR,z-T,top,'stone',ww,t=.3); li
 r("box(C0,11.3,C1,Y0,mid-.2,mid,'floor')","box(C0,11.3,C1,Y0,mid-.2,mid,'tile')"); r("m-.2,m,'floor')","m-.2,m,'tile')")
 i=t.index("P=[0.0,"); t=t[:i]+open('mats.py').read()+t[i:]
 a=t.index("MATS={'stone'"); b=t.index("M={}; UV={}"); t=t[:a]+t[b:]
-open('full.py','w').write(t+open('furn.py').read()+open('parking.py').read()+open('outside.py').read()+open('export.py').read())
+open('full.py','w').write(t+open('furn.py').read()+open('parking.py').read()+open('outside.py').read()+open('lamps.py').read()+open('export.py').read())

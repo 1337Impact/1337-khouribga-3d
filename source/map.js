@@ -1,6 +1,7 @@
 // The small round map. It is a real picture of the campus from straight above: the site in tiles, and one cut through the building for every floor.
 // A picture is only taken when you come near it, at most one before each frame, and then kept. The spot you stand on never waits. The way you look is always up.
 import * as THREE from 'three';
+import {card,drained} from './files.js';
 const TILE=48, PX=640, PLAN={x0:-8.5,x1:48.5,y0:-4,y1:22}, CUT=[0,2.75,5.3,8.55,11.8,-3.5];   // plan metres. CUT holds the floor heights, the parking comes last
 const tiles=new Map(), camera=new THREE.OrthographicCamera(), INK='#24303a';
 const capMat=new THREE.MeshBasicMaterial({color:INK,side:THREE.BackSide,toneMapped:false,fog:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-400});
@@ -12,9 +13,12 @@ function shoot(key,x0,y0,x1,y1,top,near,far,cap){
   const {R,sc}=o, buf=R.getDrawingBufferSize(new THREE.Vector2()), ratio=R.getPixelRatio(), k=Math.min((x1-x0)/(y1-y0)*PX*(cap?1.1:1),buf.x), w=Math.floor(Math.min(k,buf.y*(x1-x0)/(y1-y0))), h=Math.floor(w*(y1-y0)/(x1-x0));
   Object.assign(camera,{left:-(x1-x0)/2,right:(x1-x0)/2,top:(y1-y0)/2,bottom:-(y1-y0)/2,near,far}); camera.position.set((x0+x1)/2,top,-(y0+y1)/2); camera.rotation.set(-Math.PI/2,0,0); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   const {near:fog0,far:fog1}=sc.fog, expo=R.toneMappingExposure, on=o.U.on.value, auto=R.autoClear, clear=R.getClearColor(new THREE.Color()), sky=o.sky; sc.fog.near=1e7; sc.fog.far=2e7; o.U.on.value=0; sky.visible=false; R.toneMappingExposure=cap?1.25:.8; R.setClearColor(INK); o.lod(false,camera);
-  R.setViewport(0,0,w/ratio,h/ratio); R.setScissor(0,0,w/ratio,h/ratio); R.setScissorTest(true); R.clear(); R.autoClear=false; R.render(sc,camera);
+  R.setViewport(0,0,w/ratio,h/ratio); R.setScissor(0,0,w/ratio,h/ratio); R.setScissorTest(true); R.clear(); R.autoClear=false; o.day(()=>R.render(sc,camera));   // always by daylight
   if(cap){sc.overrideMaterial=capMat; R.render(sc,camera); sc.overrideMaterial=null}   // you look into the walls where they are cut, so fill them with ink
-  const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(R.domElement,0,R.domElement.height-h,w,h,0,0,w,h);
+  const c=document.createElement('canvas'), p=c.getContext('2d'); c.width=w; c.height=h; p.fillStyle=INK; p.fillRect(0,0,w,h);
+  // copying the picture at once would stop the page until the graphics card is done with it. so the card keeps a copy, and we fetch it when it is ready. its first row is the lowest one
+  const g=R.getContext(), b=g.createBuffer(), n=w*4; g.bindBuffer(g.PIXEL_PACK_BUFFER,b); g.bufferData(g.PIXEL_PACK_BUFFER,n*h,g.STREAM_READ); g.readPixels(0,0,w,h,g.RGBA,g.UNSIGNED_BYTE,0); g.bindBuffer(g.PIXEL_PACK_BUFFER,null);
+  drained(R).then(()=>{if(card.gone(R))return tiles.delete(key); const d=new Uint8Array(n*h), q=p.createImageData(w,h); g.bindBuffer(g.PIXEL_PACK_BUFFER,b); g.getBufferSubData(g.PIXEL_PACK_BUFFER,0,d); g.bindBuffer(g.PIXEL_PACK_BUFFER,null); g.deleteBuffer(b); for(let y=0;y<h;y++)q.data.set(d.subarray((h-1-y)*n,(h-y)*n),y*n); for(let i=3;i<n*h;i+=4)q.data[i]=255; p.putImageData(q,0,0)});
   R.setScissorTest(false); R.setViewport(0,0,buf.x/ratio,buf.y/ratio); R.autoClear=auto; R.setClearColor(clear); R.toneMappingExposure=expo; sky.visible=true; o.U.on.value=on; sc.fog.near=fog0; sc.fog.far=fog1;
   tiles.set(key,{c,x0,y0,x1,y1})}
 // before a frame: is a picture missing near you?
