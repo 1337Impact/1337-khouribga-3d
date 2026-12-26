@@ -25,7 +25,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * `source/menu.js`, `source/font`
 * `source/sit.js`, `source/mac.js`, `source/mac.css`, `source/test_mac.js`
 * `source/audio.py`, `source/audio`
-* The other visitors: `source/crowd.js`, `source/people.js`, `source/voice.js`, `source/lift.js`, `source/looks.js`, `source/wear.js`, `source/wear.json`, `source/closet.js`, `source/thumbs.js`, `source/server.js`, `source/humans.py`, `source/humans.mjs`, `source/cast.py`, `source/people`, `source/test_net.js`
+* The other visitors: `source/crowd.js`, `source/people.js`, `source/voice.js`, `source/lift.js`, `source/looks.js`, `source/wear.js`, `source/wear.json`, `source/closet.js`, `source/glass.js`, `source/thumbs.js`, `source/server.js`, `source/humans.py`, `source/humans.mjs`, `source/cast.py`, `source/people`, `source/test_net.js`
 * `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`, `redirect`, `functions`, `rooms`, `.github`
 
 **Outside agent.** The ground, pool, fountains, trees, sky, louvres, tower and all other buildings.
@@ -63,6 +63,7 @@ The sky, fog and sun sit in `app2.js`. The water, fountains, splashes, wind and 
 * While the closet is open, `render` in `app2.js` draws `closet.js` and not the campus. Characters sit on layer 2, your own on layer 3, so the small map and the reflections never catch one.
 * Other people find a door by its number in `dyn`. Everybody online needs the same version of the page, so ask people to reload after a deploy that adds or removes doors.
 * `sound.js` finds the fountains, trees and palms by their template names `jet`, `tree`, `palm`, `o_tree` and `o_weep`. If you rename one, it goes silent.
+* `glass.js` finds the mirrors by the template name `sink` and copies the place and size of the glass from `furn.py`. Change both. Only the nearest wall with mirrors is real, so a second one costs nothing.
 * `vend.js` finds the machines by the names in `items.json`, `snack`, `snackc`, `coffee` and `coffeeart`, and the products by `item_`. The 3D shelves and the places you click both come from `items.json`, so never move a shelf in `furn.py` alone. The shapes of the machines in `furn.py` read their pictures from `tex/fronts.json`, which `tex5.py` writes.
 * `sit.js` finds the iMacs and chairs by their template names `imac`, `office` and `bluechair`, and measures the screen from the picture `img:imac`. The camera ends exactly in front of that screen, because `mac.js` lies over it as a normal page. `test_mac.js` checks the fit.
 * Never add a real login, a network call or storage to `mac.js`. It tells visitors that it never sends or saves what they type. `sit.js` counts that somebody logged in, and nothing more. The GitHub page is drawn locally. Only `sit.js` requests the public count from `/stars`, without credentials, referrer or user input.

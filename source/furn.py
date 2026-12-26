@@ -527,17 +527,18 @@ for k in(1,2,3):
     put('water',21.62 if k==1 else 22.75,TW+.32,z,90)
     put('yucca',C0+.45,11.55,z,0); put('yucca',C1-.45,11.55,z,140)
     put('bin',23.65,TW+.35,z); [put('spot',x,y,z+2.93) for x in(20.8,22.35,23.9) for y in(5.6,7.9,10.2,13.3)]
-    # six cubicles in each toilet room, split by thin white boards. on floor 3 one is a toilet and five are showers
+    # cubicles in each toilet room, split by thin white boards. on floor 3 there are six, one toilet and five showers.
+    # on floors 1 and 2 you first pass the basins, then the toilets. the men's room (x>XM) has one basin on your left and five toilets, the women's room two basins on your right and four toilets
     for s in(-1,1):
-        y0=ff(XM)+.17; w=.92; D_=1.3; xb=XM+s*.075; xf=xb+s*D_; bar=lambda y0_,y1_,x,z0,z1,m:box(min(x-.015,x+.015),y0_,max(x-.015,x+.015),y1_,z0,z1,m)
-        for i in range(7):
+        y0=ff(XM)+.17; w=.92; D_=1.3; xb=XM+s*.075; xf=xb+s*D_; bar=lambda y0_,y1_,x,z0,z1,m:box(min(x-.015,x+.015),y0_,max(x-.015,x+.015),y1_,z0,z1,m); n=6 if k==3 else 5 if s>0 else 4
+        for i in range(n+1):
             y=y0+i*w
             if i: box(min(xb,xf),y-.013,max(xb,xf),y+.013,z+.12,z+2.1,'white'); rod((xf-s*.06,y,z),(xf-s*.06,y,z+.12),.014,'steel',8)
-            if i==6: continue
+            if i==n: continue
             bar(y,y+.14,xf,z+.12,z+2.1,'white'); bar(y+w-.14,y+w,xf,z+.12,z+2.1,'white'); leaf((xf,y),(xf,y+w),.145,w-.145,z+.12,z+2.05,'leafw',0,-s,man=1,stall=1)
             c=y+w/2; wc=k<3 or i==5; put('wc' if wc else 'shower',xb+s*(.33 if wc else .45),c,z,0 if s>0 else 180)
-        box(xf-.025,y0,xf+.025,y0+6*w,z+2.1,z+2.14,'steel',False)
-        xw=C0 if s<0 else C1; [put('sink',xw-s*.31,y,z,0 if s<0 else 180) for y in(.9,1.9,2.9)]; [put('sqlamp',XM+s*x,y,z+2.88) for x,y in((2.1,-.3),(2.1,2.9),(.9,1.3))]
+        box(xf-.025,y0,xf+.025,y0+n*w,z+2.1,z+2.14,'steel',False)
+        xw=C0 if s<0 else C1; [put('sink',xw-s*.31,y,z,0 if s<0 else 180) for y in((.9,1.9,2.9) if k==3 else (3.5,) if s>0 else (2.6,3.5))]; [put('sqlamp',XM+s*x,y,z+2.88) for x,y in((2.1,-.3),(2.1,2.9),(.9,1.3))]
     for s,x in((-1,C0),(1,C1)): box(x-.16,6.2,x+.16,9.2,z+2.36,z+2.62,'steelD',False); box(min(x,x+s*1.1),6.45,max(x,x+s*1.1),8.95,z,z+.004,'yline' if k<3 else 'lgrey',False)
     for x in P:
         for y in(0,4.1,13.3):
