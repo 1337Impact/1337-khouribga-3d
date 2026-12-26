@@ -1,7 +1,7 @@
 // The menu: the icons in the corner, the panel beside them, and the login bar. page2.html holds how it looks, crowd.js fills the list of people.
 // app2.js decides when you walk and when you pause. Hold Tab while you walk to see the login and the people without a pause.
 const $=s=>document.querySelector(s), B=document.body.classList;
-let h=null, open='', held=0, back=false, word='Start walking', tip=0;   // held: 1 while Tab is down, 2 when it stays open because you type or tapped the icon
+let h=null, open='', held=0, back=false, word='Start walking', tip=0, told=0;   // held: 1 while Tab is down, 2 when it stays open because you type or tapped the icon. told: how many of the tips you have seen
 export const peek=()=>held>0, side=()=>open!=='';
 export function panel(k){open=k===open?'':k; B.toggle('open',!!open); if(open)for(const s of document.querySelectorAll('#side section'))s.hidden=s.id!==open; for(const b of document.querySelectorAll('[data-t]'))b.setAttribute('aria-expanded',String(b.dataset.t===open)); h.shows(open)}
 const say=t=>$('#go span').textContent=t;
@@ -11,7 +11,9 @@ export function hide(again=true){if(!held)return; held=0; B.remove('peek'); if(o
 // the button of the bar and Enter in the login. true means the menu took care of it
 export function done(){if(!held)return false; hide(); return true}
 export function esc(){if(held){hide(); return true} if(open){panel(open); return true} return false}
-export function walk(){if(open)panel(open); clearTimeout(tip); if(!B.contains('begun')){B.add('begun'); if(B.contains('online')&&!B.contains('touch'))tip=setTimeout(()=>{if(B.contains('walking')&&!held){B.add('tip'); tip=setTimeout(()=>B.remove('tip'),6000)}},2200)}}
+export function walk(){if(open)panel(open); clearTimeout(tip); B.add('begun'); if(!B.contains('touch'))tip=setTimeout(tell,2200)}
+// on a computer, once each and one after the other: how to see the people and the login, and the keys for your fists. a pause only puts them off
+function tell(){const T=[...$('#tip').children]; if(!told&&!B.contains('online'))told=1; if(!T[told])return; if(held){tip=setTimeout(tell,1000); return} T.forEach((t,i)=>t.hidden=i!==told); told++; B.add('tip'); tip=setTimeout(()=>{B.remove('tip'); tip=setTimeout(tell,900)},6000)}
 export function pause(){hide(false); clearTimeout(tip); B.remove('tip'); word='Keep walking'; say(word)}
 // h: walking() if you walk now, free() lets go of the mouse and says if it was locked, lock() takes it back. rest() stops the walk, and shows() hears which panel is open
 export function init(hooks){h=hooks;
