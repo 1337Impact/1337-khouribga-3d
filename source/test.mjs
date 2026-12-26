@@ -29,6 +29,8 @@ const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'si
 const TASKS = {
   // Fast Node-only unit tests (no build, no browser)
   'unit:wallet': {cmd: ['node', 'test_wallet.js'], type: 'unit'},
+  'unit:visitor': {cmd: ['node', 'test_visitor.mjs'], type: 'unit'},
+  'unit:trail':  {cmd: ['node', 'test_trail.mjs'], type: 'unit'},
   'unit:lift':   {cmd: ['node', 'test_lift.mjs'], type: 'unit'},
   'unit:chat':   {cmd: ['node', 'test_chat.mjs'], type: 'unit'},
   'unit:fleet':  {cmd: ['node', 'test_fleet.mjs'], type: 'unit'},
@@ -56,6 +58,7 @@ const TASKS = {
   'voice:sim':    {cmd: ['node', 'test_voice.js'], type: 'browser'},
   'mix':          {cmd: ['node', 'test_mix.js'], type: 'browser'},
   'npc':          {cmd: ['node', 'test_npc.js'], type: 'browser'},
+  'watch':        {cmd: ['node', 'test_watch.js'], type: 'browser'},
   'view':         {cmd: ['node', 'test_view.js'], type: 'browser'},
   'cats:sim':     {cmd: ['node', 'test_cats.js'], type: 'browser'},
   'closet:ui':    {cmd: ['node', 'test_closet.js'], type: 'browser'},
@@ -97,6 +100,7 @@ const GROUPS = {
   menu: ['ui:pc', 'ui:phone', 'net:menu'],
   lost: ['lost'],
   npc: ['npc'],
+  watch: ['watch', 'unit:visitor'],
   net: ALL_NET_IDS,
 };
 
@@ -122,11 +126,12 @@ const RULES = [
   [/^source\/(mix|sound)\.js$/, ['mix', 'disco:ui', 'net:radius']],
   [/^source\/(test_npc|npc|people)\.js$|^source\/npc\.py$/, ['npc']],
   [/^source\/test_cats\.js$/, ['cats:sim']],
+  [/^source\/(test_watch|trail|posthog|sit|mac|view|chair|stroke|vend|mix)\.js$/, ['watch']],
   [/^source\/test_closet\.js$/, ['closet:ui']],
   [/^source\/test_lost\.js$/, ['lost']],
   [/^source\/test_net\.js$/, ALL_NET_IDS],
   [/^source\/cats_way\.py$/, ['cats:way']],
-  [/^source\/test_(wallet|lift|chat|fleet|shake|pet|chess)\.(m?js)$/, []], // covered by always-on unit tests
+  [/^source\/test_(wallet|visitor|trail|lift|chat|fleet|shake|pet|chess)\.(m?js)$/, []], // covered by always-on unit tests
   [/^source\/test\.mjs$/, []],
 
   // Indoor geometry & lighting

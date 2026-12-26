@@ -36,7 +36,7 @@ export function click(nx,ny){if(!target||cur)return false; if(nx||ny){ray.setFro
 
 // ---------------------------------------------------------------- down and up
 // board.js brings its own seat, and how far you look down there
-export function start(s=target,down=-.1){if(!s||cur)return; const c=app.cam, e=c.position, yaw=c.rotation.y, to=s.yaw??(s.kind==='stool'?yaw:Math.atan2(-(e.x-s.x),-e.z-s.y));
+export function start(s=target,down=-.1){if(!s||cur)return; window.watch?.('seat_taken',{seat:s.g?.name??s.kind}); const c=app.cam, e=c.position, yaw=c.rotation.y, to=s.yaw??(s.kind==='stool'?yaw:Math.atan2(-(e.x-s.x),-e.z-s.y));
   cur={s,down,t:app.still?1:0,up:false,armed:false,from:[e.x,e.y,e.z],yaw,pitch:c.rotation.x,to:near(yaw,to),turned:false}; show(null); app.calm(); app.sound(true)}
 export function stand(){if(!cur||cur.up)return; cur.up=true; if(app.still)cur.t=0; app.sound(false)}
 // one frame. go says that you want to walk. a key you still hold from the way here does not count

@@ -114,7 +114,7 @@ function pictures(){thumbs??=files.get('people:thumbs:pic').then(b=>{
 }).catch(()=>{thumbs=null; for(const pic of document.querySelectorAll('#look .card i'))pic.textContent=pic.parentNode.title})}
 
 // yes: the panel opens. app2.js says so
-export function panel(yes){if(yes===open)return; open=yes; document.body.classList.toggle('dressing',yes); if(!yes){clear(); me.root.removeFromParent(); me.free(); me=null; return} ({look,style}=crowd.self()); if(!syncs)fill(); pictures(); const S=build(); S.y=null; S.turn=S.goal=.38; me=new Person(look,'',true,null,style); S.spin.add(me.root); show(); ahead(); for(const f of syncs)f();
+let before=''; export function panel(yes){if(yes===open)return; open=yes; document.body.classList.toggle('dressing',yes); if(!yes){const now=JSON.stringify([look,style]); if(now!==before)window.watch?.('character_changed',{character:look,own_clothes:!!style}); clear(); me.root.removeFromParent(); me.free(); me=null; return} ({look,style}=crowd.self()); before=JSON.stringify([look,style]); if(!syncs)fill(); pictures(); const S=build(); S.y=null; S.turn=S.goal=.38; me=new Person(look,'',true,null,style); S.spin.add(me.root); show(); ahead(); for(const f of syncs)f();
   // The first arrow key should move between tabs, even when C opened the panel.
   $('#tab-'+tab).focus({preventScroll:true})}
 let shut=()=>{}; export function init(close){shut=close; const pad=$('#in'); let from=null; pad.addEventListener('pointerdown',e=>{if(!open)return; from=e.clientX; pad.setPointerCapture(e.pointerId)}); pad.addEventListener('pointermove',e=>{if(from===null||!set)return; set.goal+=(e.clientX-from)*.011; from=e.clientX}); for(const n of ['pointerup','pointercancel'])pad.addEventListener(n,()=>from=null)}

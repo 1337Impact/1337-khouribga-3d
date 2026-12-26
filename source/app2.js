@@ -18,7 +18,7 @@ import * as seat from './sit.js'; import * as chair from './chair.js'; import * 
 import * as vend from './vend.js';
 import * as greet from './greet.js'; import * as stroke from './stroke.js';
 import * as wallet from './wallet.js';
-import * as disco from './disco.js'; import * as view from './view.js'; import * as mix from './mix.js';
+import * as disco from './disco.js'; import {trail} from './trail.js'; import * as view from './view.js'; import * as mix from './mix.js';
 import * as npc from './npc.js';
 let drive=null;   // the cars, the motorbike and the bicycle, see drive.js. they arrive after the furniture
 const $=s=>document.querySelector(s), card=files.card;
@@ -131,10 +131,16 @@ let cats=null; async function pets(){const code=await files.get('cats'), u=URL.c
   const near=()=>{const o=drive?.busy()?[]:[[X(),Y(),foot(),.62,1.3,stroke.busy()?.95:1.55]]; if(crowd.live())for(const p of crowd.people())if(p.now)o.push([p.now.x,p.now.y,p.now.z,.62,1.3,p.body.pet?.95:1.55]); for(const v of drive?.all??[])if(v===drive.me||drive.fleet.driven(v)){const [x,y,z]=v.r.at; o.push([x,-z,y,2.6,4])} return o};
   const c=await mod.open({X:{Bone:THREE.Bone,BufferAttribute:THREE.BufferAttribute,BufferGeometry:THREE.BufferGeometry,CanvasTexture:THREE.CanvasTexture,Group:THREE.Group,Matrix4:THREE.Matrix4,Mesh:THREE.Mesh,MeshBasicMaterial:THREE.MeshBasicMaterial,MeshStandardMaterial:THREE.MeshStandardMaterial,PlaneGeometry:THREE.PlaneGeometry,Quaternion:THREE.Quaternion,Skeleton:THREE.Skeleton,SkinnedMesh:THREE.SkinnedMesh,Sphere:THREE.Sphere,Texture:THREE.Texture,Vector3:THREE.Vector3,SRGBColorSpace:THREE.SRGBColorSpace},R,files,cam,solid:tree,near,breathe}); await warm(c.root); sc.add(c.root); cats=c}
 // what PostHog hears about the walk, see posthog.js. each thing counts once per visit
-const {watch,watchError}=window, told=new Set(), once=(name,about,id=name)=>{if(!told.has(id)){told.add(id);watch(name,about)}}; let secs=0, frames=0;
+const {watch,watchError}=window, told=new Set(), once=(name,about,id=name)=>{if(!told.has(id)){told.add(id);watch(name,about)}}; let secs=0, frames=0, walked=0; const levels=new Set();
 const gpu=()=>{try{const g=R.getContext(), x=g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(x?x.UNMASKED_RENDERER_WEBGL:g.RENDERER)}catch{return 'unknown'}};
-function report(raw){const ride=L.go!==null&&inCab(); if(ride)once('elevator_ridden'); else{const l=level(foot()); once('level_reached',{level:l},l)} if(WET!==null)once('pool_entered');
+function report(raw){walked+=Math.min(raw,1); const ride=L.go!==null&&inCab(); if(ride)once('elevator_ridden'); else{const l=level(foot()); levels.add(l); once('level_reached',{level:l},l)} if(WET!==null)once('pool_entered');
   if(raw<.5&&secs<30){secs+=raw; frames++; if(secs>=30)watch('frame_rate',{fps:Math.round(frames/secs),sharpness:ratio,reflections:Q.refl})}}
+addEventListener('pagehide',()=>{if(begun&&!told.has('walk_ended')){told.add('walk_ended'); watch('walk_ended',{seconds_walked:Math.round(walked),levels:levels.size},{transport:'sendBeacon',send_instantly:true})}});   // seconds_walked leaves out the menu and the time at an iMac
+// where you spend your time, see trail.js. a menu and a hidden page do not count
+const steps=trail(watch); let asked=0; setInterval(()=>{const now=performance.now(), sec=(now-asked)/1000; asked=now; if(!begun||!ready||paused()||document.hidden)return; steps.add(sec,seat.busy()?seat.where():[X(),Y(),foot()],seat.busy()?'m':drive?.busy()?'d':chair.on()?'s':'w')},1000);
+for(const n of ['keydown','pointerdown','pointermove'])addEventListener(n,()=>steps.awake(),{capture:true,passive:true});
+const parting=()=>steps.out({transport:'sendBeacon',send_instantly:true}); addEventListener('pagehide',parting); document.addEventListener('visibilitychange',()=>{if(document.hidden)parting()});
+$('#about a[href*="github.com"]').addEventListener('click',()=>watch('github_clicked',{from:'menu'}));
 // quality switches. reflections are the first thing to go on a slow machine
 const Q={refl:true}; let aimed=null;
 // one light picture and one set of surroundings per area

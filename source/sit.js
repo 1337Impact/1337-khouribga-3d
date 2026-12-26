@@ -1,6 +1,6 @@
 // Sitting down at an iMac. A popup shows above the iMac in front of you. A click walks you to the chair, sits you down and brings your eyes in front of the screen.
 // The login and the desktop live in mac.js, which only loads when you come close to an iMac. They are a normal page that lies exactly over the screen in the picture.
-// PostHog hears that somebody sat down and that somebody logged in, never what they type. mac.js itself sends nothing.
+// PostHog hears that somebody sat down, logged in, opened an app, changed or ran code or went to GitHub, never what they type. mac.js itself sends nothing.
 // While you use the Mac nothing in the picture moves, so app2.js draws no 3D and the graphics card rests.
 import * as THREE from 'three';
 import {get} from './files.js';
@@ -66,7 +66,7 @@ export function start(){if(!target||state)return; const m=target, e=app.cam.posi
   if(app.still){seat.t=seat.end}}
 // the screen wakes up. a press on Stand up while the program is still on its way wins
 async function wake(){const mine=seat, run=code??load(); let r; try{r=await run}catch(e){console.warn('no Mac',e); if(seat===mine)stand(); return} if(seat!==mine||state!=='use')return;
-  wall=URL.createObjectURL(new Blob([r[1]],{type:'image/avif'})); desk=r[0].open(box,{host:seat.m.host,stars,wall,touch:app.touch,sound:{off:()=>sound.S.muted,toggle:sound.toggle},chime:()=>{sound.chime(); window.watch('computer_login')},leave:stand}); fit(); visualViewport?.addEventListener('resize',fit)}
+  wall=URL.createObjectURL(new Blob([r[1]],{type:'image/avif'})); desk=r[0].open(box,{host:seat.m.host,stars,wall,touch:app.touch,sound:{off:()=>sound.S.muted,toggle:sound.toggle},chime:()=>{sound.chime(); window.watch('computer_login')},did:(what,about)=>window.watch(what,about),leave:stand}); fit(); visualViewport?.addEventListener('resize',fit)}
 function fit(){if(!desk)return; const f=seat.frame, v=window.visualViewport, H=f.small&&v?v.height:innerHeight; desk.fit(f.small?{small:true,x:0,y:v?v.offsetTop:0,w:innerWidth,h:H}:{small:false,x:(innerWidth-f.w)/2,y:(innerHeight-f.h)/2,w:f.w,h:f.h})}
 export function stand(){if(state!=='sit'&&state!=='use')return; state='stand'; visualViewport?.removeEventListener('resize',fit); desk?.close(); desk=null; if(wall)URL.revokeObjectURL(wall); wall=''; const b=box; box=null; b.style.pointerEvents='none'; b.style.opacity=0; setTimeout(()=>b.remove(),260); if(seat.sat)sound.sit(false); app.lock(); if(app.still)seat.t=0}
 // one frame. says if the picture changed

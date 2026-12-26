@@ -15,7 +15,7 @@ export const aimed=()=>over!==null, kind=()=>over?.kind??null, mine=()=>on.find(
 
 // ---------------------------------------------------------------- what the server says
 export function news(m){const id=h.id(), o={a:m.a,b:m.b,t:now()}, was=open.length; open=open.filter(q=>q.a!==m.a||q.b!==m.b); const p=who(m.a===id?m.b:m.a);
-  if(m.s==='ask')open.push(o); else if(m.s==='yes'){on=on.filter(q=>![q.a,q.b].some(i=>i===m.a||i===m.b)); on.push(o)}
+  if(m.s==='ask')open.push(o); else if(m.s==='yes'){on=on.filter(q=>![q.a,q.b].some(i=>i===m.a||i===m.b)); on.push(o); if(m.a===id||m.b===id)window.watch?.('handshake',{asked:m.a===id})}
   else if(m.s==='no'&&m.a===id&&p){shy.set(p.id,now()); h.say(`${p.name} does not want to shake hands`)}
   else if(m.s==='off'&&m.b===id&&p&&was>open.length)h.say(`${p.name} took the hand back`)}
 export function lost(){open=[]; on=[]; shy.clear()}

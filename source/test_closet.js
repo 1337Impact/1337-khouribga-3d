@@ -49,7 +49,11 @@ const {chromium}=require('playwright'), assert=require('node:assert/strict'), pa
     await p.tap('#tab-cast');
     await p.evaluate(()=>{for(const i of [9,2,13,7])document.querySelectorAll('#page-cast .card')[i].click()});
     await p.waitForFunction(()=>T.closet.debug.me.b?.key.startsWith('7,'));
+    await p.evaluate(()=>{window.heard=[]; window.watch=(...q)=>heard.push(q)});
     await p.tap('.end .go');
+    assert.deepEqual(await p.evaluate(()=>heard),[['character_changed',{character:7,own_clothes:false}]]);
+    // opening and closing it without a change is no news
+    await p.tap('[data-t=look]'); await p.tap('.end .go'); assert.equal(await p.evaluate(()=>heard.length),1);
     assert.deepEqual(errors,[]);
     console.log('ok   first character, lazy tabs and rapid switching')
   }finally{await browser.close()}

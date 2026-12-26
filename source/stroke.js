@@ -15,7 +15,7 @@ export const busy=()=>!!mine, aimed=()=>over!==null, debug={get on(){return on},
 
 // ---------------------------------------------------------------- what the server says, or this page itself when it is alone
 export function news(m){if(m.s==='off'){for(const p of on)if(p.id===m.id&&p.out===null)over_(p); return} for(const p of on)if((p.id===m.id||p.i===m.i)&&p.out===null)over_(p); on=on.filter(p=>p.id!==m.id);
-  const p={id:m.id,i:m.i,at:m.at/1000,late:m.late,off:m.off,yaw:m.yaw,side:m.side,walk:m.walk,out:null,place:null}; on.push(p); if(m.id===(h.live()?h.id():0)){mine=p; armed=false}}
+  const p={id:m.id,i:m.i,at:m.at/1000,late:m.late,off:m.off,yaw:m.yaw,side:m.side,walk:m.walk,out:null,place:null}; on.push(p); if(m.id===(h.live()?h.id():0)){mine=p; armed=false; window.watch?.('cat_petted',{cat:cats()?.cats[m.i]?.c.name??null})}}
 const over_=p=>{p.out=Math.max(p.at,now()); if(p===mine)back()};
 export function sync(list){on=[]; mine=null; for(const m of list??[])news(m)}
 // the line to the server broke. what you do alone goes on
