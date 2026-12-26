@@ -79,7 +79,7 @@ const cabin=s=>{clock(s.t); liftSync(h.L,s,(h.last()-s.t-skew)/1000)};   // the 
 function add(q){if(all.has(q.id))return; const style=tidy(q.style), p={...q,style,body:new Person(q.look,q.name,false,warm,style),buf:[],now:null}; p.body.root.visible=false; group.add(p.body.root); all.set(p.id,p); if(!met){met=true; window.watch?.('people_met')} if(q.at)p.buf.push(read(q.at,-1e9))}
 function leave(id){const p=all.get(id); if(!p)return; voice.drop(id); if(p.spot)chair.back(p.spot); group.remove(p.body.root); p.body.free(); all.delete(id)}
 const read=([x,y,z,yaw,pitch,f],t)=>({t,x,y,z,yaw:yaw/1e4,pitch:pitch/80,f});
-// your own body. alone you get one as soon as you pet a cat, punch or kick
+// your own body. alone you get one as soon as you pet a cat, punch, kick or look into a mirror over a basin
 function wake(){if(body||state==='wait'&&!tries||!/^https?:$/.test(location.protocol))return; const {look,style}=state==='on'?me:preview(); body=new Person(look,'',true,warm,style??null); h.sc.add(body.root)}
 // how far our clock is from the one of the server. the fastest news tells it best
 function clock(t){const off=performance.now()-t; if(skew===null||Math.abs(off-skew)>5000||off<skew)skew=off; else skew+=(off-skew)*.01}
@@ -93,8 +93,8 @@ function where(p,t){const B=p.buf; if(!B.length)return null; while(B.length>1&&B
 function sitting(p,q,s){const spot=q.f&SIT?p.spot&&Math.hypot(p.spot.x-q.x,p.spot.y-q.y)<.3&&Math.abs(p.spot.z-q.z)<.5?p.spot:chair.at(q.x,q.y,q.z):null, desk=!!(q.f&DESK); if(p.spot&&p.spot!==spot)chair.back(p.spot); p.spot=spot;
   if(spot){if(desk)chair.roll(spot,q.x,q.y,q.yaw); else chair.back(spot); if(s.sit&&p.id<me.id&&chair.at(s.x,s.y,s.z)===spot)h.up()}
   return q.f&SIT?{h:spot?.h??.475,yaw:desk?q.yaw:spot?.yaw??null,desk}:null}
-// you see yourself only in the mirror of the cabin, also from outside through the open doors, your own arm while you give somebody your hand, or the leg while you punch or kick, and all of you while you pet a cat
-function own(dt,s){if(!body)return; const pet=!!body.pet||body.kneel>.002, arm=s.cab||pet||body.fall?false:body.blow?(body.blow.kick?'kick':'punch')+(body.blow.left?'Left':''):(!!body.hand||body.arm>.02)&&'hand'; body.alone(arm,pet); const on=body.root.visible=s.cab||s.mirror||!!arm||pet; if(on)body.pose(dt,s,pet?h.cam:null); else{body.arm=body.kneel=0; body.last=body.turn=null}}
+// you see yourself only in the mirrors over the basins and of the cabin, also from outside through the open doors, your own arm while you give somebody your hand, or the leg while you punch or kick, and all of you while you pet a cat
+function own(dt,s){if(s.glass)wake(); if(!body)return; const pet=!!body.pet||body.kneel>.002, arm=s.cab||pet||body.fall?false:body.blow?(body.blow.kick?'kick':'punch')+(body.blow.left?'Left':''):(!!body.hand||body.arm>.02)&&'hand'; body.alone(arm,pet); const on=body.root.visible=!!(s.cab||s.mirror||arm||pet); if(on)body.pose(dt,s,pet?h.cam:null); else{body.arm=body.kneel=0; body.last=body.turn=null}}
 let tick=0; export function update(dt){const now=performance.now(), s=h.me(); stroke.update(body); fists.update(dt,body); if(!able||state==='off')return own(dt,s);
   if(state==='on'){
     if(now-sentAt>=SEND){const f=(s.ground?G:0)|(s.wet?WET:0)|(s.cab?CAB:0)|(s.open?OPEN:0)|(s.sit?SIT:0)|(s.desk?DESK:0), z=s.cab?s.z-h.L.z:s.z, yaw=Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw)), key=[s.x.toFixed(2),s.y.toFixed(2),z.toFixed(2),yaw.toFixed(2),s.pitch.toFixed(2),f].join(); if(key!==sent&&ws?.readyState===1){sent=key; sentAt=now; const d=new DataView(new ArrayBuffer(16)); d.setFloat32(0,s.x,true); d.setFloat32(4,s.y,true); d.setFloat32(8,z,true); d.setInt16(12,Math.round(yaw*1e4),true); d.setInt8(14,Math.round(s.pitch*80)); d.setUint8(15,f); ws.send(d.buffer)}}
