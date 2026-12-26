@@ -48,7 +48,7 @@ export class Tables{
   // a game stops while a whole side has lost the connection
   stuck(t){return [0,1].some(k=>this.sat(t,k).length&&!this.there(t,k).length)}
   // whoever is about to shoot shows the others where the cue is. nobody has to keep it. null when it is not their turn or nonsense
-  aim(id,o){const at=this.seat(id); if(!at)return null; const [i,s]=at, {s:q,g}=this.t[i]; if(!isPool(i)||g.over||shooter(q,g)!==s||o.n!==g.f.n||!pool.real(g.f,o))return null; return [i,{t:'play',i,by:s,n:o.n,aim:[o.x,o.y,o.p,o.s,o.e??0],...(o.c&&g.f.hand&&{c:[o.c[0],o.c[1]]})}]}
+  aim(id,o){const at=this.seat(id); if(!at)return null; const [i,s]=at, {s:q,g}=this.t[i]; if(!isPool(i)||g.over||shooter(q,g)!==s||o.n!==g.f.n||!pool.real(g.f,o))return null; return [i,{t:'play',i,by:s,n:o.n,aim:[o.x,o.y,o.p,o.s,o.e??0],...(o.c&&g.f.hand&&{c:[pool.near(o.c[0]),pool.near(o.c[1])]})}]}
   // everything else a player can say. do: shot, rod, again, time and gone
   hear(id,o,now){const at=this.seat(id); if(!at)return []; const [i,s]=at, t=this.t[i], g=t.g, q=t.s[s], f=g.f, k=side(s);
     // one of each side is enough for a new game
@@ -56,7 +56,7 @@ export class Tables{
     if(o.do==='gone'){const L=this.sat(t,1-k); return L.length&&L.every(s=>t.s[s].gone&&now-t.s[s].gone>=AWAY)?L.flatMap(s=>t.s[s]?this.out(i,s,now,'gone'):[]):[]}
     if(g.over)return [];
     if(!isPool(i)){if(o.do!=='rod')return []; for(const h of hands(t.s,s)){if(typeof o.x==='number'&&o.x>=-1&&o.x<=1)f.r[h].to=o.x; if(o.k===true)foos.kick(f,h)} q.t=now; return []}
-    if(o.do==='shot'){if(shooter(t.s,g)!==s||o.n!==f.n||now<g.at-400||!pool.real(f,o))return [[id,this.row(i,now)]]; const shot={x:o.x,y:o.y,p:o.p,s:o.s,e:o.e??0,...(o.c&&f.hand&&{c:[o.c[0],o.c[1]]})}, r=pool.after(f,shot,g.solo); g.first??=k; for(const w of t.s)if(w)w.t=now; g.late[k]=0; g.f=r.f; g.at=now+r.t*1000+900; if(r.f.turn!==k)g.next[k]=s<2?1:0; if(r.won>=0)this.end(g,r.won,r.why);
+    if(o.do==='shot'){if(shooter(t.s,g)!==s||o.n!==f.n||now<g.at-400||!pool.real(f,o))return [[id,this.row(i,now)]]; const shot={x:o.x,y:o.y,p:o.p,s:o.s,e:o.e??0,...(o.c&&f.hand&&{c:[pool.near(o.c[0]),pool.near(o.c[1])]})}, r=pool.after(f,shot,g.solo); g.first??=k; for(const w of t.s)if(w)w.t=now; g.late[k]=0; g.f=r.f; g.at=now+r.t*1000+900; if(r.f.turn!==k)g.next[k]=s<2?1:0; if(r.won>=0)this.end(g,r.won,r.why);
       this.dirty=true; return [[0,{t:'play',i,shot,by:s,foul:r.foul,why:r.why,sec:r.t,row:this.row(i,now)}]]}
     if(o.do==='time'){if(g.solo||this.stuck(t)||now-g.at<SHOT)return [[id,this.row(i,now)]]; const w=f.turn, by=shooter(t.s,g); if(++g.late[w]>=LATE)this.end(g,1-w,'slow'); else{g.next[w]=by<2?1:0; f.turn=1-w; f.hand=true; f.n++; g.at=now} this.dirty=true; return [[0,{...this.row(i,now),slow:by}]]}
     return []}

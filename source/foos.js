@@ -14,7 +14,7 @@ export const kick=(g,h)=>{const r=g.r[h]; if(r.k<REST)return false; r.k=0; r.hit
 export const lean=k=>k>=SWING?0:k<.05?-9*k:k<.12?-.45+(k-.05)*25:1.3*(1-(k-.12)/(SWING-.12));
 
 // moves everything on by dt seconds. ev collects what one can hear: 'kick','wall','man' or 'goal'. it gives the side that scored, or -1
-export function move(g,dt,ev=[]){let won=-1; for(let n=Math.max(1,Math.round(dt/DT)),h=dt/n;n>0&&won<0;n--)won=tick(g,h,ev); return won}
+export function move(g,dt,ev=[]){if(dt<=0)return -1; let won=-1; for(let n=Math.max(1,Math.round(dt/DT)),h=dt/n;n>0&&won<0;n--)won=tick(g,h,ev); return won}
 function tick(g,h,ev){const b=g.b;
   for(const r of g.r){const x=r.x+clamp(r.to-r.x,-TURN*h,TURN*h); r.v=(x-r.x)/h; r.x=x; r.k+=h}
   if(g.wait>0){g.wait-=h; b[0]=b[1]=b[2]=b[3]=0; if(g.wait<=0){b[2]=(g.p[0]+g.p[1])%2?.16:-.16; b[3]=g.to?.42:-.42} return -1}

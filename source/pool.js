@@ -8,7 +8,7 @@ export const FAST=6.6;   // metres a second of the hardest shot
 const DT=1/400, SLIDE=2, ROLL=.13, EDGE=.78, BOUNCE=.95, LONG=20/DT;   // how strongly a sliding and a rolling ball slows down, and what is left after a cushion and after a ball
 // balls: 0 is the cue ball, 1 to 7 are solid, 8 is black, 9 to 15 are striped. a ball in a pocket is null
 export const colour=i=>i===0||i===8?-1:i<8?0:1;
-const near=v=>Math.round(v*1e5)/1e5;
+export const near=v=>Math.round(v*1e5)/1e5;
 
 // the triangle. the black one lies in the middle, and the two corners at the back have different colours
 const SPOT=[1,9,2,10,8,3,4,11,5,12,6,13,14,7,15];
@@ -70,4 +70,4 @@ export function after(f,shot,solo){const b=f.b.slice(); if(f.hand&&shot.c)b[0]=[
   if(!f.brk&&f.col<0&&!o.foul&&down.length){const c=colour(down[0]); o.f.col=s?1-c:c; o.why='colour'}   // the first ball after the first shot decides who has which colour
   const good=!o.foul&&down.some(i=>mine(o.f,s)<0||colour(i)===mine(o.f,s)); if(!good)o.f.turn=1-s; if(o.foul){o.f.hand=true; if(white)o.f.b[0]=free(o.f.b)} return o}
 // did somebody send a real shot?
-export const real=(f,o)=>{const num=(v,a,b)=>typeof v==='number'&&v>=a&&v<=b; return !!o&&num(o.x,-1,1)&&num(o.y,-1,1)&&o.x*o.x+o.y*o.y>.5&&num(o.p,0,1)&&num(o.s,-1,1)&&(o.e===undefined||num(o.e,-1,1))&&(o.c===undefined||f.hand&&Array.isArray(o.c)&&fits(f.b,near(o.c[0]),near(o.c[1]),f.brk))};
+export const real=(f,o)=>{const num=(v,a,b)=>typeof v==='number'&&v>=a&&v<=b; return !!o&&num(o.x,-1,1)&&num(o.y,-1,1)&&o.x*o.x+o.y*o.y>.5&&num(o.p,0,1)&&num(o.s,-1,1)&&(o.e===undefined||num(o.e,-1,1))&&(o.c===undefined||f.hand&&Array.isArray(o.c)&&typeof o.c[0]==='number'&&typeof o.c[1]==='number'&&fits(f.b,near(o.c[0]),near(o.c[1]),f.brk))};

@@ -107,11 +107,12 @@ export function tidy(t){t.fall=[]; t.turn.forEach((q,i)=>q.setFromEuler(E.set((i
 export function cue(t,c,x,y,back,s=0,e=0){t.cue.visible=!!c; const U=t.u.uCue.value; if(!c)return U.set(0,0,0,0); const up=.07, d=pool.R+back, side=e*pool.R*.5, cx=c[0]+y*side, cy=c[1]-x*side, h=CLOTH+pool.R+s*pool.R*.5+.002; t.cue.position.set(cx-x*d,h+Math.sin(up)*back,-(cy-y*d)); t.cue.quaternion.setFromEuler(E.set(0,Math.atan2(y,x),-up,'YZX')); U.set(cx-x*d,-(cy-y*d),cx-x*(d+.7),-(cy-y*(d+.7)))}
 // a cue for somebody else, see stance.js. table is the first pool table, whose cue it copies
 export function stick(){const o=tables.find(t=>t.cue).cue.clone(); o.visible=true; group.add(o); return o}
+const HOLD={ball:new THREE.Vector3(),tip:new THREE.Vector3(),dir:new THREE.Vector3(),floor:CLOTH}, H0={p:new THREE.Vector3(),roll:0};
 // where that cue is, in the space of the campus: its tip and where it points
-export function hold(t,c,x,y,back,s=0,e=0){const side=e*pool.R*.5, up=.07, d=pool.R+back, h=CLOTH+pool.R+s*pool.R*.5+.002; return {ball:new THREE.Vector3(c[0],CLOTH+pool.R,-c[1]).applyMatrix4(t.m),tip:new THREE.Vector3(c[0]+y*side-x*d,h+Math.sin(up)*back,-(c[1]-x*side-y*d)).applyMatrix4(t.m),dir:new THREE.Vector3(x*Math.cos(up),-Math.sin(up),-y*Math.cos(up)).transformDirection(t.m),floor:CLOTH}}
+export function hold(t,c,x,y,back,s=0,e=0){const side=e*pool.R*.5, up=.07, d=pool.R+back, h=CLOTH+pool.R+s*pool.R*.5+.002; HOLD.ball.set(c[0],CLOTH+pool.R,-c[1]).applyMatrix4(t.m); HOLD.tip.set(c[0]+y*side-x*d,h+Math.sin(up)*back,-(c[1]-x*side-y*d)).applyMatrix4(t.m); HOLD.dir.set(x*Math.cos(up),-Math.sin(up),-y*Math.cos(up)).transformDirection(t.m); return HOLD}
 export function shade(t,c,x,y,back){const U=t.u.uCue.value, d=pool.R+back; c?U.set(c[0]-x*d,-(c[1]-y*d),c[0]-x*(d+.7),-(c[1]-y*(d+.7))):U.set(0,0,0,0)}
 // the middle of a handle of table football, and how far its rod is turned
-export function handle(t,g,i){const q=foos.RODS[i], r=g.r[q.h]; return {p:new THREE.Vector3(r.x*q.far+(q.side?.6:-.6),ROD_,-q.y).applyMatrix4(t.m),roll:foos.lean(r.k)+t.lift[i]}}
+export function handle(t,g,i,o=H0){const q=foos.RODS[i], r=g.r[q.h]; o.p.set(r.x*q.far+(q.side?.6:-.6),ROD_,-q.y).applyMatrix4(t.m); o.roll=foos.lean(r.k)+t.lift[i]; return o}
 // the way of the balls, from aim() in pool.js. null takes the lines away
 export function lines(t,c,a){for(const o of [t.line,t.ghost])o.visible=!!a; t.next.visible=!!a&&a.i>=0; if(!a)return; const z=CLOTH+.0016, put=(o,x,y,ux,uy,l)=>{o.position.set(x,z,-y); o.rotation.set(0,Math.atan2(uy,ux),0); o.scale.set(l,1,1); o.visible=l>.001}, dx=a.x-c[0], dy=a.y-c[1], l=Math.sqrt(dx*dx+dy*dy)||1;
   put(t.line,c[0]+dx/l*pool.R,c[1]+dy/l*pool.R,dx,dy,Math.max(0,l-2*pool.R)); t.ghost.position.set(a.x,z,-a.y); if(a.i>=0){const cut=Math.max(.05,(dx*a.nx+dy*a.ny)/l); put(t.next,a.x+a.nx*pool.R*3,a.y+a.ny*pool.R*3,a.nx,a.ny,.3*cut)}}

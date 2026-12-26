@@ -64,7 +64,7 @@ export class Campus extends DurableObject{
   chess(list){this.send(list); if(this.boards.dirty){this.boards.dirty=false; this.ctx.storage.put('chess',this.boards.t)}}
   // the pool and the football tables, see tables.js. while somebody plays football the ball moves here, and the people near that table hear about it 30 times a second
   play(list){this.send(list); if(this.tables.dirty){this.tables.dirty=false; this.ctx.storage.put('tables',this.tables.t)} if(this.beats===null&&this.tables.live()){this.beaten=Date.now(); this.beats=setTimeout(()=>this.beat(),BEAT)}}
-  near(i,m,not=0){const ids=this.tables.t[i].s.flatMap(q=>q?[q.id]:[]), at=this.all.get(this.find(ids[0])), s=JSON.stringify(m); for(const [ws,p] of this.all)if(p.id!==not&&(ids.includes(p.id)||at&&this.close(p,at,14)))try{ws.send(s)}catch{}}   // for a table and whoever is close to it
+  near(i,m,not=0){const ids=this.tables.t[i].s.flatMap(q=>q&&!q.gone?[q.id]:[]), at=ids.map(id=>this.all.get(this.find(id))).find(p=>p?.at), s=JSON.stringify(m); for(const [ws,p] of this.all)if(p.id!==not&&(ids.includes(p.id)||at&&this.close(p,at,14)))try{ws.send(s)}catch{}}   // for a table and whoever is close to it
   beat(){const now=Date.now(), dt=Math.min(.1,(now-this.beaten)/1000); this.beaten=now; this.beats=null; const {out,ball}=this.tables.beat(dt,now);
     for(const [i,m] of ball)this.near(i,m);
     if(now-(this.rested??0)>5e3){this.rested=now; out.push(...this.tables.idle(now))} this.play(out)}
@@ -97,12 +97,12 @@ export class Campus extends DurableObject{
     else if(o.t==='seat'){const [all,one]=this.cars.seat(p.id,o,Date.now()); if(all)this.tell(all); if(one)ws.send(JSON.stringify(one)); this.park()}
     else if(o.t==='hit'){const m=this.cars.hit(o,Date.now()), to=m&&m[0]!==p.id&&this.find(m[0]); if(to)try{to.send(JSON.stringify(m[1]))}catch{}}
     else if(o.t==='noise'){const m=this.cars.noise(p.id,o,Date.now()); if(m)this.tell(m,ws)}
-    else if(o.t==='shake'){if(Number.isInteger(o.to)&&this.find(o.to))this.say(o.no===true?this.hands.stop(p.id,o.to,Date.now()):this.hands.want(p.id,o.to,id=>this.pets.has(id,Date.now())||this.fights.down(id,Date.now())?null:this.spot(id),Date.now()))}
-    else if(o.t==='pet')this.say(o.no===true?this.pets.stop(p.id):news(this.show,Date.now())||this.hands.busy(p.id,Date.now())||this.fights.down(p.id,Date.now())?[]:this.pets.want(p.id,o,id=>this.spot(id),Date.now()))
+    else if(o.t==='shake'){if(Number.isInteger(o.to)&&this.find(o.to))this.say(o.no===true?this.hands.stop(p.id,o.to,Date.now()):this.hands.want(p.id,o.to,id=>this.pets.has(id,Date.now())||this.fights.down(id,Date.now())||this.tables.seat(id)?null:this.spot(id),Date.now()))}
+    else if(o.t==='pet')this.say(o.no===true?this.pets.stop(p.id):news(this.show,Date.now())||this.hands.busy(p.id,Date.now())||this.fights.down(p.id,Date.now())||this.tables.seat(p.id)?[]:this.pets.want(p.id,o,id=>this.spot(id),Date.now()))
     else if(o.t==='punch'){const now=Date.now(), list=this.fights.want(p.id,o.to,{kick:o.kick===true,left:o.left===true},id=>this.spot(id),id=>this.pets.has(id,now)||this.hands.busy(id,now)||!!this.tables.seat(id),now); this.say(list); for(const m of list)if(m.fall)this.say(this.hands.end(o=>o.a===m.b||o.b===m.b))}   // whoever falls takes the hand back
     else if(o.t==='chess'){const now=Date.now(); this.chess(o.do==='sit'?this.boards.sit(p.id,p.key,p.name,o.i,o.s,now):o.do==='up'?this.boards.leave(p.id,now):this.boards.hear(p.id,o,now))}
     else if(o.t==='play'&&o.do==='aim'){const m=this.tables.aim(p.id,o); if(m)this.near(...m,p.id)}
-    else if(o.t==='play'){const now=Date.now(); this.play(o.do==='sit'&&this.fights.down(p.id,now)?[]:o.do==='sit'?this.tables.sit(p.id,p.key,p.name,o.i,o.s,now):o.do==='up'?this.tables.leave(p.id,now):this.tables.hear(p.id,o,now))}
+    else if(o.t==='play'){const now=Date.now(); this.play(o.do==='sit'&&(this.fights.down(p.id,now)||this.hands.busy(p.id,now)||this.pets.has(p.id,now))?[]:o.do==='sit'?this.tables.sit(p.id,p.key,p.name,o.i,o.s,now):o.do==='up'?this.tables.leave(p.id,now):this.tables.hear(p.id,o,now))}
     else if(o.t==='npc')this.npc(o.no===true?this.staff.stop(p.id,Date.now()):this.staff.want(p.id,o.i,o.n,id=>this.spot(id),Date.now()))
     else if(o.t==='chat'){const text=say(o.text); if(text&&this.chatOk(ws))this.tell({t:'chat',id:p.id,name:p.name,text})}
     else if(o.t==='buy')await this.buy(ws,p,o);
