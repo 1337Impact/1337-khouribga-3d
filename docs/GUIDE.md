@@ -217,6 +217,7 @@ While much of the campus is modelled from plans, photos, videos, and satellite i
 - Room sizes and pool dimensions are estimates.
 - The underground parking layout, parked vehicles, and exact path of the ramp are guesses (satellite imagery shows the road behind the building, but trees hide where it descends).
 - The kitchen, ground-floor toilets, cubicle and shower order, rooftop stair room, and furniture in the nurse and prayer rooms are made up.
+- The LEET panels, air conditioning, ducts, and tanks on the roof follow a drone photo. Their exact sizes are estimates, the wall around the roof is lower than the real one so you can look over it, and the glass room with the sofa is made up.
 - The dark room is empty, and the room behind the screens on floor 1 is empty and locked.
 - The size and furniture of the second room on the cantine deck and the last meeting room on floors 1 and 2 are guesses.
 - Some mural positions still need verification.
