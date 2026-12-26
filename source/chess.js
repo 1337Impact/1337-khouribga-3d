@@ -69,8 +69,8 @@ export class Boards{
   turn(g){return this.count(g)%2?1-g.w:g.w}
   // the position of a table. it stays in memory, and after a sleep the moves bring it back
   pos(i){return this.at[i]??=replay(this.t[i].g.m)}
-  start(i,w){this.at[i]=null; this.t[i].g={m:'',w,c:[TIME,TIME],on:0,d:-1,asked:[-1,-1],over:null,again:[false,false]}}
-  end(g,won,how,now){if(g.on)g.c[this.turn(g)]=Math.max(0,g.c[this.turn(g)]-(now-g.on)); g.on=0; g.d=-1; g.over={won,how}}
+  start(i,w){this.at[i]=null; this.t[i].g={m:'',w,c:[TIME,TIME],on:0,born:0,d:-1,asked:[-1,-1],over:null,again:[false,false]}}
+  end(g,won,how,now){if(g.on)g.c[this.turn(g)]=Math.max(0,g.c[this.turn(g)]-(now-g.on)); g.on=0; g.d=-1; g.over={won,how}; const t=this.t.find(t=>t.g===g); if(t)this.done?.(t.s.map(q=>q&&!q.gone?q.id:0),won,how,this.count(g),g.born?now-g.born:0)}   // done: the server pays for a game, see bank.js
   // somebody sits down. the first one waits, and with the second one the game begins
   sit(id,key,name,i,s,now){if(!Number.isInteger(i)||i<0||i>=TABLES||s!==0&&s!==1)return []; const at=this.seat(id); if(at&&at[0]===i&&at[1]===s)return []; const t=this.t[i]; if(t.s[s])return [[id,{t:'chess',i,no:true}],[id,this.row(i)]];
     const out=at?this.leave(id,now):[]; this.dirty=true; t.s[s]={id,key,name,t:now,gone:0}; if(t.s[1-s])this.start(i,0); return [...out,[0,this.row(i)],...this.game(i,now)]}
@@ -91,7 +91,7 @@ export class Boards{
     if(g.over)return []; const n=this.count(g), mine=this.turn(g)===s;
     if(o.do==='move'){if(!mine||o.n!==n)return this.game(i,now).filter(m=>m[0]===id); if(g.on&&now-g.on>=g.c[s])return this.late(g,s,i,now,say);
       const p=this.pos(i), m=typeof o.m==='string'&&find(p,o.m); if(!m)return this.game(i,now).filter(m=>m[0]===id);
-      if(g.on)g.c[s]-=now-g.on; g.m+=(n?' ':'')+o.m; g.on=now; if(g.d===1-s)g.d=-1; const q=this.at[i]=make(p,m), v=verdict(q,n+1); if(v){g.on=0; this.end(g,v.won<0?-1:v.won?1-g.w:g.w,v.how,now)} return [[0,{t:'chess',i,n,mv:o.m}],...say()]}   // everybody hears one move, only the players get the clocks
+      if(g.on)g.c[s]-=now-g.on; g.m+=(n?' ':'')+o.m; g.on=now; g.born||=now; if(g.d===1-s)g.d=-1; const q=this.at[i]=make(p,m), v=verdict(q,n+1); if(v){g.on=0; this.end(g,v.won<0?-1:v.won?1-g.w:g.w,v.how,now)} return [[0,{t:'chess',i,n,mv:o.m}],...say()]}   // everybody hears one move, only the players get the clocks
     if(o.do==='resign'){this.end(g,n>1?1-s:-1,n>1?'resign':'early',now); return say()}
     if(o.do==='draw'){if(g.d===1-s){this.end(g,-1,'draw',now); return say()} if(g.d===s||n<2||g.asked[s]===n)return []; g.d=s; g.asked[s]=n; return say()}
     if(o.do==='nodraw'){if(g.d<0)return []; g.d=-1; return say()}

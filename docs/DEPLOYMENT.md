@@ -8,7 +8,7 @@ This document covers the Cloudflare Pages and Workers setup, WebRTC TURN relay c
 
 `source/server.js` runs as a standalone Cloudflare Worker (`1337-campus-rooms`, configured in `rooms/wrangler.jsonc`) backed by Durable Objects. Because a Cloudflare Pages site cannot hold stateful rooms directly, `functions/ws.js` proxies visitor WebSocket connections to the Worker.
 
-The server relays visitor positions, door states, elevator floor, vehicle states, chess games, and WebRTC signaling for voice. It stores only the elevator floor and vehicle positions. It runs on Cloudflare's free plan up to the daily Durable Objects limit—see [Cloudflare Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing). If the server is unreachable, the walkthrough still works in single-player mode.
+The server relays visitor positions, door states, elevator floor, vehicle states, chess games, and WebRTC signaling for voice. It stores the elevator floor, the vehicle positions, and the wallets. The wallets lie in the Cloudflare D1 database `1337-wallets`, and those of all test links in `1337-wallets-test`. The table holds a hash of the browser's secret, the balance, how far the tasks are, and the login if the visitor typed one. The server creates and updates the table by itself. It runs on Cloudflare's free plan up to the daily Durable Objects limit—see [Cloudflare Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing). If the server is unreachable, the walkthrough still works in single-player mode.
 
 ---
 

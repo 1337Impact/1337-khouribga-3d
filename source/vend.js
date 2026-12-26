@@ -8,6 +8,7 @@ import ART from './tex/items.json';
 import * as files from './files.js';
 import * as sound from './sound.js';
 import * as wallet from './wallet.js';
+import * as reward from './reward.js';
 export const ITEMS=CAT.items;
 const $=s=>document.querySelector(s), REACH=2.3, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), ease=t=>{t=clamp(t,0,1); return t*t*(3-2*t)};
 let sc, cam, hooks, touch=false, by=null, busy=null; export const machines=[]; const flying=[], crumbs=[];
@@ -37,14 +38,14 @@ let frame=null; const V=new THREE.Vector3(), W=new THREE.Vector3();
 // what a line from the eye hits first: the front of a machine is one flat plane, so this is a little sum and no search through triangles
 export function find(from,dir,foot){let best=null; if(!by)return null; for(const m of machines){if(Math.abs(foot-m.z)>1.2||Math.hypot(from.x-m.at.position.x,from.z-m.at.position.z)>REACH+1)continue; V.copy(from).applyMatrix4(m.back); W.copy(dir).transformDirection(m.back); if(W.x>-.05)continue; const t=(m.d.x-V.x)/W.x; if(t<0||t>REACH)continue; const y=-(V.z+W.z*t), z=V.y+W.y*t, s=m.slots.find(s=>Math.abs(y-s.y)<s.w/2&&Math.abs(z-s.z)<s.h/2); if(s&&(!best||t<best.d))best={m,s,d:t}} return best}
 export function aim(hit){aimed=hit; frame.visible=!!hit; if(!hit)return; const {m,s}=hit, p=.004, w=s.w/2-p, h=s.h/2-p, x=m.d.x+.008; frame.position.copy(m.at.position); frame.quaternion.copy(m.at.quaternion); frame.children.forEach((b,i)=>{const up=i<2, k=i%2?1:-1; b.position.set(x,s.z+(up?0:k*h),-(s.y+(up?k*w:0))); b.scale.set(.002,up?h*2+p:p,up?p:w*2+p)}); frame.children[0].material.color.set(m.work?'#ffb020':'#ffffff')}
-export function hint(foot,x,y){if(aimed){const {m,s}=aimed, i=ITEMS[s.id]; if(m.work)return `Your ${ITEMS[m.work].name.toLowerCase()} is on its way`; if(!wallet.can(i.price))return `${i.name} costs ${wallet.money(i.price)}, you have ${wallet.money(wallet.balance())}`; return (touch?'Tap here':'Press E or click')+` to buy ${i.name}, ${wallet.money(i.price)}`}
+export function hint(foot,x,y){if(aimed){const {m,s}=aimed, i=ITEMS[s.id]; if(m.work)return `Your ${ITEMS[m.work].name.toLowerCase()} is on its way`; if(!wallet.ready())return `${i.name} costs ${wallet.money(i.price)}. Your wallet has no connection right now`; if(!wallet.can(i.price))return `${i.name} costs ${wallet.money(i.price)}, you have ${wallet.money(wallet.balance())}`; return (touch?'Tap here':'Press E or click')+` to buy ${i.name}, ${wallet.money(i.price)}`}
   const m=by&&machines.find(m=>Math.abs(foot-m.z)<1.2&&near(m,x,y)); return m?(touch?'Look at or tap ':'Look at ')+(m.d.kind==='coffee'?'a coffee button':'a snack or a drink')+' to buy it':''}
 const near=(m,x,y)=>{V.set(x,m.z,-y).applyMatrix4(m.back); return V.x>.3&&V.x<1.7&&Math.abs(V.z)<.7};
 const place=(m,x,y,z)=>{V.set(x,z,-y).applyMatrix4(m.at.matrixWorld); return [V.x,-V.z,V.y]};
 const dressUp=o=>{o.traverse(q=>{if(q.isMesh){q.receiveShadow=true; q.frustumCulled=false}}); return o};
 const model=id=>{const o=by['T|item_'+id].clone(); o.position.set(0,0,0); return dressUp(new THREE.Group().add(o))};
 export function buy(hit=aimed){if(!hit||!by)return false; const {m,s}=hit, i=ITEMS[s.id]; if(m.work)return true;
-  const at=place(m,m.d.x,s.y,s.z); if(!wallet.pay(i.price,i.name)){sound.treat('refuse',at); wallet.refuse(); say(`Not enough money. You have ${wallet.money(wallet.balance())}`); return true}
+  const at=place(m,m.d.x,s.y,s.z); if(!wallet.pay(i.price,i.name,s.id)){sound.treat('refuse',at); wallet.refuse(); say(wallet.ready()?`Not enough money. You have ${wallet.money(wallet.balance())}`:'Your wallet has no connection right now. Try again in a moment'); return true}
   load(); bag[s.id]=(bag[s.id]||0)+1; save(); sound.treat('coin',at); window.watch('item_bought',{item:i.name,price:i.price,kind:i.kind}); if(i.kind==='coffee')brew(m,s,i); else drop(m,s); return true}
 // a snack: the spiral pushes it over the edge, it falls into the tray and you take it
 function drop(m,s){const o=model(s.id); o.traverse(q=>{if(q.isMesh)q.material=lit}); const a=ART[s.id], flat=s.w>.25, tall=a.size[0], up=!flat&&a.long==='x'; if(up)o.children[0].rotation.x=Math.PI/2; if(flat)o.scale.setScalar(1.3); const z0=s.floor+(flat?.107:tall/2); o.position.set(.27,z0,-s.y); m.at.add(o); sound.treat('spiral',place(m,.3,s.y,z0));
@@ -107,7 +108,7 @@ const CUPSVG=c=>`<svg viewBox="0 0 60 60" width="100%" height="100%" aria-hidden
 function icon(id){const e=document.createElement('span'); e.className='pic'; if(ITEMS[id].kind==='coffee'){e.innerHTML=CUPSVG(ITEMS[id].top); return e}
   const [a,b,c,d]=ART[id].cell, w=(c-a)*1536, h=(d-b)*1024, k=Math.min(84/w,84/h), s=document.createElement('span'); Object.assign(s.style,{width:w*k+'px',height:h*k+'px',backgroundSize:`${1536*k}px ${1024*k}px`,backgroundPosition:`${-a*1536*k}px ${-b*1024*k}px`}); if(art)s.style.backgroundImage=`url(${art})`; s.className='cut'; e.append(s); return e}
 function list(){const L=$('#inv ul'), ids=Object.keys(ITEMS).filter(count), was=document.activeElement?.dataset?.id; L.replaceChildren(...ids.map(id=>{const i=ITEMS[id], li=document.createElement('li'), t=document.createElement('b'), b=document.createElement('button'); t.textContent=i.name; const n=document.createElement('small'); n.textContent='× '+count(id); b.type='button'; b.textContent=i.kind==='eat'?'Eat':'Drink'; b.setAttribute('aria-label',`${b.textContent} ${i.name}, you have ${count(id)}`); b.dataset.id=id; b.onclick=()=>use(id); li.append(icon(id),t,n,b); return li}));
-  $('#inv .none').hidden=!!ids.length; $('#inv .sum').textContent=`You have ${wallet.money(wallet.balance())} in your wallet.`; if(was)L.querySelector(`[data-id=${was}]`)?.focus()}
+  $('#inv .none').hidden=!!ids.length; $('#inv .sum').textContent=`You have ${wallet.money(wallet.balance())} in your wallet.`; {const T=reward.list(); $('#inv .earn').hidden=!T.length; $('#inv .earn div').replaceChildren(...T)} if(was)L.querySelector(`[data-id=${was}]`)?.focus()}
 export function open(){if(shown||!hooks.open())return; shown=true; $('#inv').hidden=false; document.body.classList.add('bagged'); list(); ($('#inv li button')??$('#inv .x')).focus({preventScroll:true});
   if(!art)files.get('items').then(b=>{art=URL.createObjectURL(new Blob([b],{type:'image/avif'})); if(shown)document.querySelectorAll('#inv .cut').forEach(e=>e.style.backgroundImage=`url(${art})`)}).catch(e=>console.warn('no product pictures',e))}
 export function close(){if(!shown)return; shown=false; $('#inv').hidden=true; document.body.classList.remove('bagged'); document.activeElement?.blur?.(); hooks.close()}
