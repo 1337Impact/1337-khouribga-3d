@@ -11,6 +11,7 @@ import * as mix from './mix.js';
 import * as chair from './chair.js';
 import * as greet from './greet.js';
 import * as stroke from './stroke.js';
+import * as fists from './fists.js';
 import * as board from './board.js'; import * as staff from './talk.js';
 // what the vehicles need, see fleet.js. they load late, so this keeps the news until they are there
 const cars=new Map(), key=crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''); let fleet=null;
@@ -19,6 +20,8 @@ const $=s=>document.querySelector(s), LATE=170, SEND=95, G=1, WET=2, CAB=4, OPEN
 const able=/^https?:$/.test(location.protocol)&&'WebSocket' in window, all=new Map(), group=new THREE.Group(), v=new THREE.Vector3();
 let h=null, ws=null, state='off', me=null, body=null, name='', room='', part=1, tries=0, skew=null, sent='', sentAt=0, heard=0, retry=0, news=[], list='';
 export const live=()=>state==='on';
+// for the chat: your own name and those of all others, and whom you muted
+export const who=()=>({me:me?.name??'',names:[...all.values()].map(p=>p.name)}), hushed=id=>voice.S.hushed.has(id);
 export const people=()=>all.values();
 export const near=(c,r)=>{for(const p of all.values())if(p.now&&Math.abs(p.now.z-c[2])<1.4&&Math.hypot(p.now.x-c[0],p.now.y-c[1])<r)return true; return false};
 export const some=f=>{for(const p of all.values())if(p.now&&f(p.now.x,p.now.y,p.now.z))return true; return false};
@@ -27,9 +30,9 @@ const send=o=>{if(ws?.readyState===1)ws.send(JSON.stringify(o))};
 export const sits=s=>{for(const p of all.values())if(p.spot===s)return true; return false};
 export const call=k=>send({t:'lift',k}), door=(i,on)=>send({t:'door',i,on}), chat=text=>{send({t:'chat',text}); window.watch?.('chat_sent',{people:all.size+1})};   // PostHog hears that you wrote, never what
 
-// h: sc, cam, L, dyn, warm, touch, me() with where you stand, up() stands you up, place(taken) to find a free spot, change() when you go on or off line
+// h: sc, cam, L, dyn, warm, touch, me() with where you stand, up() stands you up, place(taken) to find a free spot, go(id,name) to walk to somebody, change() when you go on or off line
 export function init(hooks){h=hooks; h.cam.layers.enable(LAYER); h.cam.layers.enable(ARM);
-  stroke.init({...h.pet,send,live,id:()=>me?.id??0,all:()=>all.values(),me:h.me,cam:h.cam,wake,touch:h.touch}); if(!able)return; document.body.classList.add('online'); h.sc.add(group);
+  stroke.init({...h.pet,send,live,id:()=>me?.id??0,all:()=>all.values(),me:h.me,cam:h.cam,wake,touch:h.touch}); fists.init({...h.fight,send,live,id:()=>me?.id??0,all:()=>all.values(),me:h.me,cam:h.cam,wake,say:h.say,wall:h.wall,box:$('#pads')}); if(!able)return; document.body.classList.add('online'); h.sc.add(group);
   try{name=$('#name').value=localStorage.getItem('name')??''}catch{} room=(new URLSearchParams(location.search).get('room')??'').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,30);
   voice.init({send,id:()=>me?.id??0,sound:()=>sound.S.ctx&&sound.S.voices?{ctx:sound.S.ctx,out:sound.S.voices}:null, radius:mix.radius,reach:mix.reach,people:()=>[...all.values()].filter(p=>p.now).map(p=>({id:p.id,mic:p.mic,far:away(p)})),
     ear:id=>{const p=all.get(id); if(!p?.now)return null; v.set(p.now.x,p.now.z+1.6,-p.now.y).applyMatrix4(h.cam.matrixWorldInverse); return {x:v.x,y:v.y,z:v.z,level:Math.abs(p.now.z-h.me().z)<2.4}}});
@@ -56,7 +59,7 @@ function share(){clearTimeout(telling); if(state!=='on')return; Object.assign(me
 export function enter(){if(!able)return; rename(); window.watchLogin?.(name); if(state==='off')join()}
 function join(){clearTimeout(retry); state='wait'; const r=(room||'campus')+(part>1?'-'+part:''), s=ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/ws?room='+r); s.binaryType='arraybuffer'; heard=performance.now();
   s.onopen=()=>{asked=name; const w=mine??me; said=mine&&JSON.stringify(mine); send({t:'hello',key,name:name||me?.name,look:w?.look,style:w?.style})}; s.onmessage=e=>{if(s!==ws)return; heard=performance.now(); if(typeof e.data!=='string')moves(e.data); else if(e.data!=='pong')got(JSON.parse(e.data))};
-  s.onclose=e=>{if(s!==ws)return; ws=null; const was=state; state='wait'; for(const id of [...all.keys()])leave(id); voice.reset(); greet.lost(); stroke.lost(); board.lost(); if(was==='on'){staff.lost(); fleet?.lost(); h.change()} if(e.code===4001&&part<20){part++; return join()} if(tries>3)part=1; retry=setTimeout(join,Math.min(30e3,1000*2**tries++)*(.7+Math.random()*.6)); show()}}
+  s.onclose=e=>{if(s!==ws)return; ws=null; const was=state; state='wait'; for(const id of [...all.keys()])leave(id); voice.reset(); greet.lost(); stroke.lost(); fists.lost(); board.lost(); if(was==='on'){staff.lost(); fleet?.lost(); h.change()} if(e.code===4001&&part<20){part++; return join()} if(tries>3)part=1; retry=setTimeout(join,Math.min(30e3,1000*2**tries++)*(.7+Math.random()*.6)); show()}}
 setInterval(()=>{if(ws?.readyState===1){if(performance.now()-heard>150e3)ws.close(); else ws.send('ping')}},25e3);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hidden=voice.S.on; if(hidden)talk(false)} else{if(hidden)talk(true); hidden=false; if(state==='wait'&&!ws){tries=0; join()}}}); let hidden=false;   // nobody hears you while you read another tab
 function got(m){const p=all.get(m.id);
@@ -65,7 +68,7 @@ function got(m){const p=all.get(m.id);
   else if(m.t==='car'){for(const r of m.c){const c=cars.get(r[0]); if(c)c.r=r; else cars.set(r[0],{by:0,r})} fleet?.news(m)} else if(m.t==='seat'){const c=cars.get(m.i); if(c)c.by=m.by; else cars.set(m.i,{by:m.by,r:null}); fleet?.seat(m)} else if(m.t==='hit')fleet?.hit(m); else if(m.t==='noise')fleet?.noise(m)
   else if(m.t==='join'){add(m.p); tell(m.p.name+' joined')} else if(m.t==='leave'){if(p){tell(p.name+' left'); leave(m.id)}}
   else if(m.t==='name'){if(p){p.name=m.name} else if(m.id===me?.id){me.name=m.name; note(); tell('You are now '+m.name)}} else if(m.t==='mic'){if(p)p.mic=m.on} else if(m.t==='look'){if(p){p.look=m.look; p.style=tidy(m.style); p.body.wear(p.look,p.style)}}
-  else if(m.t==='shake')greet.news(m); else if(m.t==='pet')stroke.news(m); else if(m.t==='chess')board.news(m); else if(m.t==='npc')staff.news(m); else if(m.t==='disco')party(m.s); else if(m.t==='lift')cabin(m.s); else if(m.t==='door'){const d=h.dyn[m.i]; if(d?.man&&!d.lock)d.on=m.on}
+  else if(m.t==='shake')greet.news(m); else if(m.t==='pet')stroke.news(m); else if(m.t==='punch')fists.news(m); else if(m.t==='chess')board.news(m); else if(m.t==='npc')staff.news(m); else if(m.t==='disco')party(m.s); else if(m.t==='lift')cabin(m.s); else if(m.t==='door'){const d=h.dyn[m.i]; if(d?.man&&!d.lock)d.on=m.on}
   else if(m.t==='chat'){const own=m.id===me?.id, look=own?me?.look:p?.look; h.chat?.({id:m.id,name:m.name,text:m.text,own,color:Number.isInteger(look)?`hsl(${30+Math.round(look*111)%300} 72% 72%)`:''})}
   else if(m.t==='rtc'){if(all.has(m.from))voice.hear(m)} else if(m.t==='ice')voice.gotIce(m.servers)}
 let met=false, partied=false;   // PostHog hears of the first person and the first disco of a visit
@@ -74,7 +77,7 @@ const cabin=s=>{clock(s.t); liftSync(h.L,s,(h.last()-s.t-skew)/1000)};   // the 
 function add(q){if(all.has(q.id))return; const style=tidy(q.style), p={...q,style,body:new Person(q.look,q.name,false,warm,style),buf:[],now:null}; p.body.root.visible=false; group.add(p.body.root); all.set(p.id,p); if(!met){met=true; window.watch?.('people_met')} if(q.at)p.buf.push(read(q.at,-1e9))}
 function leave(id){const p=all.get(id); if(!p)return; voice.drop(id); if(p.spot)chair.back(p.spot); group.remove(p.body.root); p.body.free(); all.delete(id)}
 const read=([x,y,z,yaw,pitch,f],t)=>({t,x,y,z,yaw:yaw/1e4,pitch:pitch/80,f});
-// your own body. alone you get one as soon as you pet a cat or look into a mirror over a basin
+// your own body. alone you get one as soon as you pet a cat, punch, kick or look into a mirror over a basin
 function wake(){if(body||state==='wait'&&!tries||!/^https?:$/.test(location.protocol))return; const {look,style}=state==='on'?me:preview(); body=new Person(look,'',true,warm,style??null); h.sc.add(body.root)}
 // how far our clock is from the one of the server. the fastest news tells it best
 function clock(t){const off=performance.now()-t; if(skew===null||Math.abs(off-skew)>5000||off<skew)skew=off; else skew+=(off-skew)*.01}
@@ -88,14 +91,16 @@ function where(p,t){const B=p.buf; if(!B.length)return null; while(B.length>1&&B
 function sitting(p,q,s){const spot=q.f&SIT?p.spot&&Math.hypot(p.spot.x-q.x,p.spot.y-q.y)<.3&&Math.abs(p.spot.z-q.z)<.5?p.spot:chair.at(q.x,q.y,q.z):null, desk=!!(q.f&DESK); if(p.spot&&p.spot!==spot)chair.back(p.spot); p.spot=spot;
   if(spot){if(desk)chair.roll(spot,q.x,q.y,q.yaw); else chair.back(spot); if(s.sit&&p.id<me.id&&chair.at(s.x,s.y,s.z)===spot)h.up()}
   return q.f&SIT?{h:spot?.h??.475,yaw:desk?q.yaw:spot?.yaw??null,desk}:null}
-// you see yourself only in the mirrors, your own arm while you give somebody your hand, and all of you while you pet a cat
-function own(dt,s){if(s.glass)wake(); if(!body)return; const pet=!!body.pet||body.kneel>.002, arm=!s.cab&&!pet&&(!!body.hand||body.arm>.02); body.alone(arm,pet); const show=!!(s.cab||s.glass||arm||pet); body.root.visible=show; if(show)body.pose(dt,s,pet?h.cam:null); else{body.arm=body.kneel=0; body.last=body.turn=null}}
-let tick=0; export function update(dt){const now=performance.now(), s=h.me(); stroke.update(body); if(!able||state==='off')return own(dt,s);
+// you see yourself only in the mirrors, your own arm while you give somebody your hand, or the leg while you punch or kick, and all of you while you pet a cat
+function own(dt,s){if(s.glass)wake(); if(!body)return; const pet=!!body.pet||body.kneel>.002, arm=s.cab||pet||body.fall?false:body.blow?(body.blow.kick?'kick':'punch')+(body.blow.left?'Left':''):(!!body.hand||body.arm>.02)&&'hand'; body.alone(arm,pet); const show=!!(s.cab||s.glass||arm||pet); body.root.visible=show; if(show)body.pose(dt,s,pet?h.cam:null); else{body.arm=body.kneel=0; body.last=body.turn=null}}
+let tick=0; export function update(dt){const now=performance.now(), s=h.me(); stroke.update(body); fists.update(dt,body); if(!able||state==='off')return own(dt,s);
   if(state==='on'){
     if(now-sentAt>=SEND){const f=(s.ground?G:0)|(s.wet?WET:0)|(s.cab?CAB:0)|(s.open?OPEN:0)|(s.sit?SIT:0)|(s.desk?DESK:0), z=s.cab?s.z-h.L.z:s.z, yaw=Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw)), key=[s.x.toFixed(2),s.y.toFixed(2),z.toFixed(2),yaw.toFixed(2),s.pitch.toFixed(2),f].join(); if(key!==sent&&ws?.readyState===1){sent=key; sentAt=now; const d=new DataView(new ArrayBuffer(16)); d.setFloat32(0,s.x,true); d.setFloat32(4,s.y,true); d.setFloat32(8,z,true); d.setInt16(12,Math.round(yaw*1e4),true); d.setInt8(14,Math.round(s.pitch*80)); d.setUint8(15,f); ws.send(d.buffer)}}
     board.update(); greet.update(body); for(const p of all.values()){const q=p.now=where(p,now-(skew??0)-LATE); p.body.root.visible=!!q; if(!q)continue; p.body.say(p.name,p.mic&&voice.talking(p.id)); const car=fleet?.of(p.id); p.drives=!!car; if(car){const o=car.o.position; q.x=o.x; q.y=-o.z; q.z=o.y; p.body.ride(dt,car,h.cam)} else if(q.seat=sitting(p,q,s),p.body.pose(dt,q,h.cam))sound.walker(q.x,q.y,q.z,p.body.sp>4.4,q.f&CAB?'stepscab':q.f&OPEN?'out':'stepsin')}
   }
   own(dt,s); voice.update(dt); tick+=dt; if(tick>.12){tick=0; show()}}
+// where somebody is, for guide.js. undefined when they left, null while there is no news yet
+export const whereIs=id=>{const p=all.get(id); return p?p.now&&{x:p.now.x,y:p.now.y,z:p.now.z,car:!!fleet?.of(id)}:undefined};
 export const dots=()=>live()?[...all.values()].filter(p=>p.now).map(p=>[p.now.x,p.now.y,p.now.z,colour(p.look)]):[];
 
 // ---------------------------------------------------------------- the microphone button and V. a short press switches, a long press talks until you let go
@@ -106,7 +111,7 @@ async function talk(yes){why=''; try{await voice.mic(yes); if(yes){window.watch?
 function keys(){const v=e=>e.code==='KeyV'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.target.tagName!=='INPUT'; addEventListener('keydown',e=>{if(!v(e)||e.repeat||!live())return; held=e.timeStamp||1; was=voice.S.on; if(!was)talk(true)}); const up=t=>{if(!held)return; const long=t-held>350; held=0; if(was||long)talk(false)}; addEventListener('keyup',e=>{if(e.code==='KeyV')up(e.timeStamp)}); addEventListener('blur',()=>{if(held){held=0; talk(false)}})}
 
 // ---------------------------------------------------------------- what the screen says. names come from strangers, so they are only ever set as text
-function tell(text,sec=4){news.push([text,performance.now()+sec*1000]); if(news.length>3)news.shift()}
+export function tell(text,sec=4){news.push([text,performance.now()+sec*1000]); if(news.length>3)news.shift()}
 const row=(text,kind)=>{const e=document.createElement('div'); e.textContent=text; e.className=kind; return e};
 let seen=''; function show(){const now=performance.now(), n=all.size, on=voice.S.on; news=news.filter(x=>x[1]>now);
   const lines=[[state==='on'?n?n+1+' people here':'You are the first one here':'Playing alone. Looking for the others.','n'],...(voice.talking()?[['You','t']]:[]),...[...all.values()].filter(p=>p.mic&&voice.talking(p.id)).slice(0,5).map(p=>[p.name,'t']),...news.map(x=>[x[0],'told'])], key=JSON.stringify(lines); if(key!==seen){seen=key; $('#who').replaceChildren(...lines.map(l=>row(...l)))}
@@ -114,8 +119,9 @@ let seen=''; function show(){const now=performance.now(), n=all.size, on=voice.S
   $('#n').textContent=state==='on'?n+1:''; const k=JSON.stringify([me?.name,state,[...all.values()].map(p=>[p.id,p.name,voice.S.hushed.has(p.id)])]), box=$('#here');
   if(k!==list){list=k; note(); box.hidden=state!=='on'; const focus=document.activeElement?.dataset?.id; rows.clear(); box.replaceChildren(...box.hidden?[]:[line(0,me.name),...[...all.values()].map(p=>line(p.id,p.name))]); if(focus)box.querySelector(`[data-id="${focus}"]`)?.focus()}
   for(const [id,r] of rows){const p=all.get(id), far=p?p.now?Math.round(away(p))+' m':'':'You', t=p?!!p.mic&&voice.talking(id):voice.talking(); if(r.far.textContent!==far)r.far.textContent=far; if(r.bars.hidden===t)r.bars.hidden=!t}}
-// one person in the list: name, moving bars while they speak, how far away, and a loudspeaker that mutes them
+// one person in the list: name, moving bars while they speak, how far away, a button that walks you there, and a loudspeaker that mutes them
 const rows=new Map(), icon=(n,c)=>`<svg class="i ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 function line(id,name){const r=document.createElement('div'), m=id&&voice.S.hushed.has(id); r.className='row p'+(m?' mute':''); r.innerHTML='<span></span><div class="bars" hidden><i></i><i></i><i></i></div><small></small>'; r.firstChild.textContent=name; rows.set(id,{bars:r.children[1],far:r.children[2]});
-  if(id){const q=document.createElement('button'); q.type='button'; q.dataset.id=id; q.setAttribute('aria-pressed',String(!m)); q.setAttribute('aria-label','Hear '+name); q.title=m?'Unmute':'Mute'; q.innerHTML=icon('snd','yes')+icon('sndoff','no'); q.onclick=()=>{voice.hush(id,!m); show()}; r.append(q)} return r}
+  if(id){const g=document.createElement('button'); g.type='button'; g.className='go'; g.dataset.id='go'+id; g.textContent='Go'; g.title='Walk there'; g.setAttribute('aria-label','Walk to '+name); g.onclick=()=>h.go(id,name); r.append(g);
+    const q=document.createElement('button'); q.type='button'; q.dataset.id=id; q.setAttribute('aria-pressed',String(!m)); q.setAttribute('aria-label','Hear '+name); q.title=m?'Unmute':'Mute'; q.innerHTML=icon('snd','yes')+icon('sndoff','no'); q.onclick=()=>{voice.hush(id,!m); show()}; r.append(q)} return r}
 export const debug={get state(){return state},get me(){return me},get body(){return body},all,voice,talk,get ws(){return ws}};
