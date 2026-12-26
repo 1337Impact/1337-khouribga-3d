@@ -45,11 +45,11 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::Add the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to this repository. The README says how."
+            echo "::error::Add the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to this repository. docs/DEPLOYMENT.md says how."
             exit 1
           fi
           if ! npx --yes wrangler@4.177.0 deploy -c rooms/wrangler.jsonc --env "$ROOMS" --message "$COMMIT"; then
-            echo "::error::The rooms did not deploy. If the log says authentication error, give the token in CLOUDFLARE_API_TOKEN the permission Workers Scripts, Edit. The README says how."
+            echo "::error::The rooms did not deploy. If the log says authentication error, give the token in CLOUDFLARE_API_TOKEN the permission Workers Scripts, Edit. docs/DEPLOYMENT.md says how."
             exit 1
           fi
 

@@ -1,6 +1,6 @@
 # 1337 Khouribga in 3D
 
-A first person walkthrough of the 1337 campus in Khouribga. Scripts build a Blender model and one web page. `README.md` explains how to build it. `docs/OUTSIDE.md` is the guide for the outside.
+A first person walkthrough of the 1337 campus in Khouribga. Scripts build a Blender model and one web page. `docs/DEVELOPMENT.md` explains how to build it. `docs/OUTSIDE.md` is the guide for the outside.
 
 Two agents work on this repository. One owns the main building. The other owns the outside.
 

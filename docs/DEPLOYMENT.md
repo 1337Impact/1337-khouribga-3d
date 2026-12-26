@@ -1,0 +1,108 @@
+# Deployment, Infrastructure & Analytics
+
+This document covers the Cloudflare Pages and Workers setup, WebRTC TURN relay configuration for voice chat, manual deployments, rollbacks, and PostHog analytics.
+
+---
+
+## Multiplayer Server Architecture
+
+`source/server.js` runs as a standalone Cloudflare Worker (`1337-campus-rooms`, configured in `rooms/wrangler.jsonc`) backed by Durable Objects. Because a Cloudflare Pages site cannot hold stateful rooms directly, `functions/ws.js` proxies visitor WebSocket connections to the Worker.
+
+The server relays visitor positions, door states, elevator floor, vehicle states, chess games, and WebRTC signaling for voice. It stores only the elevator floor and vehicle positions. It runs on Cloudflare's free plan up to the daily Durable Objects limit—see [Cloudflare Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing). If the server is unreachable, the walkthrough still works in single-player mode.
+
+---
+
+## Voice and Cloudflare TURN
+
+Voice chat connects browsers directly via WebRTC, but some school, office, and mobile networks block peer-to-peer UDP connections (visitors see each other but hear nothing).
+
+To enable a TURN relay, create a TURN key in the Cloudflare dashboard under **Realtime**, then store both secrets from the repository root:
+
+```bash
+npx wrangler secret put TURN_KEY_ID -c rooms/wrangler.jsonc
+npx wrangler secret put TURN_KEY_TOKEN -c rooms/wrangler.jsonc
+```
+
+---
+
+## Deploying to Cloudflare
+
+### Automated CI/CD (GitHub Actions)
+
+`.github/workflows/deploy.yml` deploys the rooms Worker first and then uploads the `site/` folder using Wrangler:
+
+- **Pull requests**: every PR receives a dedicated preview URL (e.g., `https://pr-4.1337-campus.pages.dev`), posted as a PR comment and updated on each commit.
+- **Merges to `main`**: automatically deploy live to `https://1337-campus.benkhattab.com` without a second approval.
+- **Fork PRs**: do not receive a preview link because they cannot access repository secrets.
+
+> **Note**: The workflow uploads `site/` exactly as committed in the branch—it does not run Blender or bundle scripts. Always rebuild and commit `site/` first.
+
+#### Required GitHub Secrets
+
+Configure these under **Settings → Secrets and variables → Actions**:
+
+| Secret | Value |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API token with **Cloudflare Pages: Edit** and **Workers Scripts: Edit** permissions |
+| `CLOUDFLARE_ACCOUNT_ID` | Account ID from the Cloudflare dashboard |
+
+#### Rooms Behaviour & Rollbacks
+
+- Every merge to `main` redeploys `1337-campus-rooms`, briefly disconnecting active visitors (clients reconnect automatically).
+- All PR previews share the `1337-campus-rooms-test` Worker, so the most recently deployed PR determines which server code previews run.
+- **Rollback**: to roll back the static site, open `1337-campus` in Cloudflare Pages, find the earlier deployment, and choose **Rollback**. To roll back the rooms Worker as well, revert the commit in Git and merge it.
+
+### Manual Deployment
+
+Run all commands from the repository root after signing in once with `npx wrangler login`.
+
+**Deploy live rooms and site (`main`)**:
+
+```bash
+npx wrangler deploy -c rooms/wrangler.jsonc --env=""
+npx wrangler pages deploy --branch main
+```
+
+**Deploy an isolated test link and test rooms** (any branch name except `main` works; Wrangler prints the URL):
+
+```bash
+npx wrangler deploy -c rooms/wrangler.jsonc --env test
+npx wrangler pages deploy --branch test
+```
+
+### Domains, Access & Legal Notes
+
+- `wrangler.jsonc` targets the Cloudflare Pages project `1337-campus`. DNS for `benkhattab.com` is hosted on Namecheap with a `CNAME` from `1337-campus` to `1337-campus.pages.dev`.
+- The legacy URL `https://khouribga-3d.mouser1269.workers.dev` is served by the Worker in `redirect/` and only redirects to the current domain—never deploy the site to it.
+- The live site is open to anyone with the link. `site/_headers` asks search engines not to index it, which is not access control; place **Cloudflare Access** in front of the project if you need authentication.
+- Campus murals are based on photos of other artists' work. Obtain permission from the artists or the school before sharing the link widely.
+
+---
+
+## Visits & Crash Reporting (PostHog)
+
+`source/posthog.js` sends page views, crashes, and custom gameplay events to PostHog. It sets no cookies and stores nothing on the visitor's computer (returning visitors count as new). Session replay is disabled because it cannot capture the WebGL canvas, and spurious `Java object is gone` errors injected by Facebook/Instagram in-app browsers are filtered out.
+
+### Enabling PostHog
+
+Set `KEY` (your public `phc_...` project token) and `HOST` (your project's region) at the top of `source/posthog.js`, then rebuild the page (`bash pack2.sh --page`). The token is public and write-only. Without a token, or on `file://` / `localhost`, nothing is sent.
+
+### Tracked Events
+
+| Event | When | Details |
+| --- | --- | --- |
+| `campus_loaded` | Loading screen finishes | Seconds (`download`, `prepare`, `drawing`, `background`), touch screen, graphics card |
+| `loading_slow` | Loading screen still visible after 20 s | Step, seconds, background time, touch screen |
+| `loading_left` | Visitor leaves or hides the tab while loading | Step, seconds, background time, touch screen |
+| `walk_started` | First click on Start walking | Touch screen |
+| `level_reached` | First time reaching each level | Level |
+| `elevator_ridden` | First elevator ride | |
+| `pool_entered` | First time entering the water | |
+| `item_bought` | Vending machine purchase | Product, price in DH, `eat`, `drink`, or `coffee` |
+| `computer_opened` | Sitting down at an iMac | |
+| `computer_login` | Logging into an iMac as `guest` | |
+| `vehicle_driven` | First time driving each vehicle type | Vehicle |
+| `voice_on` | Turning the microphone on | |
+| `frame_rate` | After 30 seconds of walking | FPS, sharpness, reflections |
+| `graphics_lost` | Browser drops the WebGL context | Seconds, step (`pictures` or `walking`), page hidden, loss count |
+| `graphics_back` | WebGL context restored | Recovery seconds, loss count |
