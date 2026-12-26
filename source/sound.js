@@ -116,6 +116,9 @@ const TREAT={
   drop(to,t){tone(to,t,.16,{f:130,f1:55,v:.8}); puff(to,t,.12,{f:620,f1:300,q:.8,v:.9}); puff(to,t+.13,.08,{f:800,f1:400,q:.8,v:.4}); tone(to,t+.02,.25,{f:310,v:.08,type:'triangle'})},
   cup(to,t){puff(to,t,.05,{f:1500,q:1.2,v:.7}); puff(to,t+.09,.04,{f:1200,q:1.2,v:.35})},
   pour(to,t,sec){tone(to,t,sec,{f:112,f1:118,v:.09,type:'sawtooth',att:.1,hold:sec-.3}); puff(to,t+.25,sec-.25,{f:900,f1:1900,q:1.3,v:.32,att:.2,rel:.25}); bubbles(to,t+.3,Math.round(sec*9),sec-.5,.05)},
+  // something is done, and money for it: a short bright run of bells, longer for the scholarship. then the coins that fall into the wallet, n of them in sec seconds
+  award(to,t,big){(big?[523.3,659.3,784,1046.5,1318.5]:[784,1046.5,1318.5]).forEach((f,i,a)=>{const s=t+i*.085, e=i===a.length-1; tone(to,s,e?1.3:.45,{f,v:.17,att:.006}); tone(to,s,e?.7:.25,{f:f*2.01,v:.05}); if(e){tone(to,s,1.1,{f:f*.5,v:.09,type:'triangle',att:.02}); puff(to,s,.5,{type:'highpass',f:7000,q:.5,v:.05,att:.02})}})},
+  purse(to,t,[n,sec,v]){for(let i=0;i<n;i++){const s=t+sec*Math.pow(i/n,.9)*.92, f=[3100,3520,4150][i%3]*(1+.012*i)*rnd(.98,1.02); tone(to,s,.16,{f,v:.11*v}); tone(to,s,.1,{f:f*1.47,v:.055*v}); puff(to,s,.02,{f:5200,q:2,v:.10*v})} tone(to,t+sec,.5,{f:1568,v:.09*v,att:.004}); tone(to,t+sec+.07,.6,{f:2093,v:.08*v,att:.004})},
   refuse(to,t){for(const d of [0,.17])tone(to,t+d,.11,{f:196,v:.16,type:'square',hold:.06})},
   ready(to,t){tone(to,t,.5,{f:1568,v:.2}); tone(to,t+.14,.6,{f:2093,v:.2})},
   wrapper(to,t){for(let i=0;i<9;i++)puff(to,t+i*.035+rnd(.02),rnd(.02,.06),{f:rnd(3200,7500),q:1.4,v:rnd(.15,.5)})},
@@ -123,6 +126,7 @@ const TREAT={
   cap(to,t){puff(to,t,.03,{f:2400,q:2,v:.7}); puff(to,t+.03,.5,{type:'highpass',f:5200,f1:3800,q:.5,v:.3,att:.01})},
   gulp(to,t){tone(to,t,.1,{f:190,f1:330,v:.4,att:.02}); puff(to,t+.02,.08,{type:'lowpass',f:700,f1:350,q:.7,v:.35}); tone(to,t+.12,.07,{f:260,f1:160,v:.2,att:.01})}};
 export function treat(name,p,arg){const to=by_(p,name==='pour'?.5:.7); if(!to)return; count(name); TREAT[name](to,ctx.currentTime,arg)}
+export const award=big=>treat('award',null,big), purse=(n,sec,v=1)=>treat('purse',null,[n,sec,v]);
 // a bulbul, common in Khouribga
 function bird(){const p=A.trees.length?A.trees[Math.floor(rnd(A.trees.length))]:null; if(!p)return; const to=spot(p[0],p[1],p[2],.5,13,true,0,'birds'); if(to&&play(to,'bulbul',{v:.3,rate:rnd(.95,1.04)}))count('bird')}
 

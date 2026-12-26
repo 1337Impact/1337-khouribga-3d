@@ -85,7 +85,7 @@ Look down at a chair, an armchair, a stool, a bean bag, a pouf or a bench and a 
 
 ## Sit down at an iMac
 
-Walk up to an iMac and look at it. A popup shows above it. Click, and you sit down on the chair and see the login. Type `guest` as the login and `guest` as the password, never your real one. Then you get a small desktop with a terminal, a code editor, a browser, a Finder, notes and a wallpaper setting. The browser is already open and shows this repository. The repository title and Star button open GitHub in a new tab, where you can star the project. The button checks the public star count every two minutes through the site’s `/stars` endpoint. The simulation never sends or saves what you type and forgets everything when you stand up. Everybody online sees you sit at the desk, and the chair rolls in below you.
+Walk up to an iMac and look at it. A popup shows above it. Click, and you sit down on the chair and see the login. Type `guest` as the login and `guest` as the password, never your real one. Then you get a small desktop with a terminal, a code editor, a browser, a Finder, notes and a wallpaper setting. The browser is already open and shows this repository. The repository title and Star button open GitHub in a new tab, where you can star the project. The button checks the public star count every two minutes through the site’s `/stars` endpoint. The simulation never sends or saves what you type and forgets everything when you stand up. While you work a small counter below the screen shows what you earn, see Wallet. Everybody online sees you sit at the desk, and the chair rolls in below you.
 
 ## Guard and cook
 
@@ -117,19 +117,30 @@ To change a name, a price or a shelf, edit `source/items.json`. The 3D machines,
 
 ## Wallet
 
-Everybody starts with 20 DH. The balance sits at the top of the screen, and the browser keeps it in `localStorage`, so it is the same after a reload. When it is empty, nothing fills it again yet.
+Every student starts with a scholarship of 1,000 DH. A card says so on the first visit, coins fly into the wallet at the top of the screen, and the number counts up. Your bag lists how to earn more.
 
-`source/wallet.js` holds the wallet, and it knows nothing about vending machines. Anything new that costs or gives money uses the same calls.
+| Task | Money |
+| --- | --- |
+| Log in to an iMac in a cluster and use it | 10 DH a minute, up to 600 DH a day |
+| Finish a game of chess against somebody | 30 DH, or 100 DH if you win, three games a day |
+| Come to campus | 50 DH a day |
+| See the cantine, the clusters on floors 1 and 2, the stage, the parking and the dormitory | 200 DH once |
+
+The counter at the iMac starts with the login and stops when you stand up. It pauses when you do nothing for three minutes. The card with the sum comes after you stand up, so nothing gets in your way. Other people see what is in your wallet when they point at your name in the list of people. On a phone they tap it.
+
+The server keeps every wallet in a Cloudflare D1 database and checks every price and every task, so a changed page gets nothing. The browser keeps a secret in `localStorage` that opens the wallet. Whoever clears the browser or takes another one starts again with 1,000 DH, because there is no real login yet. Without a connection you see your last balance, but cannot spend or earn. The money is play money, so never use it for anything real.
+
+`source/bank.js` holds what everything pays and the database. `source/wallet.js` is the wallet of the page, and `source/reward.js` shows the card. Anything new that costs money uses the same calls.
 
 ```js
 import * as wallet from './wallet.js';
-if(wallet.pay(4,'Fanta'))give();      // takes the money and says true, or takes nothing and says false
-wallet.earn(10,'Won a game');         // puts money in
+if(wallet.pay(4,'Fanta','fanta'))give();  // takes the money and says true, or takes nothing and says false. the last word is the id in items.json
+wallet.ready();                       // false while the server is away
 wallet.can(4);                        // is there enough?
 wallet.on(({balance,change,what})=>{});   // hear about every change
 ```
 
-Amounts are whole dirhams. `START` in that file is what a new visitor gets. The money is play money. A visitor can change it in their own browser, so never use it for anything real.
+A new task goes into `PAY` in `bank.js`, `server.js` decides when it is done, and `WORDS` in `reward.js` holds the words of the card.
 
 ## Disco mode
 
@@ -180,7 +191,7 @@ npx wrangler secret put TURN_KEY_TOKEN -c rooms/wrangler.jsonc
 
 ### The server
 
-`source/server.js` is a small Cloudflare Worker of its own, named `1337-campus-rooms` in `rooms/wrangler.jsonc`. A Pages site cannot hold rooms itself, so `functions/ws.js` passes visitors on to it. It passes on positions, doors, the elevator and the vehicles, and introduces the browsers to each other for voice. It stores only the floor of the elevator and where the vehicles stand. The free Cloudflare plan runs it, up to a daily limit. See the [current limits](https://developers.cloudflare.com/durable-objects/platform/pricing). Without a connection the walkthrough still works and you walk alone.
+`source/server.js` is a small Cloudflare Worker of its own, named `1337-campus-rooms` in `rooms/wrangler.jsonc`. A Pages site cannot hold rooms itself, so `functions/ws.js` passes visitors on to it. It passes on positions, doors, the elevator and the vehicles, and introduces the browsers to each other for voice. It stores the floor of the elevator, where the vehicles stand, and the wallets. The wallets lie in the D1 database `1337-wallets`, and those of the test links in `1337-wallets-test`. The table holds a hash of the browser's secret, the balance and how far the tasks are, but no name. The server makes the table by itself. The free Cloudflare plan runs it, up to a daily limit. See the [current limits](https://developers.cloudflare.com/durable-objects/platform/pricing). Without a connection the walkthrough still works and you walk alone.
 
 ## Deploy to Cloudflare
 
@@ -312,11 +323,11 @@ Use `bash pack2.sh` after you change furniture or colors. It keeps the baked lig
 6. `mats.py` holds the colors, textures and surface relief.
 7. `export.py` turns it all into a Blender file and a web model.
 8. `bake.py` computes sunlight, sky and lamps for each floor. `light.py` removes the noise and saves the result in `light`. With `NIGHT=1` both make `light/night_*`. There red is the light of yellow lamps, green of white lamps and blue of the sky. `lamps.py` lists every lamp outside. `sky.js` holds the clock, the sun, the sky and the lamps in the page. It gives the three lights their colour and strength, so one picture is enough for dusk, night and dawn.
-9. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `sit.js` holds the popup, the chair and the way to an iMac, and `mac.js` with `mac.css` is the login and the desktop. `chair.js` holds every other seat. `wallet.js` holds the visitor's money. `disco.js` is the disco mode. `vend.js` runs the vending machines and the bag, and `items.json` says what they sell. `sound.js` plays the sounds, and `mix.js` is the panel with the sliders. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
+9. `app2.js` and `page2.html` are the walkthrough itself. `nature.js` holds the wind, water, fountains, splashes and trees. `map.js` draws the small map. The page also holds the loading screen. `solid.js` finds what you bump into. `sit.js` holds the popup, the chair and the way to an iMac, and `mac.js` with `mac.css` is the login and the desktop. `chair.js` holds every other seat. `wallet.js` holds the visitor's money, `bank.js` the rules and the database behind it, and `reward.js` the card for a reward. `disco.js` is the disco mode. `vend.js` runs the vending machines and the bag, and `items.json` says what they sell. `sound.js` plays the sounds, and `mix.js` is the panel with the sliders. The water, leaves, wind, birds, doors, elevator, steps and room air are recordings in `audio`, which `audio.py` made with ElevenLabs. You only need it to change them. Code makes the splashes, the buttons, the chime, the gates in the hall and the machines.
 10. `assets.py` made `lib/lib.blend` from the downloaded models. You only need it to change them.
 11. `pics.py`, `squeeze.mjs`, `page.py` and `files.js` keep the site small and quick. See below.
 12. `tex.py`, `tex2.py` and `tex3.py` made the images in `tex`. `tex.py` needs the original photos and video frames, and `tex2.py` needs pictures from the downloaded models. They are not in this repository. `tex4.py` draws the football game on the TVs and takes the photographed shelves out of the invader mural. `tex5.py` cuts the products out of photos and draws the fronts of the machines. The product photos are not in this repository, and without them it only draws the fronts. `lib/artofbreak.jpg` holds the two posters and `lib/hand.woff` the font of the buttons.
-13. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `test_mac.js` sits down at an iMac, uses the desktop and checks that it leaves no memory behind. `test_vend.js` buys, eats and drinks. `test_mix.js` moves the sliders of the sound panel and measures what is left to hear. `shot.js` takes pictures. `test_npc.js` checks the bocal staff character. All of them need Playwright. `test_voice.js` checks with 32 made-up visitors who gets the microphone and how many lines one page holds. `test_wallet.js` checks the wallet and needs only Node.
+13. `test2.js` walks every route and rides the elevator. `ui2.js` tests the controls and the sound at computer and phone size. `test_mac.js` sits down at an iMac, uses the desktop and checks that it leaves no memory behind. `test_vend.js` buys, eats and drinks. `test_mix.js` moves the sliders of the sound panel and measures what is left to hear. `shot.js` takes pictures. `test_npc.js` checks the bocal staff character. All of them need Playwright. `test_voice.js` checks with 32 made-up visitors who gets the microphone and how many lines one page holds. `test_wallet.js` checks the wallet of the page and `test_bank.mjs` the rules, the database and the server behind it. Both need only Node. `node test_net.js money` plays it all with two visitors and a real local database.
 14. `crowd.js` shows the other visitors and talks to `server.js`. `chat.js` runs the global text chat, `ping.js` finds out whom an @ calls, `greet.js` shows a handshake, `shake.js` holds its rules for the page and the server, `hand.js` gives the right hand its fingers, `people.js` draws and moves them, `voice.js` carries the voices, `staff.js` holds the rounds and the lines of the guard and the cook for the page and the server, `talk.js` shows them, `board.js` shows the chess tables and the window with the game, `pieces.js` moves the pieces on the tables, `chess.js` holds the rules of chess and the tables for the page and the server, `lift.js` is the elevator that the page and the server share, `closet.js` is the panel where you change your character, `wear.js` puts the clothes on a body, and `looks.js` checks what somebody may wear. The server uses `looks.js` too. `wear.json` lists every garment and colour, and what each character wears first. `npc.js` is the grumpy member of staff of the bocal, who walks all over floor 3 and runs away from somebody who beats him a lot. Every page moves its own one, so nobody else sees your punches.
 15. `humans.py` and `humans.mjs` made the characters in `people` from free MakeHuman bodies and recorded steps. `cast.py` lists their bodies and faces. A garment hangs on the skin, so each one exists once and fits everybody. `node thumbs.js` draws the small pictures for the panel. You only need these files to change a body or a garment. The first lines of `humans.py` say what to download. `santa.py` makes Santa and his clothes out of the finished files and needs no download.
 16. `test_net.js` lets two visitors meet on a real server on your computer. They walk, talk, mute each other, share the elevator, change their clothes, sit down, drive, hit each other and lose the line. Run it after `bash pack2.sh`. `node test_closet.js` checks which assets load, times a prepared switch and checks rapid changes.

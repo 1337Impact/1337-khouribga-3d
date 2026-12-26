@@ -23,12 +23,13 @@ const SOURCE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SOURCE, '..');
 const PY = process.env.PY || (existsSync(path.join(SOURCE, 'v/bin/python')) ? 'v/bin/python' : 'python3');
 
-const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'staff'];
+const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'staff', 'money'];
 
 // All runnable test tasks.
 const TASKS = {
   // Fast Node-only unit tests (no build, no browser)
   'unit:wallet': {cmd: ['node', 'test_wallet.js'], type: 'unit'},
+  'unit:bank':   {cmd: ['node', 'test_bank.mjs'], type: 'unit'},
   'unit:visitor': {cmd: ['node', 'test_visitor.mjs'], type: 'unit'},
   'unit:trail':  {cmd: ['node', 'test_trail.mjs'], type: 'unit'},
   'unit:lift':   {cmd: ['node', 'test_lift.mjs'], type: 'unit'},
@@ -89,7 +90,7 @@ const GROUPS = {
   mac: ['mac:pc', 'mac:phone', 'mac:memory'],
   drive: ['drive:routes', 'drive:sim', 'unit:fleet', 'net:drive'],
   vend: ['vend:ui', 'unit:wallet'],
-  wallet: ['unit:wallet', 'vend:ui'],
+  wallet: ['unit:wallet', 'unit:bank', 'vend:ui', 'net:money'],
   disco: ['disco:ui', 'view'],
   view: ['view'],
   cats: ['cats:way', 'cats:sim', 'unit:pet', 'net:pet'],
@@ -141,7 +142,7 @@ const RULES = [
   [/^source\/test_lost\.js$/, ['lost']],
   [/^source\/test_net\.js$/, ALL_NET_IDS],
   [/^source\/cats_way\.py$/, ['cats:way']],
-  [/^source\/test_(wallet|visitor|trail|lift|chat|fleet|shake|pet|chess|staff)\.(m?js)$/, []], // covered by always-on unit tests
+  [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|chess|staff)\.(m?js)$/, []], // covered by always-on unit tests
   [/^source\/test\.mjs$/, []],
 
   // Indoor geometry & lighting
@@ -163,7 +164,7 @@ const RULES = [
   [/^source\/menu\.js$/, ['ui:pc', 'ui:phone', 'net:menu']],
 
   // iMac & seating
-  [/^source\/(sit|chair|mac)\.js$|^source\/mac\.css$/, ['mac:pc', 'mac:phone', 'mac:memory', 'net:sit']],
+  [/^source\/(sit|chair|mac)\.js$|^source\/mac\.css$/, ['mac:pc', 'mac:phone', 'mac:memory', 'net:sit', 'net:money']],
 
   // Vehicles & driving
   [/^source\/(ride|drive|engine|fleet|rides)\.js$|^source\/drive\.css$|^source\/(engines|rides)\.py$|^source\/rides\.mjs$|^source\/lib\/rides\.bin$/, ['drive:routes', 'drive:sim', 'net:drive']],
@@ -173,7 +174,7 @@ const RULES = [
   [/^source\/(cats|pet|stroke)\.js$|^source\/cats\.(py|mjs)$|^source\/cats\//, ['cats:sim', 'net:pet']],
 
   // Vending & wallet
-  [/^source\/(vend|wallet)\.js$|^source\/items\.json$/, ['vend:ui']],
+  [/^source\/(vend|wallet|reward|bank)\.js$|^source\/items\.json$/, ['vend:ui', 'mac:pc', 'net:money']],
 
   // Disco & local view toggles
   [/^source\/(disco|show)\.js$|^source\/disco\.py$/, ['disco:ui', 'view', 'cats:sim']],
@@ -186,7 +187,7 @@ const RULES = [
   [/^source\/(chess|board|pieces)\.js$/, ['net:chess', 'net:sit']],
   [/^source\/(shake|greet|hand)\.js$/, ['net:shake']],
   [/^source\/(closet|wear|looks|thumbs)\.js$|^source\/wear\.json$|^source\/(humans|santa|cast)\.(py|mjs)$|^source\/people\//, ['closet:ui', 'net:look']],
-  [/^source\/(people|crowd)\.js$/, ['net:meet', 'net:sit', 'net:shake', 'net:pet', 'net:look']],
+  [/^source\/(people|crowd)\.js$/, ['net:meet', 'net:sit', 'net:shake', 'net:pet', 'net:look', 'net:money']],
   [/^source\/server\.js$|^(functions|rooms)\/|^wrangler\.jsonc$/, ALL_NET_IDS],
 ];
 
