@@ -157,3 +157,23 @@ These offline asset generators only run rarely when authoring new assets, so the
 - `source/humans.py` & `source/santa.py` (`hang()`): Uses a per-vertex Python loop calling `np.linalg.lstsq` on 2×3 matrices. Vectorizing the 2×2 Gram matrix closed-form projection in NumPy would give an estimated **10×–30×** speedup when rebuilding `people/`.
 - `source/engines.py`: Uses similar scalar/loop harmonic synthesis as `disco.py` (can reuse the same `irfft` wavetable + smooth-FFT approach if engine loops are regenerated frequently).
 - `source/tex4.py`: Pixel-by-pixel procedural texture loops that could be vectorized in NumPy if textures are regenerated often.
+
+---
+
+## Automated PR Performance Gate (GitHub Actions)
+
+`.github/workflows/perf.yml` runs `source/perf_ci.mjs` on every pull request touching `site/` or `source/` (using free `ubuntu-latest` SwiftShader runners on this public repo) and posts/updates a base-vs-PR comparison comment (`<!-- perf-ci-report -->`) plus a job summary:
+
+- **Hard gates (fail PR on regression)**:
+  - Zero runtime/console errors on `/` and `/dormitory`
+  - First-walk download budget (`<= max(1.85 MiB, base + 0.15 MiB)`) and largest file (`<= 24.0 MiB` under Cloudflare's 25 MiB cap)
+  - Stationary `gl.bufferSubData` calls/frame across 6 campus views (`<= max(2, base)`)
+  - Draw call and triangle count bounds per view
+- **Informational metrics**: `Solid.build()` median ms, total `site/` size, and WebGL texture/geometry counts.
+- **Local usage**:
+  ```bash
+  # SwiftShader CI parity mode
+  node source/perf_ci.mjs site source /tmp/perf.json
+  # Hardware GPU mode (Vulkan)
+  GPU=1 node source/perf_ci.mjs site source /tmp/perf.json
+  ```

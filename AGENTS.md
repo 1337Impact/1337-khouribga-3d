@@ -10,6 +10,7 @@ This file gives engineering and performance rules for any AI coding agent workin
   - `bash pack2.sh` — full rebuild (never ship `site/` built with `FAST=1`, and never merge if `page.py` prints a rebake `WARNING`).
   - `bash pack2.sh --page` — fast JS/HTML/CSS-only rebuild.
   - `node test.mjs` — change-aware parallel tests (`node test.mjs --unit` for instant unit tests, `node test.mjs --all` before merging).
+  - `node perf_ci.mjs ../site . /tmp/perf.json` — deterministic CI performance & asset budget check (runs automatically on PRs via `.github/workflows/perf.yml`; set `GPU=1` locally to use hardware Vulkan).
   - Never commit `source/out/`, videos, keys, or tokens.
 
 ## Performance Rules for Future Features

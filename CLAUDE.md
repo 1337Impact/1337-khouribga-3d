@@ -42,7 +42,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 **Shared.** Small changes only, after you pull main.
 
 * `source/mats.py`, `source/export.py`, `source/app2.js`, `source/page2.html`, `source/posthog.js`
-* `source/bake.py`, `source/light.py`, `source/page.py`, `source/pack2.sh`, `source/pics.py`, `source/squeeze.mjs`, `source/files.js`, `source/test.mjs`
+* `source/bake.py`, `source/light.py`, `source/page.py`, `source/pack2.sh`, `source/pics.py`, `source/squeeze.mjs`, `source/files.js`, `source/test.mjs`, `source/perf_ci.mjs`
 * `source/requirements.txt`, `source/package.json`, `source/package-lock.json`
 * `CREDITS.md`, `CLAUDE.md`, `AGENTS.md`, `agent.md`, `docs/PERFORMANCE.md`, `.gitignore`
 
@@ -156,5 +156,6 @@ node test.mjs --all
 * Individual test scripts still work on their own (e.g. `node test_drive.js view`, `node test_net.js pet`, `node test2.js none`).
 * Before merging into `main`, run `node test.mjs --all` (or at minimum `node test.mjs` after pulling `main` for small isolated changes) and make sure every task passes and `pack2.sh` prints no rebake warning.
 * When updating the committed `site/` folder, make sure `out/site` was built without `FAST=1` (`bash pack2.sh` or `node test.mjs --all`).
+* Pull requests touching `site/` or `source/` automatically run `.github/workflows/perf.yml` (`node source/perf_ci.mjs`), which checks asset size budgets, `Solid.build()`, stationary WebGL counters (`gl.bufferSubData`, draw calls, triangles), `/dormitory` boot, and console errors against the base branch. Run it locally with `GPU=1 node source/perf_ci.mjs site source /tmp/perf.json` (or without `GPU=1` for SwiftShader CI mode).
 
 Do not commit the videos, `source/out`, keys or tokens.
