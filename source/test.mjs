@@ -174,7 +174,7 @@ const RULES = [
   [/^source\/(cats|pet|stroke)\.js$|^source\/cats\.(py|mjs)$|^source\/cats\//, ['cats:sim', 'net:pet']],
 
   // Vending & wallet
-  [/^source\/(vend|wallet|reward|bank)\.js$|^source\/items\.json$/, ['vend:ui', 'mac:pc', 'net:money']],
+  [/^source\/(vend|wallet|reward|rich|bank)\.js$|^source\/items\.json$/, ['vend:ui', 'mac:pc', 'net:money']],
 
   // Disco & local view toggles
   [/^source\/(disco|show)\.js$|^source\/disco\.py$/, ['disco:ui', 'view', 'cats:sim']],

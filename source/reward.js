@@ -30,10 +30,10 @@ async function fly(e,n){const to=$('#wallet .i').getBoundingClientRect(), a=e.ge
     const go=c.animate(F,{duration:620,delay:k*55,fill:'both',easing:'linear'}); go.onfinish=()=>c.remove(); setTimeout(()=>c.remove(),620+k*55+400); first??=go.finished}
   await Promise.race([first,nap(900)])}
 
-// ---------------------------------------------------------------- the counter at the iMac. m is the news of the server: ms worked, n dirhams of this sitting, left for today. rest says that you did nothing for a while
+// ---------------------------------------------------------------- the counter at the iMac. m is the news of the server: ms worked, n dirhams of this sitting, left for today. rest says that you did nothing for a while, wait that the server does not answer
 let tag=null, last=0;
-export function meter(on,{ms=0,n=0,left=MAC_DAY,rest=false}={}){tag??=$('#earn'); tag.classList.toggle('on',on); if(!on){last=0; return} const full=n>=left, sec=Math.floor(ms/1000), [,b,s]=tag.children;
-  b.textContent=full&&!n?`${wallet.money(MAC_DAY)} today`:n?'+'+wallet.money(n):`${wallet.money(PAY.mac)} a minute`; s.textContent=full?'Enough for today':rest?'Paused':`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`; tag.classList.toggle('rest',rest||full); tag.style.setProperty('--at',full?1:(ms%MINUTE)/MINUTE);
+export function meter(on,{ms=0,n=0,left=MAC_DAY,rest=false,wait=false}={}){tag??=$('#earn'); tag.classList.toggle('on',on); if(!on){last=0; return} const full=n>=left, sec=Math.floor(ms/1000), [,b,s]=tag.children;
+  b.textContent=full&&!n?`${wallet.money(MAC_DAY)} today`:n?'+'+wallet.money(n):`${wallet.money(PAY.mac)} a minute`; s.textContent=full?'Enough for today':wait?'Waiting for the line':rest?'Paused':`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`; tag.classList.toggle('rest',rest||full||wait); tag.style.setProperty('--at',full?1:(ms%MINUTE)/MINUTE);
   if(n>last&&ms){tag.classList.remove('pop'); void tag.offsetWidth; tag.classList.add('pop'); sound.purse(2,.2,.5)} last=n}
 
 // ---------------------------------------------------------------- the list in the bag: how to earn, and how far you are
