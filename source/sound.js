@@ -100,6 +100,8 @@ export function land(force){const to=spot(ear.x,ear.y,ear.z-1.5,.75,3,place==='o
 // a chair takes your weight or lets it go, and an iMac lets you in
 export function sit(down){const to=spot(ear.x,ear.y,ear.z-.8,.6,3,false,.4); if(!to)return; const t=ctx.currentTime; count('sit'); puff(to,t,.3,{type:'lowpass',f:down?700:420,f1:down?240:620,q:.5,v:.5,att:.05}); tone(to,t+.05,.16,{f:down?150:190,f1:down?95:240,v:.12,type:'triangle',att:.03}); puff(to,t+.3,.5,{f:900,f1:600,q:2,v:.09,att:.12})}
 export function purr(x,y,z){const to=spot(x,y,z,.55,1.1,place==='out',.15,'cats'); if(!to)return; count('purr'); play(to,'purr',{rate:rnd(.95,1.05)})}
+// a piece on the board, and a small chord when a game begins or ends
+export function chess(kind){const to=spot(ear.x,ear.y,ear.z-.4,.4,3,false,.3); if(!to)return; const t=ctx.currentTime; count('chess'); if(kind==='start')return [392,523.3].forEach((f,i)=>tone(to,t+i*.12,.5,{f,v:.16,att:.01})); puff(to,t,.05,{f:1900,f1:900,q:1.5,v:.6,att:.002}); tone(to,t,.07,{f:330,f1:190,v:.3,type:'triangle'})}
 export function chime(){const to=spot(ear.x,ear.y,ear.z,.3,3,false,.3); if(!to)return; const t=ctx.currentTime; count('login'); [392,587.3,784].forEach((f,i)=>tone(to,t+i*.07,.9,{f,v:.16,att:.012}))}
 // your fist, and somebody who falls over, see npc.js
 export function punch(x,y,z,kind){const to=spot(x,y,z,kind==='swing'?.5:.9,3,false,.4); if(!to)return; const t=ctx.currentTime; count('punch '+kind); if(kind==='swing')return puff(to,t,.13,{f:500,f1:1500,q:1.2,v:.5,att:.05});

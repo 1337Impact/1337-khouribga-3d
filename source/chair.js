@@ -35,15 +35,16 @@ export function paint(){if(!target)return; tip.set(target.x,target.z+target.h+.5
 export function click(nx,ny){if(!target||cur)return false; if(nx||ny){ray.setFromCamera(new THREE.Vector2(nx,ny),app.cam); ball.center.set(target.x,target.z+target.h+.15,-target.y); if(!ray.ray.intersectsSphere(ball))return false} start(); return true}
 
 // ---------------------------------------------------------------- down and up
-export function start(){if(!target||cur)return; window.watch?.('seat_taken',{seat:target.g?.name??target.kind}); const s=target, c=app.cam, e=c.position, yaw=c.rotation.y, to=s.yaw??(s.kind==='stool'?yaw:Math.atan2(-(e.x-s.x),-e.z-s.y));
-  cur={s,t:app.still?1:0,up:false,armed:false,from:[e.x,e.y,e.z],yaw,pitch:c.rotation.x,to:near(yaw,to),turned:false}; show(null); app.calm(); app.sound(true)}
+// board.js brings its own seat, and how far you look down there
+export function start(s=target,down=-.1){if(!s||cur)return; window.watch?.('seat_taken',{seat:s.g?.name??s.kind}); const c=app.cam, e=c.position, yaw=c.rotation.y, to=s.yaw??(s.kind==='stool'?yaw:Math.atan2(-(e.x-s.x),-e.z-s.y));
+  cur={s,down,t:app.still?1:0,up:false,armed:false,from:[e.x,e.y,e.z],yaw,pitch:c.rotation.x,to:near(yaw,to),turned:false}; show(null); app.calm(); app.sound(true)}
 export function stand(){if(!cur||cur.up)return; cur.up=true; if(app.still)cur.t=0; app.sound(false)}
 // one frame. go says that you want to walk. a key you still hold from the way here does not count
 export function tick(dt,go){if(!cur)return; if(!go)cur.armed=true; else if(cur.armed)stand();
   if(cur.up){cur.t-=dt/.6; if(cur.t<=0){cur=null; app.free()} return}
-  if(cur.turned)return; cur.t=Math.min(1,cur.t+dt/.8); const k=ease(cur.t); app.turn(cur.yaw+(cur.to-cur.yaw)*k,cur.pitch+(-.1-cur.pitch)*k); cur.turned=cur.t===1}
+  if(cur.turned)return; cur.t=Math.min(1,cur.t+dt/.8); const k=ease(cur.t); app.turn(cur.yaw+(cur.to-cur.yaw)*k,cur.pitch+(cur.down-cur.pitch)*k); cur.turned=cur.t===1}
 // where your eyes are
 export function eye(v){const {s,from}=cur, k=ease(clamp(cur.t,0,1)), low=ease(clamp(cur.t*1.5-.5,0,1)); return v.set(from[0]+(s.x-from[0])*k,from[1]+(s.z+Math.max(LOW,s.h+EYE)-from[1])*low,from[2]+(-s.y-from[2])*k)}
 // what the others see, like me() in app2.js
-export const current=()=>cur?.s;
+export const current=()=>cur?.s, seated=()=>cur&&!cur.up?cur.s:null;
 export function body(yaw,pitch){if(!cur)return null; const {s,from}=cur, k=ease(clamp(cur.t,0,1)); return {x:from[0]+(s.x-from[0])*k,y:-from[2]+(s.y+from[2])*k,z:s.z,yaw,pitch,sit:!cur.up&&cur.t>.35}}
