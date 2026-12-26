@@ -19,6 +19,8 @@ const $=s=>document.querySelector(s), LATE=170, SEND=95, G=1, WET=2, CAB=4, OPEN
 const able=/^https?:$/.test(location.protocol)&&'WebSocket' in window, all=new Map(), group=new THREE.Group(), v=new THREE.Vector3();
 let h=null, ws=null, state='off', me=null, body=null, name='', room='', part=1, tries=0, skew=null, sent='', sentAt=0, heard=0, retry=0, news=[], list='';
 export const live=()=>state==='on';
+// for the chat: your own name and those of all others, and whom you muted
+export const who=()=>({me:me?.name??'',names:[...all.values()].map(p=>p.name)}), hushed=id=>voice.S.hushed.has(id);
 export const people=()=>all.values();
 export const near=(c,r)=>{for(const p of all.values())if(p.now&&Math.abs(p.now.z-c[2])<1.4&&Math.hypot(p.now.x-c[0],p.now.y-c[1])<r)return true; return false};
 export const some=f=>{for(const p of all.values())if(p.now&&f(p.now.x,p.now.y,p.now.z))return true; return false};
@@ -108,7 +110,7 @@ async function talk(yes){why=''; try{await voice.mic(yes); if(yes){window.watch?
 function keys(){const v=e=>e.code==='KeyV'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.target.tagName!=='INPUT'; addEventListener('keydown',e=>{if(!v(e)||e.repeat||!live())return; held=e.timeStamp||1; was=voice.S.on; if(!was)talk(true)}); const up=t=>{if(!held)return; const long=t-held>350; held=0; if(was||long)talk(false)}; addEventListener('keyup',e=>{if(e.code==='KeyV')up(e.timeStamp)}); addEventListener('blur',()=>{if(held){held=0; talk(false)}})}
 
 // ---------------------------------------------------------------- what the screen says. names come from strangers, so they are only ever set as text
-function tell(text,sec=4){news.push([text,performance.now()+sec*1000]); if(news.length>3)news.shift()}
+export function tell(text,sec=4){news.push([text,performance.now()+sec*1000]); if(news.length>3)news.shift()}
 const row=(text,kind)=>{const e=document.createElement('div'); e.textContent=text; e.className=kind; return e};
 let open=null, seen=''; function show(){const now=performance.now(), n=all.size, on=voice.S.on; news=news.filter(x=>x[1]>now);
   const lines=[[state==='on'?n?n+1+' people here':'You are the first one here':'Playing alone. Looking for the others.','n'],...(voice.talking()?[['You','t']]:[]),...[...all.values()].filter(p=>p.mic&&voice.talking(p.id)).slice(0,5).map(p=>[p.name,'t']),...news.map(x=>[x[0],'told'])], key=JSON.stringify(lines); if(key!==seen){seen=key; $('#who').replaceChildren(...lines.map(l=>row(...l)))}

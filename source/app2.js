@@ -255,7 +255,7 @@ $('#go').onclick=()=>{if(!menu.done())start()}; $('#pause').onclick=stop;
 let letGo=0, frees=0;   // the menu frees the mouse for a moment while you walk. that is no pause. after a quick Tab the mouse is locked again before we hear that it was free, so a new lock forgets it too
 const free=()=>{const on=document.pointerLockElement===cv; if(on){letGo=++frees; document.exitPointerLock()} return on};
 mix.panel($('#mixer')); menu.init({walking:()=>begun&&!paused()&&!seat.busy()&&!vend.shown&&!chat.on()&&!board.shown(),free,lock:grab,rest:stop,shows:k=>{closet.panel(k==='look'); chat.panel(k==='mchat'); stale=true}});
-chat.init({can:()=>begun&&!paused()&&!seat.busy()&&!vend.shown&&!menu.peek()&&!menu.side()&&document.body.classList.contains('online'),stop:stopMove,free,lock:grab,esc:menu.esc,send:crowd.chat,live:crowd.live}); closet.init(()=>menu.panel('look'));
+chat.init({can:()=>begun&&!paused()&&!seat.busy()&&!vend.shown&&!menu.peek()&&!menu.side()&&document.body.classList.contains('online'),stop:stopMove,free,lock:grab,esc:menu.esc,send:crowd.chat,live:crowd.live,who:crowd.who,hushed:crowd.hushed,tell:crowd.tell,ring:sound.note}); closet.init(()=>menu.panel('look'));
 // loading. LOAD is the drawing in page2.html. every stage lets the browser breathe, so the drawing keeps moving
 const LOAD=window.LOAD, breathe=()=>new Promise(ok=>{let d=0; const f=()=>{if(!d++)ok()}; requestAnimationFrame(()=>setTimeout(f,0)); setTimeout(f,60)}), stage=async(p,s)=>{LOAD.set(p,s); await breathe(); await back()};
 const oops=e=>{LOAD.fail('The campus did not load. Reload the page, or update your browser.'); watchError(e); console.error(e)};

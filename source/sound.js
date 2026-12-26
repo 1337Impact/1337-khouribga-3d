@@ -43,7 +43,7 @@ function start(){
   master=gain(muted?0:.9,lim); N.outGain=gain(1,master); out=filt('lowpass',18000,.3,N.outGain); inn=gain(1,master);
   // the echo of a hard room
   const sr=ctx.sampleRate, ir=ctx.createBuffer(2,Math.floor(1.5*sr),sr); for(let c=0;c<2;c++){const a=low(white(ir.length),3800); for(let i=0;i<a.length;i++)a[i]*=Math.exp(-i/sr*4.6)*Math.min(1,i/200); ir.copyToChannel(level(a,.05),c)} const cv=ctx.createConvolver(); cv.buffer=ir; wet=gain(0); wet.connect(cv); cv.connect(master);
-  voices=gain(mix.level('voices'),master); bus=Object.fromEntries(mix.KINDS.filter(([k])=>k!=='disco').map(([k])=>[k,{out:gain(mix.level(k),out),inn:gain(mix.level(k),inn),wet:gain(mix.level(k),wet)}]));
+  voices=gain(mix.level('voices'),master); bus=Object.fromEntries(mix.KINDS.filter(([k])=>k!=='disco').map(([k])=>[k,{out:gain(mix.level(k),out),inn:gain(mix.level(k),inn),wet:gain(mix.level(k),wet)}])); bus.chat={out:gain(mix.level('chat'),master)};   // the chat rings in your ear and not in the room
   N.fan=bed('fan',bus.things.inn); recordings();
   // compressors of fridges and vending machines: mains hum
   N.hum=gain(0,bus.things.inn); for(const [f,v] of [[50,.5],[100,.35],[150,.12],[200,.06]]){const o=ctx.createOscillator(); o.frequency.value=f; o.connect(gain(v,N.hum)); o.start()}
@@ -103,6 +103,8 @@ export function purr(x,y,z){const to=spot(x,y,z,.55,1.1,place==='out',.15,'cats'
 // a piece on the board, and a small chord when a game begins or ends
 export function chess(kind){const to=spot(ear.x,ear.y,ear.z-.4,.4,3,false,.3); if(!to)return; const t=ctx.currentTime; count('chess'); if(kind==='start')return [392,523.3].forEach((f,i)=>tone(to,t+i*.12,.5,{f,v:.16,att:.01})); puff(to,t,.05,{f:1900,f1:900,q:1.5,v:.6,att:.002}); tone(to,t,.07,{f:330,f1:190,v:.3,type:'triangle'})}
 export function chime(){const to=spot(ear.x,ear.y,ear.z,.3,3,false,.3); if(!to)return; const t=ctx.currentTime; count('login'); [392,587.3,784].forEach((f,i)=>tone(to,t+i*.07,.9,{f,v:.16,att:.012}))}
+// somebody wrote in the chat: one low, round note. a ping is two. both start slowly, so nobody jumps, and a busy chat rings once every two seconds at most
+let rang=-9; export function note(ping){if(!live())return; const t=ctx.currentTime; if(t-rang<(ping?.5:2))return; rang=t; count(ping?'ping':'message'); const to=filt('lowpass',1400,.3,bus.chat.out); (ping?[[440,0],[587.3,.16]]:[[440,0]]).forEach(([f,d])=>tone(to,t+d,.6,{f,v:ping?.04:.025,att:.03}))}
 // your fist, and somebody who falls over, see npc.js
 export function punch(x,y,z,kind){const to=spot(x,y,z,kind==='swing'?.5:.9,3,false,.4); if(!to)return; const t=ctx.currentTime; count('punch '+kind); if(kind==='swing')return puff(to,t,.13,{f:500,f1:1500,q:1.2,v:.5,att:.05});
   tone(to,t,.14,{f:150,f1:58,v:.8}); puff(to,t,.07,{f:1300,f1:500,q:.8,v:.9}); tone(to,t+.05,.2,{f:rnd(300,360),f1:190,v:.10,type:'sawtooth',att:.02}); if(kind==='fall'){tone(to,t+.55,.22,{f:95,f1:42,v:.9}); puff(to,t+.55,.18,{type:'lowpass',f:700,f1:200,q:.6,v:.9})}}
@@ -180,4 +182,4 @@ export function setup(data,dyn,button){
   setTimeout(()=>{if(!ctx)raw??=build()},400)} // ready before the first click, so the click does not stutter
 // what engine.js needs to play the vehicles into the same rooms
 export const kit=()=>ctx&&{ctx,inn:bus.cars.inn,wet:bus.cars.wet,puff,tone,live,bufs};
-export const S={log:{},get muted(){return muted},get quiet(){return quiet()},get ctx(){return ctx},get master(){return master},get voices(){return voices},get bus(){return bus},get disco(){return mix.level('disco')},get beds(){return N},get pieces(){return CLIPS.filter(k=>bufs[k]).length}};
+export const S={log:{},note,get muted(){return muted},get quiet(){return quiet()},get ctx(){return ctx},get master(){return master},get voices(){return voices},get bus(){return bus},get disco(){return mix.level('disco')},get beds(){return N},get pieces(){return CLIPS.filter(k=>bufs[k]).length}};
