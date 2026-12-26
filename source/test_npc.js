@@ -2,7 +2,7 @@
 const {chromium}=require('playwright'), path=require('node:path'); let bad=0; const ok=(what,yes,more='')=>{console.log(`${yes?'ok   ':'FAIL '}${what} ${more}`); if(!yes)bad++};
 (async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}), p=await b.newPage({viewport:{width:560,height:360}}), er=[], asked=new Set(); p.on('pageerror',e=>er.push(e.message));
   try{
-  await p.route('http://localhost/**',r=>{const f=new URL(r.request().url()).pathname; asked.add(path.basename(f).split('.')[0]); return r.fulfill({path:path.join(__dirname,'out/site',f==='/'?'index.html':f)})});
+  await p.route('http://localhost/**',r=>{const f=new URL(r.request().url()).pathname; asked.add(path.basename(f).split('.')[0]); if(f==='/lang')return r.fulfill({json:{lang:'ary'}}); return r.fulfill({path:path.join(__dirname,'out/site',f==='/'?'index.html':f)})});
   await p.goto('http://localhost/'); await p.waitForFunction('window.T&&T.ready',null,{timeout:120000}); await p.click('#go'); await p.evaluate(()=>{T.Q.refl=false}); const n=k=>p.evaluate(k=>T.npc.debug.s[k],k), frames=n=>p.evaluate(n=>new Promise(r=>{const f=()=>n--?requestAnimationFrame(f):r();f()}),n);
   ok('he does not load on the ground floor',!await p.evaluate('!!T.npc.debug.man')&&!asked.has('people_tops_hoodie'));
   // the way he walks: no walls and no furniture on it
@@ -24,8 +24,8 @@ const {chromium}=require('playwright'), path=require('node:path'); let bad=0; co
   await stand(1.3); await frames(12); ok('you can aim at him',await p.evaluate('T.npc.aimed()')); ok('the hint says so',/punch/.test(await p.textContent('#hint')),await p.textContent('#hint')); await p.waitForTimeout(1200); await shot('talk'); await p.evaluate(()=>{T.npc.debug.s.said=0}); await p.waitForTimeout(4500); await shot('cross');
   await stand(1.3,true); await frames(4); ok('not when you look away',!await p.evaluate('T.npc.aimed()')); await stand(2.6); await frames(4); ok('not from far away',!await p.evaluate('T.npc.aimed()')); const none=await p.evaluate(()=>{T.act(); return T.npc.debug.s.hits}); ok('no punch from there',none===0);
   // through a click and through E
-  await p.evaluate(()=>{window.heard=[]; window.watch=(...a)=>heard.push(a)});
-  await stand(1.2); await frames(6); await p.mouse.click(280,180); await p.waitForFunction('T.npc.debug.s.hits===1',null,{timeout:20000}); ok('a click punches',true); await shot('hit');
+  await p.evaluate(()=>{window.heard=[]; window.watch=(...a)=>heard.push(a); window.drawn=[]; const o=CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText=function(t,...a){drawn.push(t); return o.call(this,t,...a)}});
+  await stand(1.2); await frames(6); await p.mouse.click(280,180); await p.waitForFunction('T.npc.debug.s.hits===1',null,{timeout:20000}); ok('a click punches',true); ok('he shouts in Darija for a visitor in Morocco',await p.evaluate(()=>drawn.includes('Wa chnooo?!'))); await shot('hit');
   await stand(1.2); await p.waitForTimeout(600); await frames(4); await p.keyboard.press('e'); await p.waitForFunction('T.npc.debug.s.hits===2',null,{timeout:20000}); ok('E punches',true);
   await stand(1.2); await p.waitForTimeout(600); await frames(4); await p.evaluate(()=>{T.act(); T.act(); T.act()}); await p.waitForFunction('T.npc.debug.s.hits>=3',null,{timeout:20000}); await p.waitForTimeout(900); await frames(4); ok('three quick clicks are one punch',await n('hits')===3,await n('hits')); ok('PostHog hears of the punches once',await p.evaluate(()=>JSON.stringify(heard))==='[["staff_punched"]]',await p.evaluate(()=>JSON.stringify(heard)));
   // the fourth punch is too much
