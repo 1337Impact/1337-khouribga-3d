@@ -29,12 +29,32 @@ function tuck(g,P,X){const [cx,cy,cz,tilt,rx,rz,high]=g.h.cap, s=g.h.scale.map((
 // two garments that were not made for each other. the waist of the trousers and the skin go under the top.
 // every corner of X looks for the nearest place on the other garment and moves along its normal until it is under it
 // N holds the normals of X, because only places that face the same way count, not the inside of a jacket. use leaves out corners that do not matter
-function part({X:Y,g},X,N,gap,use=()=>true){const src=g.src, n=normals(Y,g.idx.subarray(0,g.h.lod[0]),src), S=[]; let lo=9,hi=-9; for(let i=0;i<X.length/3;i++)if(use(i)){lo=Math.min(lo,X[i*3+1]); hi=Math.max(hi,X[i*3+1])}
-  const put=(p,q)=>{if(p[1]<lo-.03||p[1]>hi+.03)return; const l=Math.hypot(...q)||1; S.push(...p,q[0]/l,q[1]/l,q[2]/l)}, at=(A,i)=>[A[i*3],A[i*3+1],A[i*3+2]];
-  for(let i=0;i<Y.length/3;i++)put(at(Y,i),at(n,i)); for(let i=0;i<g.h.lod[0];i+=3){const t=[0,1,2].map(k=>src[g.idx[i+k]]), mid=A=>[0,1,2].map(k=>t.reduce((s,v)=>s+A[v*3+k],0)/3); put(mid(Y),mid(n))}
-  const F=new Float32Array(S); for(let c=0;c<X.length/3;c++){if(!use(c))continue; const i=c*3, X0=X[i],X1=X[i+1],X2=X[i+2],a=N[i],e=N[i+1],f=N[i+2]; let best=.0036, b=-1;
-    for(let j=0;j<F.length;j+=6){const x=X0-F[j],y=X1-F[j+1],z=X2-F[j+2],q=x*x+y*y+z*z; if(q>.0036||a*F[j+3]+e*F[j+4]+f*F[j+5]<=0)continue; if(q<best){best=q;b=j}} if(b<0)continue;
-    const d=(X0-F[b])*F[b+3]+(X1-F[b+1])*F[b+4]+(X2-F[b+2])*F[b+5], beside=Math.sqrt(Math.max(0,best-d*d)), move=Math.min(0,-gap-d)*(1-Math.min(1,Math.max(0,(beside-.012)/.04))); for(let k=0;k<3;k++)X[i+k]+=F[b+3+k]*move}}
+// spatial hash grid (6 cm cells) over top's vertices and LOD0 face centroids, reused across legs and skin passes
+function grid({X:Y,g}){const src=g.src, I=g.idx, n0=g.h.lod[0], nv=Y.length/3, nt=n0/3, n=normals(Y,I.subarray(0,n0),src), F=new Float32Array((nv+nt)*6);
+  let k=0, x0=9, y0=9, z0=9, x1=-9, y1=-9, z1=-9;
+  const put=(px,py,pz,nx,ny,nz)=>{const l=Math.hypot(nx,ny,nz)||1; F[k]=px; F[k+1]=py; F[k+2]=pz; F[k+3]=nx/l; F[k+4]=ny/l; F[k+5]=nz/l; k+=6;
+    if(px<x0)x0=px; if(px>x1)x1=px; if(py<y0)y0=py; if(py>y1)y1=py; if(pz<z0)z0=pz; if(pz>z1)z1=pz};
+  for(let i=0;i<nv;i++){const o=i*3; put(Y[o],Y[o+1],Y[o+2],n[o],n[o+1],n[o+2])}
+  for(let i=0;i<n0;i+=3){const a=src[I[i]]*3, b=src[I[i+1]]*3, c=src[I[i+2]]*3;
+    put((Y[a]+Y[b]+Y[c])/3,(Y[a+1]+Y[b+1]+Y[c+1])/3,(Y[a+2]+Y[b+2]+Y[c+2])/3,(n[a]+n[b]+n[c])/3,(n[a+1]+n[b+1]+n[c+1])/3,(n[a+2]+n[b+2]+n[c+2])/3)}
+  const R=.06, inv=1/R, nx=Math.max(1,Math.floor((x1-x0)*inv)+1), ny=Math.max(1,Math.floor((y1-y0)*inv)+1), nz=Math.max(1,Math.floor((z1-z0)*inv)+1), count=k/6;
+  const head=new Int32Array(nx*ny*nz).fill(-1), next=new Int32Array(count);
+  for(let p=0;p<count;p++){const o=p*6, ix=Math.floor((F[o]-x0)*inv), iy=Math.floor((F[o+1]-y0)*inv), iz=Math.floor((F[o+2]-z0)*inv), h=(iz*ny+iy)*nx+ix; next[p]=head[h]; head[h]=p}
+  return {F,x0,y0,z0,inv,nx,ny,nz,head,next}}
+function part(top,X,N,gap,use=()=>true){const G=top._grid??=grid(top), {F,x0,y0,z0,inv,nx,ny,nz,head,next}=G;
+  let lo=9,hi=-9; for(let i=0;i<X.length/3;i++)if(use(i)){const y=X[i*3+1]; if(y<lo)lo=y; if(y>hi)hi=y}
+  const yLo=lo-.03, yHi=hi+.03;
+  for(let c=0;c<X.length/3;c++){if(!use(c))continue; const i=c*3, X0=X[i],X1=X[i+1],X2=X[i+2],a=N[i],e=N[i+1],f=N[i+2];
+    const cx=Math.floor((X0-x0)*inv), cy=Math.floor((X1-y0)*inv), cz=Math.floor((X2-z0)*inv);
+    if(cx<-1||cx>nx||cy<-1||cy>ny||cz<-1||cz>nz)continue;
+    const ix0=Math.max(0,cx-1), ix1=Math.min(nx-1,cx+1), iy0=Math.max(0,cy-1), iy1=Math.min(ny-1,cy+1), iz0=Math.max(0,cz-1), iz1=Math.min(nz-1,cz+1);
+    let best=.0036, b=-1;
+    for(let iz=iz0;iz<=iz1;iz++)for(let iy=iy0;iy<=iy1;iy++){const row=(iz*ny+iy)*nx;
+      for(let ix=ix0;ix<=ix1;ix++)for(let p=head[row+ix];p>=0;p=next[p]){const j=p*6, fy=F[j+1]; if(fy<yLo||fy>yHi)continue;
+        const x=X0-F[j],y=X1-fy,z=X2-F[j+2],q=x*x+y*y+z*z; if(q>.0036||a*F[j+3]+e*F[j+4]+f*F[j+5]<=0)continue; if(q<best||q===best&&j<b){best=q;b=j}}}
+    if(b<0)continue;
+    const d=(X0-F[b])*F[b+3]+(X1-F[b+1])*F[b+4]+(X2-F[b+2])*F[b+5], beside=Math.sqrt(Math.max(0,best-d*d)), move=Math.min(0,-gap-d)*(1-Math.min(1,Math.max(0,(beside-.012)/.04)));
+    X[i]+=F[b+3]*move; X[i+1]+=F[b+4]*move; X[i+2]+=F[b+5]*move}}
 
 // ---------------------------------------------------------------- the materials
 // skin: the alpha of the picture is where a beard grows, zone is where hair lies over it. cloth: the grey picture takes the colour, zone is the part that never takes it, like the shirt under a jacket, and the alpha holds the print
