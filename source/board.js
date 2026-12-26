@@ -2,7 +2,7 @@
 // Then both get a window with the game. chess.js holds the rules, and the server keeps the tables, checks every move and runs the clocks. This file only shows them.
 // Whoever sits on a chair of a chess table has that seat, however they sat down, and whoever stands up gives it back. crowd.js calls news(), sync(), lost() and update(), app2.js the rest.
 import * as THREE from 'three';
-import * as chair from './chair.js';
+import * as chair from './chair.js'; import * as pieces from './pieces.js';
 import {AWAY,moves,make,find,write,replay,begin,check,short,square} from './chess.js';
 const $=s=>document.querySelector(s), REACH=2.1, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), now=()=>performance.now();
 let app=null, net=null, box=null, tables=[], rows=new Map(), target=null, asked=null, askedAt=0;   // asked: the seat we told the server about
@@ -10,8 +10,10 @@ let g=null, at=0, open=false, sent='', pick=-1, up=null, sure=0, poked=0, flip=f
 let pos=begin(), done='', list=[], drawn='';                                             // the position after the moves in done, and how people write them
 
 // app: cam, solid, popup, touch, taken(seat), say, tone(kind), open() and close() for the mouse. the order of data.inst numbers the tables, so everybody online needs the same one
-export function setup(a){app=a; tables=a.inst.filter(q=>q[0]==='chess').map(([,,x,y,z],i)=>({i,x,y,z,seats:[-1,1].map(k=>chair.at(x+k*.63,y,z-.6))}));
-  a.popup.onclick=()=>sit(); build()}
+export function setup(a){app=a; tables=a.inst.filter(q=>q[0]==='chess').map(([,,x,y,z,r],i)=>({i,x,y,z,seats:[-1,1].map(k=>chair.at(x+k*.63*Math.cos(r*Math.PI/180),y+k*.63*Math.sin(r*Math.PI/180),z-.6))}));
+  a.popup.onclick=()=>sit(); build(); for(const i of rows.keys())lay(i)}
+// the pieces on table i. mv is the newest move, without it they all go straight to their places
+const games=new Map(); function lay(i,mv){const r=rows.get(i); if(!r||r.m===undefined){games.delete(i); return pieces.set(i,null)} let p=games.get(i), m=null; if(mv&&p){m=find(p,mv); if(m)p=make(p,m)} if(!m)p=replay(r.m); games.set(i,p); pieces.set(i,p.b,r.w,m)}
 export function init(n){net=n}   // send, id(), live()
 const mine=()=>{const id=net?.live()?net.id():0; if(id)for(const [i,r] of rows)for(const s of [0,1])if(r.s[s]?.[0]===id)return {i,s}; return null};
 const place=q=>{if(q)for(const t of tables){const s=t.seats.indexOf(q); if(s>=0)return {i:t.i,s}} return null};
@@ -21,11 +23,12 @@ export const taken=q=>{const p=place(q), r=p&&rows.get(p.i)?.s[p.s]; return !!r&
 export const shown=()=>open&&g!==null, holds=()=>g!==null&&!g.over, aimed=()=>target!==null;
 
 // ---------------------------------------------------------------- what the server says
-export function sync(l){rows=new Map((l??[]).map(r=>[r.i,r])); asked=null; if(!mine()&&g){g=null; hide()} paint(true)}
-export function lost(){rows.clear(); asked=null; sent=''; paint(true)}
+export function sync(l){for(const i of games.keys())pieces.set(i,null); games.clear(); rows=new Map((l??[]).map(r=>[r.i,r])); for(const i of rows.keys())lay(i); asked=null; if(!mine()&&g){g=null; hide()} paint(true)}
+export function lost(){for(const i of games.keys())pieces.set(i,null); games.clear(); rows.clear(); asked=null; sent=''; paint(true)}
 export function news(m){
   if(m.no){app?.say('Somebody else took that seat'); if(chair.on())chair.stand(); return}
-  if(m.s){const q=mine(); rows.set(m.i,m); foe=other()?.[1]??foe; if(q?.i===m.i&&mine()&&g?.over&&!other())g.again=[false,false]; return paint(true)}
+  if(m.mv){const r=rows.get(m.i); if(r?.m!==undefined){r.m+=(r.m?' ':'')+m.mv; lay(m.i,m.mv)} return}
+  if(m.s){const q=mine(), was=rows.get(m.i); rows.set(m.i,m); if(was?.m!==m.m||was?.w!==m.w)lay(m.i); foe=other()?.[1]??foe; if(q?.i===m.i&&mine()&&g?.over&&!other())g.again=[false,false]; return paint(true)}
   if(!m.g||!mine()||mine().i!==m.i)return; foe=other()?.[1]??foe; const old=g, fresh=!old||old.over&&!m.g.over; g=m.g; at=now(); sent=''; if(fresh||pick>=0&&!own(pick))pick=-1; if(fresh||g.over)up=null; sure=0; poked=0; follow();
   if(fresh){flip=side()===1; show()} if(fresh||g.over&&!old.over)app?.tone('start'); else if(g.m!==old.m)app?.tone('move'); paint(true)}
 const other=()=>{const q=mine(); return q&&rows.get(q.i)?.s[1-q.s]}, side=()=>{const q=mine(); return q?g.w===q.s?0:1:0}, name=()=>foe||'Your opponent'; let foe='';   // foe: who plays against you, also after they left
@@ -45,7 +48,7 @@ export function look(free){if(!app)return; let b=null, v=-1; const c=app.cam.pos
   let text='', s=-1; if(b){const r=rows.get(b.i)?.s??[null,null], n=r.filter(Boolean); s=seat(b); text=n.length===2?`${n[0][1]} and ${n[1][1]} are playing`:s<0?'':n.length?`Play chess against ${n[0][1]}`:'Play chess'; if(!text)b=null}
   target=b&&{t:b,s}; if(text!==said){said=text; const [e,k]=app.popup.children; app.popup.classList.toggle('on',!!text); if(text){e.textContent=text; k.hidden=s<0}}}
 export function point(){if(!target)return; const t=target.t; tip.set(t.x,t.z+.36,-t.y).project(app.cam); app.popup.style.transform=`translate(${clamp((tip.x+1)/2*innerWidth,130,innerWidth-130).toFixed(1)}px,${clamp((1-tip.y)/2*innerHeight,70,innerHeight-60).toFixed(1)}px) translate(-50%,-100%)`}
-function sit(){if(!target||target.s<0||chair.on())return false; const {t,s}=target, q=t.seats[s]; target=null; said=''; app.popup.classList.remove('on'); chair.start(q,-Math.atan2(Math.max(1.12,q.h+.66)-(t.z-q.z)-.02,.63)); return true}   // you look down at the pieces
+function sit(){if(!target||target.s<0||chair.on())return false; const {t,s}=target, q=t.seats[s]; target=null; said=''; app.popup.classList.remove('on'); chair.start(q,-Math.atan2(Math.max(1.12,q.h+.66)-(t.z-q.z)-.02,Math.hypot(t.x-q.x,t.y-q.y))); return true}   // you look down at the pieces
 export function click(nx,ny){if(!target||target.s<0)return false; const t=target.t; ray.setFromCamera(new THREE.Vector2(nx,ny),app.cam); ball.center.set(t.x,t.z+.1,-t.y); return ray.ray.intersectsSphere(ball)&&sit()}
 // E. true means nothing else hears the key
 export function act(){if(shown())return true; if(g&&(!g.over||other())){show(); return true} return sit()}

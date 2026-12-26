@@ -53,7 +53,7 @@ export function short(p,m){const k=p.b[m.a].toUpperCase(), takes=p.b[m.z]!==' '|
   return who+(takes?'x':'')+square(m.z)+(m.up?'='+m.up:'')+end}
 
 // ---------------------------------------------------------------- the tables
-export const TABLES=14, TIME=600e3, AWAY=30e3;   // how many tables furn.py puts up. then milliseconds: what each player has for all their moves, and how long a lost connection keeps the seat
+export const TABLES=15, TIME=600e3, AWAY=30e3;   // how many tables furn.py puts up. then milliseconds: what each player has for all their moves, and how long a lost connection keeps the seat
 const STAND=8e3, SIT=16;   // somebody who sat down may take that long until the server hears that they sit. SIT is the bit of a position in crowd.js
 // a table is {s:[seat,seat],g}. seat 0 is the one at -x. a seat is null or {id,key,name,t,gone}, gone is when the connection broke or 0.
 // g is null or {m,w,c,on,d,asked,over,again}: the moves, which seat plays white, the milliseconds left for each seat, since when the clock runs, which seat offers a draw, when each seat last offered one, the end, and who wants to play again
@@ -61,7 +61,7 @@ const STAND=8e3, SIT=16;   // somebody who sat down may take that long until the
 export class Boards{
   constructor(old,here){this.dirty=false; this.at=[]; this.t=Array.from({length:TABLES},(_,i)=>old?.[i]??{s:[null,null],g:null}); if(old)for(const t of this.t)for(const q of t.s)if(q&&!q.gone&&!here.has(q.id))this.left(q.id,Date.now())}
   seat(id){for(let i=0;i<TABLES;i++)for(const s of [0,1])if(this.t[i].s[s]?.id===id&&!this.t[i].s[s].gone)return [i,s]; return null}
-  row(i){const {s,g}=this.t[i]; return {t:'chess',i,s:s.map(q=>q&&[q.id,q.name]),on:!!g&&!g.over}}
+  row(i){const {s,g}=this.t[i]; return {t:'chess',i,s:s.map(q=>q&&[q.id,q.name]),on:!!g&&!g.over,...(g&&{m:g.m,w:g.w})}}   // m and w: the moves and the white seat, so everybody at the table can watch
   list(){return this.t.flatMap((t,i)=>t.s[0]||t.s[1]?[this.row(i)]:[])}
   // what the two players know about their game. c is what is left right now
   game(i,now,g=this.t[i].g,s=this.t[i].s){if(!g)return []; const c=[...g.c]; if(g.on)c[this.turn(g)]-=now-g.on; const m={t:'chess',i,g:{m:g.m,w:g.w,c,run:g.on>0,d:g.d,over:g.over,again:g.again,gone:s.map(q=>q?.gone?Math.max(1,now-q.gone):0)}}; return s.flatMap(q=>q&&!q.gone?[[q.id,m]]:[])}
@@ -91,7 +91,7 @@ export class Boards{
     if(g.over)return []; const n=this.count(g), mine=this.turn(g)===s;
     if(o.do==='move'){if(!mine||o.n!==n)return this.game(i,now).filter(m=>m[0]===id); if(g.on&&now-g.on>=g.c[s])return this.late(g,s,i,now,say);
       const p=this.pos(i), m=typeof o.m==='string'&&find(p,o.m); if(!m)return this.game(i,now).filter(m=>m[0]===id);
-      if(g.on)g.c[s]-=now-g.on; g.m+=(n?' ':'')+o.m; g.on=now; if(g.d===1-s)g.d=-1; const q=this.at[i]=make(p,m), v=verdict(q,n+1); if(v){g.on=0; this.end(g,v.won<0?-1:v.won?1-g.w:g.w,v.how,now)} return say()}
+      if(g.on)g.c[s]-=now-g.on; g.m+=(n?' ':'')+o.m; g.on=now; if(g.d===1-s)g.d=-1; const q=this.at[i]=make(p,m), v=verdict(q,n+1); if(v){g.on=0; this.end(g,v.won<0?-1:v.won?1-g.w:g.w,v.how,now)} return [[0,{t:'chess',i,n,mv:o.m}],...say()]}   // everybody hears one move, only the players get the clocks
     if(o.do==='resign'){this.end(g,n>1?1-s:-1,n>1?'resign':'early',now); return say()}
     if(o.do==='draw'){if(g.d===1-s){this.end(g,-1,'draw',now); return say()} if(g.d===s||n<2||g.asked[s]===n)return []; g.d=s; g.asked[s]=n; return say()}
     if(o.do==='nodraw'){if(g.d<0)return []; g.d=-1; return say()}

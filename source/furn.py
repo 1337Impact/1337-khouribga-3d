@@ -685,4 +685,6 @@ for a in range(4):
     for e in range(4): put('sqlamp',28+a*4.4,1.4+e*5.0,z+2.9)
 for x,y in((42.6,5),(42.8,8),(43,11)): put('shelf',x,y,z,180)
 put('plant',31.0,17.5,z); put('plant',41.2,14.2,z)
+# one more chess set on a round table of oterrace() in outside.py, right of the main door. two of its chairs face each other, and the board is turned towards them. it comes last, so the tables inside keep their numbers, see chess.js
+LV='0 Outside'; put('chess',27.3,-8.6,.737,-12.8)
 print('seats',seats,'pieces',len(INST),'moving parts',len(DYN))

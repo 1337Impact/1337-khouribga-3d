@@ -168,7 +168,7 @@ const RULES = [
   [/^source\/chat\.js$/, ['net:chat']],
   [/^source\/voice\.js$/, ['voice:sim', 'net:voice', 'net:radius']],
   [/^source\/lift\.js$/, ['walk:0', 'drive:routes', 'net:lift']],
-  [/^source\/(chess|board)\.js$/, ['net:chess', 'net:sit']],
+  [/^source\/(chess|board|pieces)\.js$/, ['net:chess', 'net:sit']],
   [/^source\/(shake|greet|hand)\.js$/, ['net:shake']],
   [/^source\/(closet|wear|looks|thumbs)\.js$|^source\/wear\.json$|^source\/(humans|santa|cast)\.(py|mjs)$|^source\/people\//, ['closet:ui', 'net:look']],
   [/^source\/(people|crowd)\.js$/, ['net:meet', 'net:sit', 'net:shake', 'net:pet', 'net:look']],
