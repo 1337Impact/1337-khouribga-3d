@@ -30,6 +30,7 @@ const TASKS = {
   // Fast Node-only unit tests (no build, no browser)
   'unit:wallet': {cmd: ['node', 'test_wallet.js'], type: 'unit'},
   'unit:visitor': {cmd: ['node', 'test_visitor.mjs'], type: 'unit'},
+  'unit:trail':  {cmd: ['node', 'test_trail.mjs'], type: 'unit'},
   'unit:lift':   {cmd: ['node', 'test_lift.mjs'], type: 'unit'},
   'unit:chat':   {cmd: ['node', 'test_chat.mjs'], type: 'unit'},
   'unit:fleet':  {cmd: ['node', 'test_fleet.mjs'], type: 'unit'},
@@ -123,12 +124,12 @@ const RULES = [
   [/^source\/(mix|sound)\.js$/, ['mix', 'disco:ui', 'net:radius']],
   [/^source\/(test_npc|npc|people)\.js$|^source\/npc\.py$/, ['npc']],
   [/^source\/test_cats\.js$/, ['cats:sim']],
-  [/^source\/(test_watch|posthog|sit|mac|view|chair|stroke|vend|mix)\.js$/, ['watch']],
+  [/^source\/(test_watch|trail|posthog|sit|mac|view|chair|stroke|vend|mix)\.js$/, ['watch']],
   [/^source\/test_closet\.js$/, ['closet:ui']],
   [/^source\/test_lost\.js$/, ['lost']],
   [/^source\/test_net\.js$/, ALL_NET_IDS],
   [/^source\/cats_way\.py$/, ['cats:way']],
-  [/^source\/test_(wallet|visitor|lift|chat|fleet|shake|pet)\.(m?js)$/, []], // covered by always-on unit tests
+  [/^source\/test_(wallet|visitor|trail|lift|chat|fleet|shake|pet)\.(m?js)$/, []], // covered by always-on unit tests
   [/^source\/test\.mjs$/, []],
 
   // Indoor geometry & lighting

@@ -18,7 +18,7 @@ import * as seat from './sit.js'; import * as chair from './chair.js';
 import * as vend from './vend.js';
 import * as greet from './greet.js'; import * as stroke from './stroke.js';
 import * as wallet from './wallet.js';
-import * as disco from './disco.js'; import * as view from './view.js'; import * as mix from './mix.js';
+import * as disco from './disco.js'; import {trail} from './trail.js'; import * as view from './view.js'; import * as mix from './mix.js';
 import * as npc from './npc.js';
 let drive=null;   // the cars, the motorbike and the bicycle, see drive.js. they arrive after the furniture
 const $=s=>document.querySelector(s), card=files.card;
@@ -135,6 +135,10 @@ const gpu=()=>{try{const g=R.getContext(), x=g.getExtension('WEBGL_debug_rendere
 function report(raw){walked+=Math.min(raw,1); const ride=L.go!==null&&inCab(); if(ride)once('elevator_ridden'); else{const l=level(foot()); levels.add(l); once('level_reached',{level:l},l)} if(WET!==null)once('pool_entered');
   if(raw<.5&&secs<30){secs+=raw; frames++; if(secs>=30)watch('frame_rate',{fps:Math.round(frames/secs),sharpness:ratio,reflections:Q.refl})}}
 addEventListener('pagehide',()=>{if(begun&&!told.has('walk_ended')){told.add('walk_ended'); watch('walk_ended',{seconds_walked:Math.round(walked),levels:levels.size},{transport:'sendBeacon',send_instantly:true})}});   // seconds_walked leaves out the menu and the time at an iMac
+// where you spend your time, see trail.js. a menu and a hidden page do not count
+const steps=trail(watch); let asked=0; setInterval(()=>{const now=performance.now(), sec=(now-asked)/1000; asked=now; if(!begun||!ready||paused()||document.hidden)return; steps.add(sec,seat.busy()?seat.where():[X(),Y(),foot()],seat.busy()?'m':drive?.busy()?'d':chair.on()?'s':'w')},1000);
+for(const n of ['keydown','pointerdown','pointermove'])addEventListener(n,()=>steps.awake(),{capture:true,passive:true});
+const parting=()=>steps.out({transport:'sendBeacon',send_instantly:true}); addEventListener('pagehide',parting); document.addEventListener('visibilitychange',()=>{if(document.hidden)parting()});
 $('#about a[href*="github.com"]').addEventListener('click',()=>watch('github_clicked',{from:'menu'}));
 // quality switches. reflections are the first thing to go on a slow machine
 const Q={refl:true}; let aimed=null;
