@@ -1,13 +1,20 @@
 // node test_staff.mjs   checks the rounds, the dialogues and the talks of the guard and the cook, and what the real room makes of them, without a network
 import assert from 'node:assert/strict';
 import {createRequire} from 'module';
-import {writeFileSync,mkdirSync} from 'fs';
+import {readFileSync,writeFileSync,mkdirSync} from 'fs';
+import {TALK as DARIJA,BOCAL} from './darija.js';
+import {onRequestGet} from '../functions/lang.js';
 import {STAFF,TALK,Staff,place,period,line,LONG,LEAVE,PACE} from './staff.js';
 // the rounds: nobody jumps, also not from the end to the beginning
 STAFF.forEach((_,i)=>{let was=place(i,0), stops=0; for(let u=.05;u<period(i)*2;u+=.05){const p=place(i,u); assert.ok(Math.hypot(p.x-was.x,p.y-was.y)<PACE*.05+1e-6,`${STAFF[i].id} jumps at ${u}`); assert.ok(Number.isFinite(p.yaw)); if(p.does!=='walk'&&was.does==='walk')stops++; was=p} assert.ok(stops>=4); assert.deepEqual(place(i,-1),place(i,period(i)-1))});
 // the dialogues: every answer leads somewhere, every line can be reached, everybody can always say goodbye, and it all fits on a phone
 for(const {id} of STAFF){const T=TALK[id], seen=new Set(['hi']), go=[...seen]; while(go.length)for(const [text,to] of T[go.pop()].slice(1)){assert.ok(text.length<=28,text); assert.ok(T[to],`${id}: ${to}`); if(!seen.has(to)){seen.add(to); go.push(to)}}
   assert.deepEqual([...seen].sort(),Object.keys(T).sort(),id); for(const n in T){assert.ok(T[n][0].length<=90,T[n][0]); assert.ok(T[n].length<=5,n); assert.equal(T[n].length===1,n==='bye',n); if(n!=='bye'){const out=new Set([n]); for(const k of out)for(const [,to] of T[k].slice(1))out.add(to); assert.ok(out.has('bye'),`${id} ${n} never ends`)}}}
+// the same in Darija: no line and no answer is missing, everything fits, and the letters are French
+for(const {id} of STAFF){assert.deepEqual(Object.keys(DARIJA[id]),Object.keys(TALK[id]),id); for(const n in TALK[id]){const d=DARIJA[id][n]; assert.equal(d.length,TALK[id][n].length,`${id} ${n}`); d.forEach((t,k)=>{assert.ok(t&&t.length<=(k?28:90),t); assert.match(t,/^[\x20-\x7eÀ-ÿ]+$/)})}}
+{const ENGLISH=new Function('return '+/BOCAL=(\{[^]*?\]\})/.exec(readFileSync(new URL('npc.js',import.meta.url),'utf8'))[1])(); assert.deepEqual(Object.keys(BOCAL),Object.keys(ENGLISH)); for(const k in ENGLISH){assert.equal(BOCAL[k].length,ENGLISH[k].length,k); for(const t of BOCAL[k])assert.ok(t.length<=48,t)}}
+// the server knows the country. nothing but the language comes back, and no cache keeps it
+for(const [cf,lang] of [[{country:'MA'},'ary'],[{country:'FR'},'en'],[{},'en'],[undefined,'en']]){const r=onRequestGet({request:{cf}}); assert.deepEqual(await r.json(),{lang}); assert.match(r.headers.get('cache-control'),/no-store/)}
 for(const n of ['constructor','__proto__','toString',null,3,{}])assert.equal(line(0,n),null); assert.equal(line(9,'hi'),null);
 {const s=new Staff(), W=2**32; for(const i of [0,1]){const a=s.at(i,W*300-20), b=s.at(i,W*300+20); assert.ok(Math.hypot(a.x-b.x,a.y-b.y)<.06,'the clock begins again')}}
 // a talk stops the round for its time, and the round goes on from the same place
