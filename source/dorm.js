@@ -50,6 +50,8 @@ function glass(){let i=0; const m=new THREE.Matrix4(), k=new THREE.Matrix4(); fo
 // the ground of the residence runs on below the buildings, in the same height as their floors. where you see an inside, it is left out
 export const HOLES={uHoleA:{value:[new THREE.Vector4(),new THREE.Vector4()]},uHoleB:{value:[new THREE.Vector4(),new THREE.Vector4()]}};   // corner and direction, then the size and how far the front of the longer half steps back
 export const DIG={head:'uniform vec4 uHoleA[2],uHoleB[2];\n',cut:'if(abs(vW.y)<.3)for(int i=0;i<2;i++){vec2 d=vec2(vW.x,-vW.z)-uHoleA[i].xy, q=vec2(dot(d,uHoleA[i].zw),dot(d,vec2(-uHoleA[i].w,uHoleA[i].z))); if(q.x>.18&&q.x<uHoleB[i].x-.12&&q.y>(q.x<34.35?uHoleB[i].z:uHoleB[i].w)&&q.y<uHoleB[i].y)discard;}\n'};
+// leaving pixels out costs every picture a little, so the ground only learns it once the inside is here
+export const ground=[]; const shovel=()=>{for(const m of ground){m.defines={...m.defines,DIG:''}; m.needsUpdate=true}};
 function dig(){[bar,sites[5]].forEach((s,i)=>{const b=HOLES.uHoleB.value[i]; if(!s?.open)return b.set(0,0,0,0); HOLES.uHoleA.value[i].set(s.x,s.y,s.c,s.s); i?b.set(s.w,s.d,0,0):b.set(s.w,15.6,1.55,.66)})}
 
 // ---------------------------------------------------------------- arriving
@@ -68,7 +70,7 @@ export async function load(){if(loading)return; loading=true; const F=app.files,
     r.d={dorm:true,man:true,k:'swing',room:r,z:Z[k],u,v,u0:Math.min(u,u+s*.9),u1:Math.max(u,u+s*.9),turn:kind?180:0,t:0,on:false,lock:r.gone,c:[0,0,0],b:[0,0,Z[k],0,0,Z[k]+2.1],n:rooms.length}; rooms.push(r); doors.push(r.d)});
   const S=[piece(P.Ground.solid),piece(P.Stair.solid,0,0,Z[1]),piece(P.Stair.solid,0,0,Z[2]),piece(P.Top.solid,0,0,Z[3]),...[1,2,3].map(k=>piece(P.Floor.solid,0,0,Z[k])),...rooms.filter(r=>!r.gone).map(r=>piece(P[r.kind?'RoomB':'RoomA'].solid,r.x,r.y,r.z,!!r.kind))].filter(Boolean);
   plates(root); if(app.mirrors)glasses(root);
-  await app.stream(['room','dorm']); await app.warm(root); for(const s of sites)s.pieces=s.kind==='bar'?S:[piece(P.Rest.solid)]; app.sc.add(root); loaded=true; app.done?.()}
+  await app.stream(['room','dorm']); await app.warm(root); shovel(); await app.warmGround(ground); for(const s of sites)s.pieces=s.kind==='bar'?S:[piece(P.Rest.solid)]; app.sc.add(root); loaded=true; app.done?.()}
 
 // ---------------------------------------------------------------- the number beside each door, on the colour of the room
 let sheet=null, ink=null; function plates(root){const W=8, n=rooms.length, pos=[], uv=[], idx=[], nor=[]; rooms.forEach((r,i)=>{const s=r.kind?-1:1, u=r.kind?r.d.u0-.2:r.d.u-.2, v=r.d.v+s*.071, a=i%W, b=Math.floor(i/W), h=r.z+1.55; for(const [p,q] of [[-1,-1],[1,-1],[1,1],[-1,1]]){pos.push(u-s*p*.12,h+q*.08,-v); nor.push(0,0,-s); uv.push((a+(p+1)/2)/W,1-(b+(1-q)/2)/W)} const k=i*4; idx.push(k,k+1,k+2,k,k+2,k+3)});
