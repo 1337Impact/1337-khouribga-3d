@@ -51,7 +51,7 @@ export function* search(g,from,to,far=CLOSE,avoid=null,most=25e3){
       const z=g.pass(a.x,a.y,a.z,a.x+u*S,a.y+v*S,wet); if(z!==null)add(a.i+u,a.j+v,z,S*Math.hypot(u,v),a)}}
   const way=[]; for(let a=end??best;a;a=a.p)way.push([a.x,a.y,a.z]); way.reverse(); yield n;
   // pull the string tight, so the walk is straight where nothing stands in the way
-  const out=way.length?[way[0]]:[]; for(let i=0;i<way.length-1;){let k=i+1; for(let s=2;i+s<way.length&&s<=64;s=s*2){if(!g.clear(way[i],way[i+s]))break; k=i+s} for(let s=k-i>>1;s>=1;s>>=1)if(k+s<way.length&&g.clear(way[i],way[k+s]))k+=s; out.push(way[k]); i=k; yield n}
+  const out=way.length?[way[0]]:[]; for(let i=0;i<way.length-1;){let k=i+1; for(let s=2;i+s<way.length&&s<=64;s=s*2){yield n; if(!g.clear(way[i],way[i+s]))break; k=i+s} for(let s=k-i>>1;s>=1;s>>=1){yield n; if(k+s<way.length&&g.clear(way[i],way[k+s]))k+=s} out.push(way[k]); i=k; yield n}
   return {way:out,there:!!end,n}}
 
 // ---------------------------------------------------------------- the walk
@@ -87,7 +87,7 @@ export function update(dt){if(!state)return; since+=dt; free-=dt; if(!aim())retu
 export function steer(dt){if(!state)return null; const m=h.me();
   if(state==='greet'){const p=goal.now; if(free<=0)face(p.x-m[0],p.y-m[1],dt,Math.atan2(p.z-m[2]-(p.car?.6:.05),Math.max(.5,goal.dist))); return [0,0,false]}
   if(state!=='walk')return [0,0,false];
-  let w,dx,dy,d; for(;;){w=way[at]; if(!w){end(); return [0,0,false]} dx=w[0]-m[0]; dy=w[1]-m[1]; d=Math.hypot(dx,dy); const a=way[at-1], past=a&&(w[0]-a[0])*dx+(w[1]-a[1])*dy<=0&&d<.6; if((d<.16||past)&&Math.abs(w[2]-m[2])<.7){at++; best=1e9; stuck=0; continue} break}
+  let w,dx,dy,d; for(;;){w=way[at]; if(!w){end(); return [0,0,false]} dx=w[0]-m[0]; dy=w[1]-m[1]; d=Math.max(1e-6,Math.hypot(dx,dy)); const a=way[at-1], past=a&&(w[0]-a[0])*dx+(w[1]-a[1])*dy<=0&&d<.6; if((d<.16||past)&&Math.abs(w[2]-m[2])<.7){at++; best=1e9; stuck=0; continue} break}
   if(d<best-.04){best=d; stuck=0} else stuck+=dt;
   if(stuck>1.6){stuck=0; if(++tries>4)give(); else{avoid.push([m[0]+dx/d*.45,m[1]+dy/d*.45,m[2]]); state='seek'; plan()} return [0,0,false]}
   for(const q of h.dyn)if(q.man&&!q.lock&&!q.on&&Math.abs(q.c[2]-m[2])<1){const x=q.c[0]-m[0],y=q.c[1]-m[1],k=(x*dx+y*dy)/d; if(k>-.1&&k<1.4&&k<d+.5&&Math.abs(x*dy-y*dx)/d<.6)h.open(q)}
