@@ -29,7 +29,7 @@ const send=o=>{if(ws?.readyState===1)ws.send(JSON.stringify(o))};
 export const sits=s=>{for(const p of all.values())if(p.spot===s)return true; return false};
 export const call=k=>send({t:'lift',k}), door=(i,on)=>send({t:'door',i,on}), chat=text=>{send({t:'chat',text}); window.watch?.('chat_sent',{people:all.size+1})};   // PostHog hears that you wrote, never what
 
-// h: sc, cam, L, dyn, warm, touch, me() with where you stand, up() stands you up, place(taken) to find a free spot, change() when you go on or off line
+// h: sc, cam, L, dyn, warm, touch, me() with where you stand, up() stands you up, place(taken) to find a free spot, go(id,name) to walk to somebody, change() when you go on or off line
 export function init(hooks){h=hooks; h.cam.layers.enable(LAYER); h.cam.layers.enable(ARM);
   stroke.init({...h.pet,send,live,id:()=>me?.id??0,all:()=>all.values(),me:h.me,cam:h.cam,wake,touch:h.touch}); if(!able)return; document.body.classList.add('online'); h.sc.add(group);
   try{name=$('#name').value=localStorage.getItem('name')??''}catch{} room=(new URLSearchParams(location.search).get('room')??'').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,30);
@@ -98,6 +98,8 @@ let tick=0; export function update(dt){const now=performance.now(), s=h.me(); st
     board.update(); greet.update(body); for(const p of all.values()){const q=p.now=where(p,now-(skew??0)-LATE); p.body.root.visible=!!q; if(!q)continue; p.body.say(p.name,p.mic&&voice.talking(p.id)); const car=fleet?.of(p.id); p.drives=!!car; if(car){const o=car.o.position; q.x=o.x; q.y=-o.z; q.z=o.y; p.body.ride(dt,car,h.cam)} else if(q.seat=sitting(p,q,s),p.body.pose(dt,q,h.cam))sound.walker(q.x,q.y,q.z,p.body.sp>4.4,q.f&CAB?'stepscab':q.f&OPEN?'out':'stepsin')}
   }
   own(dt,s); voice.update(dt); tick+=dt; if(tick>.12){tick=0; show()}}
+// where somebody is, for guide.js. undefined when they left, null while there is no news yet
+export const whereIs=id=>{const p=all.get(id); return p?p.now&&{x:p.now.x,y:p.now.y,z:p.now.z,car:!!fleet?.of(id)}:undefined};
 export const dots=()=>live()?[...all.values()].filter(p=>p.now).map(p=>[p.now.x,p.now.y,p.now.z,colour(p.look)]):[];
 
 // ---------------------------------------------------------------- the microphone button and V. a short press switches, a long press talks until you let go
@@ -116,8 +118,9 @@ let seen=''; function show(){const now=performance.now(), n=all.size, on=voice.S
   $('#n').textContent=state==='on'?n+1:''; const k=JSON.stringify([me?.name,state,[...all.values()].map(p=>[p.id,p.name,voice.S.hushed.has(p.id)])]), box=$('#here');
   if(k!==list){list=k; note(); box.hidden=state!=='on'; const focus=document.activeElement?.dataset?.id; rows.clear(); box.replaceChildren(...box.hidden?[]:[line(0,me.name),...[...all.values()].map(p=>line(p.id,p.name))]); if(focus)box.querySelector(`[data-id="${focus}"]`)?.focus()}
   for(const [id,r] of rows){const p=all.get(id), far=p?p.now?Math.round(away(p))+' m':'':'You', t=p?!!p.mic&&voice.talking(id):voice.talking(); if(r.far.textContent!==far)r.far.textContent=far; if(r.bars.hidden===t)r.bars.hidden=!t}}
-// one person in the list: name, moving bars while they speak, how far away, and a loudspeaker that mutes them
+// one person in the list: name, moving bars while they speak, how far away, a button that walks you there, and a loudspeaker that mutes them
 const rows=new Map(), icon=(n,c)=>`<svg class="i ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 function line(id,name){const r=document.createElement('div'), m=id&&voice.S.hushed.has(id); r.className='row p'+(m?' mute':''); r.innerHTML='<span></span><div class="bars" hidden><i></i><i></i><i></i></div><small></small>'; r.firstChild.textContent=name; rows.set(id,{bars:r.children[1],far:r.children[2]});
-  if(id){const q=document.createElement('button'); q.type='button'; q.dataset.id=id; q.setAttribute('aria-pressed',String(!m)); q.setAttribute('aria-label','Hear '+name); q.title=m?'Unmute':'Mute'; q.innerHTML=icon('snd','yes')+icon('sndoff','no'); q.onclick=()=>{voice.hush(id,!m); show()}; r.append(q)} return r}
+  if(id){const g=document.createElement('button'); g.type='button'; g.className='go'; g.dataset.id='go'+id; g.textContent='Go'; g.title='Walk there'; g.setAttribute('aria-label','Walk to '+name); g.onclick=()=>h.go(id,name); r.append(g);
+    const q=document.createElement('button'); q.type='button'; q.dataset.id=id; q.setAttribute('aria-pressed',String(!m)); q.setAttribute('aria-label','Hear '+name); q.title=m?'Unmute':'Mute'; q.innerHTML=icon('snd','yes')+icon('sndoff','no'); q.onclick=()=>{voice.hush(id,!m); show()}; r.append(q)} return r}
 export const debug={get state(){return state},get me(){return me},get body(){return body},all,voice,talk,get ws(){return ws}};
