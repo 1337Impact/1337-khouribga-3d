@@ -2,6 +2,7 @@
 // The website sends whoever opens /ws here, see functions/ws.js.
 // One Campus object is one room. It hands every visitor a character, passes positions on about 12 times a second, runs the elevator, keeps who drives which car and introduces browsers to each other for voice.
 // Voices never pass through this file: they go from browser to browser, see voice.js.
+// It also counts the money. bank.js holds the rules and the database, and a page only asks.
 import {DurableObject} from 'cloudflare:workers';
 import {HZ,newLift,restoreLift,liftCall,liftMove,between,busy} from './lift.js';
 import {LOOKS,tidy} from './looks.js';
@@ -12,20 +13,23 @@ import {Boards} from './chess.js';
 import {Staff} from './staff.js';
 import {mix,news} from './show.js';
 import {WIDE} from './mix.js';
-const MAX=32, TICK=80, POS=16, GONE=150e3, REACH=WIDE+12, STUN=[{urls:'stun:stun.cloudflare.com:3478'}];
+import {Bank,secret,who,visit,work,played,went,spend,counts,placeAt,ALL,MINUTE,GAP,SAVE,MAC_DAY,PAY} from './bank.js';
+import CAT from './items.json';
+const MAX=32, TICK=80, POS=16, GONE=150e3, REACH=WIDE+12, STUN=[{urls:'stun:stun.cloudflare.com:3478'}], DESK=32;
 const ANON=/^user_[a-z]{4}$/, known=n=>Number.isInteger(n)&&n>=0&&n<LOOKS, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words. REACH: no voice goes further than WIDE, and news is late, so a little more
 const clean=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,18).trim();
+const open=({key,bank,tour,mac,...q})=>q;   // what others may know of a visitor. never which wallet is theirs, only how much is in it
 const say=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,200).trim();
 
 // nobody reaches this Worker from outside. only functions/ws.js of the website does
 export default {fetch:()=>new Response('Not found',{status:404})};
 
 export class Campus extends DurableObject{
-  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.pets=new Pets(); this.boards=new Boards(); this.staff=new Staff(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null;
+  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.pets=new Pets(); this.boards=new Boards(); this.staff=new Staff(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null; this.bank=env.DB?new Bank(env.DB):null; this.chairs();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
     // the object sleeps while nobody moves. each socket carries its visitor, so nothing is lost
     this.all=new Map(); for(const ws of ctx.getWebSockets()){const p=ws.deserializeAttachment(); if(p)this.all.set(ws,p)}
-    ctx.blockConcurrencyWhile(async()=>{this.lift=await restoreLift(ctx.storage); this.show=await ctx.storage.get('show')??null; this.staff=new Staff(await ctx.storage.get('staff')); if(this.all.size){this.cars=new Garage(await ctx.storage.get('cars')); this.cars.wake(new Set([...this.all.values()].map(p=>p.id))); this.cars.dirty=true; this.park(); this.boards=new Boards(await ctx.storage.get('chess'),new Set([...this.all.values()].map(p=>p.id)))}})}
+    ctx.blockConcurrencyWhile(async()=>{this.lift=await restoreLift(ctx.storage); this.show=await ctx.storage.get('show')??null; this.staff=new Staff(await ctx.storage.get('staff')); if(this.all.size){this.cars=new Garage(await ctx.storage.get('cars')); this.cars.wake(new Set([...this.all.values()].map(p=>p.id))); this.cars.dirty=true; this.park(); this.boards=new Boards(await ctx.storage.get('chess'),new Set([...this.all.values()].map(p=>p.id))); this.chairs()}})}
   async fetch(){const {0:mine,1:ws}=new WebSocketPair(); this.sweep();
     if(this.ctx.getWebSockets().filter(w=>w.readyState===1).length>=MAX){ws.accept(); ws.close(4001,'full')} else this.ctx.acceptWebSocket(ws);
     return new Response(null,{status:101,webSocket:mine})}
@@ -55,6 +59,7 @@ export class Campus extends DurableObject{
   say(list){for(const m of list)this.tell(m)}
   // the news of the chess tables, see chess.js. every one knows whom it is for, 0 means everybody
   chess(list){for(const [to,m] of list){if(!to){this.tell(m); continue} const ws=this.find(to); if(ws)try{ws.send(JSON.stringify(m))}catch{}} if(this.boards.dirty){this.boards.dirty=false; this.ctx.storage.put('chess',this.boards.t)}}
+  chairs(){this.boards.done=(seats,won,how,moves)=>this.game(seats,won,how,moves)}
   // the guard and the cook, see staff.js. the time they lost in talks survives a sleep, or they would jump
   npc(list){this.say(list); if(this.staff.dirty){this.staff.dirty=false; this.ctx.storage.put('staff',this.staff.s)}}
   find(id){for(const [ws,p] of this.all)if(p.id===id)return ws; return null}
@@ -88,6 +93,8 @@ export class Campus extends DurableObject{
     else if(o.t==='chess'){const now=Date.now(); this.chess(o.do==='sit'?this.boards.sit(p.id,p.key,p.name,o.i,o.s,now):o.do==='up'?this.boards.leave(p.id,now):this.boards.hear(p.id,o,now))}
     else if(o.t==='npc')this.npc(o.no===true?this.staff.stop(p.id,Date.now()):this.staff.want(p.id,o.i,o.n,id=>this.spot(id),Date.now()))
     else if(o.t==='chat'){const text=say(o.text); if(text&&this.chatOk(ws))this.tell({t:'chat',id:p.id,name:p.name,text})}
+    else if(o.t==='buy')await this.buy(ws,p,o);
+    else if(o.t==='mac')await this.mac(ws,p,o);
     else if(o.t==='rtc')this.rtc(ws,p,o);
     else if(o.t==='ice')ws.send(JSON.stringify({t:'ice',servers:await this.servers()}))}
   hello(ws,o){const key=typeof o.key==='string'&&/^[\w-]{16,40}$/.test(o.key)?o.key:''; if(key)for(const [old,q] of this.all)if(q.key===key)this.drop(old,4004,'again');   // the same page after a lost connection. its old self would sit in the car for minutes
@@ -95,9 +102,9 @@ export class Campus extends DurableObject{
     // a random character, and nobody gets a twin while other characters are free. whoever chose one, or lost the connection, says which
     const count=Array(LOOKS).fill(0); for(const p of used)count[p.look]++; const least=Math.min(...count), free=count.flatMap((n,i)=>n===least?[i]:[]);
     const look=known(o.look)?o.look:free[Math.floor(Math.random()*free.length)];
-    const p={id,look,style:known(o.look)?tidy(o.style):null,name:clean(o.name)||this.anon(),mic:false,at:null}, open=({key,...q})=>q, chess=this.boards.back(key,id,p.name,Date.now());   // whoever lost the connection in a game of chess gets the seat back
-    ws.send(JSON.stringify({t:'welcome',id,look,style:p.style,name:p.name,people:used.map(open),lift:this.news(),cars:this.cars.list(),disco:news(this.show,Date.now()),pets:this.pets.list(Date.now(),Date.now()),chess:this.boards.list(),npc:this.staff.list()})); this.keep(ws,{...p,key}); this.tell({t:'join',p},ws); this.chess(chess)}
-  move(ws,p,b){const d=new DataView(b), at=[d.getFloat32(0,true),d.getFloat32(4,true),d.getFloat32(8,true),d.getInt16(12,true),d.getInt8(14),d.getUint8(15)]; if(!at.slice(0,3).every(v=>Math.abs(v)<2000))return; p.at=at; this.moved.add(ws); this.wake()}
+    const p={id,look,style:known(o.look)?tidy(o.style):null,name:clean(o.name)||this.anon(),mic:false,at:null}, chess=this.boards.back(key,id,p.name,Date.now());   // whoever lost the connection in a game of chess gets the seat back
+    ws.send(JSON.stringify({t:'welcome',id,look,style:p.style,name:p.name,people:used.map(open),lift:this.news(),cars:this.cars.list(),disco:news(this.show,Date.now()),pets:this.pets.list(Date.now(),Date.now()),chess:this.boards.list(),npc:this.staff.list()})); this.keep(ws,{...p,key}); this.tell({t:'join',p},ws); this.chess(chess); return this.purse(ws,o.bank)}
+  move(ws,p,b){const d=new DataView(b), at=[d.getFloat32(0,true),d.getFloat32(4,true),d.getFloat32(8,true),d.getInt16(12,true),d.getInt8(14),d.getUint8(15)]; if(!at.slice(0,3).every(v=>Math.abs(v)<2000))return; p.at=at; this.moved.add(ws); this.wake(); if(p.bank&&p.tour!==ALL&&!(at[5]&4)){const i=placeAt(...at); if(i>=0&&!(p.tour>>i&1)){p.tour|=1<<i; this.keep(ws,p); this.give(ws,p,'tour',went(i),{i})}}}
   wake(){if(this.timer===null){this.last=Date.now(); this.timer=setTimeout(()=>this.tick(),TICK)}}
   tick(){const now=Date.now(), L=this.lift; let dt=Math.min(1,(now-this.last)/1000); this.last=now;
     const who=[...this.moved].filter(ws=>this.all.has(ws)); this.moved.clear();
@@ -110,7 +117,31 @@ export class Campus extends DurableObject{
   // a laptop that went to sleep never says goodbye. every page sends a ping, so silence means it is gone
   sweep(){const now=this.swept=Date.now(); for(const ws of this.ctx.getWebSockets()){const a=this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime()??0, b=this.budget.get(ws)?.t??0, t=Math.max(a,b); if(t&&now-t>GONE)this.drop(ws,4003,'silent')}}
   drop(ws,code,why){this.left(ws); try{ws.close(code,why)}catch{}}
-  left(ws){const p=this.all.get(ws); this.all.delete(ws); this.moved.delete(ws); this.budget.delete(ws); this.chat.delete(ws); if(!p)return; this.hands.left(p.id); this.pets.left(p.id); this.npc(this.staff.stop(p.id,Date.now())); this.tell({t:'leave',id:p.id}); for(const m of this.cars.left(p.id,Date.now()))this.tell(m); this.chess(this.boards.left(p.id,Date.now())); if(!this.all.size)this.cars.empty(); this.park()}
+  left(ws){const p=this.all.get(ws); this.all.delete(ws); this.moved.delete(ws); this.budget.delete(ws); this.chat.delete(ws); if(!p)return; if(p.mac)this.settle(ws,p,true); this.away(p.bank); this.hands.left(p.id); this.pets.left(p.id); this.npc(this.staff.stop(p.id,Date.now())); this.tell({t:'leave',id:p.id}); for(const m of this.cars.left(p.id,Date.now()))this.tell(m); this.chess(this.boards.left(p.id,Date.now())); if(!this.all.size)this.cars.empty(); this.park()}
+  // ---------------------------------------------------------------- the money, see bank.js. nothing here may ever stop the room, so without the database people still meet
+  post(ws,o){try{ws.send(JSON.stringify(o))}catch{}}
+  // the wallet of somebody who came in. their page alone hears what the day pays, everybody hears how much they have
+  async purse(ws,key){try{if(!this.bank||!secret(key))throw null; const id=await who(key), now=Date.now(), {w,born}=await this.bank.open(id,now); let v=w, paid=born?[['start',w.dh]]:[]; if(!born){const r=await this.bank.change(id,visit,now); v=r.w; if(r.n)paid=[['day',r.n]]}
+      const p=this.all.get(ws); if(!p)return this.away(id); p.bank=id; p.tour=v.s.tour; this.post(ws,{t:'purse',dh:v.dh,s:v.s,paid}); this.worth(id,v,ws)}
+    catch(e){if(e)console.error('wallet',e.message); this.post(ws,{t:'purse',dh:null})}}
+  // everybody hears the new balance. the same person can be here twice
+  worth(id,w,but){for(const [ws,p] of this.all)if(p.bank===id){p.dh=w.dh; p.tour=w.s.tour; this.keep(ws,p); this.tell({t:'dh',id:p.id,dh:w.dh},but)}}
+  away(id){if(id&&![...this.all.values()].some(p=>p.bank===id))this.bank.forget(id)}
+  // a task is done. why says which one, for the words in reward.js
+  async give(ws,p,why,task,more){try{const {n,w,did}=await this.bank.change(p.bank,task,Date.now()); if(did){this.post(ws,{t:'paid',why,n,dh:w.dh,s:w.s,...more}); this.worth(p.bank,w,ws)} this.away(p.bank); return n}catch(e){console.error('wallet',why,e.message); return 0}}
+  async buy(ws,p,o){const i=typeof o.item==='string'&&Object.hasOwn(CAT.items,o.item)?CAT.items[o.item]:null; let ok=false; if(i&&p.bank)try{const {w,did}=await this.bank.change(p.bank,spend(i.price),Date.now()); ok=did; this.post(ws,{t:'bought',q:o.q,ok,dh:w.dh}); if(did)this.worth(p.bank,w,ws); return}catch(e){console.error('wallet buy',e.message)} this.post(ws,{t:'bought',q:o.q,ok:false})}
+  // a game of chess ended. nobody gets money for a game against themselves
+  game(seats,won,how,moves){if(!this.bank||!counts(how,moves))return; const P=seats.map(id=>{const ws=id&&this.find(id); return ws?[ws,this.all.get(ws)]:null}); if(P[0]?.[1].bank&&P[0][1].bank===P[1]?.[1].bank)return; P.forEach((q,s)=>{if(q?.[1].bank)this.give(...q,s===won?'win':'chess',played(s===won))})}
+  // somebody works at an iMac. the page says so once a minute, and this clock counts. ms: how long they worked, saved: the minutes that are paid, n: the dirhams of this sitting, left: what the day still pays
+  async mac(ws,p,o){const now=Date.now(); let m=p.mac; if(!p.bank)return; if(o.on!==true||!p.at||!(p.at[5]&DESK)){if(m){this.work(m,now); await this.settle(ws,p,true)} return}
+    if(!m){if([...this.all.values()].some(q=>q.bank===p.bank&&q.mac))return; let left=0; try{left=MAC_DAY-(await this.bank.open(p.bank,now)).w.s.mac}catch(e){return console.error('wallet mac',e.message)} if(this.all.get(ws)!==p)return; m=p.mac??={at:0,ms:0,saved:0,n:0,left}}
+    this.work(m,now); if(o.idle===true)m.at=0; this.keep(ws,p); if(Math.floor(m.ms/MINUTE)-m.saved>=SAVE)await this.settle(ws,p,false); this.post(ws,{t:'mac',ms:m.ms,n:m.n+Math.min(m.left,PAY.mac*(Math.floor(m.ms/MINUTE)-m.saved)),left:m.left})}
+  work(m,now){if(m.at&&now-m.at<=GAP)m.ms+=Math.max(0,now-m.at); m.at=now}
+  // write the minutes down. the last call of a sitting tells the page what it was worth
+  async settle(ws,p,end){const m=p.mac, k=Math.floor((m.ms+(end?1500:0))/MINUTE)-m.saved; if(end)p.mac=null; else m.saved+=k;   // the news travels too, so a second is a present
+    if(k>0)try{const {n,w}=await this.bank.change(p.bank,work(k),Date.now()); m.n+=n; m.left=MAC_DAY-w.s.mac; p.dh=w.dh; if(end&&m.n)this.post(ws,{t:'paid',why:'mac',n:m.n,dh:w.dh,s:w.s,min:Math.floor((m.ms+1500)/MINUTE)}); this.worth(p.bank,w,ws)}catch(e){if(!end)m.saved-=k; console.error('wallet mac',e.message)}
+    else if(end&&m.n)this.post(ws,{t:'paid',why:'mac',n:m.n,dh:p.dh,min:m.saved});
+    if(end&&!this.all.has(ws))this.away(p.bank); else if(this.all.has(ws))this.keep(ws,p)}
   webSocketClose(ws,code){this.left(ws); try{ws.close(code===1005||code===1006?1000:code)}catch{}}
   webSocketError(ws){this.left(ws)}
   // some networks, like a school or a phone provider, block voices between browsers. a TURN key from Cloudflare helps there. without one, most people still hear each other

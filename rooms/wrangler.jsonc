@@ -5,10 +5,13 @@
   "workers_dev": false,
   "durable_objects": { "bindings": [{ "name": "CAMPUS", "class_name": "Campus" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Campus"] }],
+  // the wallets, see source/bank.js. the test links have a database of their own, so a test never touches real money
+  "d1_databases": [{ "binding": "DB", "database_name": "1337-wallets", "database_id": "d2cdc64d-89be-4ace-b215-cacc75457749" }],
   // the rooms of the test links, a Worker of its own named 1337-campus-rooms-test
   "env": {
     "test": {
-      "durable_objects": { "bindings": [{ "name": "CAMPUS", "class_name": "Campus" }] }
+      "durable_objects": { "bindings": [{ "name": "CAMPUS", "class_name": "Campus" }] },
+      "d1_databases": [{ "binding": "DB", "database_name": "1337-wallets-test", "database_id": "46744cf9-0dd7-4375-bba5-3275e7d79794" }]
     }
   }
 }
