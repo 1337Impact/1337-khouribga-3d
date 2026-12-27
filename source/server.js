@@ -12,6 +12,7 @@ import {Pets} from './pet.js';
 import {Fights} from './fight.js';
 import {Boards} from './chess.js';
 import {Staff} from './staff.js';
+import {moderate} from './moderation.js';
 import {mix,news} from './show.js';
 import {WIDE} from './mix.js';
 import {Bank,secret,who,visit,work,played,went,spend,counts,placeAt,inside,ALL,MINUTE,GAP,SAVE,STAY,WALK,MAC_DAY,PAY} from './bank.js';
@@ -26,7 +27,7 @@ const say=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').
 export default {fetch:()=>new Response('Not found',{status:404})};
 
 export class Campus extends DurableObject{
-  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.pets=new Pets(); this.fights=new Fights(); this.boards=new Boards(); this.staff=new Staff(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null; this.bank=env.DB?new Bank(env.DB):null; this.best=null; this.births={n:60,t:Date.now()}; this.purses=new WeakMap(); this.stays=new WeakMap(); this.chairs();
+  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.pets=new Pets(); this.fights=new Fights(); this.boards=new Boards(); this.staff=new Staff(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.pending=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null; this.bank=env.DB?new Bank(env.DB):null; this.best=null; this.births={n:60,t:Date.now()}; this.purses=new WeakMap(); this.stays=new WeakMap(); this.chairs();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
     // the object sleeps while nobody moves. each socket carries its visitor, so nothing is lost
     this.all=new Map(); for(const ws of ctx.getWebSockets()){const p=ws.deserializeAttachment(); if(p)this.all.set(ws,p)}
@@ -74,13 +75,36 @@ export class Campus extends DurableObject{
   close(p,q){if(!p.at||!q.at)return false; const z=a=>a[5]&4?this.lift.z+a[2]:a[2]; return Math.hypot(p.at[0]-q.at[0],p.at[1]-q.at[1],(z(p.at)-z(q.at))*2.2)<REACH}
   // a call shows both network addresses, so it needs somebody near and a microphone that is on. hanging up always works, and a refused caller hears no
   rtc(ws,p,o){const to=this.find(o.to), q=to&&this.all.get(to), end=o.kind==='bye'||o.kind==='no', ok=q&&(end||this.close(p,q)&&(o.kind!=='offer'||p.mic||q.mic)); if(!ok&&o.kind!=='offer')return; try{ok?to.send(JSON.stringify({t:'rtc',from:p.id,n:o.n,kind:o.kind,data:o.data})):ws.send(JSON.stringify({t:'rtc',from:o.to,n:o.n,kind:'no'}))}catch{}}
+  checkText(field,text){return moderate(this.env.OPENROUTER_API_KEY,field,text)}
+  // Check in parallel but publish in submission order for each visitor. Movement never waits.
+  async review(ws,p,field,text){
+    const previous=this.pending.get(ws);
+    // Clearing a name needs no external check, even during an outage.
+    const check=text?this.checkText(field,text):'allow';
+    const ready=Promise.all([previous,check]);
+    this.pending.set(ws,ready);
+    const [,result]=await ready;
+    if(this.pending.get(ws)===ready)this.pending.delete(ws);
+    if(this.all.get(ws)!==p)return;
+    if(result!=='allow'){
+      const reason=result==='block'?'Please rephrase.':'Moderation unavailable. Try again later.';
+      this.post(ws,{t:'chat',id:0,name:'Campus',text:(field==='chat'?'Message not sent. ':'Name not changed. ')+reason});
+    }else if(field==='chat')this.tell({t:'chat',id:p.id,name:p.name,text});
+    else {
+      if(!text)text=ANON.test(p.name)?p.name:this.anon();
+      if(text===p.name)return;
+      p.name=text; this.keep(ws,p); this.tell({t:'name',id:p.id,name:text});
+      this.chess(this.boards.name(p.id,text));
+      if(p.bank&&this.purseOk(ws))this.label(p);
+    }
+  }
   async webSocketMessage(ws,m){
     if(!this.allow(ws))return this.drop(ws,4002,'too fast');
     const p=this.all.get(ws);
     if(typeof m!=='string'){if(p&&m.byteLength===POS)this.move(ws,p,m); return}
     if(m.length>16e3)return; let o; try{o=JSON.parse(m)}catch{return} if(!o||typeof o!=='object')return;
     if(o.t==='hello')return p||this.hello(ws,o); if(!p)return;
-    if(o.t==='name'){const n=clean(o.name)||(ANON.test(p.name)?p.name:this.anon()); if(n!==p.name){p.name=n; this.keep(ws,p); this.tell({t:'name',id:p.id,name:n}); this.chess(this.boards.name(p.id,n)); if(p.bank&&this.purseOk(ws))this.label(p)}}
+    if(o.t==='name'&&this.chatOk(ws))return this.review(ws,p,'displayName',clean(o.name));
     else if(o.t==='look'){if(known(o.look)){p.look=o.look; p.style=tidy(o.style); this.keep(ws,p); this.tell({t:'look',id:p.id,look:p.look,style:p.style},ws)}}   // somebody changed
     else if(o.t==='mic'){p.mic=o.on===true; this.keep(ws,p); this.tell({t:'mic',id:p.id,on:p.mic},ws)}
     else if(o.t==='door'){if(Number.isInteger(o.i)&&o.i>=0&&o.i<1000)this.tell({t:'door',i:o.i,on:o.on===true},ws)}
@@ -94,7 +118,7 @@ export class Campus extends DurableObject{
     else if(o.t==='punch'){const now=Date.now(), list=this.fights.want(p.id,o.to,{kick:o.kick===true,left:o.left===true},id=>this.spot(id),id=>this.pets.has(id,now)||this.hands.busy(id,now),now); this.say(list); for(const m of list)if(m.fall)this.say(this.hands.end(o=>o.a===m.b||o.b===m.b))}   // whoever falls takes the hand back
     else if(o.t==='chess'){const now=Date.now(); this.chess(o.do==='sit'?this.boards.sit(p.id,p.key,p.name,o.i,o.s,now):o.do==='up'?this.boards.leave(p.id,now):this.boards.hear(p.id,o,now))}
     else if(o.t==='npc')this.npc(o.no===true?this.staff.stop(p.id,Date.now()):this.staff.want(p.id,o.i,o.n,id=>this.spot(id),Date.now()))
-    else if(o.t==='chat'){const text=say(o.text); if(text&&this.chatOk(ws))this.tell({t:'chat',id:p.id,name:p.name,text})}
+    else if(o.t==='chat'){const text=say(o.text); if(text&&this.chatOk(ws))return this.review(ws,p,'chat',text)}
     else if(o.t==='buy')await this.buy(ws,p,o);
     else if(o.t==='mac')await this.mac(ws,p,o);
     else if(o.t==='rich')await this.rich(ws,p);
@@ -105,8 +129,11 @@ export class Campus extends DurableObject{
     // a random character, and nobody gets a twin while other characters are free. whoever chose one, or lost the connection, says which
     const count=Array(LOOKS).fill(0); for(const p of used)count[p.look]++; const least=Math.min(...count), free=count.flatMap((n,i)=>n===least?[i]:[]);
     const look=known(o.look)?o.look:free[Math.floor(Math.random()*free.length)];
-    const p={id,look,style:known(o.look)?tidy(o.style):null,name:clean(o.name)||this.anon(),mic:false,at:null}, chess=this.boards.back(key,id,p.name,Date.now());   // whoever lost the connection in a game of chess gets the seat back
-    ws.send(JSON.stringify({t:'welcome',id,look,style:p.style,name:p.name,people:used.map(open),lift:this.news(),cars:this.cars.list(),disco:news(this.show,Date.now()),pets:this.pets.list(Date.now(),Date.now()),chess:this.boards.list(),npc:this.staff.list()})); this.keep(ws,{...p,key}); this.tell({t:'join',p},ws); this.chess(chess); return this.purse(ws,o.bank)}
+    const p={id,look,style:known(o.look)?tidy(o.style):null,name:this.anon(),mic:false,at:null}, chess=this.boards.back(key,id,p.name,Date.now());   // whoever lost the connection in a game of chess gets the seat back
+    ws.send(JSON.stringify({t:'welcome',id,look,style:p.style,name:p.name,people:used.map(open),lift:this.news(),cars:this.cars.list(),disco:news(this.show,Date.now()),pets:this.pets.list(Date.now(),Date.now()),chess:this.boards.list(),npc:this.staff.list()})); this.keep(ws,{...p,key}); this.tell({t:'join',p},ws); this.chess(chess);
+    // Let visitors walk under a safe name while we check their chosen one.
+    const name=clean(o.name);
+    return Promise.all([this.purse(ws,o.bank),name&&this.review(ws,this.all.get(ws),'displayName',name)])}
   move(ws,p,b){const d=new DataView(b), at=[d.getFloat32(0,true),d.getFloat32(4,true),d.getFloat32(8,true),d.getInt16(12,true),d.getInt8(14),d.getUint8(15)]; if(!at.slice(0,3).every(v=>Math.abs(v)<2000))return; const f=p.at?.[5]; p.at=at; if(f!==at[5])this.keep(ws,p); this.moved.add(ws); this.wake(); if(p.bank&&p.tour!==ALL&&!(at[5]&4))this.walks(ws,p,at)}
   wake(){if(this.timer===null){this.last=Date.now(); this.timer=setTimeout(()=>this.tick(),TICK)}}
   tick(){const now=Date.now(), L=this.lift; let dt=Math.min(1,(now-this.last)/1000); this.last=now;
@@ -120,7 +147,7 @@ export class Campus extends DurableObject{
   // a laptop that went to sleep never says goodbye. every page sends a ping, so silence means it is gone
   sweep(){const now=this.swept=Date.now(); for(const ws of this.ctx.getWebSockets()){const a=this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime()??0, b=this.budget.get(ws)?.t??0, t=Math.max(a,b); if(t&&now-t>GONE)this.drop(ws,4003,'silent')}}
   drop(ws,code,why){this.left(ws); try{ws.close(code,why)}catch{}}
-  left(ws){const p=this.all.get(ws); this.all.delete(ws); this.moved.delete(ws); this.budget.delete(ws); this.chat.delete(ws); if(!p)return; if(p.mac)this.settle(ws,p,'lost'); if(p.bank&&p.label!==login(p))this.label(p).then(()=>this.away(p.bank)); this.away(p.bank); this.hands.left(p.id); this.pets.left(p.id); this.fights.left(p.id); this.npc(this.staff.stop(p.id,Date.now())); this.tell({t:'leave',id:p.id}); for(const m of this.cars.left(p.id,Date.now()))this.tell(m); this.chess(this.boards.left(p.id,Date.now())); if(!this.all.size)this.cars.empty(); this.park()}
+  left(ws){const p=this.all.get(ws); this.all.delete(ws); this.moved.delete(ws); this.budget.delete(ws); this.chat.delete(ws); this.pending.delete(ws); if(!p)return; if(p.mac)this.settle(ws,p,'lost'); if(p.bank&&p.label!==login(p))this.label(p).then(()=>this.away(p.bank)); this.away(p.bank); this.hands.left(p.id); this.pets.left(p.id); this.fights.left(p.id); this.npc(this.staff.stop(p.id,Date.now())); this.tell({t:'leave',id:p.id}); for(const m of this.cars.left(p.id,Date.now()))this.tell(m); this.chess(this.boards.left(p.id,Date.now())); if(!this.all.size)this.cars.empty(); this.park()}
   // ---------------------------------------------------------------- the money, see bank.js. nothing here may ever stop the room, so without the database people still meet
   post(ws,o){try{ws.send(JSON.stringify(o))}catch{}}
   // the wallet of somebody who came in. their page alone hears what the day pays, everybody hears how much they have

@@ -45,6 +45,9 @@ Configure these under **Settings → Secrets and variables → Actions**:
 | --- | --- |
 | `CLOUDFLARE_API_TOKEN` | Cloudflare API token with **Cloudflare Pages: Edit** and **Workers Scripts: Edit** permissions |
 | `CLOUDFLARE_ACCOUNT_ID` | Account ID from the Cloudflare dashboard |
+| `OPENROUTER_API_KEY` | An OpenRouter key for Jev. The workflow installs it as a Worker secret for both preview and live rooms. |
+
+For local chat, set `OPENROUTER_API_KEY` in the ignored `rooms/.dev.vars`. For a first manual deployment, use `npx wrangler secret put OPENROUTER_API_KEY -c rooms/wrangler.jsonc` (add `--env test` for preview rooms). Without the key, visitors can still walk under random names but cannot publish text.
 
 #### Rooms Behaviour & Rollbacks
 

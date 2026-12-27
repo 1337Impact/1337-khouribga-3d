@@ -71,6 +71,7 @@ await game(a,c,0,'f2f3 e7e5 g2g4 d8h4'); assert.deepEqual([a.last('paid').why,a.
   // a strange number for the time cannot wipe out the moment up to which the minutes are paid
   await d.say({t:'mac',on:true}); wait(60e3); await d.say({t:'mac',ago:.5}); await nap(); const w=(await new Bank(db).open(d.kept.bank,clock)).w; assert.equal(w.dh,1100); assert.ok(clock-w.s.till<2e3&&Number.isInteger(w.s.till),'still known')}
 // the list of the richest. a page only asks, and hears no secret
+room.checkText=async()=>'allow'; // isolate wallet labels from the external moderation service
 {const e=await join(room,'8'.repeat(32),'karim'), f=await join(room,'9'.repeat(32)); await nap(); await e.say({t:'rich'}); await nap(); assert.deepEqual(e.last('rich'),{t:'rich',list:[['karim',1000,1]],place:1}); await f.say({t:'rich'}); assert.deepEqual(f.last('rich'),{t:'rich',list:[['karim',1000,0]],place:0},'without a login you are not in it'); assert.ok(!JSON.stringify(f.got).includes(e.kept.bank)&&!JSON.stringify(f.got).includes('"label"'));
   await f.say({t:'name',name:'<b>sara</b>'}); await e.say({t:'buy',item:'cola',q:1}); wait(4e3); await e.say({t:'rich'}); assert.deepEqual(e.last('rich').list,[['<b>sara</b>',1000,0],['karim',996,1]]); assert.equal(e.last('rich').place,2); await f.say({t:'name',name:''}); wait(4e3); await e.say({t:'rich'}); assert.equal(e.last('rich').list.length,1,'whoever takes the login away leaves the list');
   // a flood of requests stops before the database
