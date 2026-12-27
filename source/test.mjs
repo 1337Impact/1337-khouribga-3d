@@ -179,6 +179,7 @@ const RULES = [
   // Core app, packaging, rendering, sound, collision, map
   [/^source\/(app2|solid|map|sound|files|posthog)\.js$|^source\/(page2\.html|page\.py|pack2\.sh|pics\.py|squeeze\.mjs|package\.json|package-lock\.json)$|^source\/font\//, ['walk:0', 'walk:1', 'walk:2', 'out', 'ui:pc', 'ui:phone', 'lost', 'net:meet']],
   [/^source\/(audio\.py|audio\/)/, ['ui:pc', 'drive:sim', 'vend:ui', 'disco:ui']],
+  [/^source\/glass\.js$/, ['walk:0', 'net:lift', 'lost']],
   [/^source\/menu\.js$/, ['ui:pc', 'ui:phone', 'net:menu']],
 
   // iMac & seating
