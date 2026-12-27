@@ -453,14 +453,14 @@ class OFace:   # a front that runs from p to q. s goes along it, d points out of
 # ---------------------------------------------------------------- on the front of the main building: tower and louvres
 OM=OFace(FL,FR); OM.tower(22.125-FL[0],2.25,2.3,5.9,17.4,25,back=15)   # you can stand on this roof
 osk=lambda z:[(a-FL[0],b_-FL[0]) for a,b_ in[(20.9,23.35)]+([(9.2,13.5)] if z>8.3 else [])+([(29.7,33.9)] if z<11.9 else [])]
-OM.blades(osk,5.55,16.95,.36,True)
+OM.blades(osk,5.55,RIM-.05,.36,True)   # RIM is the top of the wall around the roof, see build.py
 def oside():
     z=5.55;i=0
-    while z<16.95:
+    while z<RIM-.05:
         for p,q in((FL,BL),(FR,BR)): seg(p,q,-.6,3.5,.1,z,z+.055,('o_lou1','o_lou2','o_lou1','o_lou3')[(i*7+i//5)%4],False,-.55 if p is FR else .55)
         z+=.36;i+=1
 oside()
-for x in(-1,1.8,4.57,7,14.7,17.2,19.76,24.93,27.3,34.9,37.4,40.05,42.4): seg(FL,FR,x-FL[0]-.04,x-FL[0]+.04,.06,5.4,16.95,'o_lou1',False,-.55)
+for x in(-1,1.8,4.57,7,14.7,17.2,19.76,24.93,27.3,34.9,37.4,40.05,42.4): seg(FL,FR,x-FL[0]-.04,x-FL[0]+.04,.06,5.4,RIM-.1,'o_lou1',False,-.55)
 
 # ---------------------------------------------------------------- the two long buildings, outside only
 LV='0 Town'

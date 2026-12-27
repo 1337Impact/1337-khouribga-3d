@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import {place} from './sit.js';
 const D2R=Math.PI/180, REACH=1.9, EYE=.66, LOW=1.12, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), near=(a,to)=>to+Math.round((a-to)/(2*Math.PI))*2*Math.PI, ease=t=>t*t*(3-2*t);   // LOW: below this app2.js would draw the furniture of the floor under you
 // for each kind: how high you sit, how far in front of its middle, and where you look. 'back' has a back rest, on a 'stool' you look where you looked before, on a 'pouf' you turn around to where you came from
-// the shapes stand in furn.py and outside.py. more: where the seats of a wide piece are, along its length
-const KINDS=[[/^(office|bluechair)$/,.52,0,'back'],[/^chair/,.475,-.05,'back'],[/^o_seat$/,.456,-.04,'back'],[/^spike$/,.61,.08,'back'],[/^armgrey$/,.4,0,'back'],[/^bean/,.5,.14,'back'],[/^stool$/,.74,0,'stool'],[/^bench$/,.46,0,'pouf',[[0,-.36],[0,.36]]],[/^gpouf$/,.39,0,'pouf',[[-.25,0],[.28,.05]]],[/^(cube|hex)/,.45,0,'pouf'],[/^wobble$/,.46,0,'pouf']];
+// the shapes stand in furn.py, roof.py and outside.py. more: where the seats of a wide piece are, along its length
+const KINDS=[[/^(office|bluechair)$/,.52,0,'back'],[/^chair/,.475,-.05,'back'],[/^o_seat$/,.456,-.04,'back'],[/^spike$/,.61,.08,'back'],[/^armgrey$/,.4,0,'back'],[/^rsofa$/,.47,.06,'back',[[.06,-.77],[.06,0],[.06,.77]]],[/^rchair$/,.43,.02,'back'],[/^bean/,.5,.14,'back'],[/^stool$/,.74,0,'stool'],[/^bench$/,.46,0,'pouf',[[0,-.36],[0,.36]]],[/^gpouf$/,.39,0,'pouf',[[-.25,0],[.28,.05]]],[/^(cube|hex)/,.45,0,'pouf'],[/^wobble$/,.46,0,'pouf']];
 let app=null, seats=[], target=null, cur=null, best=0;
 export const on=()=>cur!==null, aimed=()=>target!==null, over=()=>target, aim=()=>best, drop=()=>show(null), all=()=>seats, still=()=>!!cur&&cur.turned&&!cur.up;   // still: you sit and nothing moves
 

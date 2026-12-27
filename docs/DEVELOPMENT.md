@@ -78,7 +78,7 @@ node test.mjs --all
 
 1. `build.py` — main building walls, floors, stairs, and windows.
 2. `mk.py` — patches `build.py` and joins all geometry builders into `full.py`.
-3. `furn.py` — interior furniture, murals, lights, and elevator.
+3. `furn.py` — interior furniture, murals, lights, and elevator. `roof.py` — everything on the roof of the main building: LEET, the machines, and the glass room (`mk.py` inserts it after the furniture).
 4. `outside.py` — everything outside the main building (see [OUTSIDE.md](OUTSIDE.md)).
 5. `parking.py` — underground parking, tunnel, ramp, and gate (`mk.py` inserts it between furniture and outside).
 6. `mats.py` — colors, textures, and surface relief.
