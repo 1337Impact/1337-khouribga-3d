@@ -41,6 +41,7 @@ jobs:
       # First the rooms, because Cloudflare refuses a site whose rooms do not exist. If this fails, the site stays as it was.
       - name: Deploy the rooms
         env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
@@ -48,7 +49,12 @@ jobs:
             echo "::error::Add the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to this repository. docs/DEPLOYMENT.md says how."
             exit 1
           fi
-          if ! npx --yes wrangler@4.177.0 deploy -c rooms/wrangler.jsonc --env "$ROOMS" --message "$COMMIT"; then
+          : "${OPENROUTER_API_KEY:?Add OPENROUTER_API_KEY to repository secrets for chat moderation}"
+          secrets_file=$(mktemp --suffix=.json)
+          trap 'rm -f "$secrets_file"' EXIT
+          node -e 'process.stdout.write(JSON.stringify({OPENROUTER_API_KEY:process.env.OPENROUTER_API_KEY}))' > "$secrets_file"
+          unset OPENROUTER_API_KEY
+          if ! npx --yes wrangler@4.177.0 deploy -c rooms/wrangler.jsonc --env "$ROOMS" --message "$COMMIT" --secrets-file "$secrets_file"; then
             echo "::error::The rooms did not deploy. If the log says authentication error, give the token in CLOUDFLARE_API_TOKEN the permission Workers Scripts, Edit. docs/DEPLOYMENT.md says how."
             exit 1
           fi
