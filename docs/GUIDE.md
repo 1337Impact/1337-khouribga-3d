@@ -171,15 +171,15 @@ There is a pool table in the playground of floor 1 and of floor 2. Press **E** n
 * **Phone:** turn the stick with a finger, or tap a ball to aim at it. Then pull the bar on the left down and let go.
 * **Keyboard:** **←** **→** turn the stick, **↑** **↓** set the power, **Shift** makes it finer, **Space** shoots.
 
-The white disc with the red dot sets the spin. Above the middle the white ball follows, below the middle it comes back, and left or right bends its way off a cushion. **F** or **Behind the cue** brings your eyes down to the stick, and again up over the table.
+The white disc with the red dot sets the spin. Above the middle the white ball follows, below the middle it comes back, and left or right bends its way off a cushion. **F** or **Behind the cue** brings your eyes down to the stick, and again up over the table. Down there a slow hand aims finely and a fast one looks around.
 
 One side gets the solid balls, the other the striped ones. The first ball that goes down after the break decides. Sink all of yours, then the black one. After a foul the other side may put the white ball anywhere. A foul is to sink the white ball, to hit no ball, or to hit a wrong ball first. You have 45 seconds for a shot, and after three missed shots in a row you lose.
 
 ### Babyfoot
 
-There are two football tables on floor 1, two on floor 2 and one on floor 3. Press **E** to play the computer until somebody joins you. Up to four people play at one table: with a partner, one of you holds the two rods at your goal and the other one the two in front. Move the mouse, a finger or the arrow keys to slide your rods. Click, tap **Kick** or press **Space** to kick. Five goals win.
+There are two football tables on floor 1, two on floor 2 and one on floor 3. Press **E** to play the computer until somebody joins you. Up to four people play at one table: with a partner, one of you holds the two rods at your goal and the other one the two in front. Move the mouse, a finger or the arrow keys to slide your rods. Click, tap **Kick** or press **Space** to kick. Hold the right mouse button to draw your men back, and let go for a harder shot. You stand at your own handles and shoot to the right. Five goals win.
 
-At both games **Esc** lets you look around, **E** brings you back, and walking away gives the table back. If your partner is still there, a game goes on without you. After a lost connection you have 30 seconds to return. Everybody near the table sees the balls move, and sees you walk around the table, bend over the cue, or hold the rods.
+At both games **Esc** lets you look around, **E** brings you back. If you walk away, your place waits 45 seconds, and coming back in time continues the same game. Babyfoot against the computer pauses meanwhile, a game against other people goes on. After that the table is free again, or your partner plays on without you. After a lost connection you have 30 seconds to return. Everybody near the table sees the balls move, and sees you walk around the table, bend over the cue, or hold the rods.
 
 ### PlayStation
 
