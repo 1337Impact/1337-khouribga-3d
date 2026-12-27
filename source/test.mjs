@@ -180,7 +180,7 @@ const RULES = [
   [/^source\/(sit|chair|mac)\.js$|^source\/mac\.css$/, ['mac:pc', 'mac:phone', 'mac:memory', 'net:sit', 'net:money']],
 
   // Vehicles & driving
-  [/^source\/(ride|drive|engine|fleet|rides)\.js$|^source\/drive\.css$|^source\/(engines|rides)\.py$|^source\/rides\.mjs$|^source\/lib\/rides\.bin$/, ['drive:routes', 'drive:sim', 'net:drive']],
+  [/^source\/(ride|drive|engine|fleet|rides|cabin|seats)\.js$|^source\/drive\.css$|^source\/(engines|rides)\.py$|^source\/(rides|cabins)\.mjs$|^source\/lib\/rides\.bin$/, ['drive:routes', 'drive:sim', 'net:drive']],
 
   // Cats & petting
   [/^source\/cats\/cats\.json$/, ['cats:way', 'cats:sim', 'net:pet']],

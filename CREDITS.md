@@ -11,7 +11,7 @@ These models come from BlendSwap. They were made lighter for the browser and giv
 | [Office chair](https://blendswap.com/blend/26539) | bloknayrb | CC BY | |
 | [BMW M4 F82](https://blendswap.com/blend/16463) | CuRvEmAsTeR | CC BY | In the parking |
 | [VW Golf MK4](https://blendswap.com/blend/3976) | Jay-Artist | CC BY | In the parking |
-| [Hyundai Getz](https://blendswap.com/blend/30498) | Centurion_1705541 | CC BY | In the parking |
+| [Hyundai Getz](https://blendswap.com/blend/30498) | Centurion_1705541 | CC BY | In the parking. Its seats and dashboard, made to fit, also stand in the Golf |
 | [Chinese motorcycle baotian sanya](https://blendswap.com/blend/31250) | salamota | CC BY | In the parking |
 | [Mountain Bike, Unibike Mission 2010](https://blendswap.com/blend/11678) | hilux | CC BY | In the parking |
 

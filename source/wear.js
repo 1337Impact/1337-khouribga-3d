@@ -67,7 +67,7 @@ function stuff(kind,map,two=0){const m=new THREE.MeshStandardMaterial({map,rough
   // the edges of hair stay soft, and the page never shines through them
   if(kind==='hair')Object.assign(m,{alphaTest:.42,alphaToCoverage:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor});
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,u); s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float zone; varying float vZone;').replace('#include <uv_vertex>','#include <uv_vertex>\nvZone=zone;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vZone; uniform vec3 tone,hair; uniform float beard,two; uniform vec4 dyeA,print; uniform vec2 eye;').replace('#include <map_fragment>',GLSL[kind])};
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vZone; uniform vec3 tone,hair; uniform float beard,two; uniform vec4 dyeA,print; uniform vec2 eye;').replace('#include <map_fragment>',GLSL[kind]).replace('#include <emissivemap_fragment>','totalEmissiveRadiance*=diffuseColor.rgb;')};   // emissive is the small light in a car, see lamp in people.js
   m.customProgramCacheKey=()=>'wear-'+kind; return m}
 const C=new THREE.Color(), dye=(v,hex)=>{if(!hex)v.set(1,1,1,0); else{C.set(hex); v.set(C.r,C.g,C.b,1)}};
 // put the colours of a look on materials that are already there
@@ -136,4 +136,4 @@ async function sew(look,s,style,whole,want,done,stale){
     materials.push(parts[k]=stuff(k==='skin'||k==='eyes'||k==='hair'?k:k==='whiskers'?'hair':'cloth',map,g.h.own??0))});
   const A={position:new THREE.BufferAttribute(pos,3),normal:new THREE.BufferAttribute(nor,3,true),uv:new THREE.BufferAttribute(uv,2,true),skinIndex:new THREE.BufferAttribute(si,4),skinWeight:new THREE.BufferAttribute(sw,4,true),zone:new THREE.BufferAttribute(zone,1,true)};
   const lod=lods.map((I,d)=>{const o=new THREE.BufferGeometry(); for(const k in A)o.setAttribute(k,A[k]); o.setIndex(new THREE.BufferAttribute(new Uint16Array(I),1)); for(const q of groups[d])if(q[1])o.addGroup(...q); o.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,b.h.height/2,0),b.h.height*.75); return o});
-  const d={h:b.h,lod,parts,materials,free(){for(const o of lod)o.dispose(); for(const m of materials)m.dispose(); done()}}; paint(d,look,style); return d}
+  const d={h:b.h,lod,parts,materials,free(){for(const o of lod)o?.dispose(); for(const m of materials)m.dispose(); done()}}; paint(d,look,style); return d}

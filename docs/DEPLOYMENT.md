@@ -111,6 +111,7 @@ Set `KEY` (your public `phc_...` project token) and `HOST` (your project's regio
 | `computer_opened` | Sitting down at an iMac | |
 | `computer_login` | Logging into an iMac as `guest` | |
 | `vehicle_driven` | First time driving each vehicle type | Vehicle |
+| `vehicle_shared` | First time riding along with somebody in each vehicle type | Vehicle |
 | `voice_on` | Turning the microphone on | |
 | `frame_rate` | After 30 seconds of walking | FPS, sharpness, reflections |
 | `graphics_lost` | Browser drops the WebGL context | Seconds, step (`pictures` or `walking`), page hidden, loss count |

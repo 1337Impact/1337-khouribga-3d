@@ -71,8 +71,8 @@ export class Campus extends DurableObject{
     for(const i of this.cars.expired(Date.now()))this.tell({t:'park',i});
     this.nextPark=null; this.cars.dirty=true; this.park()
   }
-  // where somebody stands, for the handshakes in shake.js, the cats in pet.js, the blows in fight.js and the talks in staff.js. nobody does that at the wheel
-  spot(id){const a=this.all.get(this.find(id))?.at; return !a||Object.values(this.cars.c).some(c=>c.by===id)?null:{x:a[0],y:a[1],z:a[5]&4?this.lift.z+a[2]:a[2],yaw:a[3]/1e4,f:a[5]}}
+  // where somebody stands, for the handshakes in shake.js, the cats in pet.js, the blows in fight.js and the talks in staff.js. nobody does that in a car
+  spot(id){const a=this.all.get(this.find(id))?.at; return !a||this.cars.sits(id)?null:{x:a[0],y:a[1],z:a[5]&4?this.lift.z+a[2]:a[2],yaw:a[3]/1e4,f:a[5]}}
   say(list){for(const m of list)this.tell(m)}
   // the news of the chess tables, see chess.js. every one knows whom it is for, 0 means everybody
   send(list){for(const [to,m] of list){if(!to){this.tell(m); continue} const ws=this.find(to); if(ws)try{ws.send(JSON.stringify(m))}catch{}}}
