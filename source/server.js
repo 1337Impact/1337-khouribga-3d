@@ -12,6 +12,7 @@ import {Pets} from './pet.js';
 import {Fights} from './fight.js';
 import {Boards} from './chess.js';
 import {Staff} from './staff.js';
+import {ChatTimeouts} from './chat_timeout.js';
 import {moderate} from './moderation.js';
 import {mix,news} from './show.js';
 import {WIDE} from './mix.js';
@@ -20,7 +21,7 @@ import CAT from './items.json';
 const MAX=32, TICK=80, POS=16, GONE=150e3, REACH=WIDE+12, STUN=[{urls:'stun:stun.cloudflare.com:3478'}], DESK=32;
 const ANON=/^user_[a-z]{4}$/, known=n=>Number.isInteger(n)&&n>=0&&n<LOOKS, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words. REACH: no voice goes further than WIDE, and news is late, so a little more
 const clean=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,18).trim();
-const open=({key,bank,tour,mac,label,...q})=>q, login=p=>ANON.test(p.name)?null:p.name;   // what others may know of a visitor. never which wallet is theirs, only how much is in it
+const open=({key,bank,chatId,tour,mac,label,...q})=>q, login=p=>ANON.test(p.name)?null:p.name;   // what others may know of a visitor. never which wallet is theirs, only how much is in it
 const say=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,200).trim();
 
 // nobody reaches this Worker from outside. only functions/ws.js of the website does
@@ -78,13 +79,21 @@ export class Campus extends DurableObject{
   checkText(field,text){return moderate(this.env.OPENROUTER_API_KEY,field,text)}
   // Check in parallel but publish in submission order for each visitor. Movement never waits.
   async review(ws,p,field,text){
-    const previous=this.pending.get(ws);
+    const sent=Date.now(), previous=this.pending.get(ws);
     // Clearing a name needs no external check, even during an outage.
     const check=text?this.checkText(field,text):'allow';
     const ready=Promise.all([previous,check]);
     this.pending.set(ws,ready);
     const [,result]=await ready;
     if(this.pending.get(ws)===ready)this.pending.delete(ws);
+    if(field==='chat'){
+      this.timeouts??=new ChatTimeouts(this.ctx.storage.sql);
+      const notice=this.timeouts.review(p.chatId??p.bank??(p.key||String(p.id)),result==='block',sent,Date.now());
+      if(notice){
+        if(this.all.get(ws)===p)this.post(ws,{t:'chat',id:0,name:'Campus',text:notice});
+        return;
+      }
+    }
     if(this.all.get(ws)!==p)return;
     if(result!=='allow'){
       const reason=result==='block'?'Please rephrase.':'Moderation unavailable. Try again later.';
@@ -132,8 +141,16 @@ export class Campus extends DurableObject{
     const p={id,look,style:known(o.look)?tidy(o.style):null,name:this.anon(),mic:false,at:null}, chess=this.boards.back(key,id,p.name,Date.now());   // whoever lost the connection in a game of chess gets the seat back
     ws.send(JSON.stringify({t:'welcome',id,look,style:p.style,name:p.name,people:used.map(open),lift:this.news(),cars:this.cars.list(),disco:news(this.show,Date.now()),pets:this.pets.list(Date.now(),Date.now()),chess:this.boards.list(),npc:this.staff.list()})); this.keep(ws,{...p,key}); this.tell({t:'join',p},ws); this.chess(chess);
     // Let visitors walk under a safe name while we check their chosen one.
-    const name=clean(o.name);
-    return Promise.all([this.purse(ws,o.bank),name&&this.review(ws,this.all.get(ws),'displayName',name)])}
+    const name=clean(o.name), visitor=this.all.get(ws), wallet=secret(o.bank);
+    // Resolve the browser identity before any chat decision, even if D1 is offline.
+    const identity=who(wallet?o.bank:key||crypto.randomUUID()).then(id=>{
+      visitor.chatId=id;
+      if(this.all.get(ws)===visitor)this.keep(ws,visitor);
+      if(this.pending.get(ws)===identity)this.pending.delete(ws);
+      return id;
+    });
+    this.pending.set(ws,identity);
+    return Promise.all([this.purse(ws,wallet?identity:null),identity,name&&this.review(ws,visitor,'displayName',name)])}
   move(ws,p,b){const d=new DataView(b), at=[d.getFloat32(0,true),d.getFloat32(4,true),d.getFloat32(8,true),d.getInt16(12,true),d.getInt8(14),d.getUint8(15)]; if(!at.slice(0,3).every(v=>Math.abs(v)<2000))return; const f=p.at?.[5]; p.at=at; if(f!==at[5])this.keep(ws,p); this.moved.add(ws); this.wake(); if(p.bank&&p.tour!==ALL&&!(at[5]&4))this.walks(ws,p,at)}
   wake(){if(this.timer===null){this.last=Date.now(); this.timer=setTimeout(()=>this.tick(),TICK)}}
   tick(){const now=Date.now(), L=this.lift; let dt=Math.min(1,(now-this.last)/1000); this.last=now;
@@ -151,7 +168,7 @@ export class Campus extends DurableObject{
   // ---------------------------------------------------------------- the money, see bank.js. nothing here may ever stop the room, so without the database people still meet
   post(ws,o){try{ws.send(JSON.stringify(o))}catch{}}
   // the wallet of somebody who came in. their page alone hears what the day pays, everybody hears how much they have
-  async purse(ws,key){try{if(!this.bank||!secret(key))throw null; const id=await who(key), now=Date.now(), {w,born}=await this.bank.open(id,now,()=>this.birthOk()); let v=w, paid=born?[['start',w.dh]]:[]; if(!born){const r=await this.bank.change(id,visit,now); v=r.w; if(r.n)paid=[['day',r.n]]}
+  async purse(ws,identity){try{if(!this.bank||!identity)throw null; const id=await identity, now=Date.now(), {w,born}=await this.bank.open(id,now,()=>this.birthOk()); let v=w, paid=born?[['start',w.dh]]:[]; if(!born){const r=await this.bank.change(id,visit,now); v=r.w; if(r.n)paid=[['day',r.n]]}
       const p=this.all.get(ws); if(!p)return this.away(id); p.bank=id; p.tour=v.s.tour; this.post(ws,{t:'purse',dh:v.dh,s:v.s,paid}); this.worth(id,v,ws); this.label(p)}
     catch(e){if(e)console.error('wallet',e.message); this.post(ws,{t:'purse',dh:null})}}
   // everybody hears the new balance. the same person can be here twice

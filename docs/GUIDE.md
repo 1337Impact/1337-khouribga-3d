@@ -53,6 +53,8 @@ Press **Enter** at any time while walking or driving on desktop to type in the g
 
 The room sends each chat message and custom display name separately to TypeSafe Jev through OpenRouter. It checks for harassment, slurs and sexual content, including Moroccan Darija in Arabic script and Arabizi. Exclamations like “wtf” are fine. If a check fails or times out, only the sender gets a notice. Visitors start with a random name until their chosen name passes. Voice and movement are not sent for moderation.
 
+A blocked chat message starts a 30-second timeout. Each further violation adds twice the previous penalty, up to one hour per violation. Abusive attempts during a timeout extend it. Other messages stay private and do not add time. The sender sees the remaining time. After 24 hours from the end of a timeout, the next penalty starts at 30 seconds again. Timeouts apply to that browser in that room across reconnects. Name rejections and moderation outages do not add time.
+
 ### Customizing Your Character
 
 Press **C** on foot or tap the **shirt** icon in the menu (you can also customize before you start walking; while driving, **C** switches cameras). Your character stands beside the panel, and you can drag to turn it.
