@@ -20,7 +20,7 @@ export function watch(o){
   return {canvas:cv,
     get state(){return {k,n,run,top,on:!!run,t:run?.t??0,pics:size()}},
     // the server says who sits there and what is on. at: when that came. a round for two that has not begun needs nothing else
-    row(r){row=r; off=Math.min(off,r.at-r.now); names=r.s.map((q,i)=>plain(q?.[1]??'','P'+(i+1))); if(!pair()&&r.s[1])names[0]=names[1]; if(r.k<0){run=null; n=-1; return} if(pair()&&!(run?.two&&n===r.n)){run=null; n=r.n; buf=[]; if(now()-off<r.go)start({k:r.k,n:r.n,seed:r.seed,two:true},[])}},
+    row(r){row=r; off=Math.min(off,r.at-r.now); names=r.s.map((q,i)=>plain(q?.[1]??'','P'+(i+1))); if(!pair()&&r.s[1])names[0]=names[1]; if(r.k<0){run=null; n=-1; return} if(pair()&&!(run?.two&&n===r.n)){run=null; if(n!==r.n)buf=[]; n=r.n; if(now()-off<r.go)start({k:r.k,n:r.n,seed:r.seed,two:true},[])}},
     // the round so far, from the page of whoever plays. it comes in pieces
     log(m){if(m.first)parts=[]; if(!parts||parts.length>2e5){parts=null; return} for(let i=0;i<m.L.length;i+=3)parts.push({t:m.L[i+1],side:m.L[i],c:m.L[i+2],guess:false}); if(!m.last)return; const L=parts; parts=null; if(m.two!==!!pair()||m.two&&m.n!==row.n)return; start(m,L); if(m.two){const had=new Set(L.map(e=>[e.side,e.t,e.c].join())); for(const e of buf)if(!had.has(e.join()))run.press(...e)}},
     // what somebody who plays alone did since the last time, up to tick q
