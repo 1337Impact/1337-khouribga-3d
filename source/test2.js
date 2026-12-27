@@ -1,7 +1,7 @@
 // node test2.js [view,view] [nowalk]   PART=0/3 runs a third of the routes, so three can run side by side. PAGE= tests another file
 const {chromium}=require('playwright'); const [PA,PN]=(process.env.PART||'0/1').split('/').map(Number), PAGE=process.env.PAGE||__dirname+'/out/walk2.html';
 const VIEWS={cab:[22.35,16.9,1.65,180,-4],letters:[36,11.6,13.3,-100,-4],roof:[-22,-34,20,-42,-12],front:[14,-46,7,-10,2],arcade:[13,-6,1.7,-20,8],hall:[22.3,2,1.7,0,8],hall2:[20.5,9.8,1.7,90,6],hall3:[21,6,1.7,-75,4],lounge:[19.2,6.2,1.65,60,6],cantine:[13.6,6,1.65,66,8],cantine2:[1.5,8.6,1.65,-70,8],deckunder:[3.8,13.0,1.65,40,2],deckup:[4.2,14.4,4.4,75,-2],nurse:[36,6.2,1.65,-28,2],prayer:[42.5,13.5,4.35,50,-6],kitchen:[13.4,14.8,1.65,60,0],lobby:[22.35,11.6,1.65,10,2],mid:[24.4,14.2,4.25,160,2],
-f1land:[22.35,11,6.95,180,0],f1a:[18.8,11.2,6.95,108,-4],f1b:[3.2,12,6.95,-100,-2],f1c:[5.6,11.6,6.95,75,-2],f1p:[31,8.2,6.95,-90,-2],f1p2:[37.5,11,6.95,75,0],f1m:[29.7,2.2,6.95,40,8],f2land:[22.35,11,10.2,180,0],f2a:[4,11.8,10.2,-105,-2],f2p:[31,8.6,10.2,-90,-6],f2q:[36,3.6,10.2,65,0],stair:[24.45,13.6,10.2,0,-14],f3land:[22.35,11,13.45,180,0],f3b:[18.8,14.2,13.45,70,-3],f3c:[2,14.4,13.45,-80,-2],f3l:[12.3,6.4,13.45,68,-6],f3e:[31,12.4,13.45,-118,-3],f3g:[39,5,13.45,62,-3],f3cor:[12.6,3.2,13.45,85,-2],wc:[20.3,2.4,6.95,170,-10]};
+f1land:[22.35,11,6.95,180,0],f1a:[18.8,11.2,6.95,108,-4],f1b:[3.2,12,6.95,-100,-2],f1c:[5.6,11.6,6.95,75,-2],f1p:[31,8.2,6.95,-90,-2],f1p2:[37.5,11,6.95,75,0],f1m:[29.7,2.2,6.95,40,8],f2land:[22.35,11,10.2,180,0],f2a:[4,11.8,10.2,-105,-2],f2p:[31,8.6,10.2,-90,-6],f2q:[36,3.6,10.2,65,0],stair:[24.45,13.6,10.2,0,-14],f3land:[22.35,11,13.45,180,0],f3b:[18.8,14.2,13.45,70,-3],f3c:[2,14.4,13.45,-80,-2],f3l:[12.3,6.4,13.45,68,-6],roofroom:[30.9,18,16.7,180,-6],roofview:[34.5,-1.2,16.7,170,-14],f3e:[31,12.4,13.45,-118,-3],f3g:[39,5,13.45,62,-3],f3cor:[12.6,3.2,13.45,85,-2],wc:[20.3,2.4,6.95,170,-10]};
 // walking routes in plan metres, each ends with the expected floor height
 const W={
  'main door to hall':[[22.35,-3],[22.35,5.9],[21.65,6.4],[21.6,8.6],[22.3,10],0],
@@ -42,6 +42,7 @@ const W={
  'floor 3 showers':[['z',11.8],[20.35,7],[20.35,3.7],[20.48,.74],'door',[21.6,.74],11.8],
  'stairs from floor 3 to the roof and out of the door':[['z',11.8],[22.4,13.4],[20.2,13.4],[20.2,18.6],[24.5,18.6],[24.5,13.6],[22.4,13.4],[22.35,12.6],[22.35,8],[3,8],[3,17],15.05],
  'from the roof back down to floor 3':[['z',15.05],[22.35,10],[22.35,13.2],[24.5,13.4],[24.5,18.6],[20.2,18.6],[20.2,13.4],[22.4,13.4],11.8],
+ 'over the roof into the glass room, round its sofa and to the edge':[['z',15.05],[22.35,11],[22.35,8.6],[31.8,9.4],[31.8,13],[33.2,13.8],[33.2,17.4],[31,18.1],[30.2,17.4],[33.2,17.4],[33.2,13.8],[31.8,13],[31.8,9.4],[33,8.6],[33,1.6],[31.2,-1.2],15.05],
  'stairs down to the parking':[[22.35,12.8],[24.4,13.6],[24.4,18.7],[20.3,18.7],[20.3,13.7],[20.3,11.5],-3.5],
  'stairs from the parking up to the hall':[['z',-3.5],[20.3,11.5],[20.3,18.7],[24.4,18.7],[24.4,13.4],[22.35,12.8],0],
  'passage front to back':[[32.4,1],[32.4,19],[32.4,24],0],
@@ -55,6 +56,8 @@ if(process.argv[3]!=='nowalk'){const res=await p.evaluate(([W,first])=>{const o=
  if(!first)return o;
  const blocked=(n,s,to,bad)=>{T.put([...s,0]);T.aim(...to);for(let i=0;i<700;i++)T.step(.01,0,1,false);const c=T.pos();o.push((bad(c)?'FAIL ':'ok   ')+n+' '+c.map(x=>x.toFixed(2)))};
  blocked('server room door stays shut until opened',[-.05,12.6,5.3],[-.05,9],c=>c[1]<11.7); blocked('dark room door on the deck stays shut',[5.6,13.3,2.75],[5.6,17],c=>c[1]>14); for(const y of [4.8,5.6,6.3])blocked('no way through the reception desk at '+y,[24.1,y,0],[29,y],c=>c[0]>24.75); for(const [f,z] of [[1,5.3],[2,8.55]]){T.put([42.3,13.6,z,0]);T.aim(42.3,10);T.act();blocked(`locked room on floor ${f} stays shut, even after pressing E`,[42.3,13.6,z],[42.3,10],c=>c[1]<12.5);blocked(`locked room on floor ${f}, no way in from the front`,[41.5,4.6,z],[41.5,9],c=>c[1]>5.2)}
+ // the wall around the roof is low, but nobody gets over it, not even with a jump
+ for(const [x,y,a,b] of [[16,0,16,-9],[8,18,8,28],[-2,8,-12,8],[42.5,12,54,12]]){T.put([x,y,15.05,0]); T.aim(a,b); for(let i=0;i<500;i++){if(i%60===0)T.jump(); T.step(.01,0,1,true)} const c=T.pos(); o.push((c[2]>14.9&&c[2]<16.1?'ok   ':'FAIL ')+`the edge of the roof holds towards ${a},${b}: ${c.map(q=>q.toFixed(2))}`)}
  // elevator: call it, ride to every floor and back, walk out each time
  const run=(n,f=()=>{})=>{for(let i=0;i<n;i++){f();T.step(.01,0,0,false)}}, to=(x,y,n=900)=>{for(let i=0;i<n;i++){const c=T.pos();if(Math.hypot(c[0]-x,c[1]-y)<.12)return true;T.aim(x,y);T.step(.01,0,.7,false)}return false};
  T.put([22.35,13.6,0,0]); run(60); let bad=''; {T.aim(22.35,16);for(let i=0;i<150;i++)T.step(.01,0,1,false); if(T.pos()[1]>14.5)bad+='walked through closed doors;'} to(22.35,13.6);

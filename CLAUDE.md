@@ -17,7 +17,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 
 **Main building agent.** The main building's walls, windows, doors and everything inside.
 
-* `source/build.py`, `source/furn.py`, `source/mk.py`, `source/parking.py`
+* `source/build.py`, `source/furn.py`, `source/roof.py`, `source/mk.py`, `source/parking.py`
 * `source/ride.js`, `source/drive.js`, `source/drive.css`, `source/engine.js`, `source/engines.py`, `source/rides.py`, `source/rides.mjs`, `source/rides.js`, `source/test_drive.js`, `source/fleet.js`, `source/test_fleet.mjs`
 * `source/assets.py`, `source/lib`, `source/tex.py`, `source/tex2.py`, `source/tex3.py`, `source/tex4.py`, `source/tex5.py`, `source/tex6.py`
 * `source/light`, except the files of `site`, `around`, `town`, `home` and `yard`
@@ -88,6 +88,8 @@ The sky, the clock and the lamps sit in `sky.js`, the fog distance and the sun t
 * `brawl.js` puts the lowest joint of a falling body on the ground, so its pictures need no heights. `FELL`, `LIE` and `RISE` in `fight.js` say how long each part lasts, and the thud in `punch` in `sound.js` comes after `FELL`. `LOW` in `fists.js` keeps your eyes above the height where `app2.js` would draw the floor below.
 * `hand.js` finds the fingers in the shape of the skin and adds 15 bones for each hand behind the last one of `moves.json`, the right hand first. After a run of `humans.py` look at a handshake and a punch again. `HANDS` in there holds places in the list `BONES` of `humans.py`. The poses in `strike` in `brawl.js` are written for the right side, and `m` mirrors them for the left. `left` in the message of a blow says which side it is.
 * Your own arm and your leg during a kick sit on layer 4, `ARM` in `people.js`. Only your eyes draw it, so keep that layer free.
+* `RIM` in `build.py` is the top of the wall around the roof. The louvres in `outside.py` stop there too. After a change of it bake `arcade` and `site`. The collision wall above it is invisible and keeps people on the roof.
+* The small lamps in the glass room on the roof use the material `bulb`. `bake.py` counts it as yellow light, and `export.py` leaves it out of the light pictures.
 * `ride.js` finds the ground and the walls in the collision shape. A wall lower than 0.38 m does not stop a car, it drives over it. `soft` in `app2.js` reads the grip of the ground from the material names `o_soil`, `o_hearth`, `o_turf`, `lawn` and `o_gravel`.
 * The loops in `audio/engine_*.mp3` lie at fixed places. `LEN`, `PAD` and the speeds stand in `engines.py` and in `engine.js`. Change both.
 * `node test_drive.js view` checks that the camera stays calm after many turns with uneven frames. Keep it, it caught a real bug.
