@@ -13,6 +13,8 @@ import {Fights} from './fight.js';
 import {Boards} from './chess.js';
 import {Staff} from './staff.js';
 import {ChatTimeouts} from './chat_timeout.js';
+import {JevBudget} from './jev_budget.js';
+import {localAbuse} from './local_abuse.js';
 import {moderate} from './moderation.js';
 import {mix,news} from './show.js';
 import {WIDE} from './mix.js';
@@ -27,14 +29,25 @@ const say=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').
 // nobody reaches this Worker from outside. only functions/ws.js of the website does
 export default {fetch:()=>new Response('Not found',{status:404})};
 
+// One private object per environment. Synchronous SQLite reserves both limits
+// together, so switching rooms or opening another tab cannot reset a budget.
+export class JevLimits extends DurableObject{
+  reserve(browser,network){
+    this.budget??=new JevBudget(this.ctx.storage.sql);
+    return this.budget.reserve(browser,network,Date.now());
+  }
+}
+
 export class Campus extends DurableObject{
   constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.pets=new Pets(); this.fights=new Fights(); this.boards=new Boards(); this.staff=new Staff(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.pending=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null; this.bank=env.DB?new Bank(env.DB):null; this.best=null; this.births={n:60,t:Date.now()}; this.purses=new WeakMap(); this.stays=new WeakMap(); this.chairs();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
     // the object sleeps while nobody moves. each socket carries its visitor, so nothing is lost
     this.all=new Map(); for(const ws of ctx.getWebSockets()){const p=ws.deserializeAttachment(); if(p)this.all.set(ws,p)}
     ctx.blockConcurrencyWhile(async()=>{this.lift=await restoreLift(ctx.storage); this.show=await ctx.storage.get('show')??null; this.staff=new Staff(await ctx.storage.get('staff')); if(this.all.size){this.cars=new Garage(await ctx.storage.get('cars')); this.cars.wake(new Set([...this.all.values()].map(p=>p.id))); this.cars.dirty=true; this.park(); this.boards=new Boards(await ctx.storage.get('chess'),new Set([...this.all.values()].map(p=>p.id))); this.chairs()}})}
-  async fetch(){const {0:mine,1:ws}=new WebSocketPair(); this.sweep();
-    if(this.ctx.getWebSockets().filter(w=>w.readyState===1).length>=MAX){ws.accept(); ws.close(4001,'full')} else this.ctx.acceptWebSocket(ws);
+  async fetch(request){
+    const network=await who('network:'+(request.headers.get('X-Campus-IP')||'unknown'));
+    const {0:mine,1:ws}=new WebSocketPair(); this.sweep();
+    if(this.ctx.getWebSockets().filter(w=>w.readyState===1).length>=MAX){ws.accept(); ws.close(4001,'full')} else this.ctx.acceptWebSocket(ws,[network]);
     return new Response(null,{status:101,webSocket:mine})}
   // disco mode: what plays and since when, see show.js. nothing a visitor sends may ever end up here
   async disco(o){const now=Date.now(); if(o){this.show=mix(this.show,o,now); if(this.show)await this.ctx.storage.put('show',this.show); else await this.ctx.storage.delete('show'); if(this.show)this.say(this.pets.clear()); this.tell({t:'disco',s:news(this.show,now)})}
@@ -76,19 +89,40 @@ export class Campus extends DurableObject{
   close(p,q){if(!p.at||!q.at)return false; const z=a=>a[5]&4?this.lift.z+a[2]:a[2]; return Math.hypot(p.at[0]-q.at[0],p.at[1]-q.at[1],(z(p.at)-z(q.at))*2.2)<REACH}
   // a call shows both network addresses, so it needs somebody near and a microphone that is on. hanging up always works, and a refused caller hears no
   rtc(ws,p,o){const to=this.find(o.to), q=to&&this.all.get(to), end=o.kind==='bye'||o.kind==='no', ok=q&&(end||this.close(p,q)&&(o.kind!=='offer'||p.mic||q.mic)); if(!ok&&o.kind!=='offer')return; try{ok?to.send(JSON.stringify({t:'rtc',from:p.id,n:o.n,kind:o.kind,data:o.data})):ws.send(JSON.stringify({t:'rtc',from:o.to,n:o.n,kind:'no'}))}catch{}}
-  checkText(field,text){return moderate(this.env.OPENROUTER_API_KEY,field,text)}
-  // Check in parallel but publish in submission order for each visitor. Movement never waits.
-  async review(ws,p,field,text){
-    const sent=Date.now(), previous=this.pending.get(ws);
-    // Clearing a name needs no external check, even during an outage.
-    const check=text?this.checkText(field,text):'allow';
-    const ready=Promise.all([previous,check]);
-    this.pending.set(ws,ready);
-    const [,result]=await ready;
-    if(this.pending.get(ws)===ready)this.pending.delete(ws);
+  async checkText(field,text,ws,visitor,sent){
+    if(!text)return 'allow';
+    if(localAbuse(text))return 'block';
+    this.timeouts??=new ChatTimeouts(this.ctx.storage.sql);
+    if(this.timeouts.review(visitor,false,sent,Date.now()))return 'timeout';
+    try{
+      const limits=this.env.JEV_LIMITS, network=this.ctx.getTags(ws)[0]||'unknown';
+      const allowed=await limits.get(limits.idFromName('moderation')).reserve(visitor,network);
+      if(!allowed)return 'limited';
+      if(!this.all.has(ws)||this.timeouts.review(visitor,false,sent,Date.now()))return 'timeout';
+      return await moderate(this.env.OPENROUTER_API_KEY,field,text);
+    }catch{return 'unavailable'}
+  }
+  // Wait for the previous decision before spending tokens on another message.
+  // Bound the queue during upstream delays. Movement never waits.
+  review(ws,p,field,text){
+    const sent=Date.now(), queue=this.pending.get(ws)??{depth:0};
+    if(queue.depth>=5){
+      this.post(ws,{t:'chat',id:0,name:'Campus',text:'Too many pending messages. Please slow down.'});
+      return;
+    }
+    queue.depth++;
+    queue.ready=Promise.resolve(queue.ready).then(()=>{
+      if(this.all.get(ws)===p)return this.publish(ws,p,field,text,sent);
+    }).finally(()=>{if(--queue.depth===0)this.pending.delete(ws)});
+    this.pending.set(ws,queue);
+    return queue.ready;
+  }
+  async publish(ws,p,field,text,sent){
+    const visitor=p.chatId??p.bank??('session:'+p.id);
+    const result=await this.checkText(field,text,ws,visitor,sent);
     if(field==='chat'){
       this.timeouts??=new ChatTimeouts(this.ctx.storage.sql);
-      const notice=this.timeouts.review(p.chatId??p.bank??(p.key||String(p.id)),result==='block',sent,Date.now());
+      const notice=this.timeouts.review(visitor,result==='block',sent,Date.now());
       if(notice){
         if(this.all.get(ws)===p)this.post(ws,{t:'chat',id:0,name:'Campus',text:notice});
         return;
@@ -96,7 +130,8 @@ export class Campus extends DurableObject{
     }
     if(this.all.get(ws)!==p)return;
     if(result!=='allow'){
-      const reason=result==='block'?'Please rephrase.':'Moderation unavailable. Try again later.';
+      const reason=result==='block'?'Please rephrase.':result==='limited'?'Moderation limit reached. Try again later.':
+        result==='timeout'?'Wait until your chat timeout ends.':'Moderation unavailable. Try again later.';
       this.post(ws,{t:'chat',id:0,name:'Campus',text:(field==='chat'?'Message not sent. ':'Name not changed. ')+reason});
     }else if(field==='chat')this.tell({t:'chat',id:p.id,name:p.name,text});
     else {
@@ -146,10 +181,10 @@ export class Campus extends DurableObject{
     const identity=who(wallet?o.bank:key||crypto.randomUUID()).then(id=>{
       visitor.chatId=id;
       if(this.all.get(ws)===visitor)this.keep(ws,visitor);
-      if(this.pending.get(ws)===identity)this.pending.delete(ws);
+      if(this.pending.get(ws)?.ready===identity)this.pending.delete(ws);
       return id;
     });
-    this.pending.set(ws,identity);
+    this.pending.set(ws,{ready:identity,depth:0});
     return Promise.all([this.purse(ws,wallet?identity:null),identity,name&&this.review(ws,visitor,'displayName',name)])}
   move(ws,p,b){const d=new DataView(b), at=[d.getFloat32(0,true),d.getFloat32(4,true),d.getFloat32(8,true),d.getInt16(12,true),d.getInt8(14),d.getUint8(15)]; if(!at.slice(0,3).every(v=>Math.abs(v)<2000))return; const f=p.at?.[5]; p.at=at; if(f!==at[5])this.keep(ws,p); this.moved.add(ws); this.wake(); if(p.bank&&p.tour!==ALL&&!(at[5]&4))this.walks(ws,p,at)}
   wake(){if(this.timer===null){this.last=Date.now(); this.timer=setTimeout(()=>this.tick(),TICK)}}
