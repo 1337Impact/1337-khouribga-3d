@@ -11,7 +11,7 @@ export const cues=new Set();   // the people with a cue, see tidy()
 
 // ---------------------------------------------------------------- the feet
 // where somebody stands to hit the ball at c towards x,y: behind it if there is floor, or at the nearest side of the table
-export function feet(c,x,y){const p=[c[0]-x*1.02-y*.1,c[1]-y*1.02+x*.1], a=EDGE[0]+ROOM, b=EDGE[1]+ROOM; if(Math.abs(p[0])>=a||Math.abs(p[1])>=b)return p; return a-Math.abs(p[0])<b-Math.abs(p[1])?[p[0]<0?-a:a,p[1]]:[p[0],p[1]<0?-b:b]}
+export function feet(c,x,y){const p=[c[0]-x*.96-y*.1,c[1]-y*.96+x*.1], a=EDGE[0]+ROOM, b=EDGE[1]+ROOM; if(Math.abs(p[0])>=a||Math.abs(p[1])>=b)return p; return a-Math.abs(p[0])<b-Math.abs(p[1])?[p[0]<0?-a:a,p[1]]:[p[0],p[1]<0?-b:b]}
 // outside the table, and as a place on the way around it, counted in metres
 const out=(p,[a,b],m=ROOM)=>{a+=m; b+=m; if(Math.abs(p[0])>=a||Math.abs(p[1])>=b)return p; return a-Math.abs(p[0])<b-Math.abs(p[1])?[p[0]<0?-a:a,p[1]]:[p[0],p[1]<0?-b:b]};
 const crosses=(p,q,[a,b])=>{let lo=0, hi=1; for(const [s,d,e] of [[p[0],q[0]-p[0],a+.12],[p[1],q[1]-p[1],b+.12]]){if(Math.abs(d)<1e-6){if(Math.abs(s)>=e)return false; continue} const u=(-e-s)/d, w=(e-s)/d; lo=Math.max(lo,Math.min(u,w)); hi=Math.min(hi,Math.max(u,w))} return lo<hi-1e-6};
@@ -54,10 +54,10 @@ function act(W,id,b,tilt){const s=this.play; if(!s||s.k<=0&&s.hold<=0)return; co
   if(k>0&&s.tip){body(s.tip,P); turn(s.dir,D); body(s.ball,B); L.crossVectors(UP,D).normalize();
     // the left hand lies on the cloth in front of the body. whoever is too far away moves it back along the cue, and bends down as far as needed
     const long=(b.rest[id.LeftForeArm].length()+b.rest[id.LeftHand].length())*.96, trunk=b.h.joints[id.LeftArm][1]-b.h.joints[id.Hips][1], reach=(u,a)=>{O.copy(B).addScaledVector(D,-u-.13); O.x-=.17*z; O.y=s.floor+.05-(hip.y+trunk*Math.cos(a)-.08*z); O.z-=trunk*Math.sin(a)-.15*Math.sin(a)*z+.08*z; return O.length()-long};
-    let u=.22; while(u<.95&&reach(u,1.3)>0)u+=.02; s.u=mix(s.u,u,.12); let lo=.72, hi=1.3; for(let i=0;i<7;i++){const m=(lo+hi)/2; if(reach(s.u,m)>0)lo=m; else hi=m} s.a=mix(s.a??hi,hi,.15);
+    let u=.22; while(u<.95&&reach(u,1.3)>0)u+=.02; s.u=mix(s.u,u,.12); let lo=.95, hi=1.35; for(let i=0;i<7;i++){const m=(lo+hi)/2; if(reach(s.u,m)>0)lo=m; else hi=m} s.a=mix(s.a??hi,hi,.15);
     bow(this,id,tilt,s.a*k,-.42*k,k,z); T.copy(B).addScaledVector(D,-s.u-.05); T.y=Math.max(s.floor+.012,P.y+D.y*(-s.u)-.05); O.set(D.x,0,D.z).normalize(); grip(H,O,DOWN,true,qh); carry(this,id,T,pole.set(.7,-.35,-.3),k,'Left',left(H).mid);
     // the right hand takes the cue under the shoulder and stays there while the cue goes back and ahead
     joint(this,id.RightArm,O); s.g=mix(s.g,clamp(T.copy(B).sub(O).dot(D)+.02,.7,1.3),.15)}
   const tip=T.copy(AT), dir=O.copy(CUE_UP); if(k>0&&s.tip){tip.lerp(P,k); dir.lerp(D,k).normalize()} const g=mix(.24,s.g,k);
-  grip(H,WAIT_A,WAIT_O,false,q1); if(k>0&&s.tip){grip(H,G1.copy(DOWN).addScaledVector(D,-.15),L,false,q2); q1.slerp(q2,k)} qh.copy(q1); B.copy(tip).addScaledVector(dir,-g); B.addScaledVector(k>.5&&s.tip?L:WAIT_ON,-.012); pole.set(mix(-.6,-.45,k),mix(-1,.75,k),mix(-.3,-.7,k)); carry(this,id,B,pole,hold); hand.bend(H,this.fingers[0],hold,1); this.bent[0]=true;
+  grip(H,WAIT_A,WAIT_O,false,q1); if(k>0&&s.tip){grip(H,G1.copy(DOWN).addScaledVector(D,-.15),L,false,q2); q1.slerp(q2,k)} qh.copy(q1); B.copy(tip).addScaledVector(dir,-g); B.addScaledVector(k>.5&&s.tip?L:WAIT_ON,-.012); pole.set(mix(-.6,-.18,k),mix(-1,.95,k),mix(-.3,-.75,k)); carry(this,id,B,pole,hold); hand.bend(H,this.fingers[0],hold,1); this.bent[0]=true;
   if(s.cue){room(tip,s.cue.position).add(R); room(dir,a_); s.cue.quaternion.setFromUnitVectors(SIDE,a_)}}

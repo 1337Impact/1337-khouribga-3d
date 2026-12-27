@@ -78,12 +78,12 @@ export class Campus extends DurableObject{
   // the news of the chess tables, see chess.js. every one knows whom it is for, 0 means everybody
   send(list){for(const [to,m] of list){if(!to){this.tell(m); continue} const ws=this.find(to); if(ws)try{ws.send(JSON.stringify(m))}catch{}}}
   chess(list){this.send(list); if(this.boards.dirty){this.boards.dirty=false; this.ctx.storage.put('chess',this.boards.t)}}
-  // the pool and the football tables, see tables.js. while somebody plays football the ball moves here, and the people near that table hear about it 30 times a second
+  // the pool and the football tables, see tables.js. while people play football against each other the ball moves here, and the people near that table hear about it 30 times a second
   play(list){this.send(list); if(this.tables.dirty){this.tables.dirty=false; this.ctx.storage.put('tables',this.tables.t)} if(this.beats===null&&this.tables.live()){this.beaten=Date.now(); this.beats=setTimeout(()=>this.beat(),BEAT)}}
   // the PlayStations, see couch.js. the games run on the pages of the two who play
   ps(list){this.send(list); if(this.screens.dirty){this.screens.dirty=false; this.ctx.storage.put('ps',this.screens.t)}}
   // people at a game keep their hands to themselves
-  plays(id){return !!(this.tables.seat(id)||this.screens.seat(id))}
+  plays(id){return !!(this.tables.busy(id)||this.screens.seat(id))}
   near(i,m,not=0){const ids=this.tables.t[i].s.flatMap(q=>q&&!q.gone?[q.id]:[]), at=ids.map(id=>this.all.get(this.find(id))).find(p=>p?.at), s=JSON.stringify(m); for(const [ws,p] of this.all)if(p.id!==not&&(ids.includes(p.id)||at&&this.close(p,at,14)))try{ws.send(s)}catch{}}   // for a table and whoever is close to it
   beat(){const now=Date.now(), dt=Math.min(.1,(now-this.beaten)/1000); this.beaten=now; this.beats=null; const {out,ball}=this.tables.beat(dt,now);
     for(const [i,m] of ball)this.near(i,m);
@@ -178,6 +178,7 @@ export class Campus extends DurableObject{
     else if(o.t==='chess'){const now=Date.now(); this.chess(o.do==='sit'?this.boards.sit(p.id,p.key,p.name,o.i,o.s,now):o.do==='up'?this.boards.leave(p.id,now):this.boards.hear(p.id,o,now))}
     else if(o.t==='ps'){const now=Date.now(); this.ps(o.do==='sit'?this.fights.down(p.id,now)||this.hands.busy(p.id,now)||this.pets.has(p.id,now)?[]:this.screens.sit(p.id,p.name,o.i,now):o.do==='up'?this.screens.leave(p.id,now):o.do==='watch'?this.screens.watch(p.id,o.i,o.on===true,id=>this.spot(id)):this.screens.hear(p.id,o,now))}
     else if(o.t==='play'&&o.do==='aim'){const m=this.tables.aim(p.id,o); if(m)this.near(...m,p.id)}
+    else if(o.t==='play'&&o.do==='ball'){const {list,near}=this.tables.ball(p.id,o,Date.now()); if(near)this.near(...near,p.id); this.play(list)}
     else if(o.t==='play'){const now=Date.now(); this.play(o.do==='sit'&&(this.fights.down(p.id,now)||this.hands.busy(p.id,now)||this.pets.has(p.id,now))?[]:o.do==='sit'?this.tables.sit(p.id,p.key,p.name,o.i,o.s,now):o.do==='up'?this.tables.leave(p.id,now):this.tables.hear(p.id,o,now))}
     else if(o.t==='npc')this.npc(o.no===true?this.staff.stop(p.id,Date.now()):this.staff.want(p.id,o.i,o.n,id=>this.spot(id),Date.now()))
     else if(o.t==='chat'){const text=say(o.text); if(text&&this.chatOk(ws))return this.review(ws,p,'chat',text)}
