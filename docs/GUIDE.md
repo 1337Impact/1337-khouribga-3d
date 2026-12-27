@@ -183,7 +183,7 @@ At both games **Esc** lets you look around, **E** brings you back, and walking a
 
 ### PlayStation
 
-There are two screens in the playground of floor 1 and two in the one of floor 2. Walk up to one and press **E**, or tap the popup. The games only load then, and they leave the memory of your browser when you leave the screen. While you play, the campus behind the screen rests.
+There are two screens in the playground of floor 1 and two in the one of floor 2. Two gaming chairs stand before each of them. Look at a screen or at one of its chairs and press **E**, or tap the popup. You sit down on the left chair, and whoever joins you takes the one beside it. Everybody around sees you both there, with a controller in your hands and your eyes on the TV. The games only load then, and they leave the memory of your browser when you leave the screen. While you play, the campus behind the screen rests.
 
 - **Atlas Fighters**: one against one, best of three rounds, with four fighters to choose from. Hold away from your rival to block. Hold down for low blows. Punch and kick together is your special move, once the bar under your health is yellow.
 - **Rooftop Rumble**: knock your rival off the platforms. The higher your number, the further you fly. You can jump twice. Up and kick is a leap that brings you back, down and kick in the air is a stomp. A glass of mint tea brings your number down.

@@ -152,7 +152,7 @@ const RULES = [
   [/^source\/test_cats\.js$/, ['cats:sim']],
   [/^source\/(test_watch|trail|posthog|sit|mac|view|chair|stroke|vend|mix)\.js$/, ['watch']],
   [/^source\/test_closet\.js$/, ['closet:ui']],
-  [/^source\/(ps|tv|test_ps|games)\.js$|^source\/ps\//, ['ps:pc', 'ps:phone', 'ps:memory', 'net:ps']],
+  [/^source\/(ps|tv|gamer|chair|stance|test_ps|games)\.js$|^source\/ps\//, ['ps:pc', 'ps:phone', 'ps:memory', 'net:ps']],
   [/^source\/couch\.js$/, ['ps:pc', 'net:ps']],
   [/^source\/test_lost\.js$/, ['lost']],
   [/^source\/test_net\.js$/, ALL_NET_IDS],
