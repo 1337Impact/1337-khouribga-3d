@@ -40,8 +40,8 @@ export function tidy(){const now=performance.now(); for(const p of cues)if(now-p
 const LA=V(), RT=V(), P=V(), D=V(), L=V(), B=V(), T=V(), O=V(), pole=V(), a_=V(), b_=V(), c_=V(), q1=new THREE.Quaternion(), q2=new THREE.Quaternion(), qr=new THREE.Quaternion(), mirror=v=>V(-v.x,v.y,v.z);
 const ARMS=['Left','Right'].flatMap(s=>['Shoulder','Arm','ForeArm','Hand'].map(n=>s+n)), CUE_UP=V(-.02,1,.05).normalize(), DOWN=V(0,-1,0), WAIT_A=V(.35,-.12,1), WAIT_O=V(1,0,-.35), WAIT_ON=WAIT_O.clone().normalize(), AT=V(), G1=V();
 // the turn of a hand whose fingers point along a, with the skin of the palm towards o. the left one is a mirror of the right one
-const left=H=>H.left??={along:mirror(H.along),up:mirror(H.up),out:mirror(H.out),mid:mirror(hand.middle(H))};
-function grip(H,a,o,is,q){a_.copy(a).normalize(); b_.copy(o).addScaledVector(a_,-o.dot(a_)).normalize(); c_.copy(a_).cross(b_); if(is)c_.negate(); return hand.aimed(is?left(H):H,a_,c_,b_,q)}
+export const left=H=>H.left??={along:mirror(H.along),up:mirror(H.up),out:mirror(H.out),mid:mirror(hand.middle(H))};
+export function grip(H,a,o,is,q){a_.copy(a).normalize(); b_.copy(o).addScaledVector(a_,-o.dot(a_)).normalize(); c_.copy(a_).cross(b_); if(is)c_.negate(); return hand.aimed(is?left(H):H,a_,c_,b_,q)}
 // down over the table, a: how far, turn: the left shoulder ahead, split: one foot ahead. the feet stay on the floor
 function bow(p,id,tilt,a,turn,split,z){joint(p,id.LeftFoot,LA); joint(p,id.RightFoot,RT); LA.z+=.17*split*z; LA.x+=.03*split*z; RT.z-=.15*split*z;
   tilt(id.Hips,SIDE,.42*a); tilt(id.Spine,SIDE,.68*a); tilt(id.Spine1,SIDE,.88*a); tilt(id.Spine2,SIDE,a); for(const n of ARMS)tilt(id[n],SIDE,a); tilt(id.Neck,SIDE,.62*a); tilt(id.Head,SIDE,.22*a); tilt(id.Spine,UP,.4*turn); tilt(id.Spine1,UP,.7*turn); tilt(id.Spine2,UP,turn); for(const n of ARMS)tilt(id[n],UP,turn);

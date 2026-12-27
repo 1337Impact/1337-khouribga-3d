@@ -12,6 +12,7 @@ import {Pets} from './pet.js';
 import {Fights} from './fight.js';
 import {Boards} from './chess.js';
 import {Tables,BEAT} from './tables.js';
+import {Couches} from './couch.js';
 import {Staff} from './staff.js';
 import {ChatTimeouts} from './chat_timeout.js';
 import {JevBudget} from './jev_budget.js';
@@ -40,11 +41,11 @@ export class JevLimits extends DurableObject{
 }
 
 export class Campus extends DurableObject{
-  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.pets=new Pets(); this.fights=new Fights(); this.boards=new Boards(); this.tables=new Tables(); this.beats=null; this.staff=new Staff(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.pending=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null; this.bank=env.DB?new Bank(env.DB):null; this.best=null; this.births={n:60,t:Date.now()}; this.purses=new WeakMap(); this.stays=new WeakMap(); this.chairs();
+  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.pets=new Pets(); this.fights=new Fights(); this.boards=new Boards(); this.tables=new Tables(); this.screens=new Couches(); this.beats=null; this.staff=new Staff(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.pending=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null; this.bank=env.DB?new Bank(env.DB):null; this.best=null; this.births={n:60,t:Date.now()}; this.purses=new WeakMap(); this.stays=new WeakMap(); this.chairs();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
     // the object sleeps while nobody moves. each socket carries its visitor, so nothing is lost
     this.all=new Map(); for(const ws of ctx.getWebSockets()){const p=ws.deserializeAttachment(); if(p)this.all.set(ws,p)}
-    ctx.blockConcurrencyWhile(async()=>{this.lift=await restoreLift(ctx.storage); this.show=await ctx.storage.get('show')??null; this.staff=new Staff(await ctx.storage.get('staff')); if(this.all.size){this.cars=new Garage(await ctx.storage.get('cars')); this.cars.wake(new Set([...this.all.values()].map(p=>p.id))); this.cars.dirty=true; this.park(); const here=new Set([...this.all.values()].map(p=>p.id)); this.boards=new Boards(await ctx.storage.get('chess'),here); this.chairs(); this.tables=new Tables(await ctx.storage.get('tables'),here); this.play([])}})}
+    ctx.blockConcurrencyWhile(async()=>{this.lift=await restoreLift(ctx.storage); this.show=await ctx.storage.get('show')??null; this.staff=new Staff(await ctx.storage.get('staff')); if(this.all.size){this.cars=new Garage(await ctx.storage.get('cars')); this.cars.wake(new Set([...this.all.values()].map(p=>p.id))); this.cars.dirty=true; this.park(); const here=new Set([...this.all.values()].map(p=>p.id)); this.boards=new Boards(await ctx.storage.get('chess'),here); this.chairs(); this.tables=new Tables(await ctx.storage.get('tables'),here); this.play([]); this.screens=new Couches(await ctx.storage.get('ps'),here); this.ps([])}})}
   async fetch(request){
     const network=await who('network:'+(request.headers.get('X-Campus-IP')||'unknown'));
     const {0:mine,1:ws}=new WebSocketPair(); this.sweep();
@@ -79,6 +80,10 @@ export class Campus extends DurableObject{
   chess(list){this.send(list); if(this.boards.dirty){this.boards.dirty=false; this.ctx.storage.put('chess',this.boards.t)}}
   // the pool and the football tables, see tables.js. while somebody plays football the ball moves here, and the people near that table hear about it 30 times a second
   play(list){this.send(list); if(this.tables.dirty){this.tables.dirty=false; this.ctx.storage.put('tables',this.tables.t)} if(this.beats===null&&this.tables.live()){this.beaten=Date.now(); this.beats=setTimeout(()=>this.beat(),BEAT)}}
+  // the PlayStations, see couch.js. the games run on the pages of the two who play
+  ps(list){this.send(list); if(this.screens.dirty){this.screens.dirty=false; this.ctx.storage.put('ps',this.screens.t)}}
+  // people at a game keep their hands to themselves
+  plays(id){return !!(this.tables.seat(id)||this.screens.seat(id))}
   near(i,m,not=0){const ids=this.tables.t[i].s.flatMap(q=>q&&!q.gone?[q.id]:[]), at=ids.map(id=>this.all.get(this.find(id))).find(p=>p?.at), s=JSON.stringify(m); for(const [ws,p] of this.all)if(p.id!==not&&(ids.includes(p.id)||at&&this.close(p,at,14)))try{ws.send(s)}catch{}}   // for a table and whoever is close to it
   beat(){const now=Date.now(), dt=Math.min(.1,(now-this.beaten)/1000); this.beaten=now; this.beats=null; const {out,ball}=this.tables.beat(dt,now);
     for(const [i,m] of ball)this.near(i,m);
@@ -148,6 +153,7 @@ export class Campus extends DurableObject{
       p.name=text; this.keep(ws,p); this.tell({t:'name',id:p.id,name:text});
       this.chess(this.boards.name(p.id,text));
       this.play(this.tables.name(p.id,text,Date.now()));
+      this.ps(this.screens.name(p.id,text,Date.now()));
       if(p.bank&&this.purseOk(ws))this.label(p);
     }
   }
@@ -166,10 +172,11 @@ export class Campus extends DurableObject{
     else if(o.t==='seat'){const [all,one]=this.cars.seat(p.id,o,Date.now()); if(all)this.tell(all); if(one)ws.send(JSON.stringify(one)); this.park()}
     else if(o.t==='hit'){const m=this.cars.hit(o,Date.now()), to=m&&m[0]!==p.id&&this.find(m[0]); if(to)try{to.send(JSON.stringify(m[1]))}catch{}}
     else if(o.t==='noise'){const m=this.cars.noise(p.id,o,Date.now()); if(m)this.tell(m,ws)}
-    else if(o.t==='shake'){if(Number.isInteger(o.to)&&this.find(o.to))this.say(o.no===true?this.hands.stop(p.id,o.to,Date.now()):this.hands.want(p.id,o.to,id=>this.pets.has(id,Date.now())||this.fights.down(id,Date.now())||this.tables.seat(id)?null:this.spot(id),Date.now()))}
-    else if(o.t==='pet')this.say(o.no===true?this.pets.stop(p.id):news(this.show,Date.now())||this.hands.busy(p.id,Date.now())||this.fights.down(p.id,Date.now())||this.tables.seat(p.id)?[]:this.pets.want(p.id,o,id=>this.spot(id),Date.now()))
-    else if(o.t==='punch'){const now=Date.now(), list=this.fights.want(p.id,o.to,{kick:o.kick===true,left:o.left===true},id=>this.spot(id),id=>this.pets.has(id,now)||this.hands.busy(id,now)||!!this.tables.seat(id),now); this.say(list); for(const m of list)if(m.fall)this.say(this.hands.end(o=>o.a===m.b||o.b===m.b))}   // whoever falls takes the hand back
+    else if(o.t==='shake'){if(Number.isInteger(o.to)&&this.find(o.to))this.say(o.no===true?this.hands.stop(p.id,o.to,Date.now()):this.hands.want(p.id,o.to,id=>this.pets.has(id,Date.now())||this.fights.down(id,Date.now())||this.plays(id)?null:this.spot(id),Date.now()))}
+    else if(o.t==='pet')this.say(o.no===true?this.pets.stop(p.id):news(this.show,Date.now())||this.hands.busy(p.id,Date.now())||this.fights.down(p.id,Date.now())||this.plays(p.id)?[]:this.pets.want(p.id,o,id=>this.spot(id),Date.now()))
+    else if(o.t==='punch'){const now=Date.now(), list=this.fights.want(p.id,o.to,{kick:o.kick===true,left:o.left===true},id=>this.spot(id),id=>this.pets.has(id,now)||this.hands.busy(id,now)||this.plays(id),now); this.say(list); for(const m of list)if(m.fall)this.say(this.hands.end(o=>o.a===m.b||o.b===m.b))}   // whoever falls takes the hand back
     else if(o.t==='chess'){const now=Date.now(); this.chess(o.do==='sit'?this.boards.sit(p.id,p.key,p.name,o.i,o.s,now):o.do==='up'?this.boards.leave(p.id,now):this.boards.hear(p.id,o,now))}
+    else if(o.t==='ps'){const now=Date.now(); this.ps(o.do==='sit'?this.fights.down(p.id,now)||this.hands.busy(p.id,now)||this.pets.has(p.id,now)?[]:this.screens.sit(p.id,p.name,o.i,now):o.do==='up'?this.screens.leave(p.id,now):o.do==='watch'?this.screens.watch(p.id,o.i,o.on===true,id=>this.spot(id)):this.screens.hear(p.id,o,now))}
     else if(o.t==='play'&&o.do==='aim'){const m=this.tables.aim(p.id,o); if(m)this.near(...m,p.id)}
     else if(o.t==='play'){const now=Date.now(); this.play(o.do==='sit'&&(this.fights.down(p.id,now)||this.hands.busy(p.id,now)||this.pets.has(p.id,now))?[]:o.do==='sit'?this.tables.sit(p.id,p.key,p.name,o.i,o.s,now):o.do==='up'?this.tables.leave(p.id,now):this.tables.hear(p.id,o,now))}
     else if(o.t==='npc')this.npc(o.no===true?this.staff.stop(p.id,Date.now()):this.staff.want(p.id,o.i,o.n,id=>this.spot(id),Date.now()))
@@ -185,7 +192,7 @@ export class Campus extends DurableObject{
     const count=Array(LOOKS).fill(0); for(const p of used)count[p.look]++; const least=Math.min(...count), free=count.flatMap((n,i)=>n===least?[i]:[]);
     const look=known(o.look)?o.look:free[Math.floor(Math.random()*free.length)];
     const p={id,look,style:known(o.look)?tidy(o.style):null,name:this.anon(),mic:false,at:null}, chess=this.boards.back(key,id,p.name,Date.now()), play=this.tables.back(key,id,p.name,Date.now());   // whoever lost the connection in a game of chess gets the seat back
-    ws.send(JSON.stringify({t:'welcome',id,look,style:p.style,name:p.name,people:used.map(open),lift:this.news(),cars:this.cars.list(),disco:news(this.show,Date.now()),pets:this.pets.list(Date.now(),Date.now()),chess:this.boards.list(),play:this.tables.list(Date.now()),npc:this.staff.list()})); this.keep(ws,{...p,key}); this.tell({t:'join',p},ws); this.chess(chess); this.play(play);
+    ws.send(JSON.stringify({t:'welcome',id,look,style:p.style,name:p.name,people:used.map(open),lift:this.news(),cars:this.cars.list(),disco:news(this.show,Date.now()),pets:this.pets.list(Date.now(),Date.now()),chess:this.boards.list(),play:this.tables.list(Date.now()),ps:this.screens.list(Date.now()),npc:this.staff.list()})); this.keep(ws,{...p,key}); this.tell({t:'join',p},ws); this.chess(chess); this.play(play);
     // Let visitors walk under a safe name while we check their chosen one.
     const name=clean(o.name), visitor=this.all.get(ws), wallet=secret(o.bank);
     // Resolve the browser identity before any chat decision, even if D1 is offline.
@@ -201,7 +208,7 @@ export class Campus extends DurableObject{
   wake(){if(this.timer===null){this.last=Date.now(); this.timer=setTimeout(()=>this.tick(),TICK)}}
   tick(){const now=Date.now(), L=this.lift; let dt=Math.min(1,(now-this.last)/1000); this.last=now;
     const who=[...this.moved].filter(ws=>this.all.has(ws)); this.moved.clear();
-    if(who.length){const b=new ArrayBuffer(4+who.length*18), d=new DataView(b); d.setUint32(0,now%2**32,true); who.forEach((ws,i)=>{const p=this.all.get(ws), o=4+i*18, a=p.at; ws.serializeAttachment(p); d.setUint16(o,p.id,true); for(let k=0;k<3;k++)d.setFloat32(o+2+k*4,a[k],true); d.setInt16(o+14,a[3],true); d.setInt8(o+16,a[4]); d.setUint8(o+17,a[5])}); this.tell(b); this.say(this.hands.moved(id=>this.spot(id),now)); this.say(this.pets.moved(id=>this.spot(id),now)); this.chess(this.boards.moved(id=>this.spot(id),now)); this.play(this.tables.moved(id=>this.spot(id),now)); this.npc(this.staff.moved(id=>this.spot(id),now))}
+    if(who.length){const b=new ArrayBuffer(4+who.length*18), d=new DataView(b); d.setUint32(0,now%2**32,true); who.forEach((ws,i)=>{const p=this.all.get(ws), o=4+i*18, a=p.at; ws.serializeAttachment(p); d.setUint16(o,p.id,true); for(let k=0;k<3;k++)d.setFloat32(o+2+k*4,a[k],true); d.setInt16(o+14,a[3],true); d.setInt8(o+16,a[4]); d.setUint8(o+17,a[5])}); this.tell(b); this.say(this.hands.moved(id=>this.spot(id),now)); this.say(this.pets.moved(id=>this.spot(id),now)); this.chess(this.boards.moved(id=>this.spot(id),now)); this.play(this.tables.moved(id=>this.spot(id),now)); this.ps(this.screens.moved(id=>this.spot(id),now)); this.npc(this.staff.moved(id=>this.spot(id),now))}
     if(busy(L)){const held=()=>[...this.all.values()].some(p=>p.at&&between(L,p.at[0],p.at[1],p.at[5]&4?L.z+p.at[2]:p.at[2])); while(dt>0){liftMove(L,Math.min(dt,.02),held); dt-=.02}
       const f=[L.go,L.at,L.hold>0,L.q].join('|'); if(f!==this.phase||now-this.told>400){this.phase=f; this.sayLift(now)} if(!busy(L))this.ctx.storage.put('at',L.at)}
     this.timer=null; if(this.moved.size||who.length||busy(L))this.timer=setTimeout(()=>this.tick(),TICK); if(now-(this.swept??0)>30e3){this.sweep(); this.play(this.tables.idle(now))}}
@@ -210,7 +217,7 @@ export class Campus extends DurableObject{
   // a laptop that went to sleep never says goodbye. every page sends a ping, so silence means it is gone
   sweep(){const now=this.swept=Date.now(); for(const ws of this.ctx.getWebSockets()){const a=this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime()??0, b=this.budget.get(ws)?.t??0, t=Math.max(a,b); if(t&&now-t>GONE)this.drop(ws,4003,'silent')}}
   drop(ws,code,why){this.left(ws); try{ws.close(code,why)}catch{}}
-  left(ws){const p=this.all.get(ws); this.all.delete(ws); this.moved.delete(ws); this.budget.delete(ws); this.chat.delete(ws); this.pending.delete(ws); if(!p)return; if(p.mac)this.settle(ws,p,'lost'); if(p.bank&&p.label!==login(p))this.label(p).then(()=>this.away(p.bank)); this.away(p.bank); this.hands.left(p.id); this.pets.left(p.id); this.fights.left(p.id); this.npc(this.staff.stop(p.id,Date.now())); this.tell({t:'leave',id:p.id}); for(const m of this.cars.left(p.id,Date.now()))this.tell(m); this.chess(this.boards.left(p.id,Date.now())); this.play(this.tables.left(p.id,Date.now())); if(!this.all.size)this.cars.empty(); this.park()}
+  left(ws){const p=this.all.get(ws); this.all.delete(ws); this.moved.delete(ws); this.budget.delete(ws); this.chat.delete(ws); this.pending.delete(ws); if(!p)return; if(p.mac)this.settle(ws,p,'lost'); if(p.bank&&p.label!==login(p))this.label(p).then(()=>this.away(p.bank)); this.away(p.bank); this.hands.left(p.id); this.pets.left(p.id); this.fights.left(p.id); this.npc(this.staff.stop(p.id,Date.now())); this.tell({t:'leave',id:p.id}); for(const m of this.cars.left(p.id,Date.now()))this.tell(m); this.chess(this.boards.left(p.id,Date.now())); this.play(this.tables.left(p.id,Date.now())); this.ps(this.screens.left(p.id,Date.now())); if(!this.all.size)this.cars.empty(); this.park()}
   // ---------------------------------------------------------------- the money, see bank.js. nothing here may ever stop the room, so without the database people still meet
   post(ws,o){try{ws.send(JSON.stringify(o))}catch{}}
   // the wallet of somebody who came in. their page alone hears what the day pays, everybody hears how much they have

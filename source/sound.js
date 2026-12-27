@@ -111,6 +111,8 @@ export function table(kind,p,force=1,late=0){const to=spot(p[0],p[1],p[2],.6,3,f
   // until they have arrived, noise stands in for them
   if(kind==='hit'||kind==='cue')return puff(to,t+late,.012,{f:2300,q:.6,v:.9*v,att:.0004}); if(kind==='edge')return puff(to,t+late,.06,{type:'lowpass',f:420,f1:200,q:.7,v:.6*v,att:.002}); if(kind==='drop')return puff(to,t+late,.3,{type:'lowpass',f:620,f1:260,q:.7,v:.5,att:.01});
   if(kind==='kick'){puff(to,t,.035,{f:1500,f1:800,q:1.3,v:.9,att:.001}); return tone(to,t,.07,{f:300,f1:150,v:.5,type:'triangle'})} puff(to,t,.03,{f:kind==='man'?1100:750,q:1.6,v:.45,att:.001}); tone(to,t,.05,{f:kind==='man'?420:260,f1:180,v:.2,type:'triangle'})}
+// the small sounds of the games on the PlayStations, see ps/main.js. they come out of the screen
+export function game(p,f,f1,sec,v,type){const to=spot(p[0],p[1],p[2],.5,3,false,.2); if(!to)return; count('game'); tone(to,ctx.currentTime,sec,{f,f1,v,type})}
 export function chime(){const to=spot(ear.x,ear.y,ear.z,.3,3,false,.3); if(!to)return; const t=ctx.currentTime; count('login'); [392,587.3,784].forEach((f,i)=>tone(to,t+i*.07,.9,{f,v:.16,att:.012}))}
 // somebody wrote in the chat: one low, round note. a ping is two. both start slowly, so nobody jumps, and a busy chat rings once every two seconds at most
 let rang=-9; export function note(ping){if(!live())return; const t=ctx.currentTime; if(t-rang<(ping?.5:2))return; rang=t; count(ping?'ping':'message'); const to=filt('lowpass',1400,.3,bus.chat.out); (ping?[[440,0],[587.3,.16]]:[[440,0]]).forEach(([f,d])=>tone(to,t+d,.6,{f,v:ping?.04:.025,att:.03}))}

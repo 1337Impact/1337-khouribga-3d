@@ -181,6 +181,21 @@ There are two football tables on floor 1, two on floor 2 and one on floor 3. Pre
 
 At both games **Esc** lets you look around, **E** brings you back, and walking away gives the table back. If your partner is still there, a game goes on without you. After a lost connection you have 30 seconds to return. Everybody near the table sees the balls move, and sees you walk around the table, bend over the cue, or hold the rods.
 
+### PlayStation
+
+There are two screens in the playground of floor 1 and two in the one of floor 2. Two gaming chairs stand before each of them. Look at a screen or at one of its chairs and press **E**, or tap the popup. You sit down on the left chair, and whoever joins you takes the one beside it. Everybody around sees you both there, with a controller in your hands and your eyes on the TV. The games only load then, and they leave the memory of your browser when you leave the screen. While you play, the campus behind the screen rests.
+
+- **Atlas Fighters**: one against one, best of three rounds, with four fighters to choose from. Hold away from your rival to block. Hold down for low blows. Punch and kick together is your special move, once the bar under your health is yellow.
+- **Rooftop Rumble**: knock your rival off the platforms. The higher your number, the further you fly. You can jump twice. Up and kick is a leap that brings you back, down and kick in the air is a stomp. A glass of mint tea brings your number down.
+- **Boom Maze**: put down bombs, blow up the crates and catch the others. The things under the crates give you more fire, more bombs and faster shoes. After a while the walls close in.
+- **Phosphate Run**: run and jump to the flag, collect the blue stones, and land on beetles and bats.
+
+Move with the arrow keys or **W A S D**. The first button is **J**, **Z**, **Space** or **Enter**, the second one is **K** or **X**. A controller works too, and a phone shows a cross and round buttons. **Esc** opens the menu.
+
+Alone you play against the computer, and your browser keeps your best result. When somebody else presses **E** at your screen, a round for two begins in the game you have on. In Phosphate Run each of you sees your own half of the picture, and the first one at two flags wins. In a round for two the game goes on while you look at the menu.
+
+The screens are live TVs. While somebody plays, alone or against another visitor, everybody in the same playground sees the game on that screen, also when they walk in later. Outside that playground, and on the other floor, nobody gets it. With nobody watching, a game that you play alone stays in your browser.
+
 ### Shaking Hands
 
 Stand less than two metres from another visitor and look at each other. A hint at the bottom prompts you to press **E** to offer a handshake. The other person sees who is asking and accepts with **E** or refuses with **X**. On acceptance, both step together and shake hands while everyone nearby watches. An offer expires after 10 seconds or when either person walks away, and refusing sets a 20-second cooldown with that person. Handshakes are disabled while sitting, driving, or in the pool.

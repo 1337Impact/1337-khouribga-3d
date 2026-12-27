@@ -12,6 +12,7 @@ def add(name,b,ext):   # the name changes with the contents, so a browser can ke
 add('mac',rd('out/mac.min.js'),'js'); add('drive',rd('out/drive.min.js'),'js'); add('rides',gzip.compress(rd('lib/rides.bin'),Z,mtime=0),'bin'); add('furn',gzip.compress(rd('out/furn.glb'),Z,mtime=0),'bin'); add('park',gzip.compress(rd('out/park.glb'),Z,mtime=0),'bin')
 for n,p in PICS.items(): add(n,rd(p['full']),'avif')
 for f in sorted(os.listdir('audio')): add('audio/'+f[:-4],rd('audio/'+f),'mp3')
+add('ps',rd('out/ps.min.js'),'js')   # the games on the PlayStations, see ps.js
 # the cats, see cats.py
 add('cats',rd('out/cats.min.js'),'js')
 for f in sorted(os.listdir('cats')):
