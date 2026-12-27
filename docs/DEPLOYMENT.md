@@ -45,6 +45,15 @@ Configure these under **Settings → Secrets and variables → Actions**:
 | --- | --- |
 | `CLOUDFLARE_API_TOKEN` | Cloudflare API token with **Cloudflare Pages: Edit** and **Workers Scripts: Edit** permissions |
 | `CLOUDFLARE_ACCOUNT_ID` | Account ID from the Cloudflare dashboard |
+| `OPENROUTER_API_KEY` | An OpenRouter key for Jev. The workflow installs it as a Worker secret for both preview and live rooms. |
+
+For local chat, set `OPENROUTER_API_KEY` in the ignored `rooms/.dev.vars`. For a first manual deployment, use `npx wrangler secret put OPENROUTER_API_KEY -c rooms/wrangler.jsonc` (add `--env test` for preview rooms). Without the key, visitors can still walk under random names but cannot publish text.
+
+#### Moderation costs
+
+All rooms in a deployment share one `JevLimits` Durable Object. Each Jev request, including initial display names and renames, needs capacity in both rolling windows for both identifiers. Limits are 12 per minute and 120 per hour per browser, and 60 per minute and 600 per hour per IP. Preview and production have separate counters. Pages overwrites the network header from Cloudflare’s visitor IP. The limiter stores identifier digests and timestamps, with entries older than an hour removed on the next request. It never receives chat text.
+
+The Worker rejects obvious insults and timed-out submissions before reserving capacity. If limits are reached or the limiter is unavailable, the submission stays private. Clearing a display name is always local. Browser storage can be cleared and IPs can change, so retain a provider spending cap as well.
 
 #### Rooms Behaviour & Rollbacks
 

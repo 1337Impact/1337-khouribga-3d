@@ -9,5 +9,8 @@ export async function onRequest({ request, env }) {
   try { from = new URL(request.headers.get('Origin')).host; } catch {}
   if (from !== url.host) return new Response('Wrong origin', { status: 403 });
   if (!/^[a-z0-9-]{1,40}$/.test(room)) return new Response('Bad room', { status: 400 });
-  return env.CAMPUS.get(env.CAMPUS.idFromName(room)).fetch(request);
+  // Overwrite any client-supplied value at the Pages edge, before the Worker hop.
+  const forward=new Request(request);
+  forward.headers.set('X-Campus-IP',request.headers.get('CF-Connecting-IP')||'unknown');
+  return env.CAMPUS.get(env.CAMPUS.idFromName(room)).fetch(forward);
 }
