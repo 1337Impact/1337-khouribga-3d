@@ -39,7 +39,7 @@ The round map shows where you are and turns with you.
 
 ## Multiplayer, Characters & Voice
 
-Everybody who opens the link walks on the same campus. Doors, the elevator, vehicles, chess games, and campus events are shared in real time.
+Everybody who opens the link walks on the same campus. Doors, the elevator, vehicles, chess, pool and babyfoot games, and campus events are shared in real time.
 
 ### Visitors, Logins & Chat
 
@@ -152,6 +152,24 @@ Black tyre marks stay until you leave the page (newcomers do not see older marks
 Every table in the playgrounds on floors 1 and 2 has a chess set, and so does one of the round tables in front of the building, right of the main door. Come close and a popup shows above the table. Press **E** to sit down, and the table waits for an opponent as long as you sit there.
 
 Whoever walks up reads your name and joins with **E**. Both players get a game window: the player on the white side starts, and each player has 10 minutes for all moves. Click a piece and then a square, or drag the piece. Press **Esc** to hide the window and **E** to show it again. You can offer a draw, resign, and rematch with swapped colours. Standing up during a game forfeits it (walking is locked until the game ends). After a lost connection you have 30 seconds to return. Spectators around the table can see who is playing and watch the 3D pieces move on the board in real time.
+
+### Pool
+
+There is a pool table in the playground of floor 1 and of floor 2. Press **E** next to it to practise alone. The next person who presses **E** there plays against you, and a new game begins. A third and a fourth person can join the game as partners, who take turns. Your eyes hang over the table while you play.
+
+* **Mouse:** point where the ball should go, pull the stick back with the button down, and let go.
+* **Phone:** turn the stick with a finger, or tap a ball to aim at it. Then pull the bar on the left down and let go.
+* **Keyboard:** **←** **→** turn the stick, **↑** **↓** set the power, **Shift** makes it finer, **Space** shoots.
+
+The white disc with the red dot sets the spin. Above the middle the white ball follows, below the middle it comes back, and left or right bends its way off a cushion. **F** or **Behind the cue** brings your eyes down to the stick, and again up over the table.
+
+One side gets the solid balls, the other the striped ones. The first ball that goes down after the break decides. Sink all of yours, then the black one. After a foul the other side may put the white ball anywhere. A foul is to sink the white ball, to hit no ball, or to hit a wrong ball first. You have 45 seconds for a shot, and after three missed shots in a row you lose.
+
+### Babyfoot
+
+There are two football tables on floor 1, two on floor 2 and one on floor 3. Press **E** to play the computer until somebody joins you. Up to four people play at one table: with a partner, one of you holds the two rods at your goal and the other one the two in front. Move the mouse, a finger or the arrow keys to slide your rods. Click, tap **Kick** or press **Space** to kick. Five goals win.
+
+At both games **Esc** lets you look around, **E** brings you back, and walking away gives the table back. If your partner is still there, a game goes on without you. After a lost connection you have 30 seconds to return. Everybody near the table sees the balls move, and sees you walk around the table, bend over the cue, or hold the rods.
 
 ### Shaking Hands
 
