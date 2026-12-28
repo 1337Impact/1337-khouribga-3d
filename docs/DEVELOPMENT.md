@@ -95,7 +95,7 @@ node test.mjs --all
 14. `sound.js`, `mix.js`, `audio.py` — spatial sound playback (`sound.js`) and audio mixer panel (`mix.js`). Ambient recordings in `audio/` were generated with ElevenLabs via `audio.py`; the pool sounds are cut by `cues.py` from recordings in [CREDITS.md](../CREDITS.md); splashes, buttons, chimes, hall gates, and machine sounds are synthesized in code.
 15. `sit.js`, `chair.js`, `mac.js`, `mac.css` — seating (`chair.js`), iMac interaction & screen alignment (`sit.js`), and the simulated desktop OS (`mac.js`, `mac.css`).
 16. `vend.js`, `items.json`, `wallet.js`, `bank.js`, `reward.js`, `rich.js` — vending machines and bag (`vend.js`, `items.json`), the wallet of the page (`wallet.js`), the rules and the database behind it (`bank.js`, also on the server), the card for a reward and the iMac counter (`reward.js`), and the box with the richest people and the tasks (`rich.js`).
-17. `disco.js`, `show.js`, `disco.py`, `view.js` — disco lighting, stage screen/YouTube player (`disco.js`), show schedule (`show.js`), procedural audio loop `audio/disco.mp3` (`disco.py`), and personal sky/disco override UI (`view.js`).
+17. `disco.js`, `booth.js`, `show.js`, `disco.py`, `view.js` — disco lighting, stage screen/YouTube player (`disco.js`), show schedule (`show.js`), procedural audio loop `audio/disco.mp3` (`disco.py`), and personal sky/disco override UI (`view.js`).
 
 ### Multiplayer, Avatars, Vehicles, NPCs & Cats
 
@@ -177,6 +177,7 @@ A script that behaves like a person still earns like a person. Only a real login
 ### Disco & View Controls
 
 - `source/disco.js` manages disco lighting, the stage screen, and the YouTube player; `source/show.js` sets what plays and when; `source/disco.py` synthesizes `audio/disco.mp3` mathematically; `source/people.js` handles dancing. Verify with `node test_disco.js`.
+- `source/booth.js` is the panel at the stage screen where a visitor buys a disco for everybody. `PRICE` and `TIME` in `source/show.js` say what it costs and how many minutes it lasts. The server checks the place and the balance, takes the money before the lights go down, gives it back when the disco cannot start, and lets only the wallet that paid change the song and the volume. Verify with `node test_bank.mjs` and `node test_net.js dj`.
 - `source/view.js` implements the personal sky/disco selector. Verify with `node test_view.js`.
 
 ---

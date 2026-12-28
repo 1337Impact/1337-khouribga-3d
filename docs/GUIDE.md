@@ -261,6 +261,14 @@ Every student starts with a scholarship of **1,000 DH**. A card says so on the f
 
 Occasionally the whole campus switches into disco mode. Daylight fades, coloured lights sweep across every floor, mirror balls spin in the entrance hall and in front of the floor 3 stage, pool lamps cycle through four choreographed shows, and idle visitors and cats dance to the beat. Everybody online experiences disco mode starting and ending simultaneously without reloading, keeping their location, vehicle, and voice call.
 
+**Start one yourself.** Walk to the stage screen on floor 3, look at it and press **E**, or tap it on a phone. For **2,000 DH** the disco runs for ten minutes for everybody in your campus room, and you are the DJ. Come back to the screen and press **E** to change things:
+
+- Paste a link to a YouTube video. A time in the link, like `?t=90`, counts too.
+- Start the video again or go back to the house music.
+- Turn the volume up or down for everybody. Everybody still has their own slider.
+
+You need the whole sum in your wallet. The scholarship is 1,000 DH, so earn the rest first, see [Wallet & Rewards](#wallet--rewards). Only one disco runs at a time. When somebody else is faster, you keep your money. After a lost connection you are still the DJ.
+
 Music plays either as a custom procedural loop or a YouTube video projected on the floor 3 stage screen (loudest in front of the stage; mute with **M** or the sound mixer). When a video plays, your browser loads the embed from `youtube-nocookie.com` (so YouTube sees the visit); if YouTube blocks playback, the built-in loop takes over. If your OS enables reduced motion, lights rotate slowly without pulsing.
 
 ---

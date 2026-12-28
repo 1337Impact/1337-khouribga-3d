@@ -23,7 +23,7 @@ const SOURCE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SOURCE, '..');
 const PY = process.env.PY || (existsSync(path.join(SOURCE, 'v/bin/python')) ? 'v/bin/python' : 'python3');
 
-const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'fight', 'staff', 'play', 'go', 'money', 'ps'];
+const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'fight', 'staff', 'play', 'go', 'money', 'ps', 'dj'];
 
 // All runnable test tasks.
 const TASKS = {
@@ -104,7 +104,7 @@ const GROUPS = {
   drive: ['drive:routes', 'drive:sim', 'unit:fleet', 'net:drive'],
   vend: ['vend:ui', 'unit:wallet'],
   wallet: ['unit:wallet', 'unit:bank', 'vend:ui', 'net:money'],
-  disco: ['disco:ui', 'view'],
+  disco: ['disco:ui', 'view', 'unit:bank', 'net:dj'],
   view: ['view'],
   cats: ['cats:way', 'cats:sim', 'unit:pet', 'net:pet'],
   closet: ['closet:ui', 'net:look'],
@@ -203,7 +203,8 @@ const RULES = [
   [/^source\/(vend|wallet|reward|rich|bank)\.js$|^source\/items\.json$/, ['vend:ui', 'mac:pc', 'net:money']],
 
   // Disco & local view toggles
-  [/^source\/(disco|show)\.js$|^source\/disco\.py$/, ['disco:ui', 'view', 'cats:sim']],
+  [/^source\/(disco|show)\.js$|^source\/disco\.py$/, ['disco:ui', 'view', 'cats:sim', 'net:dj']],
+  [/^source\/(booth|bank|wallet)\.js$/, ['net:dj']],
   [/^source\/view\.js$/, ['view']],
 
   // Multiplayer features

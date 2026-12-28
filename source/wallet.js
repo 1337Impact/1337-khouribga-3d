@@ -2,6 +2,7 @@
 // Anything in the campus that costs or gives money uses the same few calls:
 //   import * as wallet from './wallet.js';
 //   if(wallet.pay(4,'Fanta','fanta'))give();    // takes the money and says true, or takes nothing and says false. the last word is the id in items.json, because the server looks up the price itself
+//   more goes to the server too, as with the first song of a disco, see booth.js
 //   wallet.ready()                       // false while the server is away. then you still see your last balance, but cannot spend it
 //   wallet.can(4)  wallet.balance()  wallet.money(4)     // enough for 4?  how much is there?  '4 DH'
 //   const stop=wallet.on(({balance,change,what})=>{});   // hear about every change. change is 0 when it did not happen here
@@ -23,7 +24,7 @@ function set(n,change,what){have=n; save(); tell(change,what)}
 const tell=(change,what='')=>{for(const f of [...ears])try{f({balance:have,change,what})}catch(e){console.error(e)}};
 {const k=kept(); if(alone)have=k.n??START; else{id=k.id; have=id?k.n??0:0}}   // the money of the old wallet without a secret is gone. everybody begins again with the scholarship
 export const balance=()=>have, can=price=>have>=amount(price), money=n=>`${n.toLocaleString('en-US')} DH`, ready=()=>on_, tasks=()=>about;
-export function pay(price,what,item){amount(price); if(!on_||look()<price)return false; if(!alone){asked.set(++count,price); line.send({t:'buy',item,q:count})} set(have-price,-price,what); return true}
+export function pay(price,what,item,more){amount(price); if(!on_||look()<price)return false; if(!alone){asked.set(++count,price); line.send({...more,t:'buy',item,q:count})} set(have-price,-price,what); return true}
 export function earn(n,what){amount(n); if(!alone)throw new Error('only the server gives money'); set(Math.min(MAX,look()+n),n,what); return have}
 export function on(f){ears.add(f); return ()=>ears.delete(f)}
 export const rewards=f=>{prize=f};
