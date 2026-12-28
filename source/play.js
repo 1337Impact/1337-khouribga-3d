@@ -3,7 +3,7 @@
 // app2.js and crowd.js reach this file through games.js.
 import * as THREE from 'three';
 import * as felt from './felt.js'; import * as stance from './stance.js'; import * as pool from './pool.js'; import * as foos from './foos.js';
-import {AWAY,SHOT,isPool,side,mate,place,hands} from './tables.js';
+import {AWAY,SHOT,isPool,side,mate,place,hands,caption} from './tables.js';
 const $=s=>document.querySelector(s), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), now=()=>performance.now(), REACH=1.15, GONE=2.6, SEND=50, ALL=[0,1,2,3];   // metres: how near you play and how far you may walk off. milliseconds between two pieces of news of your rods
 let app=null, net=null, box=null, tables=[], rows=new Map(), target=null, open=false, E={}, sure=0, poked=0, asked=0, foe='';
 export const debug={get tables(){return tables},get rows(){return rows},get me(){return me()},get target(){return target},get aim(){return A},get frame(){const q=me(); return q&&tables[q.i].L},shoot:()=>shoot(),point:(x,y,p,s)=>{A.x=x; A.y=y; if(p!==undefined)A.p=p; if(s!==undefined)A.s=s},feel:felt.debug,project:(i,x,y)=>{const v=local(tables[i],x,y).project(app.cam); return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]}};
@@ -46,7 +46,7 @@ const top=t=>t.pool?.86:.9, local=(t,x,y,z=top(t),o=L0)=>o.set(x,z,-y).applyMatr
 // how far you stand from the edge of a table
 const off=(t,p)=>{const q=W.set(p.x,t.z,p.z).applyMatrix4(t.t.inv), [a,b]=t.pool?[.7,1.3]:[.37,.7]; return Math.hypot(Math.max(0,Math.abs(q.x)-a),Math.max(0,Math.abs(q.z)-b))};
 export function look(free){if(!app)return; const c=app.cam.position; let b=null, v=9; if(free&&net?.live()){app.cam.getWorldDirection(dir); const l=Math.hypot(dir.x,dir.z)||1; for(const t of tables){const y=c.y-t.z; if(y<.9||y>2.1||!t.t.on.visible)continue; const d=off(t,c); if(d>REACH||d>=v)continue; const x=t.x-c.x, z=-t.y-c.z; if((x*dir.x+z*dir.z)/Math.hypot(x,z)/l<.55)continue; v=d; b=t}}
-  if(b&&app.solid.blocked(c,V.set(b.x,b.z+1.05,-b.y)))b=null; let text='', full=false; if(b){const r=rows.get(b.i), s=r?.s??[null,null,null,null], n=b.pool?'pool':'babyfoot', L=s.filter(Boolean), to=place(s,stands(b)); full=to<0; text=full?`${team(r,0)} play ${team(r,1)}`:!L.length?`Play ${n}`:L.length===1?`Play ${n} against ${L[0][1]}`:`Play with ${s[mate(to)][1]}`}
+  if(b&&app.solid.blocked(c,V.set(b.x,b.z+1.05,-b.y)))b=null; let text='', full=false; if(b){const r=rows.get(b.i), s=r?.s??[null,null,null,null], n=b.pool?'pool':'babyfoot', L=s.filter(Boolean), to=place(s,stands(b)); full=to<0; text=caption(s,to,b.pool?'pool':'babyfoot')}
   target=b&&{t:b,full}; if(text!==said){said=text; const [e,k]=app.popup.children; app.popup.classList.toggle('on',!!text); if(text){e.textContent=text; k.hidden=full}}}
 export function point(){if(!target)return; const t=target.t; V.set(t.x,t.z+1.08,-t.y).project(app.cam); app.popup.style.transform=`translate(${clamp((V.x+1)/2*innerWidth,130,innerWidth-130).toFixed(1)}px,${clamp((1-V.y)/2*innerHeight,70,innerHeight-60).toFixed(1)}px) translate(-50%,-100%)`}
 // the side where you stand counts at football. at pool it makes no difference
