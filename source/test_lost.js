@@ -21,6 +21,20 @@ const off=(a,b)=>a.reduce((s,v,i)=>s+Math.abs(v-b[i]),0)/a.length*4/3, POOL=[14,
 async function same(v,was,n,most){for(const [k,at] of [['pool',POOL],['hall',HALL]]){const d=off(was[k],await v.look(at,k+n)); ok(`${n}. the picture of the ${k} is back`,d<most,`off by ${d.toFixed(1)} of 255`)}}
 const PARTS={
   async walk(b){const v=await visit(b,'walk',true); try{await v.ready(); await v.full(); const was={pool:await v.look(POOL,'pool0'),hall:await v.look(HALL,'hall0')};
+    // A poisoned environment can leave both the original and restored frames equally black.
+    const finite=await v.p.evaluate(()=>{
+      const R=T.R, gl=R.getContext(), previous=R.getRenderTarget();
+      try{
+        for(const target of Object.values(T.envs)){
+          const {width,height}=target, pixels=new Float32Array(width*height*4);
+          R.setRenderTarget(target);
+          gl.readPixels(0,0,width,height,gl.RGBA,gl.FLOAT,pixels);
+          if(!pixels.some(x=>x>0)||!pixels.every(Number.isFinite))return false;
+        }
+        return Object.keys(T.envs).length>0;
+      }finally{R.setRenderTarget(previous)}
+    });
+    ok('phone environment maps contain finite light values',finite);
     const m=await v.p.evaluate(()=>{for(const z of ['cantine','l0','a1','b1','roof']){const [,x,y,h]=T.ZONES.find(q=>q[0]===z); T.view(x,y,h,0,0)} return [MEM.now,Object.keys(T.envs).length]}); ok('a phone holds less than 330 MB',m[0]<330,`${m[0]} MB`); ok('a phone keeps only a few surroundings',m[1]<7,m[1]);
     for(const n of [1,2]){await v.lose(); await v.back(); await v.p.waitForTimeout(n===1?2500:500); await same(v,was,n,n===1?9:14)} ok('a walk without errors',!v.errors.length,v.errors.slice(0,3).join(' | '))}finally{await v.c.close()}},
   // the page closes a full picture once the graphics card has it, and then its width is 0. a phone that switches to its own night holds the light of the day and of the night together only for a moment

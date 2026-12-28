@@ -10,10 +10,12 @@ A multiplayer first-person 3D walkthrough of the **1337 Khouribga** campus built
 
 - **Full Campus & Surroundings**: Explore all four floors of the 1337 building, the cantine, clusters, murals, working elevator, pool, sunken garden, student residence (`/dormitory`), and underground parking.
 - **Real-Time Multiplayer & Proximity Voice**: Walk together in shared rooms (up to 32 visitors, or private rooms via `?room=name`) with P2P WebRTC proximity voice, global text chat, handshakes, and 21 customizable avatars.
-- **Drivable Vehicles**: Take the elevator or ramp to the underground parking to drive 9 cars, a motorbike, and a bicycle across campus—with drifting, tyre marks, lights, horns, and shared multiplayer collisions.
+- **Drivable Vehicles**: Take the elevator or ramp to the underground parking to drive 9 cars, a motorbike, and a bicycle across campus—with drifting, tyre marks, lights, horns, and shared multiplayer collisions. Sit at the wheel inside, and take somebody along on the seat beside you.
 - **Interactive Campus Life**:
   - **Simulated iMacs**: Sit at any iMac (`guest` / `guest`) to use a local desktop with terminal, code editor, browser, Finder, and notes.
   - **Multiplayer 3D Chess**: Challenge another visitor at the playground and terrace chess tables with live 3D pieces and 10-minute clocks.
+  - **Pool and Babyfoot**: Play 8-ball pool or table football at the real tables of the playgrounds, against another visitor or alone.
+  - **PlayStation**: Four retro pixel games on the screens of the playgrounds, alone or against another visitor. Everybody in the same playground sees them live on the screen.
   - **Wallet & Vending Machines**: Start with a scholarship of 1,000 DH in play money, earn more at the iMacs, at chess, and on a tour of the campus, climb the list of the richest, and buy coffee, snacks, and drinks.
   - **Campus Staff & Cats**: Talk to the security guard and cook (in Moroccan Darija or English), visit the bocal staff on floor 3, and pet 8 roaming campus cats.
 - **Dynamic Sky, Weather & Disco Mode**: Real-time Khouribga day/night cycle, wind-driven trees and GPU water simulation, plus synchronized campus-wide disco events with mirror balls, dancing, and stage music.

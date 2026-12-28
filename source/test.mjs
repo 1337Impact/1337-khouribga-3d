@@ -27,7 +27,7 @@ const ROOT = path.resolve(SOURCE, '..');
 const PY = process.env.PY || (existsSync(path.join(SOURCE, 'v/bin/python')) ? 'v/bin/python' : 'python3');
 
 const NET_WEIGHTS = {
-  chess: 115, look: 88, go: 75, shake: 69, drive: 67, lift: 66, fight: 65,
+  chess: 115, play: 95, ps: 95, look: 88, go: 75, shake: 69, drive: 67, lift: 66, fight: 65,
   sit: 59, money: 47, pet: 46, voice: 36, chat: 32, menu: 32, radius: 30,
   staff: 28, meet: 27,
 };
@@ -47,7 +47,9 @@ const TASKS = {
   'unit:pet':     {cmd: ['node', 'test_pet.mjs'], type: 'unit', w: 1},
   'unit:fight':   {cmd: ['node', 'test_fight.mjs'], type: 'unit', w: 1},
   'unit:chess':   {cmd: ['node', 'test_chess.mjs'], type: 'unit', w: 1},
+  'unit:tables':  {cmd: ['node', 'test_tables.mjs'], type: 'unit', w: 1},
   'unit:staff':   {cmd: ['node', 'test_staff.mjs'], type: 'unit', w: 1},
+  'unit:ps':      {cmd: ['node', 'test_ps.mjs'], type: 'unit', w: 1},
   'unit:timeout': {cmd: ['node', 'check_chat_timeout.mjs'], type: 'unit', w: 1},
   'unit:jev':     {cmd: ['node', 'check_jev_budget.mjs'], type: 'unit', w: 1},
   'unit:logic':   {cmd: ['node', 'test_logic.mjs'], type: 'unit', w: 1},
@@ -69,11 +71,15 @@ const TASKS = {
   'disco:ui':     {cmd: ['node', 'test_disco.js'], type: 'browser', w: 56},
   'ui:pc':        {cmd: ['node', 'ui2.js', 'pc'], type: 'browser', w: 49},
   'ui:phone':     {cmd: ['node', 'ui2.js', 'phone'], type: 'browser', w: 47},
+  'ps:pc':        {cmd: ['node', 'test_ps.js', 'pc'], type: 'browser', w: 40},
+  'ps:phone':     {cmd: ['node', 'test_ps.js', 'phone'], type: 'browser', w: 38},
   'mac:pc':       {cmd: ['node', 'test_mac.js', 'pc'], type: 'browser', w: 35},
+  'spot':         {cmd: ['node', 'test_spot.js'], type: 'browser', w: 30},
   'npc':          {cmd: ['node', 'test_npc.js'], type: 'browser', w: 26},
   'mix':          {cmd: ['node', 'test_mix.js'], type: 'browser', w: 25},
   'vend:ui':      {cmd: ['node', 'test_vend.js'], type: 'browser', w: 23},
   'view':         {cmd: ['node', 'test_view.js'], type: 'browser', w: 22},
+  'ps:memory':    {cmd: ['node', 'test_ps.js', 'memory'], type: 'browser', w: 20},
   'watch':        {cmd: ['node', 'test_watch.js'], type: 'browser', w: 19},
   'mac:phone':    {cmd: ['node', 'test_mac.js', 'phone'], type: 'browser', w: 19},
   'drive:ui':     {cmd: ['node', 'test_drive.js', 'keys,touch'], type: 'browser', w: 18},
@@ -86,7 +92,7 @@ const TASKS = {
   'out':          {cmd: ['node', 'test_out.js', 'way'], type: 'browser', w: 8},
   'talk:phone':   {cmd: ['node', 'test_talk.js', 'phone'], type: 'browser', w: 6},
 
-  // Multiplayer Playwright tests (15 share one Wrangler server via NET_URL; money uses a clean isolated D1)
+  // Multiplayer Playwright tests (17 share one Wrangler server via NET_URL; money uses a clean isolated D1)
   ...Object.fromEntries(NET_PARTS.map(p => [
     `net:${p}`,
     {cmd: ['node', 'test_net.js', p], type: 'net', ownServer: p === 'money', w: NET_WEIGHTS[p]},
@@ -133,8 +139,11 @@ const GROUPS = {
   shake: ['unit:shake', 'net:shake'],
   fight: ['unit:fight', 'net:fight', 'npc'],
   chess: ['unit:chess', 'net:chess'],
+  play: ['unit:tables', 'net:play'],
+  ps: ['unit:ps', 'ps:pc', 'ps:phone', 'ps:memory', 'net:ps'],
   pet: ['unit:pet', 'sim:cats', 'net:pet'],
   sit: ['mac:pc', 'net:sit'],
+  spot: ['spot'],
   voice: ['voice:sim', 'net:voice', 'net:radius'],
   mix: ['mix', 'disco:ui', 'net:radius'],
   menu: ['ui:pc', 'ui:phone', 'net:menu'],
@@ -159,6 +168,8 @@ const RULES = [
   [/^source\/test_out\.js$/, ['out', 'sim:walk']],
   [/^source\/ui2\.js$/, ['ui:pc', 'ui:phone']],
   [/^source\/test_mac\.js$/, ['mac:pc', 'mac:phone', 'mac:memory']],
+  [/^source\/test_ps\.js$/, ['ps:pc', 'ps:phone', 'ps:memory']],
+  [/^source\/test_spot\.js$/, ['spot']],
   [/^source\/test_drive\.js$/, ['drive:ui', 'sim:drive']],
   [/^source\/test_vend\.js$/, ['vend:ui']],
   [/^source\/test_disco\.js$/, ['disco:ui']],
@@ -181,7 +192,7 @@ const RULES = [
   [/^source\/test_world\.mjs$/, SIM_IDS],
   [/^source\/test_lib\.js$/, ['out', 'signs', 'ui:pc', 'net:meet']],
   [/^source\/cats_way\.py$/, ['cats:way']],
-  [/^source\/(test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff|logic)|check_(chat_timeout|jev_budget|moderation))\.(m?js)$/, []], // covered by always-on unit tests
+  [/^source\/(test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|tables|staff|ps|logic)|check_(chat_timeout|jev_budget|moderation))\.(m?js)$/, []], // covered by always-on unit tests
   [/^source\/(test\.mjs|perf_ci\.mjs|shot\.js)$/, []],
 
   // Moderation & chat timeout logic
@@ -190,13 +201,16 @@ const RULES = [
   // Shared walking physics
   [/^source\/walk\.js$/, ['sim:walk', 'sim:guide', 'sim:drive', 'net:lift']],
 
-  // Audio & mixer
+  // Audio, NPCs, staff, signs, telemetry, PlayStation
   [/^source\/(mix|sound)\.js$/, ['mix', 'disco:ui', 'net:radius']],
   [/^source\/(npc|people)\.js$|^source\/npc\.py$/, ['npc', 'talk:pc']],
   [/^source\/(staff|talk)\.js$/, ['talk:pc', 'talk:lang', 'talk:phone', 'net:staff']],
   [/^source\/(lang|darija)\.js$|^functions\/lang\.js$/, ['unit:staff', 'talk:lang', 'talk:phone', 'npc']],
   [/^source\/signs\.js$/, ['signs', 'sim:guide']],
+  [/^source\/app2\.js$/, ['spot']],
   [/^source\/(trail|posthog|sit|mac|view|chair|stroke|vend|mix)\.js$/, ['watch']],
+  [/^source\/(ps|tv|gamer|chair|stance|games)\.js$|^source\/ps\//, ['ps:pc', 'ps:phone', 'ps:memory', 'net:ps']],
+  [/^source\/couch\.js$/, ['ps:pc', 'net:ps']],
 
   // The walk to somebody
   [/^source\/guide\.js$/, ['sim:guide', 'net:go']],
@@ -226,7 +240,7 @@ const RULES = [
   [/^source\/(sit|chair|mac)\.js$|^source\/mac\.css$/, ['mac:pc', 'mac:phone', 'mac:memory', 'net:sit', 'net:money']],
 
   // Vehicles & driving
-  [/^source\/(ride|drive|engine|fleet|rides)\.js$|^source\/drive\.css$|^source\/(engines|rides)\.py$|^source\/rides\.mjs$|^source\/lib\/rides\.bin$/, ['sim:drive', 'drive:ui', 'net:drive']],
+  [/^source\/(ride|drive|engine|fleet|rides|cabin|seats)\.js$|^source\/drive\.css$|^source\/(engines|rides)\.py$|^source\/(rides|cabins)\.mjs$|^source\/lib\/rides\.bin$/, ['sim:drive', 'drive:ui', 'net:drive']],
 
   // Cats & petting
   [/^source\/cats\/cats\.json$/, ['cats:way', 'sim:cats', 'net:pet']],
@@ -244,6 +258,8 @@ const RULES = [
   [/^source\/voice\.js$/, ['voice:sim', 'net:voice', 'net:radius']],
   [/^source\/lift\.js$/, ['sim:walk', 'sim:drive', 'net:lift']],
   [/^source\/(chess|board|pieces)\.js$/, ['net:chess', 'net:sit']],
+  [/^source\/(pool|foos|tables|play|felt|stance)\.js$/, ['net:play']],
+  [/^source\/games\.js$/, ['net:play', 'net:chess', 'net:sit']],
   [/^source\/(shake|greet|hand)\.js$/, ['net:shake']],
   [/^source\/(fight|fists|brawl)\.js$/, ['net:fight', 'npc']],
   [/^source\/(closet|wear|looks|thumbs)\.js$|^source\/wear\.json$|^source\/(humans|santa|cast)\.(py|mjs)$|^source\/people\//, ['closet:ui', 'net:look']],

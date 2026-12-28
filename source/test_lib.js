@@ -56,7 +56,7 @@ function startSiteServer(opts = {}) {
       let p = urlObj.pathname;
       if (routes[p]) return routes[p](req, res, urlObj);
       if (p === '/') p = '/index.html';
-      else if (p === '/dormitory') p = '/dormitory.html';
+      else if (p === '/dormitory' || p === '/dormitory/') p = '/dormitory.html';
       else if (p === '/lang') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"lang":"en"}'); return; }
       else if (p === '/stars') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"stars":1234}'); return; }
       else if (p === '/favicon.ico') { res.writeHead(204); res.end(); return; }

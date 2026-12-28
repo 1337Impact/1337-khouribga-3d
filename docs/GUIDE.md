@@ -39,7 +39,7 @@ The round map shows where you are and turns with you.
 
 ## Multiplayer, Characters & Voice
 
-Everybody who opens the link walks on the same campus. Doors, the elevator, vehicles, chess games, and campus events are shared in real time.
+Everybody who opens the link walks on the same campus. Doors, the elevator, vehicles, chess, pool and babyfoot games, and campus events are shared in real time.
 
 ### Visitors, Logins & Chat
 
@@ -131,7 +131,17 @@ Take the elevator to **P**, use the stairs, or walk down the ramp behind the bui
 | Full power, the wheels may spin | Shift | X or left bumper | Drift button |
 | Look around | Mouse | Right stick | Drag |
 | Camera, reset, lights, horn | C, R, L, H | Pad up, pad down, none, B | Camera and Reset buttons |
+| Take the wheel from the seat beside it | F | B | Drive button |
 | Get out | E | Y | Get out button |
+
+### Inside the cars and riding together
+
+The driver sits on the left. In a car you look out of the driver's seat, with the steering wheel in your hands, working dials and your own body below you. Press **C** for the two views from behind.
+
+- **Ride along**: walk up to a car that somebody drives. It has to be almost standing still. Press **E** and you sit on the right. Each car has one such seat; the motorbike and the bicycle have none.
+- **Talk**: press **V** to switch on the microphone, as everywhere else. The driver sees your name when you get in.
+- **Change places**: when the driver gets out, press **F** to take the wheel. The other one can then get in on the right.
+- **Get out**: press **E**. While the car still moves, press it twice.
 
 ### Tips & Multiplayer Vehicles
 
@@ -139,7 +149,7 @@ Take the elevator to **P**, use the stairs, or walk down the ramp behind the bui
 - **Drift**: drive at 40 km/h or more, turn, tap the handbrake (**Space**), then hold **Shift + W** and steer against the slide.
 - **Respawn**: press **R** twice to put the vehicle back in its parking spot.
 
-Everybody online shares the same vehicles. You see and hear others drive, complete with tyre marks, lamps, and horns. One person can sit in a vehicle at a time, and you can collide with each other or push parked cars. Vehicles remain where you leave them until the last visitor leaves the room, when all vehicles reset to their spots.
+Everybody online shares the same vehicles. You see and hear others drive, complete with tyre marks, lamps, and horns. Two people fit into a car, one on each of the others, and you can collide with each other or push parked cars. Vehicles remain where you leave them until the last visitor leaves the room, when all vehicles reset to their spots.
 
 Black tyre marks stay until you leave the page (newcomers do not see older marks). After 9,000 pieces—more than a kilometre—the oldest marks fade out.
 
@@ -152,6 +162,39 @@ Black tyre marks stay until you leave the page (newcomers do not see older marks
 Every table in the playgrounds on floors 1 and 2 has a chess set, and so does one of the round tables in front of the building, right of the main door. Come close and a popup shows above the table. Press **E** to sit down, and the table waits for an opponent as long as you sit there.
 
 Whoever walks up reads your name and joins with **E**. Both players get a game window: the player on the white side starts, and each player has 10 minutes for all moves. Click a piece and then a square, or drag the piece. Press **Esc** to hide the window and **E** to show it again. You can offer a draw, resign, and rematch with swapped colours. Standing up during a game forfeits it (walking is locked until the game ends). After a lost connection you have 30 seconds to return. Spectators around the table can see who is playing and watch the 3D pieces move on the board in real time.
+
+### Pool
+
+There is a pool table in the playground of floor 1 and of floor 2. Press **E** next to it to practise alone. The next person who presses **E** there plays against you, and a new game begins. A third and a fourth person can join the game as partners, who take turns. Your eyes hang over the table while you play.
+
+* **Mouse:** point where the ball should go, pull the stick back with the button down, and let go.
+* **Phone:** turn the stick with a finger, or tap a ball to aim at it. Then pull the bar on the left down and let go.
+* **Keyboard:** **←** **→** turn the stick, **↑** **↓** set the power, **Shift** makes it finer, **Space** shoots.
+
+The white disc with the red dot sets the spin. Above the middle the white ball follows, below the middle it comes back, and left or right bends its way off a cushion. **F** or **Behind the cue** brings your eyes down to the stick, and again up over the table.
+
+One side gets the solid balls, the other the striped ones. The first ball that goes down after the break decides. Sink all of yours, then the black one. After a foul the other side may put the white ball anywhere. A foul is to sink the white ball, to hit no ball, or to hit a wrong ball first. You have 45 seconds for a shot, and after three missed shots in a row you lose.
+
+### Babyfoot
+
+There are two football tables on floor 1, two on floor 2 and one on floor 3. Press **E** to play the computer until somebody joins you. Up to four people play at one table: with a partner, one of you holds the two rods at your goal and the other one the two in front. Move the mouse, a finger or the arrow keys to slide your rods. Click, tap **Kick** or press **Space** to kick. Five goals win.
+
+At both games **Esc** lets you look around, **E** brings you back, and walking away gives the table back. If your partner is still there, a game goes on without you. After a lost connection you have 30 seconds to return. Everybody near the table sees the balls move, and sees you walk around the table, bend over the cue, or hold the rods.
+
+### PlayStation
+
+There are two screens in the playground of floor 1 and two in the one of floor 2. Two gaming chairs stand before each of them. Look at a screen or at one of its chairs and press **E**, or tap the popup. You sit down on the left chair, and whoever joins you takes the one beside it. Everybody around sees you both there, with a controller in your hands and your eyes on the TV. The games only load then, and they leave the memory of your browser when you leave the screen. While you play, the campus behind the screen rests.
+
+- **Atlas Fighters**: one against one, best of three rounds, with four fighters to choose from. Hold away from your rival to block. Hold down for low blows. Punch and kick together is your special move, once the bar under your health is yellow.
+- **Rooftop Rumble**: knock your rival off the platforms. The higher your number, the further you fly. You can jump twice. Up and kick is a leap that brings you back, down and kick in the air is a stomp. A glass of mint tea brings your number down.
+- **Boom Maze**: put down bombs, blow up the crates and catch the others. The things under the crates give you more fire, more bombs and faster shoes. After a while the walls close in.
+- **Phosphate Run**: run and jump to the flag, collect the blue stones, and land on beetles and bats.
+
+Move with the arrow keys or **W A S D**. The first button is **J**, **Z**, **Space** or **Enter**, the second one is **K** or **X**. A controller works too, and a phone shows a cross and round buttons. **Esc** opens the menu.
+
+Alone you play against the computer, and your browser keeps your best result. When somebody else presses **E** at your screen, a round for two begins in the game you have on. In Phosphate Run each of you sees your own half of the picture, and the first one at two flags wins. In a round for two the game goes on while you look at the menu.
+
+The screens are live TVs. While somebody plays, alone or against another visitor, everybody in the same playground sees the game on that screen, also when they walk in later. Outside that playground, and on the other floor, nobody gets it. With nobody watching, a game that you play alone stays in your browser.
 
 ### Shaking Hands
 

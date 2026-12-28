@@ -29,11 +29,11 @@ if FROM_SITE:
     raw_core=gzip.decompress(rd('../site/'+base_files['core'][0])); hl=struct.unpack_from('<I',raw_core,0)[0]
     head=json.loads(raw_core[4:4+hl]); tail=raw_core[4+hl:]
     for name,(rel,sz) in head['files'].items():
-        if name in('mac','drive','cats','core','dusk','app','font'): continue
+        if name in('mac','drive','cats','ps','core','dusk','app','font'): continue
         src='../site/'+rel; dst=f'{S}/{rel}'; WANT.add(rel); link_or_copy(src,dst); FILES[name]=[rel,sz]
         if MAKE_ONE and not name.startswith('people:'): RAW[name]=rd(src)
     dusk_rel=base_files['dusk'][0]; dusk_b=rd('../site/'+dusk_rel); WANT.add(dusk_rel); link_or_copy('../site/'+dusk_rel,f'{S}/{dusk_rel}'); FILES['dusk']=[dusk_rel,len(dusk_b)]; RAW['dusk']=dusk_b; dusk=dusk_b
-    add('mac',rd('out/mac.min.js'),'js'); add('drive',rd('out/drive.min.js'),'js'); add('cats',rd('out/cats.min.js'),'js')
+    add('mac',rd('out/mac.min.js'),'js'); add('drive',rd('out/drive.min.js'),'js'); add('ps',rd('out/ps.min.js'),'js'); add('cats',rd('out/cats.min.js'),'js')
     head['files']=dict(FILES); h=json.dumps(head,separators=(',',':')).encode(); core=add('core',gz(struct.pack('<I',len(h))+h+tail),'bin')
     P=[k for k in FILES if k not in('app','font') and not k.startswith('people:')]
 else:
@@ -45,6 +45,7 @@ else:
     add('mac',rd('out/mac.min.js'),'js'); add('drive',rd('out/drive.min.js'),'js'); add('rides',gz(rd('lib/rides.bin')),'bin'); add('furn',gz(rd('out/furn.glb')),'bin'); add('park',gz(rd('out/park.glb')),'bin')
     for n,p in PICS.items(): add(n,rd(p['full']),'avif')
     for f in sorted(os.listdir('audio')): add('audio/'+f[:-4],rd('audio/'+f),'mp3')
+    add('ps',rd('out/ps.min.js'),'js')   # the games on the PlayStations, see ps.js
     # the cats, see cats.py
     add('cats',rd('out/cats.min.js'),'js')
     for f in sorted(os.listdir('cats')):

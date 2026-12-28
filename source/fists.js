@@ -21,7 +21,7 @@ export function look(free){asked=true; can=free&&!down(); show()}
 function show(){if(can!==shown){shown=can; h.box.classList.toggle('on',can)}}
 // the nearest one your fist can reach, or null
 export function target(){const me=self(); let best=9, one=null; const see=(p,s)=>{if(!s||!reaches(me,s))return; const d=Math.hypot(s.x-me.x,s.y-me.y); if(d<best&&!h.wall(eye.copy(h.cam.position),at.set(s.x,s.z+1.2,-s.y))){best=d; one=p}};
-  if(h.live())for(const p of h.all())if(!p.body.fall&&!p.body.pet&&!p.body.hand)see(p,spot(p)); see(npc,npc.spot()); return one}
+  if(h.live())for(const p of h.all())if(!p.body.fall&&!p.body.pet&&!p.body.hand&&!p.body.play)see(p,spot(p)); see(npc,npc.spot()); return one}
 // F and R. right and left take turns, the fists for themselves and the feet for themselves. false when you cannot do that right now
 export function act(kick){const T=now(), k=kick?1:0; if(!can)return false; if(T<next)return true; next=T+WAIT[k]/1000; h.wake(); const side=left[k]; left[k]=!side; swing(h.id(),k,side,T); const p=target(); if(p===npc)due.push({npc:true,k,t:T+HIT[k]}); if(h.live())h.send({t:'punch',to:p?.id??0,kick:!!kick,left:side});
   if(p?.id&&!told){told=true; window.watch?.('somebody_punched',{kick:!!kick})} return true}

@@ -20,5 +20,6 @@ $ES app2.js --bundle --minify --format=iife --outfile=out/app2.min.js --log-leve
 $ES mac.js --bundle --minify --format=esm --loader:.css=text --outfile=out/mac.min.js --log-level=error & P2=$!   # the desktop of the iMacs, which loads when you come close to one
 $ES drive.js --bundle --minify --format=esm --loader:.css=text --outfile=out/drive.min.js --log-level=error & P3=$!   # the cars and how they drive, loads after the furniture
 $ES cats.js --bundle --minify --format=esm --outfile=out/cats.min.js --log-level=error & P4=$!   # the cats, load after the cars
-wait $P1 && wait $P2 && wait $P3 && wait $P4
+$ES ps/main.js --bundle --minify --format=iife --global-name=PS --loader:.css=text --outfile=out/ps.min.js --log-level=error & P5=$!   # the games on the PlayStations, load when somebody plays. not a module, because a browser never forgets a module
+wait $P1 && wait $P2 && wait $P3 && wait $P4 && wait $P5
 $PY -I page.py
