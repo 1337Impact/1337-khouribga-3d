@@ -9,6 +9,8 @@ const IDLE=[240e3,60e3], ALL=[0,1,2,3];   // whoever does nothing for that long 
 export const side=s=>s%2, mate=s=>(s+2)%4;
 // where somebody new goes: to the side with fewer people, or to the side where they stand. -1 when all four places are taken
 export function place(s,want){const n=k=>(s[k]?1:0)+(s[k+2]?1:0), k=n(0)===n(1)?want:n(0)<n(1)?0:1; return s[k]?s[k+2]?-1:k+2:k}
+// the words on the popup above a table: s the four places, to where somebody new goes (place(), -1 when the table is full), n the name of the game
+export function caption(s,to,n){const names=k=>ALL.filter(p=>side(p)===k&&s[p]).map(p=>s[p][1]).join(' and '); if(to<0)return names(0)+' play '+names(1); const have=s.filter(Boolean); return !have.length?'Play '+n:have.length===1?'Play '+n+' against '+have[0][1]:s[mate(to)]?'Play with '+s[mate(to)][1]:'Play '+n+' against '+names(1-side(to))}
 // which rods of foos.js the one at place p holds: with a partner the two at their own goal or the two in front, alone all four
 export const hands=(s,p)=>s[mate(p)]?[p]:[side(p),side(p)+2];
 // whose shot it is. partners take turns, next says who of them is due

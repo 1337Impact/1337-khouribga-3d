@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'module';
 import {writeFileSync,mkdirSync,readFileSync} from 'fs';
 import * as P from './pool.js'; import * as F from './foos.js';
-import {Tables,TABLES,POOLS,FOOS,SHOT,AWAY,LATE,place,hands,shooter} from './tables.js';
+import {Tables,TABLES,POOLS,FOOS,SHOT,AWAY,LATE,place,hands,shooter,mate,caption} from './tables.js';
 const T=1e12, none=()=>Array(16).fill(null), lay=o=>{const b=none(); for(const i in o)b[i]=o[i]; return b}, frame=(b,o={})=>({b,turn:0,col:0,hand:false,brk:false,n:5,...o}), up={x:0,y:1,p:.5,s:0};
 let seed=7; const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
 // furn.py puts up as many tables as the server knows
@@ -44,6 +44,16 @@ const G=(b,i=0)=>b.t[i].g, two=(i=0)=>{const b=new Tables(); b.sit(1,'k1','A',i,
  b.sit(2,'k2','B',i,1,T); b.hear(1,{do:'rod',x:.5,k:true},T); assert.deepEqual([G(b,i).f.r[1].to,G(b,i).f.r[1].k],[.5,0]); for(const x of [9,NaN,'1',null])b.hear(1,{do:'rod',x},T); assert.equal(G(b,i).f.r[1].to,.5); b.left(2,T); assert.ok(!b.live(),'the ball waits for a lost line'); const c=new Tables(JSON.parse(JSON.stringify(b.t)),new Set([1])); c.back('k2',5,'B',T); assert.ok(c.live(),'a room that slept goes on')}
 // ---------------------------------------------------------------- three and four people
 assert.deepEqual([[],[1],[1,1],[1,1,1],[1,1,1,1],[0,1,1,1]].map(L=>place(Object.assign([null,null,null,null],L.map(q=>q||null)),0)),[0,1,2,3,-1,0]);
+// the popup above a table: with two partners on one side, somebody new on the other side has no partner yet and plays against both
+{const A=['1','A'], B=['2','B'], C=['3','C'], D=['4','D'], none=[null,null,null,null];
+ assert.equal(caption(none,place(none,0),'pool'),'Play pool'); assert.equal(caption([null,A,null,null],place([null,A,null,null],1),'pool'),'Play pool against A');
+ for(const s of [[A,null,B,null],[null,A,null,B]])for(const want of [0,1]){const to=place(s,want); assert.ok(to>=0); assert.equal(caption(s,to,'pool'),'Play pool against A and B','places '+s.map(q=>q?q[1]:'-')+' want '+want); assert.equal(caption(s,to,'babyfoot'),'Play babyfoot against A and B')}
+ assert.equal(caption([A,B,null,null],place([A,B,null,null],0),'pool'),'Play with A'); assert.equal(caption([A,B,null,null],place([A,B,null,null],1),'pool'),'Play with B');
+ assert.equal(caption([A,B,null,C],place([A,B,null,C],0),'pool'),'Play with A'); assert.equal(caption([A,B,C,D],place([A,B,C,D],0),'pool'),'A and C play B and D');
+ // every arrangement of zero to four people, on either side: a text for every one of them, and never 'Play with' when there is no partner
+ for(let m=0;m<16;m++){const s=none.map((_,i)=>m>>i&1?['id'+i,String.fromCharCode(65+i)]:null); for(const want of [0,1]){const to=place(s,want), n=s.filter(Boolean).length, t=caption(s,to,'pool'); assert.ok(t.length>=8,t); if(to<0)assert.equal(n,4); else if(n>=2&&!s[mate(to)])assert.ok(t.startsWith('Play pool against ')&&!t.includes('Play with'),t); else if(n>=2)assert.ok(t.startsWith('Play with '),t)}}
+ // the crash of #62: two partners on one side after the other side left, and a visitor walks up
+ {const b=two(); b.sit(3,'k3','C',0,0,T); b.sit(4,'k4','D',0,0,T); hit(b,1,T); hit(b,2,G(b).at); b.leave(2,T); b.leave(4,T); const s=b.t[0].s.map(q=>q&&[q.id,q.name]); assert.deepEqual(s.filter(Boolean).map(q=>q[1]),['A','C'],'two partners stay on their side'); assert.ok(G(b).over); assert.equal(place(s,0),1,'the visitor takes the empty side'); assert.equal(caption(s,place(s,0),'pool'),'Play pool against A and C')}}
 {const b=two(); hit(b,1); const n=G(b).f.n; b.sit(3,'k3','C',0,0,G(b).at); assert.deepEqual(b.t[0].s.map(q=>q?.id),[1,2,3,undefined]); assert.equal(G(b).f.n,n,'the game goes on'); b.sit(4,'k4','D',0,0,G(b).at); assert.equal(b.t[0].s[3].id,4); assert.ok(b.sit(5,'k5','E',0,0,T)[0][1].no,'four are enough');
  const seen=[[],[]]; for(let k=0;k<40&&!G(b).over;k++){const g=G(b), w=shooter(b.t[0].s,g), side=g.f.turn; assert.equal(w%2,side); for(let q=0;q<4;q++)if(q!==w){hit(b,q+1,g.at); assert.equal(G(b).f.n,g.f.n,'only one of them may shoot')} const at=g.at; hit(b,w+1,at); if(G(b).f.turn!==side)seen[side].push(w)} for(const L of seen)for(let k=1;k<L.length;k++)assert.notEqual(L[k],L[k-1],'partners take turns'); assert.ok(seen[0].length>2)}
 {const b=two(); hit(b,1); hit(b,G(b).f.turn+1,G(b).at); b.sit(3,'k3','C',0,0,T); b.leave(1,T); assert.ok(!G(b).over&&!G(b).solo,'the partner plays on'); assert.equal(shooter(b.t[0].s,{...G(b),f:{turn:0},next:[0,0]}),2); b.left(3,T); assert.ok(b.row(0,T+9).gone[2]===9); b.back('k3',8,'C',T+9); assert.equal(b.t[0].s[2].id,8); b.leave(8,T); assert.deepEqual([G(b).over.won,G(b).over.why],[1,'left'])}
