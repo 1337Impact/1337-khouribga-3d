@@ -6,7 +6,8 @@ import * as wallet from './wallet.js';
 import * as reward from './reward.js';
 import * as disco from './disco.js';
 import {PRICE,TIME,atScreen,link} from './show.js';
-const $=s=>document.querySelector(s), {TV}=disco, REACH=9;
+const $=s=>document.querySelector(s), {TV}=disco, REACH=9, WAIT=10e3;   // WAIT: so long the server may take to answer. an older server says nothing at all about the disco
+
 let app=null, target=false, shown=false, mine=false, asked=0, vol=null, late=0, face='', soon=0, list='';   // mine: you are the DJ. asked: when you paid, 0 when no answer is missing. vol: a volume the server has not heard yet
 export const on=()=>shown, aimed=()=>target, dj=()=>mine&&!!disco.S.all, waiting=()=>!!asked;
 const say=t=>{const e=$('#booth .say'); e.textContent=t; e.hidden=!t};
@@ -56,4 +57,4 @@ export function move(d){const B=[...document.querySelectorAll('#booth :is(button
 export const pressed=()=>document.activeElement?.closest?.('#booth')&&document.activeElement.click();
 // a: cam, touch, pos() where you stand, live(), send(), open() and close() for the mouse
 export function setup(a){app=a; const B=$('#booth'), at=(c,f)=>{B.querySelector(c).onclick=f}; at('.x',close); at('.buy',buy); at('.play',play); at('.less',()=>louder(-10)); at('.more',()=>louder(10)); at('.house',()=>{send({song:null}); say('')}); at('.again',()=>{const s=disco.S.all; if(s?.song)send({song:s.song})});
-  B.addEventListener('pointerdown',e=>{if(e.target===B)close()}); wallet.on(draw); setInterval(draw,500)}
+  B.addEventListener('pointerdown',e=>{if(e.target===B)close()}); wallet.on(draw); setInterval(()=>{if(asked&&performance.now()-asked>WAIT){asked=0; say('The campus did not answer. Your wallet shows if you paid. Try again, or reload the page.')} draw()},500)}
