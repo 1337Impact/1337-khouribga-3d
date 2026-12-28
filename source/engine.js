@@ -11,15 +11,15 @@ export class Voice{
   count(k){this.log[k]=(this.log[k]||0)+1}
   get k(){return this.s.kit()}
   // the file of an engine comes when you first stand beside it
-  fetch(name){return this.raw[name]??=Promise.resolve(this.clip(name)).catch(e=>{console.warn('no sound '+name,e); return null})}
+  fetch(name){return this.raw[name]??=Promise.resolve(this.clip(name)).catch(e=>{console.warn('no sound '+name,e); delete this.raw[name]; return null})}   // a failure is not kept: the next fetch tries again
   ready(kind){if(ENGINE[kind])this.fetch('engine_'+kind); this.fetch('tyres')}
   async decode(name){const raw=await this.fetch(name); return raw&&new Promise((ok,no)=>{const p=this.k.ctx.decodeAudioData(raw.slice().buffer,ok,no); p?.catch?.(()=>{})})}
-  async motor(kind){if(this.bag[kind]!==undefined)return; this.bag[kind]=null; try{const b=await this.decode('engine_'+kind); if(!b)return; const c=this.k.ctx, R=b.sampleRate, a=b.getChannelData(0), cut=(s,n)=>{const o=c.createBuffer(1,Math.round(n*R),R); o.copyToChannel(a.subarray(Math.round(s*R),Math.round(s*R)+o.length),0); return o}, one=LEN+2*PAD; this.bag[kind]={loops:Array.from({length:8},(_,i)=>cut(i*one+PAD/2,LEN)),start:cut(8*one,Math.min(1.5,b.duration-8*one))}}catch(e){console.warn('no engine sound',e)} if(this.on&&this.kind===kind)this.run()}
+  async motor(kind){if(this.bag[kind]!==undefined)return; this.bag[kind]=null; try{const b=await this.decode('engine_'+kind); if(!b)throw 0; const c=this.k.ctx, R=b.sampleRate, a=b.getChannelData(0), cut=(s,n)=>{const o=c.createBuffer(1,Math.round(n*R),R); o.copyToChannel(a.subarray(Math.round(s*R),Math.round(s*R)+o.length),0); return o}, one=LEN+2*PAD; this.bag[kind]={loops:Array.from({length:8},(_,i)=>cut(i*one+PAD/2,LEN)),start:cut(8*one,Math.min(1.5,b.duration-8*one))}}catch(e){delete this.bag[kind]; (this.next??={})[kind]=Date.now()+5e3; if(e)console.warn('no engine sound',e); return} if(this.on&&this.kind===kind)this.run()}
   // one loop with its own loudness, tone and speed
   loop(buf,to,f=18000,at){const c=this.k.ctx, s=c.createBufferSource(), q=c.createBiquadFilter(), g=c.createGain(); q.frequency.value=f; q.Q.value=.4; g.gain.value=0; s.buffer=buf; s.loop=true; s.connect(q); q.connect(g); g.connect(to); s.start(0,at??Math.random()*buf.duration); this.live.push(s); return {v:g.gain,r:s.playbackRate,f:q.frequency}}
   // the recording is short and dips in the middle. this evens it out and closes it to a loop
-  async tyres(){if(this.squeal||this.asked)return; this.asked=true; const c=this.k.ctx; try{const b=await this.decode('tyres'); if(!b)return; const R=b.sampleRate, a=b.getChannelData(0).slice(Math.floor(.05*R),Math.floor(.8*R)); const w=Math.floor(.03*R), E=new Float32Array(a.length); let e=0; for(let i=0;i<a.length;i++){e+=(a[i]*a[i]-e)/w; E[i]=e} let top=0; for(const v of E)if(v>top)top=v; for(let i=0;i<a.length;i++)a[i]*=.22/Math.sqrt(Math.max(E[Math.min(a.length-1,i+(w>>1))],top*.02));
-      const m=Math.floor(.16*R), n=a.length-m, o=c.createBuffer(1,n,R), d=o.getChannelData(0); for(let i=0;i<n;i++)d[i]=clamp(i<m?a[i]*Math.sqrt(i/m)+a[n+i]*Math.sqrt(1-i/m):a[i],-.9,.9); this.squeal=o; if(this.on)this.rubber()}catch(e){console.warn('no tyre sound',e)}}
+  async tyres(){if(this.squeal||this.asked||Date.now()<(this.at??0))return; this.asked=true; this.at=Date.now()+5e3; const c=this.k.ctx; try{const b=await this.decode('tyres'); if(!b){this.asked=false; return} const R=b.sampleRate, a=b.getChannelData(0).slice(Math.floor(.05*R),Math.floor(.8*R)); const w=Math.floor(.03*R), E=new Float32Array(a.length); let e=0; for(let i=0;i<a.length;i++){e+=(a[i]*a[i]-e)/w; E[i]=e} let top=0; for(const v of E)if(v>top)top=v; for(let i=0;i<a.length;i++)a[i]*=.22/Math.sqrt(Math.max(E[Math.min(a.length-1,i+(w>>1))],top*.02));
+      const m=Math.floor(.16*R), n=a.length-m, o=c.createBuffer(1,n,R), d=o.getChannelData(0); for(let i=0;i<n;i++)d[i]=clamp(i<m?a[i]*Math.sqrt(i/m)+a[n+i]*Math.sqrt(1-i/m):a[i],-.9,.9); this.squeal=o; if(this.on)this.rubber()}catch(e){this.asked=false; console.warn('no tyre sound',e)}}
   rubber(){if(!this.squeal||this.N.t1)return; this.N.t1=this.loop(this.squeal,this.out,7000); this.N.t2=this.loop(this.squeal,this.out,5200)}
   start(kind,s){this.kind=kind; this.spec=s; this.on=true; this.begin()}
   // the browser may allow sound only later, so this can run again
@@ -41,7 +41,8 @@ export class Voice{
   rest(){}
   // bend: how much the sound of somebody who drives past you goes up or down
   tick(dt,r,ride,zone,bend=1){if(!this.k)return; this.begin(); const N=this.N, c=this.k.ctx, t=c.currentTime, set=(p,v,s=.05)=>p.setTargetAtTime(v,t,s), sp=Math.hypot(r.v[0],r.v[2]), E=ENGINE[this.kind]; if(!N)return; const air=this.far?0:1;
-    if(E&&!N.on&&this.bag[this.kind])this.run();   // the recording came for another one of the same kind
+    if(this.on&&!this.squeal)this.tyres();
+    if(E&&!N.on){if(this.bag[this.kind])this.run(); else if(!(this.next?.[this.kind]>Date.now())){this.next??={}; this.next[this.kind]=Date.now()+5e3; this.motor(this.kind)}}   // the recording came for another one of the same kind, or an earlier load failed and is tried again in a while
     if(E){if(N.on){   // an engine has weight, so what you hear follows a moment later. it breathes out while the gears change
       const want=r.engine; this.e=this.e?this.e+(want-this.e)*(1-Math.exp(-dt/(want>this.e?.07:.11))):want; const l=clamp(r.load,0,1)*(r.shift>0?.1:1); this.L+=(l-this.L)*(1-Math.exp(-dt/.06)); const e=this.e, L=this.L, a=mix(E.on,e), b=mix(E.off,e), top=E.on[4], v=E.v*(.40+.60*L)*(.55+.45*Math.min(1.1,e/top)), up=Math.sqrt(L), down=Math.sqrt(1-L)*.8;
       N.on.forEach((n,i)=>{set(n.r,clamp(e/E.on[i],.3,2.5)*bend,.03); set(n.v,i?v*a[i]*up:v*Math.hypot(a[0]*up,b[0]*down))}); N.off.forEach((n,i)=>{if(i){set(n.r,clamp(e/E.off[i],.3,2.5)*bend,.03); set(n.v,v*b[i]*down)}}); set(this.muffle.frequency,ride.inside?900+1500*L:3200+8000*L,.08)}}
