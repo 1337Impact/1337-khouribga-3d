@@ -23,7 +23,7 @@ export function lost(){open=[]; on=[]; shy.clear()}
 // ---------------------------------------------------------------- the hint and the keys
 const at=new THREE.Vector3(), eye=new THREE.Vector3();
 // free: you stand on your feet and nothing else is open. else_: you point at a button, a door or a screen, and E belongs to that
-export function look(free,else_){asked=true; let o=null; const id=h?.id();
+export function look(free,else_){asked=true; let o=null; const id=h?.id(); if(id&&shy.size)for(const k of shy.keys())if(!who(k))shy.delete(k);   // forget the refusals of people who left
   if(id&&free&&!busy()){const me=self(), offer=open.find(q=>q.b===id&&close(me,spot(who(q.a)??{}),.7)), out=open.find(q=>q.a===id);
     if(offer)o={p:who(offer.a),kind:'answer'}; else if(out&&who(out.b))o={p:who(out.b),kind:'wait'};
     else if(!else_){let best=9; for(const p of h.all()){const s=spot(p); if(!s||!facing(me,s)||now()-(shy.get(p.id)??-1e9)<REST||on.some(q=>q.a===p.id||q.b===p.id))continue; const d=Math.hypot(s.x-me.x,s.y-me.y); if(d<best&&!h.wall(eye.copy(h.cam.position),at.set(s.x,s.z+1.3,-s.y))){best=d; o={p,kind:'ask'}}}}}

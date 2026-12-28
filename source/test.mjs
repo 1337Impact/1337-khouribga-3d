@@ -40,6 +40,7 @@ const TASKS = {
   'unit:pet':    {cmd: ['node', 'test_pet.mjs'], type: 'unit'},
   'unit:fight':   {cmd: ['node', 'test_fight.mjs'], type: 'unit'},
   'unit:rally':  {cmd: ['node', 'test_rally.mjs'], type: 'unit'},
+  'unit:voice':  {cmd: ['node', 'test_voice_state.mjs'], type: 'unit'},
   'unit:chess':  {cmd: ['node', 'test_chess.mjs'], type: 'unit'},
   'unit:tables': {cmd: ['node', 'test_tables.mjs'], type: 'unit'},
   'unit:staff':  {cmd: ['node', 'test_staff.mjs'], type: 'unit'},

@@ -53,7 +53,9 @@ export async function hear({from,n,kind,data}){let l=links.get(from); if(kind===
   if(!l||l.n!==n)return; if(kind==='bye'||kind==='no'){drop(from); if(l.caller)wait(from,where(from)); return}
   try{if(kind==='answer'&&l.caller)await settle(l,'answer',data); else if(kind==='ice'){if(l.open)await l.pc.addIceCandidate(data).catch(()=>{}); else if(l.queue.length<50)l.queue.push(data)}}catch(e){fail(l,e)}}
 export function drop(id,tell=false){const l=links.get(id); if(!l)return; links.delete(id); if(tell)say(l,'bye'); if(l.node){l.node.source.disconnect(); l.node.gain.disconnect()} if(l.audio){l.audio.srcObject=null} l.pc?.close()}
-export function reset(){for(const id of [...links.keys()])drop(id); hushed.clear(); later.clear(); wanted.clear(); bids.clear(); told.clear(); refused.clear()}
+export function reset(){for(const id of [...links.keys()])drop(id); later.clear(); wanted.clear(); bids.clear(); told.clear(); refused.clear()}   // hushed stays: a mute belongs to the visitor id, and the others keep their ids when only your own line dropped
+// somebody left the room for good: nothing about them is kept. not called when only your own line dropped
+export function left(id){hushed.delete(id); later.delete(id); wanted.delete(id); bids.delete(id); refused.delete(id); told.delete('want'+id); told.delete('come'+id)}
 export function gotIce(list){if(Array.isArray(list)&&list.length){ice=list; iceAt=performance.now()} iceOk?.(ice??STUN); iceOk=null}
 export const hush=(id,yes)=>yes?hushed.add(id):hushed.delete(id);
 
