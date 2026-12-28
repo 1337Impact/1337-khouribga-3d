@@ -1,6 +1,7 @@
 // The rules of petting a cat: who may, how long it lasts, and the times of every part of it. This file runs in the page and on the server, like lift.js, so test both after a change.
 // stroke.js shows it in the page, people.js moves the body and cats.js the cat. The server only keeps who pets which cat since when, so everybody sees the hand and the cat in the same moment.
-export const REACH=1.9, WALK=1.5, DOWN=1.25, UP=1, LONG=40, HALT=.7, STROKE=2.6, CATS=64;   // metres to the cat. then seconds: the few steps to the cat take WALK at most, then the time to go down on one knee and up again, how long it lasts at most, how fast a cat stops, and one stroke from the head to the tail and back
+import CAT from './cats/cats.json' with {type:'json'};
+export const REACH=1.9, WALK=1.5, DOWN=1.25, UP=1, LONG=40, HALT=.7, STROKE=2.6, CATS=CAT.length;   // the cats of cats/cats.json, the same list cats.js walks. metres to the cat. then seconds: the few steps to the cat take WALK at most, then the time to go down on one knee and up again, how long it lasts at most, how fast a cat stops, and one stroke from the head to the tail and back
 const FAR=2.6, WET=2, SIT=16, num=(v,m)=>Number.isFinite(v)&&Math.abs(v)<=m;
 // one petting: who, which cat, when it began, how late the cat was, how far it stands beside its round, where it looks, from which side the person comes and how long the steps to it take
 const read=(id,o,now)=>{const {i,late,off,yaw,side,walk}=o??{}; return Number.isInteger(i)&&i>=0&&i<CATS&&num(late,1e4)&&Array.isArray(off)&&off.length===2&&off.every(v=>num(v,3))&&num(yaw,10)&&num(side,10)&&num(walk,WALK)&&walk>=0?{id,i,t:now,late,off:[off[0],off[1]],yaw,side,walk}:null};
