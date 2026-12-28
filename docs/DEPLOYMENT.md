@@ -79,6 +79,17 @@ npx wrangler deploy -c rooms/wrangler.jsonc --env test
 npx wrangler pages deploy --branch test
 ```
 
+**Deploy a preview link for a contributor / fork PR and comment it on the PR** (after reviewing the PR diff and checking out the PR branch):
+
+```bash
+COMMIT=$(git rev-parse HEAD)
+npx --yes wrangler@4.177.0 deploy -c rooms/wrangler.jsonc --env test --message "$COMMIT"
+npx --yes wrangler@4.177.0 pages deploy --branch "pr-<PR>" --commit-hash "$COMMIT"
+gh pr comment <PR> --body "Test this pull request at https://pr-<PR>.1337-campus.pages.dev (commit ${COMMIT:0:7}). Deployed by hand, so new commits do not update this link."
+```
+
+*(If the PR edited `source/` without rebuilding `site/`, build into `source/out/site` without `FAST=1` and pass `source/out/site` before `--branch`. All previews share `1337-campus-rooms-test`, so note when a PR updates `source/server.js`.)*
+
 ### Domains, Access & Legal Notes
 
 - `wrangler.jsonc` targets the Cloudflare Pages project `1337-campus`. DNS for `benkhattab.com` is hosted on Namecheap with a `CNAME` from `1337-campus` to `1337-campus.pages.dev`.

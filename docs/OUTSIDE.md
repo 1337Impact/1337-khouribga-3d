@@ -1,6 +1,6 @@
 # Guide for the outside of the campus
 
-You own everything outside the main 1337 building. That means the ground, pool, fountains, lawns, trees, lamps, sky, louvres, the tower and all other buildings. The main building's walls, windows, doors and interior belong to the other agent. Read `CLAUDE.md` for the rules you share.
+You own everything outside the main 1337 building. That means the ground, pool, fountains, lawns, trees, lamps, sky, louvres, the tower and all other buildings. The main building's walls, windows, doors and interior belong to the other agent. Read `AGENTS.md` for the rules you share.
 
 Each fact below carries a mark.
 

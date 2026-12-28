@@ -8,7 +8,7 @@ function draw(){const m=sky.mood(), a=sky.apart(), d=!!disco.S.show, o=disco.S.a
   for(const b of B){const k=b.dataset.m, on=k===m; b.classList.toggle('now',on); b.classList.toggle('own',on&&a); b.setAttribute('aria-pressed',String(on)); b.dataset.tip=NAME[k]+(on&&a?', only for you':''); if(k==='live')b.hidden=!a} open(opened());
   ball.setAttribute('aria-pressed',String(d)); ball.classList.toggle('own',o); ball.dataset.tip='Disco'+(d?' on':' off')+(o?', only for you':'')}
 const opened=()=>box.classList.contains('open');
-function open(yes){box.classList.toggle('open',yes); for(const b of B){const on=b.classList.contains('now'); b.tabIndex=yes||on?0:-1; if(on)b.setAttribute('aria-expanded',String(yes)); else b.removeAttribute('aria-expanded')}}
+function open(yes){clearTimeout(late); box.classList.toggle('open',yes); for(const b of B){const on=b.classList.contains('now'); b.tabIndex=yes||on?0:-1; if(on)b.setAttribute('aria-expanded',String(yes)); else b.removeAttribute('aria-expanded')}}
 // the line at the bottom, in the place and the look of the hints
 function tell(){const m=sky.mood(), all=sky.moodForAll(), b=document.createElement('b'), s=document.createElement('span'), p=document.querySelector('#pill').getBoundingClientRect(); b.textContent=m; s.textContent=`Everybody else still sees ${all}.`; line.replaceChildren('You see ',b,...sky.apart()?['. ',s]:[', like everybody.']); line.style.setProperty('--up',Math.round(innerHeight-p.top+12)+'px'); line.classList.add('on'); clearTimeout(quiet); quiet=setTimeout(()=>line.classList.remove('on'),STAY)}
 // first the pictures of the light, then the change, or you would stand in the dark. the last choice counts

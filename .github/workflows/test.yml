@@ -1,0 +1,92 @@
+# Runs the fast Node unit + headless 3D simulation suite first (~15s),
+# and shards the full browser + multiplayer Playwright suite across 3 parallel Ubuntu runners (~2-3 min).
+name: Tests
+
+on:
+  pull_request:
+    paths:
+      - 'source/**'
+      - 'functions/**'
+      - 'rooms/**'
+      - 'wrangler.jsonc'
+      - '.github/workflows/test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fast:
+    name: Unit & 3D Sims (--fast)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+
+      - name: Install source dependencies
+        working-directory: source
+        run: npm ci
+
+      - name: Run unit tests and headless 3D physics/guide/drive/cats sims
+        working-directory: source
+        run: node test.mjs --fast
+
+  browser:
+    name: Browser & Multiplayer (shard ${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+
+      - name: Install source dependencies
+        working-directory: source
+        run: npm ci
+
+      - name: Install Playwright and Wrangler tools
+        run: |
+          mkdir -p /tmp/test_tools
+          npm --prefix /tmp/test_tools install --no-save playwright wrangler
+
+      - name: Cache Playwright Chromium
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-chromium-${{ runner.os }}-${{ hashFiles('/tmp/test_tools/package.json') }}
+
+      - name: Install Chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: /tmp/test_tools/node_modules/.bin/playwright install chromium
+
+      - name: Run sharded full suite
+        working-directory: source
+        env:
+          NODE_PATH: /tmp/test_tools/node_modules
+          WRANGLER: /tmp/test_tools/node_modules/.bin/wrangler
+        run: node test.mjs --all --shard=${{ matrix.shard }}/3 --jobs=2

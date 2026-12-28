@@ -18,7 +18,7 @@ import * as board from './games.js'; import * as chess from './board.js'; import
 const cars=new Map(), key=crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''); let fleet=null;
 export const net={send:o=>send(o),id:()=>state==='on'?me.id:0,ids:()=>[...all.keys()],time:()=>h.last()-(skew??0),now:()=>performance.now()-(skew??0),join(f){fleet=f; if(state==='on')f.sync([...cars].map(([i,c])=>[i,c.by,c.r,c.side]),!all.size)},name:id=>id===me?.id?me.name:all.get(id)?.name??''};
 const $=s=>document.querySelector(s), LATE=170, SEND=95, G=1, WET=2, CAB=4, OPEN=8, SIT=16, DESK=32;   // milliseconds behind the news, so everybody moves smoothly. then what a position also tells
-const able=/^https?:$/.test(location.protocol)&&'WebSocket' in window, all=new Map(), group=new THREE.Group(), v=new THREE.Vector3();
+const able=/^https?:$/.test(location.protocol)&&!new URLSearchParams(location.search).has('offline')&&'WebSocket' in window, all=new Map(), group=new THREE.Group(), v=new THREE.Vector3();
 let h=null, ws=null, state='off', me=null, body=null, name='', room='', part=1, tries=0, skew=null, sent='', sentAt=0, retry=0, news=[], list='';
 export const live=()=>state==='on';
 // for the chat: your own name and those of all others, and whom you muted

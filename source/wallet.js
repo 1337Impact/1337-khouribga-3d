@@ -12,7 +12,7 @@ import {START,MAX} from './bank.js';
 export {START,MAX};
 export const KEY='wallet';
 const good=n=>Number.isSafeInteger(n)&&n>=0&&n<=MAX, amount=n=>{if(!good(n)||!n)throw new RangeError(`a price must be a whole number of dirhams above 0, not ${n}`); return n};
-const alone=!/^https?:$/.test(globalThis.location?.protocol??'');
+const alone=!/^https?:$/.test(globalThis.location?.protocol??'')||new URLSearchParams(globalThis.location?.search).has('offline');
 let have=alone?START:0, keeps=true, id='', line=null, on_=alone, count=0, held=0, about=null, prize=null; const ears=new Set(), asked=new Map();
 // what the browser kept. an empty wallet is 0, and null means there is nothing or it is damaged
 function kept(){try{const k=JSON.parse(localStorage.getItem(KEY)); return k&&typeof k==='object'?{n:good(k.balance)?k.balance:null,id:/^[0-9a-f]{32}$/.test(k.key)?k.key:''}:{n:null,id:''}}catch{return {n:null,id:''}}}

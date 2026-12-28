@@ -1,15 +1,14 @@
 // node test_signs.js after bash pack2.sh --page. Checks the road signs: where they stand, that a click and E take you to the other place, that they wait for the dormitory, and that nobody walks through a post. SHOTS=1 also takes pictures, out/signs_*.png
-const {chromium}=require('playwright'), path=require('node:path'); let bad=0; const ok=(what,yes,more='')=>{console.log(`${yes?'ok   ':'FAIL '}${what} ${more}`); if(!yes)bad++};
-const LAUNCH={args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']};
+const {startSiteServer,launchBrowser,campusUrl}=require('./test_lib.js'); let bad=0; const ok=(what,yes,more='')=>{console.log(`${yes?'ok   ':'FAIL '}${what} ${more}`); if(!yes)bad++};
+let srv;
 async function visit(b,o){const c=await b.newContext(o), p=await c.newPage(); p.er=[]; p.on('pageerror',e=>p.er.push(e.message));
-  await p.route('http://localhost/**',r=>{const f=new URL(r.request().url()).pathname; return r.fulfill({path:path.join(__dirname,'out/site',f==='/'?'index.html':f)}).catch(()=>r.abort())});
-  await p.goto('http://localhost/?time=12:00'); await p.waitForFunction('window.T&&T.ready',null,{timeout:120000}); await p.evaluate(()=>{T.Q.refl=false; T.go()}); return p}
+  await p.goto(campusUrl(srv.url,{time:'12:00'})); await p.waitForFunction('window.T&&T.ready',null,{timeout:120000}); await p.evaluate(()=>{T.Q.refl=false; T.go()}); return p}
 const tools=p=>({frames:n=>p.evaluate(n=>new Promise(r=>{const f=()=>n--?requestAnimationFrame(f):r(); f()}),n), pos:()=>p.evaluate('T.pos()'),
   // look at an arrow of a sign, at the middle of its word
   aim:(goal,k)=>p.evaluate(([goal,k])=>{const o=T.signs.all()[k].o.children.find(q=>q.userData.goal===goal), v=o.children[1].geometry.boundingBox??(o.children[1].geometry.computeBoundingBox(),o.children[1].geometry.boundingBox), c=v.getCenter(new T.cam.position.constructor()); o.children[1].localToWorld(c); T.lookAt(c.x,c.y,c.z)},[goal,k]),
   there:(goal,ms=60000)=>p.waitForFunction(g=>{const a=T.signs.GOALS[g].to, q=T.pos(); return Math.hypot(q[0]-a[0],q[1]-a[1])<.3&&!T.signs.busy()},goal,{timeout:ms}).then(()=>true,()=>false),
   shot:async n=>{if(process.env.SHOTS==='1')await p.screenshot({path:`out/signs_${n}.png`})}});
-(async()=>{const b=await chromium.launch(LAUNCH); try{
+(async()=>{srv=await startSiteServer(); const b=await launchBrowser(); try{
   const p=await visit(b,{viewport:{width:640,height:400}}), {frames,pos,aim,there,shot}=tools(p), hint=()=>p.evaluate(()=>{const h=document.querySelector('#hint'); return h.hidden?'':h.textContent});
   // the places
   const on=await p.evaluate(()=>{const s=T.signs.all()[0], [x,y]=T.START; return [s.x-x,s.y-y,T.nature.waterAt(s.x,-s.y)]}); ok('the first sign stands left of the start, beside the pool',on[0]<-2&&on[0]>-5&&Math.abs(on[1])<2&&on[2]===null,on.join());
@@ -31,4 +30,4 @@ const tools=p=>({frames:n=>p.evaluate(n=>new Promise(r=>{const f=()=>n--?request
   ok('no errors',!p.er.length,p.er.join(' | ')); await p.context().close();
   // a finger
   const f=await visit(b,{viewport:{width:390,height:780},hasTouch:true,isMobile:true}), t=tools(f); await f.waitForFunction('T.furnished',null,{timeout:120000}); await t.shot('phone'); await t.aim('dorms',0); await t.frames(4); ok('a phone says tap',/^Tap here to go to the dormitory/.test(await f.textContent('#hint')),await f.textContent('#hint')); await f.touchscreen.tap(195,390); ok('a tap on Dormitory takes you there',await t.there('dorms')); await t.frames(4); await t.shot('phone_dorms'); await f.tap('#hint'); ok('a tap on the hint takes you back to the school',await t.there('school')); ok('no errors on a phone',!f.er.length,f.er.join(' | '));
-  }catch(e){ok('the test ran to its end',false,e.message.slice(0,300))} await b.close(); process.exit(bad?1:0)})();
+  }catch(e){ok('the test ran to its end',false,e.message.slice(0,300))} await b.close(); await srv.close(); process.exit(bad?1:0)})();

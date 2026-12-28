@@ -1,28 +1,23 @@
 // node test_pong.js — play a local match from either end of the arcade table.
 const assert=require('node:assert/strict');
-const {chromium,devices}=require('playwright');
+const {loadPlaywright,startSiteServer,launchBrowser,campusUrl}=require('./test_lib'), {devices}=loadPlaywright();
 
-async function visit(browser,phone){
+async function visit(browser,sv,phone){
   const page=await browser.newPage(phone?{...devices['iPhone 13'],deviceScaleFactor:1}:{viewport:{width:1080,height:640}});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(30000);
-  await page.goto('file://'+__dirname+'/out/walk2.html?time=12:00');
+  await page.goto(campusUrl(sv.url,{time:'12:00'}));
   await page.waitForFunction(()=>window.T?.ready,null,{timeout:120000});
-  // Keep the walk running on software WebGL. Only draw the main view for shots.
-  await page.evaluate(()=>{
-    T.Q.refl=false;
-    const render=T.R.render;
-    T.R.render=(s,c)=>{if(c!==T.cam||window.see)render.call(T.R,s,c)};
-  });
+  await page.evaluate(()=>{T.Q.refl=false});
   await page.waitForFunction(()=>T.furnished,null,{timeout:120000});
   await page.click('#go');
   if(!phone)await page.waitForFunction(()=>!!document.pointerLockElement);
   const shot=async n=>{
     if(process.env.SHOTS!=='1')return;
-    await page.evaluate(()=>{window.see=true; T.render()});
+    await page.evaluate(()=>{T.see=true; T.render()});
     await page.screenshot({path:__dirname+'/out/pong_'+(phone?'phone':'pc')+'_'+n+'.png'});
-    await page.evaluate(()=>{window.see=false});
+    await page.evaluate(()=>{T.see=false});
   };
   const button=page.locator('#racket');
   assert.equal(await button.isVisible(),false);
@@ -105,7 +100,7 @@ async function visit(browser,phone){
   await page.close();
 }
 (async()=>{
-  const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
-  try{await visit(browser,false); await visit(browser,true)}
-  finally{await browser.close()}
+  const sv=await startSiteServer(), browser=await launchBrowser();
+  try{await visit(browser,sv,false); await visit(browser,sv,true)}
+  finally{await browser.close(); await sv.close()}
 })();
