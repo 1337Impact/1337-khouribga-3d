@@ -30,6 +30,7 @@ export class Garage{
   expired(now){
     const ids=[];
     for(const [i,c] of Object.entries(this.c))if(!c.by&&!c.side&&c.due<=now){
+      if(c.own&&now-c.t<HOLD){c.due=now+RETURN_MS; this.dirty=true; continue}   // somebody is pushing it right now: it stays, and the countdown starts again when they stop
       delete this.c[i]; this.dirty=true; ids.push(+i)
     }
     return ids
