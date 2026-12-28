@@ -2,11 +2,12 @@
 import {createRequire} from 'module'; import {readFileSync,writeFileSync,mkdirSync} from 'fs';
 const need=createRequire(import.meta.url); mkdirSync(new URL('out',import.meta.url),{recursive:true}); const load=async n=>{const o=need('esbuild').transformSync(readFileSync(new URL(n,import.meta.url),'utf8'),{format:'esm'}); const f=new URL('out/t_'+n.replace('.js','.mjs'),import.meta.url); writeFileSync(f,o.code); return import(f)};
 const {Ride,World,bounce,plan,meet}=await load('ride.js'), {Fleet,Garage,ROW,PARKED}=await load('fleet.js');
+const FLOOR=-3.5, BAY=i=>[PARKED[i][2],PARKED[i][3],FLOOR];   // where somebody stands in the bay of car i: [x, north, height], the floor is the parking of lift.js
 const SAME=.025;   // a car on its brakes creeps a few millimetres a second, and the page tells it every 2 cm
 let bad=0; const say=(ok,s)=>{if(!ok)bad++; console.log((ok?'ok   ':'FAIL ')+s)}, H=1/240, P=(x,y,z)=>({x,y,z}), far=300;
 // A driver can sit still indefinitely. Only a continuous vacancy counts.
 {
-  const g=new Garage(), seat=(id,on,t)=>{g.seat(id,{i:0,on},t); return g.nextReturn(t)};
+  const g=new Garage(), seat=(id,on,t)=>{g.seat(id,{i:0,on},t,BAY(0)); return g.nextReturn(t)};
   say(seat(1,true,0)===Infinity&&seat(1,false,500000)===620000,'a stopped driver has no timer and leaving starts two minutes');
   say(!g.expired(619999).length&&seat(2,true,619999)===Infinity&&!g.expired(700000).length,'another driver cancels the return');
   g.left(2,700000); g.nextReturn(700000);
@@ -21,7 +22,7 @@ for(const kind of ['moto','bike']){
   const all=PARKED.map(([k,,x,z,yaw])=>({r:new Ride(k,SHAPE),home:[x,0,-z,yaw*Math.PI/180]}));
   const home=v=>v.r.place(...v.home); all.forEach(home);
   const f=new Fleet(all,{id:()=>0},{mine:()=>null,home,rider(){}}), v=all[i];
-  v.r.at[0]+=10; g.seat(1,{i,on:true},0); g.nextReturn(0);
+  v.r.at[0]+=10; g.seat(1,{i,on:true},0,BAY(i)); g.nextReturn(0);
   g.seat(1,{i,on:false},1000); g.nextReturn(1000);
   const ids=g.expired(121000); for(const id of ids)f.park({i:id});
   say(ids[0]===i&&!f.moved(v),kind+' returns to its own bay online');
@@ -34,12 +35,12 @@ for(const kind of ['moto','bike']){
 // the server of one room, and a line that takes 25 to 25+shaky milliseconds each way and keeps the order
 class Room{constructor(ping=25,shaky=35){this.t=1e6; this.g=new Garage(); this.pages=[]; this.q=[]; this.ping=ping; this.shaky=shaky}
   post(line,f){line.t=Math.max(line.t??0,this.t+this.ping+rnd()*this.shaky); this.q.push([line.t,f])}
-  got(p,s){if(!this.pages.includes(p))return; const m=JSON.parse(s), g=this.g, all=m=>m&&this.pages.forEach(q=>this.say(q,m)), rest=m=>m&&this.pages.forEach(q=>q!==p&&this.say(q,m)); if(m.t==='car')rest(g.news(p.id,m,this.t)); else if(m.t==='seat'){const [a,b]=g.seat(p.id,m,this.t); all(a); if(b)this.say(p,b)} else if(m.t==='hit'){const h=g.hit(m,this.t), to=h&&this.pages.find(q=>q.id===h[0]); if(to&&to!==p)this.say(to,h[1])} else if(m.t==='noise')rest(g.noise(p.id,m,this.t))}
+  got(p,s){if(!this.pages.includes(p))return; const m=JSON.parse(s), g=this.g, all=m=>m&&this.pages.forEach(q=>this.say(q,m)), rest=m=>m&&this.pages.forEach(q=>q!==p&&this.say(q,m)); if(m.t==='car')rest(g.news(p.id,m,this.t)); else if(m.t==='seat'){const [x,up,z]=g.where(m.i), [a,b]=g.seat(p.id,m,this.t,[x,-z,up],p.key); all(a); if(b)this.say(p,b)} else if(m.t==='hit'){const h=g.hit(m,this.t), to=h&&this.pages.find(q=>q.id===h[0]); if(to&&to!==p)this.say(to,h[1])} else if(m.t==='noise')rest(g.noise(p.id,m,this.t))}
   say(p,m){const s=JSON.stringify(m); this.post(p.down,()=>p.hear(JSON.parse(s)))}
   join(p){p.on=true; const cars=this.g.list(), alone=!this.pages.length; this.pages.push(p); this.say(p,{t:'welcome',cars,alone})}
-  leave(p){this.pages=this.pages.filter(q=>q!==p); p.f.lost(); p.live=false; for(const m of this.g.left(p.id,this.t))this.pages.forEach(q=>this.say(q,m)); if(!this.pages.length)this.g.empty()}
+  leave(p){this.pages=this.pages.filter(q=>q!==p); p.f.lost(); p.live=false; for(const m of this.g.left(p.id,this.t,p.key))this.pages.forEach(q=>this.say(q,m)); if(!this.pages.length)this.g.empty()}
   run(sec,each=()=>{}){for(const end=this.t+sec*1000;this.t<end;){this.t+=1; this.q.sort((a,b)=>a[0]-b[0]); while(this.q.length&&this.q[0][0]<=this.t)this.q.shift()[1](); for(const p of this.pages.concat(this.away??[]))if(this.t>=p.next){p.next=this.t+p.frame*(.8+rnd()*.4); p.tick(); each(p)}}}}
-class Page{constructor(room,id,frame=16){this.room=room; this.id=id; this.frame=frame; this.next=0; this.clk=room.t; this.up={}; this.down={}; this.me=null; this.input={}; this.log=[]; this.off=rnd()*1e5; this.felt=0; this.all=HOME.map(([k,x,z])=>{const v={kind:k,r:new Ride(k,SHAPE),home:[x,0,z,0],w:new World({solid})}; v.r.place(x,0,z,0); return v}); this.skew=room.ping;
+class Page{constructor(room,id,frame=16){this.room=room; this.id=id; this.frame=frame; this.key='k'+id; this.next=0; this.clk=room.t; this.up={}; this.down={}; this.me=null; this.input={}; this.log=[]; this.off=rnd()*1e5; this.felt=0; this.all=HOME.map(([k,x,z])=>{const v={kind:k,r:new Ride(k,SHAPE),home:[x,0,z,0],w:new World({solid})}; v.r.place(x,0,z,0); return v}); this.skew=room.ping;
     const o=this; this.f=new Fleet(this.all,{id:()=>o.live?id:0,ids:()=>room.pages.filter(p=>p!==o).map(p=>p.id),time:()=>o.clk-o.skew,now:()=>room.t-o.skew,send:m=>{const s=JSON.stringify(m); room.post(o.up,()=>room.got(o,s))}},{mine:()=>o.me,home:v=>v.r.place(...v.home),side:()=>o.guest??null,out(){o.guest=null; o.kicked=true},joined(v,who){o.with=who},rider(){},kick(){o.me=null; o.kicked=true},noise(v,x){o.heard=x},felt(){o.felt++}}); for(const v of this.all){v.w.gather(v.r,3); for(let i=0;i<200;i++)v.r.step(H,{park:true},v.w); v.r.v=[0,0,0]; v.r.w=[0,0,0]; v.home=[...v.r.point(0,0,0),0]}}
   hear(m){if(m.t==='welcome'){this.live=true; this.f.sync(m.cars,m.alone)} else this.f[{car:'news'}[m.t]??m.t](m)}
   ride(i){this.guest=this.all[i]; this.f.hop(this.guest)} hop(){const v=this.guest; this.guest=null; this.f.off(v)}
@@ -79,7 +80,7 @@ const off=(p,q,i)=>Math.hypot(...p.at(i).map((x,k)=>x-q.at(i)[k])), three=(...a)
   A.input={go:1}; R.run(1.6); A.input={hand:true}; R.run(5); say(off(A,B,0)<SAME&&Math.hypot(...B.at(0))>5&&B.f.theirs(v(B)),`the car takes both of them along, ${Math.hypot(...B.at(0)).toFixed(1)} m, ${(off(A,B,0)*100).toFixed(1)} cm apart`); A.out(); R.run(2.5); say(B.guest===v(B)&&!B.f.driven(v(B))&&R.g.nextReturn(R.t)===Infinity,'the driver gets out, and the car waits as long as somebody still sits in it');
   B.sit(0); R.run(.3); say(R.g.at(0).by===20&&!R.g.at(0).side&&!A.f.aside(20)&&A.f.of(20)===v(A),'then the other one takes the wheel'); A.ride(0); R.run(.3); const s=[...A.at(0)]; B.input={go:1}; R.run(2); B.input={hand:true}; R.run(3); say(Math.hypot(...A.at(0).map((x,i)=>x-s[i]))>4&&off(A,B,0)<SAME,'and they changed places');
   R.leave(A); R.run(.3); say(!R.g.at(0).side&&B.f.room(v(B)),'whoever loses the line frees the seat'); R.join(A); R.run(.5); say(R.g.at(0).side===40&&A.guest===v(A),'and has it again after coming back'); A.hop(); R.run(.3); say(!R.g.at(0).side&&B.f.room(v(B)),'getting out frees it for everybody');
-  const g=new Garage(), i=PARKED.findIndex(([k])=>k==='moto'); g.seat(1,{i:0,on:true},0); g.seat(2,{i:1,on:true},0); say(!g.seat(1,{i:0,on:true,s:1},0).length&&!g.seat(1,{i:1,on:true,s:1},0).length&&!g.seat(3,{i,on:true,s:1},0).length&&!g.seat(3,{i:31,on:true,s:1},0).length,'a driver does not ride along at the same time, and nobody does on two wheels'); g.seat(3,{i:0,on:true,s:1},0); g.seat(3,{i:1,on:true,s:1},0); say(!g.at(0).side&&g.at(1).side===3&&g.sits(3)&&!g.sits(4),'nobody sits in two cars')}
+  const g=new Garage(), i=PARKED.findIndex(([k])=>k==='moto'); g.seat(1,{i:0,on:true},0,BAY(0)); g.seat(2,{i:1,on:true},0,BAY(1)); say(!g.seat(1,{i:0,on:true,s:1},0,BAY(0)).length&&!g.seat(1,{i:1,on:true,s:1},0,BAY(1)).length&&!g.seat(3,{i,on:true,s:1},0,BAY(i)).length&&!g.seat(3,{i:31,on:true,s:1},0,BAY(0)).length,'a driver does not ride along at the same time, and nobody does on two wheels'); g.seat(3,{i:0,on:true,s:1},0,BAY(0)); g.seat(3,{i:1,on:true,s:1},0,BAY(1)); say(!g.at(0).side&&g.at(1).side===3&&g.sits(3)&&!g.sits(4),'nobody sits in two cars')}
 { // pushing a parked car
   const [R,A,B,C]=three(); A.sit(0); A.me.r.place(6,.02,14,0); A.input={go:1}; R.run(2.2); A.input={hand:true}; R.run(4); const p=[A,B,C].map(q=>q.at(1)); say(Math.hypot(p[0][0]-6,p[0][2])>.8,`a parked car rolls ${Math.hypot(p[0][0]-6,p[0][2]).toFixed(1)} m after a hit`); say(off(A,B,1)<SAME&&off(A,C,1)<SAME&&!A.all[1].r.awake&&!R.g.owner(1,R.t),'to the same place on every page, and then it is free'); B.sit(1); R.run(.3); say(!!B.me&&R.g.at(1).by===20,'and somebody can get in')}
 { // hitting somebody who stands with a car, from behind
@@ -92,6 +93,18 @@ const off=(p,q,i)=>Math.hypot(...p.at(i).map((x,k)=>x-q.at(i)[k])), three=(...a)
   R.leave(A); R.leave(B); R.leave(C); say(!R.g.list().length,'an empty campus puts every car back'); C.me=null; R.join(C); R.run(.5); say(R.g.list().length>=1&&R.g.at(0).by===0,'but the first one who comes back brings the cars as they were')}
 { // nonsense
   const g=new Garage(), r=Array(ROW).fill(0); r[8]=1; const n=c=>g.news(5,{n:1,c:[c]},1000); say(!!n(r)&&!n(r.slice(1))&&!n(Object.assign([...r],{2:NaN}))&&!n(Object.assign([...r],{2:'1'}))&&!n(Object.assign([...r],{0:99}))&&!n(Object.assign([...r],{8:3}))&&!g.news(5,{c:'x'},1)&&!g.news(6,{n:1,c:[r]},1100),'the server refuses nonsense, and news from somebody who does not drive'); const h=g.hit({i:0,a:1,d:[999,0,0]},1100); say(h[0]===5&&h[1].d[0]===25&&!g.hit({i:0,a:1,d:[1,2]},1100)&&!g.seat(5,{i:-1,on:true},1).length,'and hits like from a rocket')}
+{ // a seat is only for somebody standing beside the car; a lost line may take the same seat back within half a minute
+  const g=new Garage(), wheel={i:0,on:true}, far=BAY(0).map((v,i)=>i? v : v+40), above=[BAY(0)[0],BAY(0)[1],0];
+  say(!g.seat(1,wheel,0).length&&!g.seat(1,wheel,0,far).length&&!g.seat(1,wheel,0,above).length,'the wheel is out of reach far away, and from the floor above the parking');
+  say(!g.seat(1,{i:0,on:true,s:1},0,far).length&&!g.seat(1,{i:0,on:true,s:1},0).length,'and so is the seat beside the driver');
+  say(g.seat(1,wheel,0,BAY(0)).length===1,'standing in its bay opens the door');
+  g.left(1,1000,'key'); say(!g.at(0).by&&g.seat(1,wheel,3000,null,'other').length===0&&g.seat(1,wheel,3000,far).length===0,'the seat is free again, and nobody without its key takes it from afar');
+  say(g.seat(1,wheel,3000,null,'key').length===1&&g.at(0).by===1,'the page that lost the line takes the wheel back with its key');
+  g.left(1,4000,'key'); say(!g.seat(1,wheel,34001,null,'key').length,'but not after half a minute');
+  const h=new Garage(); h.seat(1,wheel,0,BAY(0)); h.seat(2,{i:0,on:true,s:1},0,BAY(0)); h.left(2,1000,'r'); say(!h.at(0).side&&!h.seat(2,{i:0,on:true,s:1},1500,far).length&&h.seat(2,{i:0,on:true,s:1},1500,null,'r').length===1,'a rider who lost the line gets the same seat back the same way');
+  const w=new Garage(); w.seat(1,wheel,0,BAY(0)); const moved=Array(ROW).fill(0); moved[0]=0; moved[1]=1; moved[2]=15; moved[3]=-3.0; moved[4]=-1.6; moved[8]=1; w.news(1,{n:1,c:[moved]},2000); w.seat(1,{i:0,on:false},2100);
+  say(!w.seat(2,wheel,3000,BAY(0)).length&&w.seat(2,wheel,3000,[15,1.6,-3.5]).length===1,'the car is reached where it stands now, not where it was parked');
+}
 for(const q of [5,60,120]){ // other lines and a slow page
   const [R,A,B]=three(q,q); B.frame=q===120?60:16; A.sit(0); A.input={go:1,turn:.4}; let last=null, worst=0; R.run(4,p=>{if(p!==B)return; const at=[...B.at(0)], v=B.all[0].r.v; if(last)worst=Math.max(worst,Math.hypot(...at.map((x,i)=>x-last.at[i]-(last.v[i]+v[i])/2*(R.t-last.t)/1000))); last={t:R.t,at,v:[...v]}}); say(worst<(q===120?.35:.12),`smooth with ${q} to ${q*2} ms each way: ${(worst*100).toFixed(1)} cm`)}
 console.log(bad?bad+' FAILED':'all fine'); process.exit(bad?1:0);
