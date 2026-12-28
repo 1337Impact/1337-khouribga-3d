@@ -98,7 +98,7 @@ export function push({id,name,text,own,color}){
   if(mobile&&!panelOpen){unread++; called||=ping; mark()}
   if(hush)return;   // whoever you muted makes no noise here either
   h.ring(ping); tab();
-  if(!log.clientHeight){const s=text.length>90?text.slice(0,90)+'…':text; h.tell(ping?`${name} pinged you: ${s}`:`${name}: ${s}`,ping?8:5)}   // no log on the screen, as on a phone
+  if(mobile?!panelOpen:!log.clientHeight){const s=text.length>90?text.slice(0,90)+'…':text; h.tell(   /* no chat on the screen: on a phone the panel is closed, on a computer the chat never opened. the hidden panel keeps its height, so ask panelOpen, not the layout */ping?`${name} pinged you: ${s}`:`${name}: ${s}`,ping?8:5)}   // no log on the screen, as on a phone
 }
 
 // ---------------------------------------------------------------- the names under an @
