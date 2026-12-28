@@ -1,6 +1,7 @@
 // node test_shake.mjs   checks the rules of a handshake and what the real room makes of them, without a network
 import assert from 'node:assert/strict';
 import {createRequire} from 'module';
+import {fileURLToPath} from 'node:url';
 import {writeFileSync,mkdirSync} from 'fs';
 import {close,facing,Hands,ASK,LONG,REST} from './shake.js';
 const P=(x,y,deg,f=1,z=0)=>({x,y,z,yaw:deg*Math.PI/180,f}), A=P(0,0,0), T=1e12;   // 0 looks along +y, 180 back
@@ -13,7 +14,7 @@ assert.ok(facing(A,P(.5,1.5,200))); assert.ok(!facing(A,P(0,1.5,180,1|16)),'nobo
   h=new Hands(); h.want(1,2,at,T); assert.equal(s(h.moved(at,T)),''); assert.equal(s(h.moved(i=>i===2?P(0,4,180):A,T)),'off12','walking away'); h.want(1,2,at,T); h.left(2); assert.equal(h.open.length,0)}
 // the real room
 const esbuild=createRequire(import.meta.url)('esbuild'); mkdirSync(new URL('out',import.meta.url),{recursive:true});
-const built=await esbuild.build({entryPoints:[new URL('server.js',import.meta.url).pathname],bundle:true,write:false,format:'esm',plugins:[{name:'cf',setup(b){b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'cf',namespace:'cf'})); b.onLoad({filter:/.*/,namespace:'cf'},()=>({contents:'export class DurableObject{constructor(c,e){this.ctx=c;this.env=e}}'}))}}]});
+const built=await esbuild.build({entryPoints:[fileURLToPath(new URL('server.js',import.meta.url))],bundle:true,write:false,format:'esm',plugins:[{name:'cf',setup(b){b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'cf',namespace:'cf'})); b.onLoad({filter:/.*/,namespace:'cf'},()=>({contents:'export class DurableObject{constructor(c,e){this.ctx=c;this.env=e}}'}))}}]});
 const out=new URL('out/t_shake.mjs',import.meta.url); writeFileSync(out,built.outputFiles[0].text); globalThis.WebSocketRequestResponsePair??=class{}; const {Campus}=await import(out);
 let done; const room=new Campus({storage:{get:async()=>undefined,put:async()=>{},setAlarm(){},deleteAlarm(){}},getWebSockets:()=>[],setWebSocketAutoResponse(){},blockConcurrencyWhile:f=>done=f()},{}); await done;
 const nap=ms=>new Promise(ok=>setTimeout(ok,ms)), join=async at=>{const got=[], w={got,send:m=>{if(typeof m==='string')got.push(JSON.parse(m))},serializeAttachment(){},close(){},say:o=>room.webSocketMessage(w,JSON.stringify(o)),go:(x,y,yaw,f=1)=>{const d=new DataView(new ArrayBuffer(16)); d.setFloat32(0,x,true); d.setFloat32(4,y,true); d.setInt16(12,yaw*1e4,true); d.setUint8(15,f); return room.webSocketMessage(w,d.buffer)},last:()=>{const m=got.filter(m=>m.t==='shake').at(-1); return m?m.s+(m.a===a.id?'a':m.a===b?.id?'b':'c')+(m.b===a.id?'a':m.b===b?.id?'b':'c'):''}}; await w.say({t:'hello'}); w.id=got[0].id; if(at)await w.go(...at); return w};
