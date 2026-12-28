@@ -3,7 +3,7 @@
 # ATLAS=site bash pack2.sh --bake   bakes one part only. the parts are 0 1 2 3 arcade site around town home yard park
 # NIGHT=1 bash pack2.sh --bake      bakes the light of the night. do both after a shape changed
 # bash pack2.sh --page     only puts the page together again
-set -e; cd "$(dirname "$0")"; mkdir -p out; PY=${PY:-v/bin/python}
+set -e; cd "$(dirname "$0")"; mkdir -p out; [ -n "$PY" ] || { PY=v/bin/python; [ -x "$PY" ] || PY=v/Scripts/python.exe; }   # a venv keeps python in bin on Linux and macOS, in Scripts on Windows
 if [ "$1" != "--page" ]; then
   $PY -I mk.py; $PY -I -c "t=open('full.py').read(); open('full.py','w').write(t.replace('OUT=sys.argv[-1]','OUT=sys.argv[1]'))"
   $PY -I full.py out/full > out/log.txt 2>&1 || { tail -8 out/log.txt; exit 1; }
