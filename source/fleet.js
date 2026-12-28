@@ -4,7 +4,7 @@
 export const ROW=25, CARS=32, REST=1, LAMPS=2, BRAKE=4, HOLD=700, SEND=95;   // numbers in a row of news, most vehicles, what the second number tells, how long a push counts, milliseconds between news
 // A car has two seats. The driver sits on the left. Whoever rides along sits on the right and only plays the news, like everybody who stands outside.
 // a row: number, flags, place x y z, turn x y z w, speed x y z, spin, lean, steering, front wheels, rear wheels, engine or pedals, gas, four slides, how fast the tyres slide, gear
-const near=(v,m)=>Number.isFinite(v)&&Math.abs(v)<=m, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), car=i=>Number.isInteger(i)&&i>=0&&i<CARS;
+const near=(v,m)=>Number.isFinite(v)&&Math.abs(v)<=m, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), car=i=>Number.isInteger(i)&&i>=0&&i<PARKED.length;
 const good=r=>Array.isArray(r)&&r.length===ROW&&car(r[0])&&Number.isInteger(r[1])&&r.every(v=>near(v,2e4))&&r.slice(2,5).every(v=>near(v,2000))&&r.slice(9,13).every(v=>near(v,200))&&Math.abs(Math.hypot(r[5],r[6],r[7],r[8])-1)<.02;
 
 export const PARKED=[['m4',0x123a86,24.05,1.6,0,42],['golf',0xc4c9ce,19.05,1.7,0,13],['getz',0x74131a,31.55,1.6,180,37],['m4',0x1b1d21,36.55,1.6,0,99],['golf',0x1d3d33,9.05,1.7,180,404],['getz',0x9aa3aa,4.05,1.7,0,21],['golf',0x20242b,3.35,17.1,0,64],['getz',0x20507a,8.35,17.1,180,7],['m4',0xb9bcc0,34.75,17.0,180,80],['moto',0x9d0b0f,27.35,16.6,180,33],['bike',0x12356e,26.2,17.3,180,0]];
