@@ -25,7 +25,7 @@ const u=anon.all('welcome')[0].name; sql(`INSERT INTO ban (who) VALUES ('${u}')`
 {const w=await join(room,K(6),'runner'); assert.equal(w.closed,0); await nap(); room.webSocketClose(w,1000); await nap(); sql("INSERT INTO ban (who) VALUES ('Runner')"); await look(); assert.equal((await join(room,K(6),'innocent')).closed,4005)}
 // another room knows it too, and a database that is down keeps the last list and lets the others in
 const two=await open({DB:db}); await two.bans.read(clock); assert.equal((await join(two,K(2))).closed,4005); db.down=true; const err=console.error; console.error=()=>{}; clock+=EVERY; assert.equal((await join(two,K(2))).closed,4005); assert.equal((await join(two,K(7))).closed,0); console.error=err; db.down=false;
-// taking it back, as in docs/DEPLOYMENT.md
+// taking it back
 sql("DELETE FROM ban WHERE who='SNEAKY' OR why='SNEAKY'"); const late=await join(room,K(8),'sneaky'); assert.equal(late.closed,4005,'the old list still counts for a moment'); await look(); for(const k of [2,4,8])assert.equal((await join(room,K(k),'sneaky')).closed,0,'and then everybody is back');
 // without a database nobody is banned
 assert.equal((await join(await open({}),K(2),'sneaky')).closed,0); assert.equal(a.closed,0);

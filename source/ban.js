@@ -1,4 +1,4 @@
-// Who may not come in. The table ban in the database of the wallets holds the list, and every room reads it again every few seconds, so a ban needs no deploy. docs/DEPLOYMENT.md says how to add a name.
+// Who may not come in. The table ban in the database of the wallets holds the list, and every room reads it again every few seconds, so a ban needs no deploy. Add one: INSERT OR IGNORE INTO ban (who) VALUES ('NAME'). Take it back: DELETE FROM ban WHERE who='NAME' OR why='NAME'.
 // who: a login, or the hash of a browser like in bank.js. You only ever write logins. As soon as somebody comes with one, the room adds the hash of that browser, so a new name does not help. why: the login a hash belongs to.
 // This stops a browser and not a person. Another computer or an empty browser gets in again.
 export const EVERY=5e3, TABLE='CREATE TABLE IF NOT EXISTS ban (who TEXT PRIMARY KEY COLLATE NOCASE, why TEXT COLLATE NOCASE)';
