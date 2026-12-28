@@ -43,7 +43,7 @@ function darker(root){root.traverse(o=>{const m=o.material; if(!m?.isShaderMater
 // ---------------------------------------------------------------- what plays
 let X=null, all=null, own=null, show=null, on=0, stage=null, beams=[], vol=0, close_=1; const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const wrap=x=>((x+2**31)%2**32+2**32)%2**32-2**31, after=(s=show)=>s.own?performance.now()-s.t:wrap(X.net.now()-s.t);   // milliseconds since the news came. the clock of the server starts over every 49 days
-const played=()=>(show.since+after())/1000, key=()=>show&&show.song+'|'+Math.round((show.t-show.since)/250);   // the same key: only the volume changed
+const played=()=>show?(show.since+after())/1000:-Infinity, key=()=>show&&show.song+'|'+Math.round((show.t-show.since)/250);   // without a show nothing plays: -Infinity keeps the >=0 and <0 tests right while a silent film fades out   // the same key: only the volume changed
 // from the server, or null when it is over
 export function news(s){all=s&&typeof s==='object'?{...s,song:/^[\w-]{11}$/.test(s.song??'')?s.song:null}:null; choose()}
 // all is the disco of everybody and own is what a visitor chose for their own eyes and ears: true, false, or null to go with the others. when both say the same, they go with the others again. see view.js
