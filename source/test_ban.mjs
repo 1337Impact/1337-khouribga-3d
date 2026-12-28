@@ -29,4 +29,8 @@ const two=await open({DB:db}); await two.bans.read(clock); assert.equal((await j
 sql("DELETE FROM ban WHERE who='SNEAKY' OR why='SNEAKY'"); const late=await join(room,K(8),'sneaky'); assert.equal(late.closed,4005,'the old list still counts for a moment'); await look(); for(const k of [2,4,8])assert.equal((await join(room,K(k),'sneaky')).closed,0,'and then everybody is back');
 // without a database nobody is banned
 assert.equal((await join(await open({}),K(2),'sneaky')).closed,0); assert.equal(a.closed,0);
+// nobody calls themselves Campus: the room speaks under that name
+{const w=await join(room,K(9),'Campus'); assert.match(w.all('welcome')[0].name,/^user_[a-z]{4}$/,'a hello as Campus gets an anonymous name'); assert.match(w.all('chat').at(-1).text,/^Name not changed\./);
+ const n=a.all('name').length; for(const name of ['campus',' Campus ','CAMPUS']){await a.say({t:'name',name}); await nap(); assert.equal(room.all.get(a).name,'amal','not called '+name); assert.equal(a.all('name').length,n,'and nobody hears a name')}
+ await a.say({t:'name',name:'amor'}); await nap(); assert.equal(room.all.get(a).name,'amor','other names still go through')}
 Date.now=real; console.log('bans: all fine'); process.exit(0);

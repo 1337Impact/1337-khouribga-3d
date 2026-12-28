@@ -24,7 +24,7 @@ import {WIDE} from './mix.js';
 import {Bank,secret,who,visit,work,played,went,spend,refund,counts,placeAt,inside,ALL,MINUTE,GAP,SAVE,STAY,WALK,MAC_DAY,PAY} from './bank.js';
 import CAT from './items.json';
 const MAX=32, TICK=80, POS=16, GONE=150e3, REACH=WIDE+12, STUN=[{urls:'stun:stun.cloudflare.com:3478'}], DESK=32;
-const ANON=/^user_[a-z]{4}$/, known=n=>Number.isInteger(n)&&n>=0&&n<LOOKS, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words. REACH: no voice goes further than WIDE, and news is late, so a little more
+const ANON=/^user_[a-z]{4}$/, RESERVED=/^campus$/i, known=n=>Number.isInteger(n)&&n>=0&&n<LOOKS, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words. REACH: no voice goes further than WIDE, and news is late, so a little more
 const clean=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,18).trim();
 const open=({key,bank,chatId,tour,mac,label,...q})=>q, login=p=>ANON.test(p.name)?null:p.name;   // what others may know of a visitor. never which wallet is theirs, only how much is in it
 const say=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,200).trim();
@@ -151,6 +151,7 @@ export class Campus extends DurableObject{
     }else if(field==='chat')this.tell({t:'chat',id:p.id,name:p.name,text});
     else {
       if(!text)text=ANON.test(p.name)?p.name:this.anon();
+      if(RESERVED.test(text)){this.post(ws,{t:'chat',id:0,name:'Campus',text:'Name not changed. That name is kept for the campus.'}); return}   // the room's own notices come from it
       if(text===p.name)return;
       if(this.banned(ws,p.chatId??p.bank,text))return;
       p.name=text; this.keep(ws,p); this.tell({t:'name',id:p.id,name:text});
