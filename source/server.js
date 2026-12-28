@@ -163,8 +163,11 @@ export class Campus extends DurableObject{
   // whoever is on the list in ban.js goes, at the next look after you add a name
   async police(){await this.bans.read(Date.now()); if(this.bans.any)for(const [ws,p] of [...this.all])this.banned(ws,p.chatId??p.bank,p.name)}
   banned(ws,id,...names){if(!this.bans.hit(id,...names))return false; this.post(ws,{t:'chat',id:0,name:'Campus',text:'You are banned from this campus.'}); this.drop(ws,4005,'banned'); return true}
-  // while there are bans, the browser is known before anybody hears that somebody came
-  async greet(ws,o){if(this.bans.any){if(this.greeting.has(ws))return; this.greeting.add(ws); const id=secret(o.bank)?await who(o.bank):null; if(ws.readyState>1||this.banned(ws,id,clean(o.name)))return} return this.hello(ws,o)}
+  // the browser is known before anybody hears that somebody came. all tabs of a browser share one wallet, and one browser is one visitor
+  async greet(ws,o){if(this.greeting.has(ws))return; this.greeting.add(ws); const key=typeof o.key==='string'&&/^[\w-]{16,40}$/.test(o.key)?o.key:'', wallet=secret(o.bank), id=await who(wallet?o.bank:key||crypto.randomUUID());
+    if(ws.readyState>1||this.bans.any&&this.banned(ws,wallet?id:null,clean(o.name))||!this.only(ws,id,key,o.take===true))return; return this.hello(ws,o,key,id,wallet)}
+  // take: somebody pressed the button in this tab, so it wins and the other one stops. a tab that only lost its line never says take, or two tabs would throw each other out for ever. never do this by address: a whole school shares one
+  only(ws,id,key,take){const others=[...this.all].filter(([w,q])=>w!==ws&&(q.chatId??q.bank)===id&&!(key&&q.key===key)); if(others.length&&!take){this.drop(ws,4006,'another tab'); return false} for(const [w] of others)this.drop(w,4006,'another tab'); return true}
   async webSocketMessage(ws,m){
     if(!this.allow(ws))return this.drop(ws,4002,'too fast');
     if(this.bans.due(Date.now()))this.police();
@@ -196,24 +199,16 @@ export class Campus extends DurableObject{
     else if(o.t==='rich')await this.rich(ws,p);
     else if(o.t==='rtc')this.rtc(ws,p,o);
     else if(o.t==='ice')ws.send(JSON.stringify({t:'ice',servers:await this.servers()}))}
-  hello(ws,o){const key=typeof o.key==='string'&&/^[\w-]{16,40}$/.test(o.key)?o.key:''; if(key)for(const [old,q] of this.all)if(q.key===key)this.drop(old,4004,'again');   // the same page after a lost connection. its old self would sit in the car for minutes
+  hello(ws,o,key,chatId,wallet){if(key)for(const [old,q] of this.all)if(q.key===key)this.drop(old,4004,'again');   // the same page after a lost connection. its old self would sit in the car for minutes
     const used=[...this.all.values()]; let id; do id=1+Math.floor(Math.random()*65535); while(used.some(p=>p.id===id));
     // a random character, and nobody gets a twin while other characters are free. whoever chose one, or lost the connection, says which
     const count=Array(LOOKS).fill(0); for(const p of used)count[p.look]++; const least=Math.min(...count), free=count.flatMap((n,i)=>n===least?[i]:[]);
     const look=known(o.look)?o.look:free[Math.floor(Math.random()*free.length)];
     const p={id,look,style:known(o.look)?tidy(o.style):null,name:this.anon(),mic:false,at:null}, chess=this.boards.back(key,id,p.name,Date.now()), play=this.tables.back(key,id,p.name,Date.now());   // whoever lost the connection in a game of chess gets the seat back
-    ws.send(JSON.stringify({t:'welcome',id,look,style:p.style,name:p.name,people:used.map(open),lift:this.news(),cars:this.cars.list(),disco:news(this.show,Date.now()),pets:this.pets.list(Date.now(),Date.now()),chess:this.boards.list(),play:this.tables.list(Date.now()),ps:this.screens.list(Date.now()),npc:this.staff.list()})); this.keep(ws,{...p,key}); this.tell({t:'join',p},ws); this.chess(chess); this.play(play);
+    ws.send(JSON.stringify({t:'welcome',id,look,style:p.style,name:p.name,people:used.map(open),lift:this.news(),cars:this.cars.list(),disco:news(this.show,Date.now()),pets:this.pets.list(Date.now(),Date.now()),chess:this.boards.list(),play:this.tables.list(Date.now()),ps:this.screens.list(Date.now()),npc:this.staff.list()})); this.keep(ws,{...p,key,chatId}); this.tell({t:'join',p},ws); this.chess(chess); this.play(play);
     // Let visitors walk under a safe name while we check their chosen one.
-    const name=clean(o.name), visitor=this.all.get(ws), wallet=secret(o.bank);
-    // Resolve the browser identity before any chat decision, even if D1 is offline.
-    const identity=who(wallet?o.bank:key||crypto.randomUUID()).then(id=>{
-      visitor.chatId=id;
-      if(this.all.get(ws)===visitor)this.keep(ws,visitor);
-      if(this.pending.get(ws)?.ready===identity)this.pending.delete(ws);
-      return id;
-    });
-    this.pending.set(ws,{ready:identity,depth:0});
-    return Promise.all([this.purse(ws,wallet?identity:null),identity,name&&this.review(ws,visitor,'displayName',name)])}
+    const name=clean(o.name), visitor=this.all.get(ws);
+    return Promise.all([this.purse(ws,wallet?chatId:null),name&&this.review(ws,visitor,'displayName',name)])}
   move(ws,p,b){const d=new DataView(b), at=[d.getFloat32(0,true),d.getFloat32(4,true),d.getFloat32(8,true),d.getInt16(12,true),d.getInt8(14),d.getUint8(15)]; if(!at.slice(0,3).every(v=>Math.abs(v)<2000))return; const f=p.at?.[5]; p.at=at; if(f!==at[5])this.keep(ws,p); this.moved.add(ws); this.wake(); if(p.bank&&p.tour!==ALL&&!(at[5]&4))this.walks(ws,p,at)}
   wake(){if(this.timer===null){this.last=Date.now(); this.timer=setTimeout(()=>this.tick(),TICK)}}
   tick(){const now=Date.now(), L=this.lift; let dt=Math.min(1,(now-this.last)/1000); this.last=now;
@@ -231,10 +226,10 @@ export class Campus extends DurableObject{
   // ---------------------------------------------------------------- the money, see bank.js. nothing here may ever stop the room, so without the database people still meet
   post(ws,o){try{ws.send(JSON.stringify(o))}catch{}}
   // the wallet of somebody who came in. their page alone hears what the day pays, everybody hears how much they have
-  async purse(ws,identity){try{if(!this.bank||!identity)throw null; const id=await identity, now=Date.now(), {w,born}=await this.bank.open(id,now,()=>this.birthOk()); if(this.all.has(ws)&&this.banned(ws,id,this.bank.rows.get(id)?.name))return this.away(id); let v=w, paid=born?[['start',w.dh]]:[]; if(!born){const r=await this.bank.change(id,visit,now); v=r.w; if(r.n)paid=[['day',r.n]]}
+  async purse(ws,id){try{if(!this.bank||!id)throw null; const now=Date.now(), {w,born}=await this.bank.open(id,now,()=>this.birthOk()); if(this.all.has(ws)&&this.banned(ws,id,this.bank.rows.get(id)?.name))return this.away(id); let v=w, paid=born?[['start',w.dh]]:[]; if(!born){const r=await this.bank.change(id,visit,now); v=r.w; if(r.n)paid=[['day',r.n]]}
       const p=this.all.get(ws); if(!p)return this.away(id); p.bank=id; p.tour=v.s.tour; this.post(ws,{t:'purse',dh:v.dh,s:v.s,paid}); this.worth(id,v,ws); this.label(p); if(this.isDj(p))this.post(ws,{t:'dj',mine:true})}
     catch(e){if(e)console.error('wallet',e.message); this.post(ws,{t:'purse',dh:null})}}
-  // everybody hears the new balance. the same person can be here twice
+  // everybody hears the new balance
   worth(id,w,but){for(const [ws,p] of this.all)if(p.bank===id){p.dh=w.dh; p.tour=w.s.tour; this.keep(ws,p); this.tell({t:'dh',id:p.id,dh:w.dh},but)}}
   away(id){if(id&&![...this.all.values()].some(p=>p.bank===id))this.bank.forget(id)}
   // a task is done. why says which one, for the words in reward.js
