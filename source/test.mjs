@@ -46,6 +46,7 @@ const TASKS = {
   'unit:shake':   {cmd: ['node', 'test_shake.mjs'], type: 'unit', w: 1},
   'unit:pet':     {cmd: ['node', 'test_pet.mjs'], type: 'unit', w: 1},
   'unit:fight':   {cmd: ['node', 'test_fight.mjs'], type: 'unit', w: 1},
+  'unit:rally':   {cmd: ['node', 'test_rally.mjs'], type: 'unit', w: 1},
   'unit:chess':   {cmd: ['node', 'test_chess.mjs'], type: 'unit', w: 1},
   'unit:tables':  {cmd: ['node', 'test_tables.mjs'], type: 'unit', w: 1},
   'unit:staff':   {cmd: ['node', 'test_staff.mjs'], type: 'unit', w: 1},
@@ -79,6 +80,7 @@ const TASKS = {
   'mix':          {cmd: ['node', 'test_mix.js'], type: 'browser', w: 25},
   'vend:ui':      {cmd: ['node', 'test_vend.js'], type: 'browser', w: 23},
   'view':         {cmd: ['node', 'test_view.js'], type: 'browser', w: 22},
+  'pong:ui':      {cmd: ['node', 'test_pong.js'], type: 'browser', w: 22},
   'ps:memory':    {cmd: ['node', 'test_ps.js', 'memory'], type: 'browser', w: 20},
   'watch':        {cmd: ['node', 'test_watch.js'], type: 'browser', w: 19},
   'mac:phone':    {cmd: ['node', 'test_mac.js', 'phone'], type: 'browser', w: 19},
@@ -138,6 +140,7 @@ const GROUPS = {
   lift: ['unit:lift', 'sim:walk', 'net:lift'],
   shake: ['unit:shake', 'net:shake'],
   fight: ['unit:fight', 'net:fight', 'npc'],
+  pong: ['unit:rally', 'pong:ui'],
   chess: ['unit:chess', 'net:chess'],
   play: ['unit:tables', 'net:play'],
   ps: ['unit:ps', 'ps:pc', 'ps:phone', 'ps:memory', 'net:ps'],
@@ -178,6 +181,7 @@ const RULES = [
   [/^source\/test_voice\.js$/, ['voice:sim']],
   [/^source\/test_npc\.js$/, ['npc']],
   [/^source\/test_talk\.js$/, ['talk:pc', 'talk:lang', 'talk:phone']],
+  [/^source\/(test_pong|pong|rally|app2)\.js$|^source\/(page2\.html|test_rally\.mjs)$/, ['pong:ui']],
   [/^source\/test_signs\.js$/, ['signs']],
   [/^source\/test_cats\.js$/, ['sim:cats']],
   [/^source\/test_watch\.js$/, ['watch']],
@@ -192,7 +196,7 @@ const RULES = [
   [/^source\/test_world\.mjs$/, SIM_IDS],
   [/^source\/test_lib\.js$/, ['out', 'signs', 'ui:pc', 'net:meet']],
   [/^source\/cats_way\.py$/, ['cats:way']],
-  [/^source\/(test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|tables|staff|ps|logic)|check_(chat_timeout|jev_budget|moderation))\.(m?js)$/, []], // covered by always-on unit tests
+  [/^source\/(test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|rally|chess|tables|staff|ps|logic)|check_(chat_timeout|jev_budget|moderation))\.(m?js)$/, []], // covered by always-on unit tests
   [/^source\/(test\.mjs|perf_ci\.mjs|shot\.js)$/, []],
 
   // Moderation & chat timeout logic

@@ -46,6 +46,8 @@ The engines are recordings of real ones from Freesound, all in the public domain
 
 The pool balls, cue, cushions and pockets are real recordings from the [Pool And Billiards SFX Pack](https://papapleygames.itch.io/pool-and-billiards) by Suraj Kispotta, in the public domain (CC0). `source/cues.py` cut them.
 
+The arcade ping pong game adapts [esc-ouni's Three_Playground](https://github.com/esc-ouni/Three_Playground/tree/c25c7637fed11049674c7c07c8e6e1413b99a91a/Imported-Models-GLTF) and uses its `ping_pong.mp3` impact sound.
+
 The page makes the horns, brakes and crashes with maths. The disco music is made with maths too, by `source/disco.py`. Videos on the stage belong to whoever published them on YouTube.
 
 Do not use this walkthrough commercially while it contains the iMac, the keyboard, the mouse and the cats.
