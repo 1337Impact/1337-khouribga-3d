@@ -24,25 +24,29 @@ function set(n,change,what){have=n; save(); tell(change,what)}
 const tell=(change,what='')=>{for(const f of [...ears])try{f({balance:have,change,what})}catch(e){console.error(e)}};
 {const k=kept(); if(alone)have=k.n??START; else{id=k.id; have=id?k.n??0:0}}   // the money of the old wallet without a secret is gone. everybody begins again with the scholarship
 export const balance=()=>have, can=price=>have>=amount(price), money=n=>`${n.toLocaleString('en-US')} DH`, ready=()=>on_, tasks=()=>about;
-export function pay(price,what,item,more){amount(price); if(!on_||look()<price)return false; if(!alone){asked.set(++count,price); line.send({...more,t:'buy',item,q:count})} set(have-price,-price,what); return true}
+export function pay(price,what,item,more){amount(price); if(!on_||look()<price)return false; if(!alone){asked.set(++count,{price,item}); line.send({...more,t:'buy',item,q:count})} set(have-price,-price,what); return true}
 export function earn(n,what){amount(n); if(!alone)throw new Error('only the server gives money'); set(Math.min(MAX,look()+n),n,what); return have}
 export function on(f){ears.add(f); return ()=>ears.delete(f)}
 export const rewards=f=>{prize=f};
+export const local=()=>alone;   // no server (a file on disk): the page keeps the money itself
+const paid=new Set(), heard=(item,ok,q)=>{for(const f of [...paid])try{f(item,ok,q)}catch(e){console.error(e)}};
+export const bought=f=>{paid.add(f); return ()=>paid.delete(f)};   // hear the answer to each ask: (item, ok, q)
+export const ticket=()=>count;   // the q of the last ask
 globalThis.addEventListener?.('storage',e=>{if(e.key!==KEY)return; const was=have, k=kept(); if(alone)look(); else if(k.id===id&&k.n!==null&&!asked.size)have=k.n; if(have!==was)tell(0)});
 
 // ---------------------------------------------------------------- the line to the server. crowd.js opens it and hands over the news
 export const link=l=>{line=l};
 // the secret of this browser. it makes one on the first visit
 export function key(){if(!id){id=kept().id||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''); save()} return id}
-export function lost(){if(alone)return; on_=false; asked.clear(); tell(0)}
+export function lost(){if(alone)return; on_=false; for(const [q,a] of asked)heard(a.item,false,q); asked.clear(); tell(0)}
 // what the server says, less what it has not heard yet
-function truth(dh,change=0,what=''){let open=0; for(const p of asked.values())open+=p; const n=Math.max(0,dh-open); if(n!==have||change)set(n,change,what)}
+function truth(dh,change=0,what=''){let open=0; for(const a of asked.values())open+=a.price; const n=Math.max(0,dh-open); if(n!==have||change)set(n,change,what)}
 const reward=(why,n,more)=>{held+=n; return ()=>{if(prize)prize({why,n,...more}); else release(n)}};
 export function news(m){
   if(m.t==='purse'){asked.clear(); on_=good(m.dh); if(!on_)return tell(0); about=m.s; const go=m.paid.map(([why,n])=>reward(why,n,{s:m.s})); truth(m.dh); tell(0); go.forEach(f=>f())}
   else if(m.t==='dh'){if(good(m.dh))truth(m.dh)}
   else if(m.t==='paid'){if(m.s)about=m.s; const go=reward(m.why,m.n,m); truth(m.dh,m.n,m.why); go()}
-  else if(m.t==='bought'){const price=asked.get(m.q)??0; asked.delete(m.q); if(good(m.dh))truth(m.dh); else if(!m.ok)set(have+price,0,''); if(!m.ok)refuse()}}
+  else if(m.t==='bought'){const a=asked.get(m.q), price=a?a.price:0; asked.delete(m.q); if(good(m.dh))truth(m.dh); else if(!m.ok)set(have+price,0,''); if(!m.ok)refuse(); if(a)heard(a.item,m.ok===true,m.q)}}
 
 // ---------------------------------------------------------------- the balance on the screen. it counts up or down to what it should be
 let box=null, seen=null, from=0, since=0, long=0, frame=0; const move=c=>{if(!box)return; box.classList.remove('pop','no'); void box.offsetWidth; box.classList.add(c)};

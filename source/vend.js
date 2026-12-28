@@ -28,7 +28,7 @@ export function setup(o){({sc,cam,hooks,touch}=o); load();
   for(const [n,,x,y,z,rot] of o.inst){const d=CAT.machines[n]; if(!d)continue; const at=new THREE.Group(); at.position.set(x,z,-y); at.rotation.y=rot*Math.PI/180; at.updateMatrixWorld(true); sc.add(at); const slots=[];
     if(d.kind==='coffee')CAT.coffees.forEach((L,c)=>L.forEach((id,r)=>slots.push({id,y:d.cols[c],z:d.rows[r],w:d.w,h:d.h})));
     else for(const [sz,high,L] of d.rows){const w=(d.to-d.from)/L.length; L.forEach((id,j)=>slots.push({id,y:d.from+(j+.5)*w,z:sz+high/2,w,h:high,floor:sz}))}
-    machines.push({n,d,at,x,y,z,slots,back:at.matrixWorld.clone().invert(),work:null})}
+    machines.push({n,d,at,x,y,z,slots,back:at.matrixWorld.clone().invert(),work:null,pending:null})}
   // a frame around the slot you look at
   const m=new THREE.MeshBasicMaterial({color:'#ffffff',toneMapped:false,fog:false}); frame=new THREE.Group(); for(let i=0;i<4;i++)frame.add(new THREE.Mesh(new THREE.BoxGeometry(1,1,1),m)); frame.visible=false; sc.add(frame);
   wallet.on(()=>{if(shown)list()}); addEventListener('storage',e=>{if(e.key!=='bag')return; load(); badge(); if(shown)list()});
@@ -37,16 +37,19 @@ let lit=null; export const models=o=>{by=o; o['T|snack'].traverse(m=>{if(/^img:i
 let frame=null; const V=new THREE.Vector3(), W=new THREE.Vector3();
 // what a line from the eye hits first: the front of a machine is one flat plane, so this is a little sum and no search through triangles
 export function find(from,dir,foot){let best=null; if(!by)return null; for(const m of machines){if(Math.abs(foot-m.z)>1.2||Math.hypot(from.x-m.at.position.x,from.z-m.at.position.z)>REACH+1)continue; V.copy(from).applyMatrix4(m.back); W.copy(dir).transformDirection(m.back); if(W.x>-.05)continue; const t=(m.d.x-V.x)/W.x; if(t<0||t>REACH)continue; const y=-(V.z+W.z*t), z=V.y+W.y*t, s=m.slots.find(s=>Math.abs(y-s.y)<s.w/2&&Math.abs(z-s.z)<s.h/2); if(s&&(!best||t<best.d))best={m,s,d:t}} return best}
-export function aim(hit){aimed=hit; frame.visible=!!hit; if(!hit)return; const {m,s}=hit, p=.004, w=s.w/2-p, h=s.h/2-p, x=m.d.x+.008; frame.position.copy(m.at.position); frame.quaternion.copy(m.at.quaternion); frame.children.forEach((b,i)=>{const up=i<2, k=i%2?1:-1; b.position.set(x,s.z+(up?0:k*h),-(s.y+(up?k*w:0))); b.scale.set(.002,up?h*2+p:p,up?p:w*2+p)}); frame.children[0].material.color.set(m.work?'#ffb020':'#ffffff')}
-export function hint(foot,x,y){if(aimed){const {m,s}=aimed, i=ITEMS[s.id]; if(m.work)return `Your ${ITEMS[m.work].name.toLowerCase()} is on its way`; if(!wallet.ready())return `${i.name} costs ${wallet.money(i.price)}. Your wallet has no connection right now`; if(!wallet.can(i.price))return `${i.name} costs ${wallet.money(i.price)}, you have ${wallet.money(wallet.balance())}`; return (touch?'Tap here':'Press E or click')+` to buy ${i.name}, ${wallet.money(i.price)}`}
+export function aim(hit){aimed=hit; frame.visible=!!hit; if(!hit)return; const {m,s}=hit, p=.004, w=s.w/2-p, h=s.h/2-p, x=m.d.x+.008; frame.position.copy(m.at.position); frame.quaternion.copy(m.at.quaternion); frame.children.forEach((b,i)=>{const up=i<2, k=i%2?1:-1; b.position.set(x,s.z+(up?0:k*h),-(s.y+(up?k*w:0))); b.scale.set(.002,up?h*2+p:p,up?p:w*2+p)}); frame.children[0].material.color.set(m.work||m.pending?'#ffb020':'#ffffff')}
+export function hint(foot,x,y){if(aimed){const {m,s}=aimed, i=ITEMS[s.id]; if(m.work||m.pending)return `Your ${ITEMS[m.work||m.pending.id].name.toLowerCase()} is on its way`; if(!wallet.ready())return `${i.name} costs ${wallet.money(i.price)}. Your wallet has no connection right now`; if(!wallet.can(i.price))return `${i.name} costs ${wallet.money(i.price)}, you have ${wallet.money(wallet.balance())}`; return (touch?'Tap here':'Press E or click')+` to buy ${i.name}, ${wallet.money(i.price)}`}
   const m=by&&machines.find(m=>Math.abs(foot-m.z)<1.2&&near(m,x,y)); return m?(touch?'Look at or tap ':'Look at ')+(m.d.kind==='coffee'?'a coffee button':'a snack or a drink')+' to buy it':''}
 const near=(m,x,y)=>{V.set(x,m.z,-y).applyMatrix4(m.back); return V.x>.3&&V.x<1.7&&Math.abs(V.z)<.7};
 const place=(m,x,y,z)=>{V.set(x,z,-y).applyMatrix4(m.at.matrixWorld); return [V.x,-V.z,V.y]};
 const dressUp=o=>{o.traverse(q=>{if(q.isMesh){q.receiveShadow=true; q.frustumCulled=false}}); return o};
 const model=id=>{const o=by['T|item_'+id].clone(); o.position.set(0,0,0); return dressUp(new THREE.Group().add(o))};
-export function buy(hit=aimed){if(!hit||!by)return false; const {m,s}=hit, i=ITEMS[s.id]; if(m.work)return true;
+export function buy(hit=aimed){if(!hit||!by)return false; const {m,s}=hit, i=ITEMS[s.id]; if(m.work||m.pending)return true;
   const at=place(m,m.d.x,s.y,s.z); if(!wallet.pay(i.price,i.name,s.id)){sound.treat('refuse',at); wallet.refuse(); say(wallet.ready()?`Not enough money. You have ${wallet.money(wallet.balance())}`:'Your wallet has no connection right now. Try again in a moment'); return true}
-  load(); bag[s.id]=(bag[s.id]||0)+1; save(); sound.treat('coin',at); window.watch('item_bought',{item:i.name,price:i.price,kind:i.kind}); if(i.kind==='coffee')brew(m,s,i); else drop(m,s); return true}
+  const serve=()=>{load(); bag[s.id]=(bag[s.id]||0)+1; save(); sound.treat('coin',at); window.watch('item_bought',{item:i.name,price:i.price,kind:i.kind}); if(i.kind==='coffee')brew(m,s,i); else drop(m,s)};
+  if(wallet.local())serve();   // no server: the page takes the money and gives the item at once
+  else{const q=wallet.ticket(), stop=wallet.bought((id,ok,when)=>{if(when!==q)return; stop(); if(m.pending?.q!==q)return; m.pending=null; if(ok&&id===s.id)serve()}); m.pending={q,id:s.id}}   // with a server the item comes once the money has really left
+  return true}
 // a snack: the spiral pushes it over the edge, it falls into the tray and you take it
 function drop(m,s){const o=model(s.id); o.traverse(q=>{if(q.isMesh)q.material=lit}); const a=ART[s.id], flat=s.w>.25, tall=a.size[0], up=!flat&&a.long==='x'; if(up)o.children[0].rotation.x=Math.PI/2; if(flat)o.scale.setScalar(1.3); const z0=s.floor+(flat?.107:tall/2); o.position.set(.27,z0,-s.y); m.at.add(o); sound.treat('spiral',place(m,.3,s.y,z0));
   flying.push({o,m,id:s.id,t:0,z:z0,v:0,phase:'push'})}
