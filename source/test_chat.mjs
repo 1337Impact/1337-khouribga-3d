@@ -11,7 +11,7 @@ const built=await esbuild.build({
   bundle:true, write:false, format:'esm',
   plugins:[{name:'cf',setup(b){
     b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'cf',namespace:'cf'}));
-    b.onLoad({filter:/.*/,namespace:'cf'},()=>({contents:'export class DurableObject{}'}));
+    b.onLoad({filter:/.*/,namespace:'cf'},()=>({contents:'export class DurableObject{constructor(c,e){this.ctx=c;this.env=e}}'}));
   }}]
 });
 const out=new URL('out/t_server.mjs',import.meta.url);
@@ -85,4 +85,20 @@ try{
   console.log('Chat rate limit checks passed');
 }finally{
   Date.now=realNow;
+}
+
+// text that is an object with a broken toString must not throw in webSocketMessage (hello, name, chat)
+{
+  const nap=(ms=30)=>new Promise(ok=>setTimeout(ok,ms));
+  globalThis.WebSocketRequestResponsePair??=class{};
+  let done; const room=new Campus({storage:{get:async()=>undefined,put:async()=>{},delete:async()=>{},setAlarm(){},deleteAlarm(){},sql:{exec:()=>[]}},getWebSockets:()=>[],setWebSocketAutoResponse(){},blockConcurrencyWhile:f=>done=f()},{}); await done; room.checkText=async()=>'allow';
+  const join=async name=>{const got=[], w={got,send:m=>{if(typeof m==='string')got.push(JSON.parse(m))},serializeAttachment(){},close(){},say:o=>room.webSocketMessage(w,JSON.stringify(o)),all:t=>got.filter(m=>m.t===t)}; await w.say({t:'hello',name}); await nap(); return w};
+  const u=await join({toString:'x'});
+  assert.equal(u.all('welcome').length,1,'a hello with an object for a name still comes in'); assert.match(u.all('welcome')[0].name,/^user_[a-z]{4}$/);
+  const a=await join('amal'), b=await join('badr');
+  for(const m of [{t:'name',name:{toString:'x'}},{t:'name',name:{toString:null}},{t:'chat',text:{toString:'x'}},{t:'chat',text:['x',{toString:'x'}]}])await assert.doesNotReject(()=>a.say(m),JSON.stringify(m));
+  const names=b.all('name').map(m=>m.name).filter(n=>n!=='badr'); assert.equal(names.length,1,'an object for a name clears the name like an empty one'); assert.match(names[0],/^user_[a-z]{4}$/,'never [object Object]'); assert.equal(b.all('chat').filter(m=>m.id!==0).length,0,'an object is no chat message');
+  await a.say({t:'name',name:'amina'}); await a.say({t:'chat',text:'salam'}); await nap();
+  assert.equal(b.all('name').at(-1).name,'amina','a real name still works'); assert.equal(b.all('chat').at(-1).text,'salam','and a real message');
+  console.log('Broken toString checks passed');
 }
