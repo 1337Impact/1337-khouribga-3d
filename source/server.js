@@ -18,6 +18,7 @@ import {ChatTimeouts} from './chat_timeout.js';
 import {JevBudget} from './jev_budget.js';
 import {localAbuse} from './local_abuse.js';
 import {moderate} from './moderation.js';
+import {Bans} from './ban.js';
 import {mix,news,knob,atScreen,PRICE,TIME} from './show.js';
 import {WIDE} from './mix.js';
 import {Bank,secret,who,visit,work,played,went,spend,refund,counts,placeAt,inside,ALL,MINUTE,GAP,SAVE,STAY,WALK,MAC_DAY,PAY} from './bank.js';
@@ -41,13 +42,14 @@ export class JevLimits extends DurableObject{
 }
 
 export class Campus extends DurableObject{
-  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.pets=new Pets(); this.fights=new Fights(); this.boards=new Boards(); this.tables=new Tables(); this.screens=new Couches(); this.beats=null; this.staff=new Staff(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.pending=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null; this.bank=env.DB?new Bank(env.DB):null; this.best=null; this.births={n:60,t:Date.now()}; this.purses=new WeakMap(); this.stays=new WeakMap(); this.chairs();
+  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.pets=new Pets(); this.fights=new Fights(); this.boards=new Boards(); this.tables=new Tables(); this.screens=new Couches(); this.beats=null; this.staff=new Staff(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.pending=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null; this.bank=env.DB?new Bank(env.DB):null; this.bans=new Bans(env.DB); this.greeting=new WeakSet(); this.best=null; this.births={n:60,t:Date.now()}; this.purses=new WeakMap(); this.stays=new WeakMap(); this.chairs();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
     // the object sleeps while nobody moves. each socket carries its visitor, so nothing is lost
     this.all=new Map(); for(const ws of ctx.getWebSockets()){const p=ws.deserializeAttachment(); if(p)this.all.set(ws,p)}
     ctx.blockConcurrencyWhile(async()=>{this.lift=await restoreLift(ctx.storage); this.show=await ctx.storage.get('show')??null; this.staff=new Staff(await ctx.storage.get('staff')); if(this.all.size){this.cars=new Garage(await ctx.storage.get('cars')); this.cars.wake(new Set([...this.all.values()].map(p=>p.id))); this.cars.dirty=true; this.park(); const here=new Set([...this.all.values()].map(p=>p.id)); this.boards=new Boards(await ctx.storage.get('chess'),here); this.chairs(); this.tables=new Tables(await ctx.storage.get('tables'),here); this.play([]); this.screens=new Couches(await ctx.storage.get('ps'),here); this.ps([])}})}
   async fetch(request){
     const network=await who('network:'+(request.headers.get('X-Campus-IP')||'unknown'));
+    if(this.bans.due(Date.now()))await this.bans.read(Date.now());
     const {0:mine,1:ws}=new WebSocketPair(); this.sweep();
     if(this.ctx.getWebSockets().filter(w=>w.readyState===1).length>=MAX){ws.accept(); ws.close(4001,'full')} else this.ctx.acceptWebSocket(ws,[network]);
     return new Response(null,{status:101,webSocket:mine})}
@@ -150,6 +152,7 @@ export class Campus extends DurableObject{
     else {
       if(!text)text=ANON.test(p.name)?p.name:this.anon();
       if(text===p.name)return;
+      if(this.banned(ws,p.chatId??p.bank,text))return;
       p.name=text; this.keep(ws,p); this.tell({t:'name',id:p.id,name:text});
       this.chess(this.boards.name(p.id,text));
       this.play(this.tables.name(p.id,text,Date.now()));
@@ -157,12 +160,18 @@ export class Campus extends DurableObject{
       if(p.bank&&this.purseOk(ws))this.label(p);
     }
   }
+  // whoever is on the list in ban.js goes, at the next look after you add a name
+  async police(){await this.bans.read(Date.now()); if(this.bans.any)for(const [ws,p] of [...this.all])this.banned(ws,p.chatId??p.bank,p.name)}
+  banned(ws,id,...names){if(!this.bans.hit(id,...names))return false; this.post(ws,{t:'chat',id:0,name:'Campus',text:'You are banned from this campus.'}); this.drop(ws,4005,'banned'); return true}
+  // while there are bans, the browser is known before anybody hears that somebody came
+  async greet(ws,o){if(this.bans.any){if(this.greeting.has(ws))return; this.greeting.add(ws); const id=secret(o.bank)?await who(o.bank):null; if(ws.readyState>1||this.banned(ws,id,clean(o.name)))return} return this.hello(ws,o)}
   async webSocketMessage(ws,m){
     if(!this.allow(ws))return this.drop(ws,4002,'too fast');
+    if(this.bans.due(Date.now()))this.police();
     const p=this.all.get(ws);
     if(typeof m!=='string'){if(p&&m.byteLength===POS)this.move(ws,p,m); return}
     if(m.length>16e3)return; let o; try{o=JSON.parse(m)}catch{return} if(!o||typeof o!=='object')return;
-    if(o.t==='hello')return p||this.hello(ws,o); if(!p)return;
+    if(o.t==='hello')return p||this.greet(ws,o); if(!p)return;
     if(o.t==='name'&&this.chatOk(ws))return this.review(ws,p,'displayName',clean(o.name));
     else if(o.t==='look'){if(known(o.look)){p.look=o.look; p.style=tidy(o.style); this.keep(ws,p); this.tell({t:'look',id:p.id,look:p.look,style:p.style},ws)}}   // somebody changed
     else if(o.t==='mic'){p.mic=o.on===true; this.keep(ws,p); this.tell({t:'mic',id:p.id,on:p.mic},ws)}
@@ -222,7 +231,7 @@ export class Campus extends DurableObject{
   // ---------------------------------------------------------------- the money, see bank.js. nothing here may ever stop the room, so without the database people still meet
   post(ws,o){try{ws.send(JSON.stringify(o))}catch{}}
   // the wallet of somebody who came in. their page alone hears what the day pays, everybody hears how much they have
-  async purse(ws,identity){try{if(!this.bank||!identity)throw null; const id=await identity, now=Date.now(), {w,born}=await this.bank.open(id,now,()=>this.birthOk()); let v=w, paid=born?[['start',w.dh]]:[]; if(!born){const r=await this.bank.change(id,visit,now); v=r.w; if(r.n)paid=[['day',r.n]]}
+  async purse(ws,identity){try{if(!this.bank||!identity)throw null; const id=await identity, now=Date.now(), {w,born}=await this.bank.open(id,now,()=>this.birthOk()); if(this.all.has(ws)&&this.banned(ws,id,this.bank.rows.get(id)?.name))return this.away(id); let v=w, paid=born?[['start',w.dh]]:[]; if(!born){const r=await this.bank.change(id,visit,now); v=r.w; if(r.n)paid=[['day',r.n]]}
       const p=this.all.get(ws); if(!p)return this.away(id); p.bank=id; p.tour=v.s.tour; this.post(ws,{t:'purse',dh:v.dh,s:v.s,paid}); this.worth(id,v,ws); this.label(p); if(this.isDj(p))this.post(ws,{t:'dj',mine:true})}
     catch(e){if(e)console.error('wallet',e.message); this.post(ws,{t:'purse',dh:null})}}
   // everybody hears the new balance. the same person can be here twice

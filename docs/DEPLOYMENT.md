@@ -55,6 +55,24 @@ All rooms in a deployment share one `JevLimits` Durable Object. Each Jev request
 
 The Worker rejects obvious insults and timed-out submissions before reserving capacity. If limits are reached or the limiter is unavailable, the submission stays private. Clearing a display name is always local. Browser storage can be cleared and IPs can change, so retain a provider spending cap as well.
 
+#### Banning somebody
+
+Write the name you see in the list of people, with any capital letters. It works within about five seconds, in every room and without a deploy:
+
+```bash
+npx wrangler d1 execute 1337-wallets --remote -c rooms/wrangler.jsonc --command "INSERT OR IGNORE INTO ban (who) VALUES ('NAME')"
+```
+
+Without a terminal, open **D1 → 1337-wallets → Console** in the Cloudflare dashboard and run only the part in quotes. The room closes the connection and bans the browser behind the name too, so a new name does not help. A name like `user_abcd` works while that person is online. Everybody who types a banned name is banned as well, so check the spelling.
+
+To take it back:
+
+```bash
+npx wrangler d1 execute 1337-wallets --remote -c rooms/wrangler.jsonc --command "DELETE FROM ban WHERE who='NAME' OR why='NAME'"
+```
+
+`SELECT * FROM ban` shows the list. This stops a browser, not a person: another computer or cleared browser data gets in again. The server makes the table when the first visitor connects after the deploy.
+
 #### Rooms Behaviour & Rollbacks
 
 - Every merge to `main` redeploys `1337-campus-rooms`, briefly disconnecting active visitors (clients reconnect automatically).

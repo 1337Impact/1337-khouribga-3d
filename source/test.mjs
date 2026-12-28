@@ -30,6 +30,7 @@ const TASKS = {
   // Fast Node-only unit tests (no build, no browser)
   'unit:wallet': {cmd: ['node', 'test_wallet.js'], type: 'unit'},
   'unit:bank':   {cmd: ['node', 'test_bank.mjs'], type: 'unit'},
+  'unit:ban':    {cmd: ['node', 'test_ban.mjs'], type: 'unit'},
   'unit:visitor': {cmd: ['node', 'test_visitor.mjs'], type: 'unit'},
   'unit:trail':  {cmd: ['node', 'test_trail.mjs'], type: 'unit'},
   'unit:lift':   {cmd: ['node', 'test_lift.mjs'], type: 'unit'},
