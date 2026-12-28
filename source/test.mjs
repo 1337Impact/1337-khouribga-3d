@@ -64,9 +64,9 @@ const TASKS = {
   'cats:way':     {cmd: [PY, '-I', 'cats_way.py'], type: 'py', needsFull: true, w: 15},
 
   // Single-page Playwright UI / WebGL tests (ordered by LPT scheduling weight)
-  'lost:night':   {cmd: ['node', 'test_lost.js', 'night'], type: 'browser', gpu: true, w: 110},
-  'lost:walk':    {cmd: ['node', 'test_lost.js', 'walk'], type: 'browser', gpu: true, w: 100},
-  'lost:pc':      {cmd: ['node', 'test_lost.js', 'pc'], type: 'browser', gpu: true, w: 100},
+  'lost:walk':    {cmd: ['node', 'test_lost.js', 'walk'], type: 'browser', gpu: true, w: 240},
+  'lost:night':   {cmd: ['node', 'test_lost.js', 'night'], type: 'browser', gpu: true, w: 210},
+  'lost:pc':      {cmd: ['node', 'test_lost.js', 'pc'], type: 'browser', gpu: true, w: 160},
   'lost:load':    {cmd: ['node', 'test_lost.js', 'load,stream,none'], type: 'browser', gpu: true, w: 95},
   'disco:ui':     {cmd: ['node', 'test_disco.js'], type: 'browser', w: 56},
   'ui:pc':        {cmd: ['node', 'ui2.js', 'pc'], type: 'browser', w: 49},
