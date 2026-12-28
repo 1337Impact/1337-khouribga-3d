@@ -25,9 +25,11 @@ import {Bank,secret,who,visit,work,played,went,spend,refund,counts,placeAt,insid
 import CAT from './items.json';
 const MAX=32, TICK=80, POS=16, GONE=150e3, REACH=WIDE+12, STUN=[{urls:'stun:stun.cloudflare.com:3478'}], DESK=32;
 const ANON=/^user_[a-z]{4}$/, known=n=>Number.isInteger(n)&&n>=0&&n<LOOKS, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words. REACH: no voice goes further than WIDE, and news is late, so a little more
-const clean=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,18).trim();
+// only words and numbers count: a json object like {"toString":"x"} makes String() throw, and nobody is called [object Object]
+const str=s=>typeof s==='string'||typeof s==='number'?String(s):'';
+const clean=s=>str(s).normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,18).trim();
 const open=({key,bank,chatId,tour,mac,label,...q})=>q, login=p=>ANON.test(p.name)?null:p.name;   // what others may know of a visitor. never which wallet is theirs, only how much is in it
-const say=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,200).trim();
+const say=s=>str(s).normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,200).trim();
 
 // nobody reaches this Worker from outside. only functions/ws.js of the website does
 export default {fetch:()=>new Response('Not found',{status:404})};
