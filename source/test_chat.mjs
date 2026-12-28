@@ -1,13 +1,14 @@
 // node test_chat.mjs   checks the server chat rate limiter with a fake clock, which calls between browsers the server passes on, and whom an @ in the chat pings
 import assert from 'node:assert/strict';
 import {createRequire} from 'module';
+import {fileURLToPath} from 'node:url';
 import {writeFileSync,mkdirSync} from 'fs';
 import {marks,calls,typing,fits} from './ping.js';
 
 const esbuild=createRequire(import.meta.url)('esbuild');
 mkdirSync(new URL('out',import.meta.url),{recursive:true});
 const built=await esbuild.build({
-  entryPoints:[new URL('server.js',import.meta.url).pathname],
+  entryPoints:[fileURLToPath(new URL('server.js',import.meta.url))],
   bundle:true, write:false, format:'esm',
   plugins:[{name:'cf',setup(b){
     b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'cf',namespace:'cf'}));

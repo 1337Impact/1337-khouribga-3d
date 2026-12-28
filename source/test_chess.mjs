@@ -1,6 +1,7 @@
 // node test_chess.mjs   checks the rules of chess, the tables, and what the real room makes of them, without a network
 import assert from 'node:assert/strict';
 import {createRequire} from 'module';
+import {fileURLToPath} from 'node:url';
 import {writeFileSync,mkdirSync} from 'fs';
 import {Boards,TABLES,TIME,AWAY,begin,moves,make,find,write,replay,verdict,check,short} from './chess.js';
 const T=1e12;
@@ -29,7 +30,7 @@ const fresh=()=>{const b=new Boards(); b.sit(1,'k1','A',3,0,T); b.sit(2,'k2','B'
 {const b=fresh(), at=f=>()=>({f}); assert.deepEqual(b.moved(at(1),T+1000),[],'still on the way to the chair'); assert.deepEqual(b.moved(at(17),T+9000),[]); b.moved(id=>({f:id===1?1:17}),T+9000); assert.equal(b.row(3).m,undefined,'without a game the pieces go home'); assert.equal(b.t[3].s[0],null,'whoever walks away gives the seat back')}
 // the real room
 const esbuild=createRequire(import.meta.url)('esbuild'); mkdirSync(new URL('out',import.meta.url),{recursive:true});
-const built=await esbuild.build({entryPoints:[new URL('server.js',import.meta.url).pathname],bundle:true,write:false,format:'esm',plugins:[{name:'cf',setup(b){b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'cf',namespace:'cf'})); b.onLoad({filter:/.*/,namespace:'cf'},()=>({contents:'export class DurableObject{constructor(c,e){this.ctx=c;this.env=e}}'}))}}]});
+const built=await esbuild.build({entryPoints:[fileURLToPath(new URL('server.js',import.meta.url))],bundle:true,write:false,format:'esm',plugins:[{name:'cf',setup(b){b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'cf',namespace:'cf'})); b.onLoad({filter:/.*/,namespace:'cf'},()=>({contents:'export class DurableObject{constructor(c,e){this.ctx=c;this.env=e}}'}))}}]});
 const out=new URL('out/t_chess.mjs',import.meta.url); writeFileSync(out,built.outputFiles[0].text); globalThis.WebSocketRequestResponsePair??=class{}; const {Campus}=await import(out);
 let done; const kept=new Map(), room=new Campus({storage:{get:async k=>kept.get(k),put:async(k,v)=>{kept.set(k,structuredClone(v))},setAlarm(){},deleteAlarm(){}},getWebSockets:()=>[],setWebSocketAutoResponse(){},blockConcurrencyWhile:f=>done=f()},{}); await done;
 room.checkText=async()=>'allow'; // isolate chess names from the external moderation service
