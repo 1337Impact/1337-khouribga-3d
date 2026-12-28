@@ -2,7 +2,7 @@
 
 This guide explains how the repository is organized, how to build and test the 3D campus locally, how the source pipeline works, and how to customize interactive features.
 
-For agent ownership boundaries and delicate invariants, see [CLAUDE.md](../CLAUDE.md). For exterior geometry and site coordinates, see [OUTSIDE.md](OUTSIDE.md).
+For agent ownership boundaries and delicate invariants, see [AGENTS.md](../AGENTS.md). For exterior geometry and site coordinates, see [OUTSIDE.md](OUTSIDE.md).
 
 ---
 
@@ -57,17 +57,23 @@ rm -rf ../site/a && cp -r out/site/. ../site/ && cp out/full.blend ../model/1337
 Inside `source/`, run the change-aware parallel test runner:
 
 ```bash
+# Instant Node unit tests only (~0.5 s)
+node test.mjs --unit
+
+# Fast Node tier: all unit tests + headless 3D physics/guide/drive/cats sims (~7 s, no browser)
+node test.mjs --fast
+
 # Fast change-aware build + affected tests
 node test.mjs
-
-# Instant Node unit tests only
-node test.mjs --unit
 
 # Specific features (see `node test.mjs --help`)
 node test.mjs chat cats
 
-# Full pre-merge verification (level-9 production build + all tests)
+# Full pre-merge verification (parallelized with shared Wrangler server)
 node test.mjs --all
+
+# Sharded parallel CI execution (used in .github/workflows/test.yml)
+node test.mjs --all --shard=1/3
 ```
 
 ---
@@ -109,8 +115,9 @@ node test.mjs --all
 
 ### Test Suite Scripts
 
-- **Playwright integration tests**: `test2.js` (routes & elevator), `ui2.js` (desktop & mobile UI/sound), `test_mac.js` (iMac desktop & leak check), `test_vend.js` (vending & bag), `test_mix.js` (audio mixer attenuation), `test_npc.js` (bocal staff), `test_disco.js` (disco visuals/audio), `test_view.js` (sky/disco overrides), `test_talk.js` (guard/cook dialogue & routes), `test_closet.js` (character asset loads & switching), `test_drive.js` (driving, crashes, donuts, marks; e.g. `node test_drive.js road`), `test_cats.js` (full cat rounds & disco), `test_guide.js` (the button Go, on routes between all floors, the parking and the residence; `PART=0/3` runs a third), `test_net.js` (two-client live server test — run after `bash pack2.sh`), `test_lost.js` (forced WebGL context loss & mobile memory budget), `shot.js` (screenshots).
-- **Fast Node-only tests**: `test_voice.js` (32-visitor voice routing & peer caps), `test_wallet.js` (the wallet of the page), `test_bank.mjs` (wallet rules, database, server checks, and cheaters), `test_fleet.mjs` (slow-network vehicle sync), `test_staff.mjs` (staff dialogue & Darija parity), `test_chess.mjs`, `test_pet.mjs`, `test_shake.mjs`, `test_fight.mjs`, `test_chat.mjs`.
+- **Instant Node unit tests (`--unit`)**: `test_wallet.js`, `test_bank.mjs`, `test_visitor.mjs`, `test_trail.mjs`, `test_lift.mjs`, `test_chat.mjs`, `test_fleet.mjs`, `test_shake.mjs`, `test_pet.mjs`, `test_fight.mjs`, `test_chess.mjs`, `test_staff.mjs`, `check_chat_timeout.mjs`, `check_jev_budget.mjs`, `test_logic.mjs` (`looks.js`, `items.json`, `show.js`, `sky.js`, `walk.js`, `solid.js`).
+- **Headless Node 3D simulation suites (`--fast`)**: `test_sim_walk.mjs` (indoor + outdoor routes, pools, jumps, doors, elevator), `test_sim_guide.mjs` (all 20 A* pathfinding routes), `test_sim_drive.mjs` (all 7 vehicle physics suites), `test_sim_cats.mjs` (full cat rounds, bone kinematics, disco, petting) powered by `walk.js` and `test_world.mjs`.
+- **Playwright UI, WebGL & multiplayer tests (`--all`)**: `ui2.js` (desktop & mobile UI/sound), `test_mac.js` (iMac desktop & leak check), `test_vend.js` (vending & bag), `test_mix.js` (audio mixer attenuation), `test_npc.js` (bocal staff), `test_disco.js` (disco visuals/audio), `test_view.js` (sky/disco overrides), `test_talk.js` (guard/cook dialogue & routes), `test_closet.js` (character asset loads & switching), `test_signs.js` (road signs), `test_watch.js` (telemetry), `test_voice.js` (32-visitor voice routing & peer caps), `test_out.js way` (minimap way HUD), `test_drive.js keys,touch` (live controls & engine audio), `test_net.js` (16 multiplayer rooms over a shared local Wrangler server; `money` isolated), `test_lost.js` (forced WebGL context loss & 330 MB phone memory budget), and legacy/screenshot scripts `test2.js`, `test_guide.js`, `test_cats.js`, `shot.js`.
 
 ---
 

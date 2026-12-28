@@ -1,5 +1,5 @@
 // node test2.js [view,view] [nowalk]   PART=0/3 runs a third of the routes, so three can run side by side. PAGE= tests another file
-const {chromium}=require('playwright'); const [PA,PN]=(process.env.PART||'0/1').split('/').map(Number), PAGE=process.env.PAGE||__dirname+'/out/walk2.html';
+const {startSiteServer,launchBrowser,campusUrl}=require('./test_lib'); const [PA,PN]=(process.env.PART||'0/1').split('/').map(Number), PAGE=process.env.PAGE||'';
 const VIEWS={cab:[22.35,16.9,1.65,180,-4],letters:[36,11.6,13.3,-100,-4],roof:[-22,-34,20,-42,-12],front:[14,-46,7,-10,2],arcade:[13,-6,1.7,-20,8],hall:[22.3,2,1.7,0,8],hall2:[20.5,9.8,1.7,90,6],hall3:[21,6,1.7,-75,4],lounge:[19.2,6.2,1.65,60,6],cantine:[13.6,6,1.65,66,8],cantine2:[1.5,8.6,1.65,-70,8],deckunder:[3.8,13.0,1.65,40,2],deckup:[4.2,14.4,4.4,75,-2],nurse:[36,6.2,1.65,-28,2],prayer:[42.5,13.5,4.35,50,-6],kitchen:[13.4,14.8,1.65,60,0],lobby:[22.35,11.6,1.65,10,2],mid:[24.4,14.2,4.25,160,2],
 f1land:[22.35,11,6.95,180,0],f1a:[18.8,11.2,6.95,108,-4],f1b:[3.2,12,6.95,-100,-2],f1c:[5.6,11.6,6.95,75,-2],f1p:[31,8.2,6.95,-90,-2],f1p2:[37.5,11,6.95,75,0],f1m:[29.7,2.2,6.95,40,8],f2land:[22.35,11,10.2,180,0],f2a:[4,11.8,10.2,-105,-2],f2p:[31,8.6,10.2,-90,-6],f2q:[36,3.6,10.2,65,0],stair:[24.45,13.6,10.2,0,-14],f3land:[22.35,11,13.45,180,0],f3b:[18.8,14.2,13.45,70,-3],f3c:[2,14.4,13.45,-80,-2],f3l:[12.3,6.4,13.45,68,-6],roofroom:[30.9,18,16.7,180,-6],roofview:[34.5,-1.2,16.7,170,-14],f3e:[31,12.4,13.45,-118,-3],f3g:[39,5,13.45,62,-3],f3cor:[12.6,3.2,13.45,85,-2],wc:[20.3,2.4,6.95,170,-10]};
 // walking routes in plan metres, each ends with the expected floor height
@@ -50,8 +50,8 @@ const W={
  'prayer room stairs':[[46.5,6.5],[42.5,6.6],[42.6,7.7],[43.35,13.3],[40,16],2.75],
 };
 const only=(process.argv[2]||'').split(',').filter(Boolean), wantShots=!only.length||only.some(n=>VIEWS[n]);
-(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}); const p=await b.newPage({viewport:wantShots?{width:960,height:600}:{width:320,height:200}}); const er=[]; p.on('pageerror',e=>er.push(e.message)); p.on('console',m=>m.type()=='error'&&er.push(m.text()));
-await p.goto('file://'+PAGE); await p.waitForFunction('window.T&&T.ready',null,{timeout:120000}); await p.evaluate(()=>{T.Q.refl=false; T.pause=true});
+(async()=>{const sv=PAGE?null:await startSiteServer(); const b=await launchBrowser(); const p=await b.newPage({viewport:wantShots?{width:960,height:600}:{width:320,height:200}}); const er=[]; p.on('pageerror',e=>er.push(e.message)); p.on('console',m=>m.type()=='error'&&er.push(m.text()));
+await p.goto(PAGE?'file://'+PAGE:campusUrl(sv.url,{fast:!wantShots})); await p.waitForFunction('window.T&&T.ready',null,{timeout:120000}); await p.evaluate(()=>{T.Q.refl=false; T.pause=true});
 if(process.argv[3]!=='nowalk'){const res=await p.evaluate(([W,first])=>{const o=[];for(const [n,r] of Object.entries(W)){let q=r.slice(),z=0; const want=q.pop(); if(q[0][0]==='z')z=q.shift()[1]; const s=q.shift(); T.put([s[0],s[1],z,0]); let fail=''; for(const t of q){ if(t==='door'){T.act();for(let i=0;i<120;i++)T.step(.01,0,0,false);continue}let i=0,ok=false; for(;i<4000;i++){const c=T.pos(); if(Math.hypot(c[0]-t[0],c[1]-t[1])<.14){ok=true;break} T.aim(t[0],t[1]); T.step(.01,0,.7,false)} if(!ok){fail=`stuck going to ${t} at ${T.pos().map(x=>x.toFixed(2))}`;break}} for(let i=0;i<60&&!fail;i++)T.step(.01,0,0,false); const c=T.pos(); if(!fail&&Math.abs(c[2]-want)>.12)fail=`height ${c[2].toFixed(2)} wanted ${want}`; o.push((fail?'FAIL ':'ok   ')+n+' '+fail)} 
  if(!first)return o;
  const blocked=(n,s,to,bad)=>{T.put([...s,0]);T.aim(...to);for(let i=0;i<700;i++)T.step(.01,0,1,false);const c=T.pos();o.push((bad(c)?'FAIL ':'ok   ')+n+' '+c.map(x=>x.toFixed(2)))};
@@ -67,4 +67,4 @@ if(process.argv[3]!=='nowalk'){const res=await p.evaluate(([W,first])=>{const o=
 if(wantShots){await p.addStyleTag({content:'#ui,#load,#map,#pads,#st,#sit,#tip,#who,#x{display:none!important}'});
 await p.waitForFunction('T.full',null,{timeout:120000});   // the pictures arrive after the start
 for(const [n,v] of Object.entries(VIEWS)){if(only.length&&!only.includes(n))continue; await p.evaluate(v=>{T.pause=true;window.__v=v;const f=T.view;f(...v);if(!window.__h){window.__h=1;const raf=()=>{T.view(...window.__v);requestAnimationFrame(raf)};raf()}},v); await p.waitForTimeout(350); await p.screenshot({path:`out/f_${n}.png`})}}
-if(er.length)process.exitCode=1; console.log('page errors',er); await b.close()})()
+if(er.length)process.exitCode=1; console.log('page errors',er); await b.close(); sv?.close()})()

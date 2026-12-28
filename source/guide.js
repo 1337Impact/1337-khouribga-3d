@@ -55,11 +55,11 @@ export function* search(g,from,to,far=CLOSE,avoid=null,most=25e3){
   return {way:out,there:!!end,n}}
 
 // ---------------------------------------------------------------- the walk
-const $=s=>document.querySelector(s), WORK=5, RUN=6;   // milliseconds of search a frame, metres from which it is worth to run
+const $=s=>typeof document!=='undefined'?document.querySelector(s):null, WORK=5, RUN=6;   // milliseconds of search a frame, metres from which it is worth to run
 let h=null, ground=null, goal=null, job=null, way=[], at=0, state='', free=0, stuck=0, best=1e9, tries=0, avoid=[], since=0, there=false, shown='';
 export const on=()=>state!=='', now=()=>({state,way,at,goal,there,h});
 // h: solid, dyn, water, block, me() as [x,y,z], yaw(), turn(yaw,pitch) to add to where you look, pitch(), who(id) with {x,y,z,car} or null while there is no news, or undefined when they are gone, open(door), say(text), touch
-export function init(hooks){h=hooks; ground=new Ground(h); $('#to').onclick=e=>{e.currentTarget.blur(); stop()}}
+export function init(hooks){h=hooks; ground=new Ground(h); const e=$('#to'); if(e)e.onclick=ev=>{ev.currentTarget.blur(); stop()}}
 export function go(id,name){stop(); goal={id,name,x:0,y:0,z:0,far:CLOSE}; state='seek'; avoid=[]; tries=0; free=0; if(!aim()||!plan())return; show()}
 export function stop(say){if(!state)return; state=''; job=null; way=[]; goal=null; if(say)h.say(say); show()}
 export const looked=()=>{free=1.5};   // you look around while your feet go on
@@ -96,5 +96,5 @@ export function steer(dt){if(!state)return null; const m=h.me();
 function end(){if(there&&(moved()<.4||tries>3))greet(); else if(there||moved()>1.2)tries+=there?.5:0,state='seek',plan(); else{const n=goal.name; stop(`This is as close as you can get to ${n}`)}}   // they went on while you came
 function face(dx,dy,dt,pitch){if(Math.hypot(dx,dy)<.05)return; const k=1-Math.exp(-dt*5), t=turn(Math.atan2(-dx,dy)-h.yaw())*k, most=dt*3.4; h.turn(Math.max(-most,Math.min(most,t)),(pitch-h.pitch())*k*.6)}
 // the line at the bottom. names come from strangers, so they are only ever set as text
-function show(){const e=$('#to'), s=!state?'':state==='greet'?`You are with ${goal.name}`:`Walking to ${goal.name}`, far=state&&state!=='greet'&&goal.now?Math.round(goal.dist)+' m':'', all=s+far; if(all===shown)return; shown=all; document.body.classList.toggle('guided',!!s); e.hidden=!s; if(!s)return;
+function show(){const e=$('#to'); if(!e)return; const s=!state?'':state==='greet'?`You are with ${goal.name}`:`Walking to ${goal.name}`, far=state&&state!=='greet'&&goal.now?Math.round(goal.dist)+' m':'', all=s+far; if(all===shown)return; shown=all; document.body.classList.toggle('guided',!!s); e.hidden=!s; if(!s)return;
   e.children[0].textContent=s; e.children[1].textContent=far; e.children[2].textContent=state==='greet'?'':h.touch?'Tap to stop':'Move to stop'}

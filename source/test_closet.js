@@ -1,25 +1,26 @@
 // node test_closet.js after bash pack2.sh --page. Use an isolated phone-sized page
 // and delay character requests so a foreground download is easy to spot.
-const {chromium}=require('playwright'), assert=require('node:assert/strict'), path=require('node:path');
+const assert=require('node:assert/strict'), path=require('node:path'), fs=require('node:fs'), {startSiteServer,launchBrowser,campusUrl}=require('./test_lib.js');
 (async()=>{
-  const browser=await chromium.launch({args:['--ignore-gpu-blocklist','--enable-unsafe-swiftshader']});
+  const requested=new Set(), errors=[];
+  const srv=await startSiteServer();
+  const browser=await launchBrowser();
   try{
     const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
-    const requested=new Set(), errors=[];
     p.on('pageerror',e=>errors.push(e.message));
-    await p.route('http://localhost/**',async r=>{
+    await p.route(srv.url+'/**',async r=>{
       const file=new URL(r.request().url()).pathname;
       if(file.includes('/people_')){
         const name=path.basename(file).split('.')[0];
         if(requested.has(name))errors.push('Repeated download of '+name);
         requested.add(name);
-        await new Promise(resolve=>setTimeout(resolve,100))
+        await new Promise(resolve=>setTimeout(resolve,25));
       }
-      await r.fulfill({path:path.join(__dirname,'out/site',file==='/'?'index.html':file)})
+      return r.continue();
     });
     const has=name=>requested.has('people_'+name);
     await p.addInitScript(()=>localStorage.character=JSON.stringify({look:0,style:null}));
-    await p.goto('http://localhost/');
+    await p.goto(campusUrl(srv.url,{offline:false}));
     await p.waitForFunction(()=>window.T?.ready,null,{timeout:120000});
     await p.waitForFunction(()=>document.querySelector('#look').style.getPropertyValue('--thumbs'));
     assert.deepEqual([...requested].filter(n=>/^people_body_\d+$/.test(n)),['people_body_0']);
@@ -56,5 +57,5 @@ const {chromium}=require('playwright'), assert=require('node:assert/strict'), pa
     await p.tap('[data-t=look]'); await p.tap('.end .go'); assert.equal(await p.evaluate(()=>heard.length),1);
     assert.deepEqual(errors,[]);
     console.log('ok   first character, lazy tabs and rapid switching')
-  }finally{await browser.close()}
+  }finally{await browser.close(); await srv.close()}
 })()

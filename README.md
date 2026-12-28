@@ -75,6 +75,7 @@ Contributions are welcome! Whether you are fixing a bug, improving WebGL perform
    ```bash
    node test.mjs          # Fast, change-aware parallel tests
    node test.mjs --unit   # Instant Node unit tests
+   node test.mjs --fast   # Unit tests + headless 3D physics/guide/drive/cats sims
    node test.mjs --all    # Full pre-merge verification
    ```
 4. **Open a Pull Request**:
@@ -82,7 +83,7 @@ Contributions are welcome! Whether you are fixing a bug, improving WebGL perform
    - Never commit `source/out/`, videos, keys, or tokens.
    - PRs from branches in this repository automatically receive a live preview URL on Cloudflare Pages.
 
-Before making non-trivial changes, please read **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** and **[CLAUDE.md](CLAUDE.md)** (file boundaries and fragile invariants).
+Before making non-trivial changes, please read **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** and **[AGENTS.md](AGENTS.md)** (file boundaries and fragile invariants).
 
 ## Credits & Notice
 

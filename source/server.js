@@ -94,6 +94,7 @@ export class Campus extends DurableObject{
     if(localAbuse(text))return 'block';
     this.timeouts??=new ChatTimeouts(this.ctx.storage.sql);
     if(this.timeouts.review(visitor,false,sent,Date.now()))return 'timeout';
+    if(this.env.TEST_MODERATION==='local')return 'allow';
     try{
       const limits=this.env.JEV_LIMITS, network=this.ctx.getTags(ws)[0]||'unknown';
       const allowed=await limits.get(limits.idFromName('moderation')).reserve(visitor,network);
@@ -173,10 +174,11 @@ export class Campus extends DurableObject{
     // a random character, and nobody gets a twin while other characters are free. whoever chose one, or lost the connection, says which
     const count=Array(LOOKS).fill(0); for(const p of used)count[p.look]++; const least=Math.min(...count), free=count.flatMap((n,i)=>n===least?[i]:[]);
     const look=known(o.look)?o.look:free[Math.floor(Math.random()*free.length)];
-    const p={id,look,style:known(o.look)?tidy(o.style):null,name:this.anon(),mic:false,at:null}, chess=this.boards.back(key,id,p.name,Date.now());   // whoever lost the connection in a game of chess gets the seat back
+    const name=clean(o.name), keepAnon=ANON.test(name)&&!used.some(q=>q.name===name);
+    const p={id,look,style:known(o.look)?tidy(o.style):null,name:keepAnon?name:this.anon(),mic:false,at:null}, chess=this.boards.back(key,id,p.name,Date.now());   // whoever lost the connection in a game of chess gets the seat back
     ws.send(JSON.stringify({t:'welcome',id,look,style:p.style,name:p.name,people:used.map(open),lift:this.news(),cars:this.cars.list(),disco:news(this.show,Date.now()),pets:this.pets.list(Date.now(),Date.now()),chess:this.boards.list(),npc:this.staff.list()})); this.keep(ws,{...p,key}); this.tell({t:'join',p},ws); this.chess(chess);
     // Let visitors walk under a safe name while we check their chosen one.
-    const name=clean(o.name), visitor=this.all.get(ws), wallet=secret(o.bank);
+    const visitor=this.all.get(ws), wallet=secret(o.bank);
     // Resolve the browser identity before any chat decision, even if D1 is offline.
     const identity=who(wallet?o.bank:key||crypto.randomUUID()).then(id=>{
       visitor.chatId=id;
@@ -185,7 +187,7 @@ export class Campus extends DurableObject{
       return id;
     });
     this.pending.set(ws,{ready:identity,depth:0});
-    return Promise.all([this.purse(ws,wallet?identity:null),identity,name&&this.review(ws,visitor,'displayName',name)])}
+    return Promise.all([this.purse(ws,wallet?identity:null),identity,name&&name!==p.name&&this.review(ws,visitor,'displayName',name)])}
   move(ws,p,b){const d=new DataView(b), at=[d.getFloat32(0,true),d.getFloat32(4,true),d.getFloat32(8,true),d.getInt16(12,true),d.getInt8(14),d.getUint8(15)]; if(!at.slice(0,3).every(v=>Math.abs(v)<2000))return; const f=p.at?.[5]; p.at=at; if(f!==at[5])this.keep(ws,p); this.moved.add(ws); this.wake(); if(p.bank&&p.tour!==ALL&&!(at[5]&4))this.walks(ws,p,at)}
   wake(){if(this.timer===null){this.last=Date.now(); this.timer=setTimeout(()=>this.tick(),TICK)}}
   tick(){const now=Date.now(), L=this.lift; let dt=Math.min(1,(now-this.last)/1000); this.last=now;
