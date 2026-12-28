@@ -7,7 +7,7 @@ import * as sky from './sky.js';
 import {groove} from './people.js';
 const BPM=118, BARS=32, PAD=.5, LEN=BARS*240/BPM;   // audio/disco.mp3, see disco.py
 const BALLS=[[22.4,7.8,4.05,.45],[35,7.8,14.25,.3]], GRID=12.6;   // plan metres and radius: the entrance hall and the stage on floor 3. the light also acts as if one hung every GRID metres, and both of these lie on that grid
-const TV={x:40.1,y:7.8,z:13.5,w:5.5,h:1.8,px:[1280,720]}, FILM=TV.h*16/9;   // the stage screen in furn.py. the film stands in its middle
+export const TV={x:40.1,y:7.8,z:13.5,w:5.5,h:1.8,px:[1280,720]}, FILM=TV.h*16/9;   // the stage screen in furn.py. the film stands in its middle
 const TAU=Math.PI*2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), smooth=t=>t*t*(3-2*t);
 
 // ---------------------------------------------------------------- the light
@@ -138,4 +138,4 @@ export function pools(q,n){const b=tick.value; if(D[3])return [b*.12+q*.05,1]; c
 export function shade(k){if(!X)return; const d=k*smooth(on); if(d===0&&dark===0)return; dark=d; D[0]=d; dim.value=1-.66*d*(.1+.9*sky.now.sun);   // at night the fountains have lamps of their own
   sky.dim(d); if(k)aim()}
 export const alive=()=>on>0;
-export const S={get on(){return on},get show(){return show},get apart(){return own!==null},get film(){return film},get loop(){return !!src},get buf(){return buf},get at(){return show?played():null},D,LEN};
+export const S={get on(){return on},get show(){return show},get all(){return all},get left(){return all?.left!=null?all.left-after(all):null},get apart(){return own!==null},get film(){return film},get loop(){return !!src},get buf(){return buf},get at(){return show?played():null},D,LEN};

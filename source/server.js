@@ -18,9 +18,9 @@ import {ChatTimeouts} from './chat_timeout.js';
 import {JevBudget} from './jev_budget.js';
 import {localAbuse} from './local_abuse.js';
 import {moderate} from './moderation.js';
-import {mix,news} from './show.js';
+import {mix,news,knob,atScreen,PRICE,TIME} from './show.js';
 import {WIDE} from './mix.js';
-import {Bank,secret,who,visit,work,played,went,spend,counts,placeAt,inside,ALL,MINUTE,GAP,SAVE,STAY,WALK,MAC_DAY,PAY} from './bank.js';
+import {Bank,secret,who,visit,work,played,went,spend,refund,counts,placeAt,inside,ALL,MINUTE,GAP,SAVE,STAY,WALK,MAC_DAY,PAY} from './bank.js';
 import CAT from './items.json';
 const MAX=32, TICK=80, POS=16, GONE=150e3, REACH=WIDE+12, STUN=[{urls:'stun:stun.cloudflare.com:3478'}], DESK=32;
 const ANON=/^user_[a-z]{4}$/, known=n=>Number.isInteger(n)&&n>=0&&n<LOOKS, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words. REACH: no voice goes further than WIDE, and news is late, so a little more
@@ -51,7 +51,7 @@ export class Campus extends DurableObject{
     const {0:mine,1:ws}=new WebSocketPair(); this.sweep();
     if(this.ctx.getWebSockets().filter(w=>w.readyState===1).length>=MAX){ws.accept(); ws.close(4001,'full')} else this.ctx.acceptWebSocket(ws,[network]);
     return new Response(null,{status:101,webSocket:mine})}
-  // disco mode: what plays and since when, see show.js. nothing a visitor sends may ever end up here
+  // disco mode: what plays and since when, see show.js. what a visitor sends comes here only through party() and dj() below
   async disco(o){const now=Date.now(); if(o){this.show=mix(this.show,o,now); if(this.show)await this.ctx.storage.put('show',this.show); else await this.ctx.storage.delete('show'); if(this.show)this.say(this.pets.clear()); this.tell({t:'disco',s:news(this.show,now)})}
     return {people:this.all.size,show:news(this.show,now)}}
   // everybody except one
@@ -182,6 +182,7 @@ export class Campus extends DurableObject{
     else if(o.t==='npc')this.npc(o.no===true?this.staff.stop(p.id,Date.now()):this.staff.want(p.id,o.i,o.n,id=>this.spot(id),Date.now()))
     else if(o.t==='chat'){const text=say(o.text); if(text&&this.chatOk(ws))return this.review(ws,p,'chat',text)}
     else if(o.t==='buy')await this.buy(ws,p,o);
+    else if(o.t==='dj')await this.dj(p,o);
     else if(o.t==='mac')await this.mac(ws,p,o);
     else if(o.t==='rich')await this.rich(ws,p);
     else if(o.t==='rtc')this.rtc(ws,p,o);
@@ -222,7 +223,7 @@ export class Campus extends DurableObject{
   post(ws,o){try{ws.send(JSON.stringify(o))}catch{}}
   // the wallet of somebody who came in. their page alone hears what the day pays, everybody hears how much they have
   async purse(ws,identity){try{if(!this.bank||!identity)throw null; const id=await identity, now=Date.now(), {w,born}=await this.bank.open(id,now,()=>this.birthOk()); let v=w, paid=born?[['start',w.dh]]:[]; if(!born){const r=await this.bank.change(id,visit,now); v=r.w; if(r.n)paid=[['day',r.n]]}
-      const p=this.all.get(ws); if(!p)return this.away(id); p.bank=id; p.tour=v.s.tour; this.post(ws,{t:'purse',dh:v.dh,s:v.s,paid}); this.worth(id,v,ws); this.label(p)}
+      const p=this.all.get(ws); if(!p)return this.away(id); p.bank=id; p.tour=v.s.tour; this.post(ws,{t:'purse',dh:v.dh,s:v.s,paid}); this.worth(id,v,ws); this.label(p); if(this.isDj(p))this.post(ws,{t:'dj',mine:true})}
     catch(e){if(e)console.error('wallet',e.message); this.post(ws,{t:'purse',dh:null})}}
   // everybody hears the new balance. the same person can be here twice
   worth(id,w,but){for(const [ws,p] of this.all)if(p.bank===id){p.dh=w.dh; p.tour=w.s.tour; this.keep(ws,p); this.tell({t:'dh',id:p.id,dh:w.dh},but)}}
@@ -239,7 +240,18 @@ export class Campus extends DurableObject{
       const list=await this.best.list; this.post(ws,{t:'rich',list:list.map(r=>[r.name,r.dh,r.id===p.bank?1:0]),place:login(p)?1+await this.bank.above(p.dh):0})}catch(e){console.error('wallet list',e.message)}}
   // the tour. a place counts after a moment in it, and the next one not before anybody could have come there
   walks(ws,p,at){const now=Date.now(), i=placeAt(...at), s=this.stays.get(ws)??{i:-1,t:0,last:0}; this.stays.set(ws,s); if(i!==s.i){s.i=i; s.t=now} if(i<0||p.tour>>i&1||now-s.t<STAY||now-s.last<WALK)return; s.last=now; p.tour|=1<<i; this.keep(ws,p); this.give(ws,p,'tour',went(i),{i})}
-  async buy(ws,p,o){const i=typeof o.item==='string'&&Object.hasOwn(CAT.items,o.item)?CAT.items[o.item]:null; let ok=false; if(i&&p.bank&&this.purseOk(ws))try{const {w,did}=await this.bank.change(p.bank,spend(i.price),Date.now()); ok=did; this.post(ws,{t:'bought',q:o.q,ok,dh:w.dh}); if(did)this.worth(p.bank,w,ws); return}catch(e){console.error('wallet buy',e.message)} this.post(ws,{t:'bought',q:o.q,ok:false})}
+  // a visitor pays for ten minutes of disco for everybody. the money goes first, and only then the lights. selling: one buyer at a time, because the database takes a moment and two would both pay
+  async party(ws,p,o){const no=(why,dh)=>this.post(ws,{t:'bought',item:'disco',q:o.q,ok:false,why,...(dh!==undefined&&{dh})}), busy=()=>!!news(this.show,Date.now()), a=p.at;
+    if(!p.bank||!this.purseOk(ws))return no('down'); if(!a||a[5]&4||this.cars.sits(p.id)||!atScreen(...a))return no('far'); if(this.selling||busy())return no('busy'); this.selling=true;
+    try{const by=p.bank, who=p.name, {w,did}=await this.bank.change(by,spend(PRICE),Date.now()); if(!did)return no('poor',w.dh);
+      let on=false, why='busy'; if(!busy())try{why='down'; const k=knob(o); await this.disco({on:true,minutes:TIME,by,who,song:k?.song??null,from:k?.from}); on=true}catch(e){console.error('disco',e.message); this.show=null; this.tell({t:'disco',s:null})}
+      if(!on){const r=await this.bank.change(by,refund(PRICE),Date.now()); no(why,r.w.dh); return this.worth(by,r.w,ws)}   // whoever runs the campus was faster, or the room could not keep it
+      this.post(ws,{t:'bought',item:'disco',q:o.q,ok:true,dh:w.dh}); this.worth(by,w,ws); for(const [s,q] of this.all)if(q.bank===by)this.post(s,{t:'dj',mine:true})}
+    catch(e){console.error('wallet disco',e.message); no('down')} finally{this.selling=false}}
+  isDj(p){return !!p.bank&&this.show?.by===p.bank&&!!news(this.show,Date.now())}
+  // the DJ turns a knob. everybody hears it, so never more than 8 at once and then one a second
+  async dj(p,o){const k=knob(o), now=Date.now(); if(!k||!this.isDj(p))return; const b=this.knobs??={n:8,t:now}; b.n=Math.min(8,b.n+Math.max(0,now-b.t)/1e3); b.t=now; if(b.n<1)return; b.n--; await this.disco(k)}
+  async buy(ws,p,o){if(o.item==='disco')return this.party(ws,p,o); const i=typeof o.item==='string'&&Object.hasOwn(CAT.items,o.item)?CAT.items[o.item]:null; let ok=false; if(i&&p.bank&&this.purseOk(ws))try{const {w,did}=await this.bank.change(p.bank,spend(i.price),Date.now()); ok=did; this.post(ws,{t:'bought',q:o.q,ok,dh:w.dh}); if(did)this.worth(p.bank,w,ws); return}catch(e){console.error('wallet buy',e.message)} this.post(ws,{t:'bought',q:o.q,ok:false})}
   // a game of chess ended. nobody gets money for a game against themselves
   game(seats,won,how,moves,ms){if(!this.bank||!counts(how,moves,ms))return; const P=seats.map(id=>{const ws=id&&this.find(id); return ws?[ws,this.all.get(ws)]:null}); if(P[0]?.[1].bank&&P[0][1].bank===P[1]?.[1].bank)return; P.forEach((q,s)=>{if(q?.[1].bank)this.give(...q,s===won?'win':'chess',played(s===won))})}
   // somebody works at an iMac. the page says so after every minute, and this clock counts. on: still there, idle: but does nothing, without on: stood up. ago: how many ms ago that was, if the line was broken. more: this sitting began before the line broke
