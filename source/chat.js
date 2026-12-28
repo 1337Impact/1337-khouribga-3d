@@ -173,11 +173,14 @@ export function init(hooks){
     }).observe(log);
   }
   input.addEventListener('focus',()=>{if(!opened)open(false)});
-  input.addEventListener('blur',()=>{if(opened)close(false)});
+  input.addEventListener('blur',e=>{if(opened&&!(e.relatedTarget&&box.contains(e.relatedTarget)))close(false)});
   input.addEventListener('input',()=>{sync(); look()});
   input.addEventListener('click',look);
   input.addEventListener('keyup',e=>{if(/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key))look()});
   list.addEventListener('pointerdown',e=>e.preventDefault());   // the text field keeps the keyboard
+  log.tabIndex=-1;   // the messages can take the focus while you read them or pick a line to copy
+  log.addEventListener('pointerdown',e=>{if(mobile)e.preventDefault(); else if(document.activeElement!==log)log.focus({preventScroll:true})});   // the field keeps the keyboard, and a click on the messages no longer closes the chat
+  log.addEventListener('pointerup',()=>{if(!mobile&&opened&&document.activeElement===log&&!String(globalThis.getSelection?.()??''))input.focus({preventScroll:true})});   // a plain click gives the keyboard back; a selection keeps it while you copy
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&away){away=0; document.title=title}});
   btn.addEventListener('pointerdown',e=>e.preventDefault());
   btn.onclick=()=>submit();
