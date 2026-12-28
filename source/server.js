@@ -45,13 +45,13 @@ export class Campus extends DurableObject{
   constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.pets=new Pets(); this.fights=new Fights(); this.boards=new Boards(); this.tables=new Tables(); this.screens=new Couches(); this.beats=null; this.staff=new Staff(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.pending=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null; this.bank=env.DB?new Bank(env.DB):null; this.bans=new Bans(env.DB); this.greeting=new WeakSet(); this.best=null; this.births={n:60,t:Date.now()}; this.purses=new WeakMap(); this.stays=new WeakMap(); this.chairs();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
     // the object sleeps while nobody moves. each socket carries its visitor, so nothing is lost
-    this.all=new Map(); for(const ws of ctx.getWebSockets()){const p=ws.deserializeAttachment(); if(p)this.all.set(ws,p)}
+    this.all=new Map(); for(const ws of ctx.getWebSockets()){const p=ws.deserializeAttachment(); if(p&&p.id!==undefined)this.all.set(ws,p)}   // {born} only: a socket that never said hello is no visitor
     ctx.blockConcurrencyWhile(async()=>{this.lift=await restoreLift(ctx.storage); this.show=await ctx.storage.get('show')??null; this.staff=new Staff(await ctx.storage.get('staff')); if(this.all.size){this.cars=new Garage(await ctx.storage.get('cars')); this.cars.wake(new Set([...this.all.values()].map(p=>p.id))); this.cars.dirty=true; this.park(); const here=new Set([...this.all.values()].map(p=>p.id)); this.boards=new Boards(await ctx.storage.get('chess'),here); this.chairs(); this.tables=new Tables(await ctx.storage.get('tables'),here); this.play([]); this.screens=new Couches(await ctx.storage.get('ps'),here); this.ps([])}})}
   async fetch(request){
     const network=await who('network:'+(request.headers.get('X-Campus-IP')||'unknown'));
-    if(this.bans.due(Date.now()))await this.bans.read(Date.now());
+    if(this.bans.due(Date.now()))await this.police();   // reads the list and drops whoever is banned and still here: a join must not reset the clock without it
     const {0:mine,1:ws}=new WebSocketPair(); this.sweep();
-    if(this.ctx.getWebSockets().filter(w=>w.readyState===1).length>=MAX){ws.accept(); ws.close(4001,'full')} else this.ctx.acceptWebSocket(ws,[network]);
+    if(this.ctx.getWebSockets().filter(w=>w.readyState===1).length>=MAX){ws.accept(); ws.close(4001,'full')} else{this.ctx.acceptWebSocket(ws,[network]); ws.serializeAttachment({born:Date.now()})}   // stamped at arrival, so a socket that never says a word is still swept
     return new Response(null,{status:101,webSocket:mine})}
   // disco mode: what plays and since when, see show.js. what a visitor sends comes here only through party() and dj() below
   async disco(o){const now=Date.now(); if(o){this.show=mix(this.show,o,now); if(this.show)await this.ctx.storage.put('show',this.show); else await this.ctx.storage.delete('show'); if(this.show)this.say(this.pets.clear()); this.tell({t:'disco',s:news(this.show,now)})}
@@ -225,7 +225,7 @@ export class Campus extends DurableObject{
   news(){return {...this.lift,t:Date.now()%2**32}}
   sayLift(now=Date.now()){this.told=now; this.tell({t:'lift',s:this.news()})}
   // a laptop that went to sleep never says goodbye. every page sends a ping, so silence means it is gone
-  sweep(){const now=this.swept=Date.now(); for(const ws of this.ctx.getWebSockets()){const a=this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime()??0, b=this.budget.get(ws)?.t??0, t=Math.max(a,b); if(t&&now-t>GONE)this.drop(ws,4003,'silent')}}
+  sweep(){const now=this.swept=Date.now(); for(const ws of this.ctx.getWebSockets()){const a=this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime()??0, b=this.budget.get(ws)?.t??0, q=ws.deserializeAttachment(), t=Math.max(a,b,q&&q.id===undefined?q.born??0:0); if(t&&now-t>GONE)this.drop(ws,4003,'silent')}}
   drop(ws,code,why){this.left(ws); try{ws.close(code,why)}catch{}}
   left(ws){const p=this.all.get(ws); this.all.delete(ws); this.moved.delete(ws); this.budget.delete(ws); this.chat.delete(ws); this.pending.delete(ws); if(!p)return; if(p.mac)this.settle(ws,p,'lost'); if(p.bank&&p.label!==login(p))this.label(p).then(()=>this.away(p.bank)); this.away(p.bank); this.hands.left(p.id); this.pets.left(p.id); this.fights.left(p.id); this.npc(this.staff.stop(p.id,Date.now())); this.tell({t:'leave',id:p.id}); for(const m of this.cars.left(p.id,Date.now()))this.tell(m); this.chess(this.boards.left(p.id,Date.now())); this.play(this.tables.left(p.id,Date.now())); this.ps(this.screens.left(p.id,Date.now())); if(!this.all.size)this.cars.empty(); this.park()}
   // ---------------------------------------------------------------- the money, see bank.js. nothing here may ever stop the room, so without the database people still meet
