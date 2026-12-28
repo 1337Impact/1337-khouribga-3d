@@ -157,6 +157,14 @@ Black tyre marks stay until you leave the page (newcomers do not see older marks
 
 ## Campus Activities
 
+### Ping pong
+
+Facing the main entrance from the pools, look to the right under the covered walkway for the blue table. Walk up to either end, face the table and press **E** or tap **Play ping pong**. Each visitor can play a local match against the bot, even when the campus is offline.
+
+Select **Serve** or press **Space** or **R** to start. Move the red paddle with your mouse, **A** and **D**, or the left and right arrows. On a phone, slide a finger anywhere across the view. The paddle follows the bounce height. Catch the ball near the edge of the paddle or sweep sideways at contact to aim a wider shot.
+
+The next serve comes automatically after each point. First to seven wins. Choose **Play again** for a rematch, or use **Leave** or **Esc** to continue walking. On a controller, use the left stick to move the paddle, **A** to serve and **B** to leave.
+
 ### Chess
 
 Every table in the playgrounds on floors 1 and 2 has a chess set, and so does one of the round tables in front of the building, right of the main door. Come close and a popup shows above the table. Press **E** to sit down, and the table waits for an opponent as long as you sit there.
