@@ -32,7 +32,8 @@ export class Tables{
   end(g,won,why){g.over={won,why,first:g.first??0}; g.again=[false,false,false,false]}
   // somebody comes to a table. the first one plays alone, with the second one a new game begins, and the next two join the game that is on. want: the side where they stand
   sit(id,key,name,i,want,now){if(!Number.isInteger(i)||i<0||i>=TABLES||want!==0&&want!==1)return []; const at=this.seat(id); if(at?.[0]===i)return []; const t=this.t[i], s=place(t.s,want); if(s<0)return [[id,{t:'play',i,no:true}],[id,this.row(i,now)]];
-    const out=at?this.leave(id,now):[], n=t.s.filter(Boolean).length; t.s[s]={id,key,name,t:now,gone:0,p:null}; if(n<2)this.start(i,n?1-side(s):side(s),now); return [...out,...this.say(i,now)]}
+    const out=at?this.leave(id,now):[], n=t.s.filter(Boolean).length, over=t.g?.over; t.s[s]={id,key,name,t:now,gone:0,p:null}; if(n<2)this.start(i,n?1-side(s):side(s),now); else if(over)this.start(i,isPool(i)?1-(over.first??0):1-over.won,now);   // joining a table whose game is over, as for a rematch, begins a new game with everybody seated
+    return [...out,...this.say(i,now)]}
   // somebody goes. a partner plays on alone. a side without anybody loses a real game
   out(i,s,now,why='left'){const t=this.t[i], g=t.g, k=side(s); t.s[s]=null; if(!t.s.some(q=>q&&!q.gone)){t.s=[null,null,null,null]; t.g=null} else if(!this.sat(t,k).length&&!g.over){if(this.real(i))this.end(g,1-k,why); else this.start(i,1-k,now)} return this.say(i,now)}
   real(i){const g=this.t[i].g; return !g.solo&&(isPool(i)?g.f.n>1:g.f.p[0]+g.f.p[1]>0)}
