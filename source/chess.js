@@ -88,6 +88,7 @@ export class Boards{
   // everything else a player can say. do: move, resign, draw, nodraw, again, time and gone
   hear(id,o,now){const at=this.seat(id); if(!at)return []; const [i,s]=at, t=this.t[i], g=t.g, say=()=>{this.dirty=true; return [...this.game(i,now),...(g.over?[[0,this.row(i)]]:[])]}; if(!g)return [];
     if(o.do==='again'){if(!g.over)return []; g.again[s]=true; if(!g.again[1-s])return say(); this.start(i,1-g.w); this.dirty=true; return [[0,this.row(i)],...this.game(i,now)]}
+    if(o.do==='gone'&&t.s[1-s]?.gone&&now-t.s[1-s].gone>=AWAY)return this.out(i,1-s,now,'gone');   // also after the game is over: the seat of whoever lost the line frees the table
     if(g.over)return []; const n=this.count(g), mine=this.turn(g)===s;
     if(o.do==='move'){if(!mine||o.n!==n)return this.game(i,now).filter(m=>m[0]===id); if(g.on&&now-g.on>=g.c[s])return this.late(g,s,i,now,say);
       const p=this.pos(i), m=typeof o.m==='string'&&find(p,o.m); if(!m)return this.game(i,now).filter(m=>m[0]===id);
@@ -96,7 +97,6 @@ export class Boards{
     if(o.do==='draw'){if(g.d===1-s){this.end(g,-1,'draw',now); return say()} if(g.d===s||n<2||g.asked[s]===n)return []; g.d=s; g.asked[s]=n; return say()}
     if(o.do==='nodraw'){if(g.d<0)return []; g.d=-1; return say()}
     if(o.do==='time'){const w=this.turn(g); return g.on&&now-g.on>=g.c[w]?this.late(g,w,i,now,say):this.game(i,now).filter(m=>m[0]===id)}
-    if(o.do==='gone'&&t.s[1-s].gone&&now-t.s[1-s].gone>=AWAY)return this.out(i,1-s,now,'gone');
     return []}
   // the time of seat s is over. against a king alone it is only a draw
   late(g,s,i,now,say){this.end(g,alone(this.pos(i).b,1-s===g.w?0:1)?-1:1-s,'time',now); return say()}
