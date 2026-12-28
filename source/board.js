@@ -59,7 +59,7 @@ export function update(){if(!app||!net?.live())return; const want=place(chair.se
   if(want&&!same(want,have)){if(!same(want,asked)||T-askedAt>4000){asked=want; askedAt=T; net.send({t:'chess',do:'sit',...want})}}
   else if(!want&&(have||asked)){if(asked!=='up'||T-askedAt>4000){asked='up'; askedAt=T; net.send({t:'chess',do:'up'})} if(!have)asked=null; if(g){g=null; hide()}}
   else if(want)asked=want;
-  if(g&&!g.over&&have){const w=pos.t; if(!sent&&g.run&&left(w)<=0&&T-poked>1500){poked=T; net.send({t:'chess',do:'time'})} if(away()>=AWAY&&T-poked>1500){poked=T; net.send({t:'chess',do:'gone'})}}
+  if(g&&have){const w=pos.t; if(!g.over&&!sent&&g.run&&left(w)<=0&&T-poked>1500){poked=T; net.send({t:'chess',do:'time'})} if(away()>=AWAY&&T-poked>1500){poked=T; net.send({t:'chess',do:'gone'})}}
   if(open)paint()}
 // milliseconds left for white or black, and how long the other one is away
 const left=w=>{const q=mine()?.s??0, s=w===side()?q:1-q; return Math.max(0,g.c[s]-(g.run&&!g.over&&pos.t===w?now()-at:0))}, away=()=>{const q=mine(), v=q&&g.gone[1-q.s]; return v?v+now()-at:0};
