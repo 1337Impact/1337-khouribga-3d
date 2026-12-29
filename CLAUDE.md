@@ -8,10 +8,10 @@ Two agents work on this repository. One owns the main building. The other owns t
 
 1. Edit only the files you own.
 2. Make only small changes to shared files. Pull main before you touch them.
-3. Work on your own branch and merge into main often.
+3. Work on your own branch, start it from `staging` and merge into `staging` often.
 4. Only the main building agent commits `site` and `model/1337_khouribga.blend`. The outside agent builds its own previews in `source/out`, which stays out of git.
 5. Nobody changes the origin, the axes or the scale.
-6. A merge into main goes live by itself. Every pull request gets a test link first, so test there before you merge.
+6. Open pull requests against `staging`. Every one gets a test link, so test there before you merge. A merge into `staging` goes to https://staging.1337-campus.benkhattab.com. A merge into `main` goes live by itself, so only `staging` is merged into `main`, after it was tested there. `docs/DEPLOYMENT.md` explains the release.
 
 ## Who owns what
 
@@ -31,7 +31,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 * Chess: `source/chess.js`, `source/board.js`, `source/pieces.js`, `source/test_chess.mjs`
 * Pool and table football: `source/pool.js`, `source/foos.js`, `source/tables.js`, `source/play.js`, `source/felt.js`, `source/stance.js`, `source/test_tables.mjs`, and `source/games.js`, which puts them next to chess
 * The PlayStations: `source/ps.js`, `source/gamer.js`, `source/tv.js`, `source/couch.js`, `source/ps`, `source/test_ps.js`, `source/test_ps.mjs`
-* `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`, `redirect`, `functions`, `rooms`, `.github`
+* `site`, `model`, `plan`, `README.md`, `wrangler.jsonc`, `wrangler.staging.jsonc`, `redirect`, `functions`, `rooms`, `.github`
 
 **Outside agent.** The ground, pool, fountains, trees, sky, louvres, tower and all other buildings.
 
