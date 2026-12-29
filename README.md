@@ -88,6 +88,10 @@ Contributions are welcome! Whether you are fixing a bug, improving WebGL perform
 
 Before making non-trivial changes, please read **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)** and **[CLAUDE.md](CLAUDE.md)** (file boundaries and fragile invariants).
 
+## License
+
+The project's original code and documentation are available under the [MIT License](LICENSE). Third-party assets, fonts, data, and libraries retain their own licenses and usage restrictions.
+
 ## Credits & Notice
 
 3D assets come from BlendSwap (iMac, furniture, vehicles), Sketchfab (cats), MakeHuman, and the CMU Motion Capture Database—see **[CREDITS.md](CREDITS.md)** for full attribution and licenses. Several assets (including the cats and iMac models) do not permit commercial use, and campus murals are based on photos of other artists' work.
