@@ -33,6 +33,7 @@ const TASKS = {
   'unit:ban':    {cmd: ['node', 'test_ban.mjs'], type: 'unit'},
   'unit:tabs':   {cmd: ['node', 'test_tabs.mjs'], type: 'unit'},
   'unit:fair':   {cmd: ['node', 'test_fair.mjs'], type: 'unit'},
+  'unit:door':   {cmd: ['node', 'test_door.mjs'], type: 'unit'},
   'unit:visitor': {cmd: ['node', 'test_visitor.mjs'], type: 'unit'},
   'unit:trail':  {cmd: ['node', 'test_trail.mjs'], type: 'unit'},
   'unit:lift':   {cmd: ['node', 'test_lift.mjs'], type: 'unit'},
@@ -113,7 +114,7 @@ const GROUPS = {
   closet: ['closet:ui', 'net:look'],
   chat: ['unit:chat', 'net:chat'],
   tabs: ['unit:tabs', 'net:tabs'],
-  fair: ['unit:fair', 'net:fair'],
+  fair: ['unit:fair', 'unit:door', 'net:fair'],
   lift: ['unit:lift', 'walk:0', 'net:lift'],
   shake: ['unit:shake', 'net:shake'],
   fight: ['unit:fight', 'net:fight', 'npc'],
@@ -214,7 +215,7 @@ const RULES = [
 
   // Multiplayer features
   [/^source\/(chat|ping)\.js$/, ['net:chat']],
-  [/^source\/(fair|goals|ground)\.(js|json|mjs)$/, ['net:fair', 'net:drive', 'net:go', 'signs']],
+  [/^source\/(fair|goals|ground|door)\.(js|json|mjs)$/, ['net:fair', 'net:drive', 'net:go', 'signs']],
   [/^source\/voice\.js$/, ['voice:sim', 'net:voice', 'net:radius']],
   [/^source\/lift\.js$/, ['walk:0', 'drive:routes', 'net:lift']],
   [/^source\/(chess|board|pieces)\.js$/, ['net:chess', 'net:sit']],

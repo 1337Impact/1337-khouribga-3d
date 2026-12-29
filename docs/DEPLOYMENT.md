@@ -55,6 +55,10 @@ All rooms in a deployment share one `JevLimits` Durable Object. Each Jev request
 
 The Worker rejects obvious insults and timed-out submissions before reserving capacity. If limits are reached or the limiter is unavailable, the submission stays private. Clearing a display name is always local. Browser storage can be cleared and IPs can change, so retain a provider spending cap as well.
 
+#### Limits per address
+
+`functions/ws.js` asks a `Door` Durable Object, one for each address, before it opens a room. One address may open 300 lines at once and 2 more a second in all rooms together, and gets status 429 after that. It holds at most 20 of the 32 places in a room. For IPv6 the first 64 bits count as one address. Both numbers are high because a whole school shares one address. If the `Door` is unavailable, visitors still come in. The numbers stand in `source/door.js`. The setting `TEST_MOVES` switches off the check against flying. Never set it in Cloudflare.
+
 #### Rooms Behaviour & Rollbacks
 
 - Every merge to `main` redeploys `1337-campus-rooms`, briefly disconnecting active visitors (clients reconnect automatically).

@@ -3,14 +3,14 @@
   "main": "../source/server.js",
   "compatibility_date": "2026-01-01",
   "workers_dev": false,
-  "durable_objects": { "bindings": [{ "name": "CAMPUS", "class_name": "Campus" }, { "name": "JEV_LIMITS", "class_name": "JevLimits" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Campus"] }, { "tag": "v2", "new_sqlite_classes": ["JevLimits"] }],
+  "durable_objects": { "bindings": [{ "name": "CAMPUS", "class_name": "Campus" }, { "name": "JEV_LIMITS", "class_name": "JevLimits" }, { "name": "DOOR", "class_name": "Door" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Campus"] }, { "tag": "v2", "new_sqlite_classes": ["JevLimits"] }, { "tag": "v3", "new_sqlite_classes": ["Door"] }],
   // the wallets, see source/bank.js. the test links have a database of their own, so a test never touches real money
   "d1_databases": [{ "binding": "DB", "database_name": "1337-wallets", "database_id": "d2cdc64d-89be-4ace-b215-cacc75457749" }],
   // the rooms of the test links, a Worker of its own named 1337-campus-rooms-test
   "env": {
     "test": {
-      "durable_objects": { "bindings": [{ "name": "CAMPUS", "class_name": "Campus" }, { "name": "JEV_LIMITS", "class_name": "JevLimits" }] },
+      "durable_objects": { "bindings": [{ "name": "CAMPUS", "class_name": "Campus" }, { "name": "JEV_LIMITS", "class_name": "JevLimits" }, { "name": "DOOR", "class_name": "Door" }] },
       "d1_databases": [{ "binding": "DB", "database_name": "1337-wallets-test", "database_id": "46744cf9-0dd7-4375-bba5-3275e7d79794" }]
     }
   }

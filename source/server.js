@@ -20,6 +20,7 @@ import {localAbuse} from './local_abuse.js';
 import {moderate} from './moderation.js';
 import {Bans} from './ban.js';
 import {Fair} from './fair.js';
+import {knock,line,FULL} from './door.js';
 import {mix,news,knob,atScreen,PRICE,TIME} from './show.js';
 import {WIDE} from './mix.js';
 import {Bank,secret,who,visit,work,played,went,spend,refund,counts,placeAt,inside,ALL,MINUTE,GAP,SAVE,STAY,WALK,MAC_DAY,PAY} from './bank.js';
@@ -28,10 +29,15 @@ const MAX=32, HOME=20, MUTE=20e3, TICK=80, POS=16, GONE=150e3, REACH=WIDE+12, ST
 // HOME: how many of the 32 places one address can take. a school shares one address, so whoever comes after that lands in the next room, and a script cannot fill a room alone. MUTE: how long a line may stay open without a hello
 const ANON=/^user_[a-z]{4}$/, known=n=>Number.isInteger(n)&&n>=0&&n<LOOKS, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words. REACH: no voice goes further than WIDE, and news is late, so a little more
 const clean=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,18).trim();
-// one connection at home owns 2^64 addresses of the new kind, so only the first half counts
-const line=ip=>{if(!ip.includes(':'))return ip; if(ip.includes('.'))return ip.slice(ip.lastIndexOf(':')+1); const [a,b='']=ip.split('::'), A=a.split(':').filter(Boolean), B=b.split(':').filter(Boolean); return [...A,...ip.includes('::')?Array(Math.max(0,8-A.length-B.length)).fill('0'):[],...B].slice(0,4).map(v=>parseInt(v,16).toString(16)).join(':')};
 const open=({key,bank,chatId,tour,mac,label,...q})=>q, login=p=>ANON.test(p.name)?null:p.name;   // what others may know of a visitor. never which wallet is theirs, only how much is in it
 const say=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,200).trim();
+
+// One object for each address, so a new room does not help. it lives only while somebody knocks, and writes down a bucket only when it runs low
+export class Door extends DurableObject{
+  constructor(ctx,env){super(ctx,env); this.b=null; ctx.blockConcurrencyWhile(async()=>{this.b=await ctx.storage.get('b')??null})}
+  async knock(){const now=Date.now(), {ok,...b}=knock(this.b,now); this.b=b; if(ok&&b.n<FULL/2){this.ctx.storage.put('b',b); if(!await this.ctx.storage.getAlarm())this.ctx.storage.setAlarm(now+600e3)} return ok}
+  alarm(){return this.ctx.storage.deleteAll()}
+}
 
 // nobody reaches this Worker from outside. only functions/ws.js of the website does
 export default {fetch:()=>new Response('Not found',{status:404})};
@@ -220,11 +226,13 @@ export class Campus extends DurableObject{
   // whoever has just come back from a lost line still sits in the car, wherever that is
   fresh(ws){return Date.now()-(+this.ctx.getTags?.(ws)[1]?.slice(6)||0)<1e4}
   honest(ws,p,at){if(this.tested(ws))return true; const now=Date.now(), i=this.cars.where(p.id); if(i!==null){const [x,y,z]=Fair.at(i,this.cars.c[i].r); at[0]=x; at[1]=y; at[2]=z-.5; at[5]&=~4; this.fair.ride(p.id,x,y,z-.5,now); return true}
-    if(this.fair.walk(p.id,at,p.at,this.lift.z,now))return true; if(p.at)this.pull(ws,'legs',{t:'back',at:p.at}); return false}
+    if(this.fair.walk(p.id,at,p.at,this.lift.z,now)){this.calm(ws,'legs'); return true} if(p.at)this.pull(ws,'legs',()=>this.all.has(ws)&&this.cars.where(p.id)===null&&{t:'back',at:p.at}); return false}
   // often enough to help, and never a flood
-  pull(ws,k,m){const b=this.pulled.get(ws)??{}, now=Date.now(); this.pulled.set(ws,b); if(now-(b[k]??0)<700)return; b[k]=now; this.post(ws,m)}
+  // a page that stands still says nothing more, so the last word is always ours
+  pull(ws,k,m){const b=this.pulled.get(ws)??{t:{},late:{}}, wait=700-(Date.now()-(b.t[k]??0)); this.pulled.set(ws,b); if(wait>0){b.late[k]??=setTimeout(()=>{delete b.late[k]; const o=m(); if(o)this.pull(ws,k,()=>o)},wait); return} const o=m(); if(o){b.t[k]=Date.now(); this.post(ws,o)}}
+  calm(ws,k){const b=this.pulled.get(ws); if(b?.late[k]){clearTimeout(b.late[k]); delete b.late[k]}}
   // the news of a page about its vehicles
-  steer(ws,p,o){const now=Date.now(), free=this.tested(ws), m=this.cars.news(p.id,o,now,(r,c)=>{if(free||(c?.by===p.id||this.beside(ws,p,r[0],40)||now-(c?.rolls??0)<8e3)&&this.fair.drive(r,c?.r??null,now,this.fresh(ws)))return true; if(c?.r&&c.by===p.id)this.pull(ws,r[0],{t:'back',i:r[0],r:c.r}); return false}); if(m){this.tell(m,ws); this.park(); this.wake()}}   // at once, not with the next tick. at 100 km/h every moment counts
+  steer(ws,p,o){const now=Date.now(), free=this.tested(ws), m=this.cars.news(p.id,o,now,(r,c)=>{if(free||(c?.by===p.id||this.beside(ws,p,r[0],40)||now-(c?.rolls??0)<8e3)&&this.fair.drive(r,c?.r??null,now,this.fresh(ws))){this.calm(ws,r[0]); return true} if(c?.r&&c.by===p.id)this.pull(ws,r[0],()=>{const c=this.cars.c[r[0]]; return c?.r&&c.by===p.id&&{t:'back',i:r[0],r:c.r}}); return false}); if(m){this.tell(m,ws); this.park(); this.wake()}}   // at once, not with the next tick. at 100 km/h every moment counts
   // is somebody near a vehicle?
   beside(ws,p,i,far=15){if(this.tested(ws)||!p.at||this.fresh(ws))return true; if(!Number.isInteger(i)||i<0||i>=PARKED.length)return false; const [x,y,z]=Fair.at(i,this.cars.c[i]?.r); return Math.hypot(p.at[0]-x,p.at[1]-y)<far&&Math.abs(p.at[2]-z)<4}
   // a push counts only from a vehicle that this page moves, and only from close by
