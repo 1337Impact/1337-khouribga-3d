@@ -59,6 +59,15 @@ const game=async(p,q,i,ms,slow=61e3)=>{await p.say({t:'chess',do:'sit',i,s:0}); 
 {const n=a.all('paid').length; await game(a,c,5,'f2f3 e7e5 g2g4 d8h4',2e3); assert.equal(a.all('paid').length,n,'a game in two seconds pays nothing'); for(const w of [a,c])await w.say({t:'chess',do:'up'})}
 await game(a,c,0,'f2f3 e7e5 g2g4 d8h4'); assert.deepEqual([a.last('paid').why,a.last('paid').n],['chess',30]); assert.deepEqual([c.last('paid').why,c.last('paid').n],['win',100]);
 {const n=a.all('paid').length; await a.say({t:'chess',do:'again'}); await c.say({t:'chess',do:'again'}); await c.say({t:'chess',do:'move',m:'e2e4',n:0}); await a.say({t:'chess',do:'move',m:'e7e5',n:1}); await a.say({t:'chess',do:'resign'}); await nap(); assert.equal(a.all('paid').length,n,'two moves and a white flag pay nothing')}
+// Two tabs of one wallet cannot both join. Also check the payout guard directly.
+{const n=a.all('paid').length; room.game([a.id,a.id],0,'mate',4,61e3); await nap(); assert.equal(a.all('paid').length,n,'nor a game against yourself')}
+{const guest=await join(room,null), n=a.all('paid').length; await game(a,guest,4,'f2f3 e7e5 g2g4 d8h4'); assert.equal(a.all('paid').length,n,'nor against somebody without a wallet'); assert.equal(guest.all('paid').length,0); for(const w of [a,guest])await w.say({t:'chess',do:'up'})}
+// Standing up forfeits a qualifying game. Only the player who stayed receives the win.
+{const match=await open({DB:d1()}), white=await join(match,K), black=await join(match,L);
+ await game(white,black,3,'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7');
+ await white.say({t:'chess',do:'up'}); await nap();
+ assert.equal(white.all('paid').length,0); assert.deepEqual(black.all('paid').map(m=>[m.why,m.n]),[['win',PAY.win]]);
+ for(const w of [white,black])match.webSocketClose(w,1000)}
 // the line breaks in the middle of a sitting. the page comes back, says when it stood up, and gets what it saw
 {const M='7'.repeat(32), sit=async w=>{await w.go(16.65,7.5,5.3,49)}; let d=await join(room,M); await sit(d); await d.say({t:'mac',on:true}); wait(60500); await d.say({t:'mac',on:true}); assert.equal(d.last('mac').n,10); wait(60500); room.webSocketClose(d,1006); await nap();   // the beat of the second minute never arrived
   d=await join(room,M); await nap(); assert.equal(d.last('purse').dh,1010,'the minute that is sure'); wait(4e3); await d.say({t:'mac',more:true,ago:3e3}); await nap(); assert.deepEqual([d.last('paid').n,d.last('paid').min,d.last('paid').dh],[20,2,1020],'and the one that got lost'); assert.ok(d.last('mac').end); await d.say({t:'mac',more:true,ago:0}); await nap(); assert.equal(d.all('paid').filter(m=>m.why==='mac').length,1,'once');

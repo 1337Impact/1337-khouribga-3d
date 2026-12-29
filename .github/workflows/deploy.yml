@@ -1,33 +1,33 @@
-# Every pull request gets a test link. Every merge into main goes live.
-# Both deploy two things: the rooms where visitors meet (source/server.js), then the site.
+# Every pull request gets a test link. Every push to staging goes to https://staging.1337-campus.benkhattab.com.
+# Every merge into main goes live. All three deploy two things: the rooms where visitors meet (source/server.js), then the site.
 # The site is already built in the folder site, so this only uploads it.
 name: Deploy
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, staging]
 
 permissions:
   contents: read
   pull-requests: write   # to post the test link
 
 concurrency:
-  group: deploy-${{ github.event.pull_request.number || 'live' }}
+  group: deploy-${{ github.event.pull_request.number || github.ref_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   deploy:
-    name: ${{ github.event_name == 'pull_request' && 'Test link' || 'Live site' }}
+    name: ${{ github.event_name == 'pull_request' && 'Test link' || github.ref_name == 'staging' && 'Staging' || 'Live site' }}
     # A pull request from a fork gets no secrets, so it gets no link either.
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       # Cloudflare turns the branch name into the address. Only main is the live site.
-      BRANCH: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'main' }}
-      # The rooms of test links are a Worker of their own, so testers never meet real visitors.
-      ROOMS: ${{ github.event_name == 'pull_request' && 'test' || '' }}
+      BRANCH: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref_name }}
+      # Test links and staging each have rooms of their own, so testers never meet real visitors.
+      ROOMS: ${{ github.event_name == 'pull_request' && 'test' || github.ref_name == 'staging' && 'staging' || '' }}
       COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@v5
@@ -67,6 +67,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
+          # Staging is a Pages project of its own, and Wrangler only reads wrangler.jsonc.
+          if [ "$ROOMS" = staging ]; then cp wrangler.staging.jsonc wrangler.jsonc; fi
           npx --yes wrangler@4.177.0 pages deploy --branch "$BRANCH" --commit-hash "$COMMIT"
 
       - name: Post the test link

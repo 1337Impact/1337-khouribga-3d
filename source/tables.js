@@ -9,6 +9,8 @@ const IDLE=[240e3,60e3], ALL=[0,1,2,3];   // whoever does nothing for that long 
 export const side=s=>s%2, mate=s=>(s+2)%4;
 // where somebody new goes: to the side with fewer people, or to the side where they stand. -1 when all four places are taken
 export function place(s,want){const n=k=>(s[k]?1:0)+(s[k+2]?1:0), k=n(0)===n(1)?want:n(0)<n(1)?0:1; return s[k]?s[k+2]?-1:k+2:k}
+// the words on the popup above a table: s the four places, to where somebody new goes (place(), -1 when the table is full), n the name of the game
+export function caption(s,to,n){const names=k=>ALL.filter(p=>side(p)===k&&s[p]).map(p=>s[p][1]).join(' and '); if(to<0)return names(0)+' play '+names(1); const have=s.filter(Boolean); return !have.length?'Play '+n:have.length===1?'Play '+n+' against '+have[0][1]:s[mate(to)]?'Play with '+s[mate(to)][1]:'Play '+n+' against '+names(1-side(to))}
 // which rods of foos.js the one at place p holds: with a partner the two at their own goal or the two in front, alone all four
 export const hands=(s,p)=>s[mate(p)]?[p]:[side(p),side(p)+2];
 // whose shot it is. partners take turns, next says who of them is due
@@ -32,7 +34,8 @@ export class Tables{
   end(g,won,why){g.over={won,why,first:g.first??0}; g.again=[false,false,false,false]}
   // somebody comes to a table. the first one plays alone, with the second one a new game begins, and the next two join the game that is on. want: the side where they stand
   sit(id,key,name,i,want,now){if(!Number.isInteger(i)||i<0||i>=TABLES||want!==0&&want!==1)return []; const at=this.seat(id); if(at?.[0]===i)return []; const t=this.t[i], s=place(t.s,want); if(s<0)return [[id,{t:'play',i,no:true}],[id,this.row(i,now)]];
-    const out=at?this.leave(id,now):[], n=t.s.filter(Boolean).length; t.s[s]={id,key,name,t:now,gone:0,p:null}; if(n<2)this.start(i,n?1-side(s):side(s),now); return [...out,...this.say(i,now)]}
+    const out=at?this.leave(id,now):[], n=t.s.filter(Boolean).length, over=t.g?.over; t.s[s]={id,key,name,t:now,gone:0,p:null}; if(n<2)this.start(i,n?1-side(s):side(s),now); else if(over)this.start(i,isPool(i)?1-(over.first??0):1-over.won,now);   // joining a table whose game is over, as for a rematch, begins a new game with everybody seated
+    return [...out,...this.say(i,now)]}
   // somebody goes. a partner plays on alone. a side without anybody loses a real game
   out(i,s,now,why='left'){const t=this.t[i], g=t.g, k=side(s); t.s[s]=null; if(!t.s.some(q=>q&&!q.gone)){t.s=[null,null,null,null]; t.g=null} else if(!this.sat(t,k).length&&!g.over){if(this.real(i))this.end(g,1-k,why); else this.start(i,1-k,now)} return this.say(i,now)}
   real(i){const g=this.t[i].g; return !g.solo&&(isPool(i)?g.f.n>1:g.f.p[0]+g.f.p[1]>0)}

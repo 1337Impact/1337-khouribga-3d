@@ -75,7 +75,10 @@ export class Boards{
   sit(id,key,name,i,s,now){if(!Number.isInteger(i)||i<0||i>=TABLES||s!==0&&s!==1)return []; const at=this.seat(id); if(at&&at[0]===i&&at[1]===s)return []; const t=this.t[i]; if(t.s[s])return [[id,{t:'chess',i,no:true}],[id,this.row(i)]];
     const out=at?this.leave(id,now):[]; this.dirty=true; t.s[s]={id,key,name,t:now,gone:0}; if(t.s[1-s])this.start(i,0); return [...out,[0,this.row(i)],...this.game(i,now)]}
   // the seat gets empty. whoever leaves a real game loses it, before both have moved it just ends
-  out(i,s,now,how='left'){const t=this.t[i], g=t.g; let out=[]; this.dirty=true; t.s[s]=null; if(g){if(!g.over){const real=this.count(g)>1; this.end(g,real?1-s:-1,real?how:'early',now)} out=this.game(i,now)} t.g=null; this.at[i]=null; if(t.s[1-s]?.gone)t.s[1-s]=null; return [...out,[0,this.row(i)]]}
+  out(i,s,now,how='left'){const t=this.t[i], g=t.g; let out=[]; this.dirty=true;
+    // Settle with both players still seated so the room can check both wallets on a forfeit.
+    if(g&&!g.over){const real=this.count(g)>1; this.end(g,real?1-s:-1,real?how:'early',now)}
+    t.s[s]=null; if(g)out=this.game(i,now); t.g=null; this.at[i]=null; if(t.s[1-s]?.gone)t.s[1-s]=null; return [...out,[0,this.row(i)]]}
   leave(id,now){const at=this.seat(id); return at?this.out(...at,now):[]}
   // a lost connection. in a game the seat waits a while, because the page comes back by itself
   left(id,now){const at=this.seat(id); if(!at)return []; const [i,s]=at, t=this.t[i]; if(!t.g||t.g.over||t.s[1-s].gone)return this.out(i,s,now); this.dirty=true; t.s[s].gone=now; return this.game(i,now)}
@@ -88,6 +91,7 @@ export class Boards{
   // everything else a player can say. do: move, resign, draw, nodraw, again, time and gone
   hear(id,o,now){const at=this.seat(id); if(!at)return []; const [i,s]=at, t=this.t[i], g=t.g, say=()=>{this.dirty=true; return [...this.game(i,now),...(g.over?[[0,this.row(i)]]:[])]}; if(!g)return [];
     if(o.do==='again'){if(!g.over)return []; g.again[s]=true; if(!g.again[1-s])return say(); this.start(i,1-g.w); this.dirty=true; return [[0,this.row(i)],...this.game(i,now)]}
+    if(o.do==='gone'&&t.s[1-s]?.gone&&now-t.s[1-s].gone>=AWAY)return this.out(i,1-s,now,'gone');   // also after the game is over: the seat of whoever lost the line frees the table
     if(g.over)return []; const n=this.count(g), mine=this.turn(g)===s;
     if(o.do==='move'){if(!mine||o.n!==n)return this.game(i,now).filter(m=>m[0]===id); if(g.on&&now-g.on>=g.c[s])return this.late(g,s,i,now,say);
       const p=this.pos(i), m=typeof o.m==='string'&&find(p,o.m); if(!m)return this.game(i,now).filter(m=>m[0]===id);
@@ -96,7 +100,6 @@ export class Boards{
     if(o.do==='draw'){if(g.d===1-s){this.end(g,-1,'draw',now); return say()} if(g.d===s||n<2||g.asked[s]===n)return []; g.d=s; g.asked[s]=n; return say()}
     if(o.do==='nodraw'){if(g.d<0)return []; g.d=-1; return say()}
     if(o.do==='time'){const w=this.turn(g); return g.on&&now-g.on>=g.c[w]?this.late(g,w,i,now,say):this.game(i,now).filter(m=>m[0]===id)}
-    if(o.do==='gone'&&t.s[1-s].gone&&now-t.s[1-s].gone>=AWAY)return this.out(i,1-s,now,'gone');
     return []}
   // the time of seat s is over. against a king alone it is only a draw
   late(g,s,i,now,say){this.end(g,alone(this.pos(i).b,1-s===g.w?0:1)?-1:1-s,'time',now); return say()}

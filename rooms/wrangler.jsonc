@@ -12,6 +12,11 @@
     "test": {
       "durable_objects": { "bindings": [{ "name": "CAMPUS", "class_name": "Campus" }, { "name": "JEV_LIMITS", "class_name": "JevLimits" }, { "name": "DOOR", "class_name": "Door" }] },
       "d1_databases": [{ "binding": "DB", "database_name": "1337-wallets-test", "database_id": "46744cf9-0dd7-4375-bba5-3275e7d79794" }]
+    },
+    // the rooms of staging.1337-campus.benkhattab.com, a Worker of its own named 1337-campus-rooms-staging, so a test link never changes them
+    "staging": {
+      "durable_objects": { "bindings": [{ "name": "CAMPUS", "class_name": "Campus" }, { "name": "JEV_LIMITS", "class_name": "JevLimits" }, { "name": "DOOR", "class_name": "Door" }] },
+      "d1_databases": [{ "binding": "DB", "database_name": "1337-wallets-staging", "database_id": "c2ab35e9-8858-48f2-bfa7-3b2f5f65b3e3" }]
     }
   }
 }
