@@ -12,5 +12,7 @@ export async function onRequest({ request, env }) {
   // Overwrite any client-supplied value at the Pages edge, before the Worker hop.
   const forward=new Request(request);
   forward.headers.set('X-Campus-IP',request.headers.get('CF-Connecting-IP')||'unknown');
+  // only a server on your own computer has this setting. in the tests visitors jump from place to place, which the room refuses otherwise
+  forward.headers.set('X-Campus-Test',env.TEST_MOVES==='1'?'1':'0');
   return env.CAMPUS.get(env.CAMPUS.idFromName(room)).fetch(forward);
 }

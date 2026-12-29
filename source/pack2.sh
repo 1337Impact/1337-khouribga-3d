@@ -14,7 +14,7 @@ if [ "$1" = "--bake" ]; then
   for a in ${ATLAS:-0 1 2 3 arcade site around town home yard park}; do $PY -I bake.py out/full.blend $a ${2:-64} ${3:-2048} > out/bake_$N$a.txt 2>&1 || { tail -5 out/bake_$N$a.txt; exit 1; }; grep -a "^baked\|^mean" out/bake_$N$a.txt; done
   $PY -I light.py out ${ATLAS:-0 1 2 3 arcade site around town home yard park} 2>&1 | grep -a "range\|Error"
 fi
-[ "$1" = "--page" ] && [ -f out/shell.glb ] || { $PY -I pics.py; node squeeze.mjs; }
+[ "$1" = "--page" ] && [ -f out/shell.glb ] || { $PY -I pics.py; node squeeze.mjs; node ground.mjs; }
 ES=./node_modules/.bin/esbuild; [ -x "$ES" ] || ES="npx esbuild"
 $ES app2.js --bundle --minify --format=iife --outfile=out/app2.min.js --log-level=error & P1=$!
 $ES mac.js --bundle --minify --format=esm --loader:.css=text --outfile=out/mac.min.js --log-level=error & P2=$!   # the desktop of the iMacs, which loads when you come close to one

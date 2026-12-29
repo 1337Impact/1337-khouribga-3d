@@ -31,7 +31,7 @@ const send=o=>{if(ws?.readyState===1)ws.send(JSON.stringify(o))};
 export const sits=s=>{for(const p of all.values())if(p.spot===s)return true; return false};
 export const call=k=>send({t:'lift',k}), door=(i,on)=>send({t:'door',i,on}), chat=text=>{send({t:'chat',text}); window.watch?.('chat_sent',{people:all.size+1})};   // PostHog hears that you wrote, never what
 
-// h: sc, cam, L, dyn, warm, touch, me() with where you stand, up() stands you up, place(taken) to find a free spot, go(id,name) to walk to somebody, change() when you go on or off line, stop() opens the menu
+// h: sc, cam, L, dyn, warm, touch, me() with where you stand, up() stands you up, place(taken) to find a free spot, go(id,name) to walk to somebody, change() when you go on or off line, stop() opens the menu, back(at) puts you where the room last saw you
 export function init(hooks){h=hooks; h.cam.layers.enable(LAYER); h.cam.layers.enable(ARM);
   stroke.init({...h.pet,send,live,id:()=>me?.id??0,all:()=>all.values(),me:h.me,cam:h.cam,wake,touch:h.touch}); fists.init({...h.fight,send,live,id:()=>me?.id??0,all:()=>all.values(),me:h.me,cam:h.cam,wake,say:h.say,wall:h.wall,box:$('#pads')}); if(!able)return; document.body.classList.add('online'); h.sc.add(group);
   try{name=$('#name').value=localStorage.getItem('name')??''}catch{} room=(new URLSearchParams(location.search).get('room')??'').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,30);
@@ -48,7 +48,7 @@ const away=p=>{const m=h.me(); return Math.hypot(p.now.x-m.x,p.now.y-m.y,(p.now.
 // ---------------------------------------------------------------- the line to the server
 // a new login counts at once, also while the menu is open. asked is what the server knows, so a change during the first seconds is not lost
 // under the login: who you are now. the tick says that your login is kept
-const ELSE='You are here in another tab. Keep walking to continue in this one.', ALONE='Looking for the others. Until they answer you walk alone.';
+const ELSE='You are in another tab. Keep walking to play here.', ALONE='Looking for the others. Until they answer you walk alone.';
 function note(){const n=$('#name').value.trim(), who=n||me?.name, e=$('#iam'); $('#people p').textContent=aside?ELSE:ALONE; if(aside){e.textContent=ELSE; return} $('#log').classList.toggle('saved',!!n&&n===name); if(!who||!n&&name){e.textContent='Without a login you get a random name'; return} const b=document.createElement('b'); b.textContent=who; e.replaceChildren('You are ',b)}
 let asked=null, typing=0; function rename(){clearTimeout(typing); const n=$('#name').value.trim(); if(n!==name){name=n; try{localStorage.setItem('name',n)}catch{}} if(state==='on'&&asked!==name){asked=name; send({t:'name',name})} note()}
 // who you are. mine is what you chose in the closet, and this browser keeps it. whoever never chose gets a character from the server
@@ -73,6 +73,7 @@ let quiet=0; setInterval(()=>{if(ws?.readyState===1){if(++quiet>2)ws.close(); el
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hidden=voice.S.on; if(hidden)talk(false)} else{if(hidden)talk(true); hidden=false; if(state==='wait'&&!ws){tries=0; join()}}}); let hidden=false;   // nobody hears you while you read another tab
 function got(m){const p=all.get(m.id);
   if(m.t==='welcome'){tries=0; take=false; state='on'; skew=null; sent=''; me={id:m.id,look:m.look,style:tidy(m.style),name:m.name}; for(const q of m.people)add(q); cabin(m.lift); for(const p of all.values())p.now=where(p,0); if(body){h.sc.remove(body.root); body.free(); body=null} wake(); stroke.sync(m.pets); board.sync(m); staff.sync(m.npc); h.change(); h.place((x,y)=>some((a,b)=>Math.hypot(a-x,b-y)<1)); if(voice.S.on)send({t:'mic',on:true}); rename(); if(mine)share(); cars.clear(); for(const [i,by,r,side] of m.cars??[])cars.set(i,{by,r,side}); fleet?.sync(m.cars??[],!m.people.length); party(m.disco)}
+  else if(m.t==='back'){if(m.at)h.back(m.at); else fleet?.back(m)}   // the room did not believe a step
   else if(m.t==='park'){cars.delete(m.i); fleet?.park(m)}
   else if(m.t==='car'){for(const r of m.c){const c=cars.get(r[0]); if(c)c.r=r; else cars.set(r[0],{by:0,r})} fleet?.news(m)} else if(m.t==='seat'){const c=cars.get(m.i); if(c)c.by=m.by; else cars.set(m.i,{by:m.by,r:null}); fleet?.seat(m)} else if(m.t==='beside'){const c=cars.get(m.i); if(c)c.side=m.who; else cars.set(m.i,{by:0,r:null,side:m.who}); fleet?.beside(m)} else if(m.t==='hit')fleet?.hit(m); else if(m.t==='noise')fleet?.noise(m)
   else if(m.t==='join'){add(m.p); tell(m.p.name+' joined')} else if(m.t==='leave'){if(p){tell(p.name+' left'); leave(m.id)}}
@@ -124,7 +125,7 @@ function keys(){const v=e=>e.code==='KeyV'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e
 export function tell(text,sec=4){news.push([text,performance.now()+sec*1000]); if(news.length>3)news.shift()}
 const row=(text,kind)=>{const e=document.createElement('div'); e.textContent=text; e.className=kind; return e};
 let open=null, seen=''; function show(){const now=performance.now(), n=all.size, on=voice.S.on; news=news.filter(x=>x[1]>now);
-  const lines=[[state==='on'?n?n+1+' people here':'You are the first one here':aside?'You are here in another tab':'Playing alone. Looking for the others.','n'],...(voice.talking()?[['You','t']]:[]),...[...all.values()].filter(p=>p.mic&&voice.talking(p.id)).slice(0,5).map(p=>[p.name,'t']),...news.map(x=>[x[0],'told'])], key=JSON.stringify(lines); if(key!==seen){seen=key; $('#who').replaceChildren(...lines.map(l=>row(...l)))}
+  const lines=[[state==='on'?n?n+1+' people here':'You are the first one here':aside?'You are in another tab':'Playing alone. Looking for the others.','n'],...(voice.talking()?[['You','t']]:[]),...[...all.values()].filter(p=>p.mic&&voice.talking(p.id)).slice(0,5).map(p=>[p.name,'t']),...news.map(x=>[x[0],'told'])], key=JSON.stringify(lines); if(key!==seen){seen=key; $('#who').replaceChildren(...lines.map(l=>row(...l)))}
   const b=$('#mic'); if(b){b.classList.toggle('off',!on); b.classList.toggle('talk',voice.talking()); b.setAttribute('aria-pressed',String(on)); b.setAttribute('aria-label',on?'Turn the microphone off':'Turn the microphone on')}
   $('#n').textContent=state==='on'?n+1:''; const k=JSON.stringify([me?.name,state,[...all.values()].map(p=>[p.id,p.name,voice.S.hushed.has(p.id)])]), box=$('#here');
   if(k!==list){list=k; note(); box.hidden=state!=='on'; const focus=document.activeElement?.dataset?.id; rows.clear(); box.replaceChildren(...box.hidden?[]:[line(0,me.name),...[...all.values()].map(p=>line(p.id,p.name))]); if(focus)box.querySelector(`[data-id="${focus}"]`)?.focus()}

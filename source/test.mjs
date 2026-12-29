@@ -23,7 +23,7 @@ const SOURCE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SOURCE, '..');
 const PY = process.env.PY || (existsSync(path.join(SOURCE, 'v/bin/python')) ? 'v/bin/python' : 'python3');
 
-const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'fight', 'staff', 'play', 'go', 'money', 'ps', 'dj', 'tabs'];
+const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'fight', 'staff', 'play', 'go', 'money', 'ps', 'dj', 'tabs', 'fair'];
 
 // All runnable test tasks.
 const TASKS = {
@@ -32,6 +32,7 @@ const TASKS = {
   'unit:bank':   {cmd: ['node', 'test_bank.mjs'], type: 'unit'},
   'unit:ban':    {cmd: ['node', 'test_ban.mjs'], type: 'unit'},
   'unit:tabs':   {cmd: ['node', 'test_tabs.mjs'], type: 'unit'},
+  'unit:fair':   {cmd: ['node', 'test_fair.mjs'], type: 'unit'},
   'unit:visitor': {cmd: ['node', 'test_visitor.mjs'], type: 'unit'},
   'unit:trail':  {cmd: ['node', 'test_trail.mjs'], type: 'unit'},
   'unit:lift':   {cmd: ['node', 'test_lift.mjs'], type: 'unit'},
@@ -112,6 +113,7 @@ const GROUPS = {
   closet: ['closet:ui', 'net:look'],
   chat: ['unit:chat', 'net:chat'],
   tabs: ['unit:tabs', 'net:tabs'],
+  fair: ['unit:fair', 'net:fair'],
   lift: ['unit:lift', 'walk:0', 'net:lift'],
   shake: ['unit:shake', 'net:shake'],
   fight: ['unit:fight', 'net:fight', 'npc'],
@@ -212,6 +214,7 @@ const RULES = [
 
   // Multiplayer features
   [/^source\/(chat|ping)\.js$/, ['net:chat']],
+  [/^source\/(fair|goals|ground)\.(js|json|mjs)$/, ['net:fair', 'net:drive', 'net:go', 'signs']],
   [/^source\/voice\.js$/, ['voice:sim', 'net:voice', 'net:radius']],
   [/^source\/lift\.js$/, ['walk:0', 'drive:routes', 'net:lift']],
   [/^source\/(chess|board|pieces)\.js$/, ['net:chess', 'net:sit']],

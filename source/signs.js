@@ -2,13 +2,8 @@
 // Aim at an arrow and click, or press E, and you stand at the other place. At a sign with a single arrow it is enough to stand near it and press E.
 // app2.js calls setup() once, look() in every frame, act() for E, click() for the mouse and a finger, and block() so nobody walks through a post.
 import * as THREE from 'three';
-// plan metres. to: where you land, x, y, z, heading and pitch, like START in app2.js. signs: arrows from top to bottom, tip 1 points right and -1 left when you stand in front, turn tips the arrow away from you. tall: the height of the post
-export const GOALS={
-  school:{name:'School',hint:'go to the school',color:'#00734f',to:[22,-13.4,0,0,5]},
-  dorms:{name:'Dormitory',hint:'go to the dormitory',color:'#3d4bb0',to:[161,-373,0,80,4]}};
-export const SIGNS=[
-  {x:17.9,y:-59.6,tall:3.12,face:[21.5,-59],arrows:[{goal:'dorms',tip:-1,turn:.3},{goal:'school',tip:1,turn:.1}]},   // on the paving beside the pool, left of START in app2.js
-  {x:157.9,y:-373.4,tall:2.62,face:[161,-373],arrows:[{goal:'school',tip:1,turn:.3}]}];
+import {GOALS,SIGNS} from './goals.js';
+export {GOALS,SIGNS};
 const REACH=8, NEAR=3.6, POST=.045, W=1.5, H=.37, TAIL=.36, TIP=.27, D2R=Math.PI/180;   // metres. W and H: an arrow, TAIL: how far it reaches past the post, TIP: the length of its point
 let app=null, target=null, going=false, veil=null, signs=[], boards=[], paint=[];
 export const aimed=()=>target, busy=()=>going, all=()=>signs;
