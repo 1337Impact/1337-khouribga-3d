@@ -22,5 +22,6 @@ await a.say({t:'shake',to:b.id}); for(const w of [a,b,c])assert.equal(w.last(),'
 const n=a.got.length; await c.say({t:'shake',to:a.id}); for(const to of [null,'x',{},-1,c.id])await c.say({t:'shake',to}); await c.say({t:'shake',to:a.id,no:true}); assert.equal(a.got.length,n,'nonsense and people far away change nothing');
 room.hands.on=[]; await b.say({t:'shake',to:a.id}); assert.equal(c.last(),'askba'); await b.go(0,6,0); await nap(200); assert.equal(c.last(),'offba','walking away ends it');
 await b.go(0,1.6,Math.PI); await b.say({t:'shake',to:a.id}); await a.say({t:'shake',to:b.id,no:true}); assert.equal(b.last(),'noba'); const k=b.got.length; await b.say({t:'shake',to:a.id}); assert.equal(b.got.length,k,'a no is a no');
-await b.go(24.05,1.6,0,1,-3.5); await b.say({t:'seat',i:0,on:true}); const q=a.got.length;   // the bay of car 0 in the parking, where PARKED puts it await a.say({t:'shake',to:b.id}); assert.equal(a.got.length,q,'nobody shakes hands with a driver');
+await a.go(24.05,0,0,1,-3.5); await b.go(24.05,1.6,Math.PI,1,-3.5);   // both in the parking, beside the bay of car 0, a facing b
+await b.say({t:'seat',i:0,on:true}); assert.equal(room.cars.at(0).by,b.id,'b is the driver'); const q=a.got.length; await a.say({t:'shake',to:b.id}); assert.equal(a.got.length,q,'nobody shakes hands with a driver');
 console.log('shake: all fine'); process.exit(0);
