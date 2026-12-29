@@ -34,6 +34,7 @@ const TASKS = {
   'unit:visitor': {cmd: ['node', 'test_visitor.mjs'], type: 'unit'},
   'unit:trail':  {cmd: ['node', 'test_trail.mjs'], type: 'unit'},
   'unit:lift':   {cmd: ['node', 'test_lift.mjs'], type: 'unit'},
+  'unit:liftcall': {cmd: ['node', 'test_lift_call.mjs'], type: 'unit'},
   'unit:chat':   {cmd: ['node', 'test_chat.mjs'], type: 'unit'},
   'unit:fleet':  {cmd: ['node', 'test_fleet.mjs'], type: 'unit'},
   'unit:shake':  {cmd: ['node', 'test_shake.mjs'], type: 'unit'},
@@ -110,7 +111,7 @@ const GROUPS = {
   cats: ['cats:way', 'cats:sim', 'unit:pet', 'net:pet'],
   closet: ['closet:ui', 'net:look'],
   chat: ['unit:chat', 'net:chat'],
-  lift: ['unit:lift', 'walk:0', 'net:lift'],
+  lift: ['unit:lift', 'unit:liftcall', 'walk:0', 'net:lift'],
   shake: ['unit:shake', 'net:shake'],
   fight: ['unit:fight', 'net:fight', 'npc'],
   pong: ['unit:rally', 'pong:ui'],
@@ -164,7 +165,7 @@ const RULES = [
   [/^source\/test_lost\.js$/, ['lost']],
   [/^source\/test_net\.js$/, ALL_NET_IDS],
   [/^source\/cats_way\.py$/, ['cats:way']],
-  [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff|tables)\.(m?js)$|^source\/test_ps\.mjs$/, []], // covered by always-on unit tests
+  [/^source\/test_(wallet|bank|visitor|trail|lift_call|lift|chat|fleet|shake|pet|fight|chess|staff|tables)\.(m?js)$|^source\/test_ps\.mjs$/, []], // covered by always-on unit tests
   [/^source\/test\.mjs$/, []],
 
   // The walk to somebody
