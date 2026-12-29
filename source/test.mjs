@@ -47,6 +47,7 @@ const TASKS = {
   'unit:tables': {cmd: ['node', 'test_tables.mjs'], type: 'unit'},
   'unit:staff':  {cmd: ['node', 'test_staff.mjs'], type: 'unit'},
   'unit:ps':     {cmd: ['node', 'test_ps.mjs'], type: 'unit'},
+  'unit:voicebars': {cmd: ['node', 'test_voice_bars.mjs'], type: 'unit'},
 
   // Python geometry check (needs out/full.glb)
   'cats:way':    {cmd: [PY, '-I', 'cats_way.py'], type: 'py', needsFull: true},
@@ -124,7 +125,7 @@ const GROUPS = {
   ps: ['unit:ps', 'ps:pc', 'ps:phone', 'ps:memory', 'net:ps'],
   pet: ['unit:pet', 'cats:sim', 'net:pet'],
   sit: ['mac:pc', 'net:sit'],
-  voice: ['voice:sim', 'net:voice', 'net:radius'],
+  voice: ['unit:voicebars', 'voice:sim', 'net:voice', 'net:radius'],
   mix: ['mix', 'disco:ui', 'net:radius'],
   menu: ['ui:pc', 'ui:phone', 'net:menu'],
   lost: ['lost'],
@@ -169,7 +170,8 @@ const RULES = [
   [/^source\/test_lost\.js$/, ['lost']],
   [/^source\/test_net\.js$/, ALL_NET_IDS],
   [/^source\/cats_way\.py$/, ['cats:way']],
-  [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff|tables)\.(m?js)$|^source\/test_ps\.mjs$/, []], // covered by always-on unit tests
+  [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff|tables|voice_bars)\.(m?js)$|^source\/test_ps\.mjs$/, []],
+  [/^source\/namebars\.js$/, ['unit:voicebars']], // covered by always-on unit tests
   [/^source\/test\.mjs$/, []],
 
   // The walk to somebody
@@ -216,7 +218,7 @@ const RULES = [
   // Multiplayer features
   [/^source\/(chat|ping)\.js$/, ['net:chat']],
   [/^source\/(fair|goals|ground|door)\.(js|json|mjs)$/, ['net:fair', 'net:drive', 'net:go', 'signs']],
-  [/^source\/voice\.js$/, ['voice:sim', 'net:voice', 'net:radius']],
+  [/^source\/voice\.js$/, ['unit:voicebars', 'voice:sim', 'net:voice', 'net:radius']],
   [/^source\/lift\.js$/, ['walk:0', 'drive:routes', 'net:lift']],
   [/^source\/(chess|board|pieces)\.js$/, ['net:chess', 'net:sit']],
   [/^source\/(pool|foos|tables|play|felt|stance)\.js$/, ['net:play']],
