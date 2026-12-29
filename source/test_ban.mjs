@@ -29,4 +29,13 @@ const two=await open({DB:db}); await two.bans.read(clock); assert.equal((await j
 sql("DELETE FROM ban WHERE who='SNEAKY' OR why='SNEAKY'"); const late=await join(room,K(8),'sneaky'); assert.equal(late.closed,4005,'the old list still counts for a moment'); await look(); for(const k of [2,4,8])assert.equal((await join(room,K(k),'sneaky')).closed,0,'and then everybody is back');
 // without a database nobody is banned
 assert.equal((await join(await open({}),K(2),'sneaky')).closed,0); assert.equal(a.closed,0);
+// a join that arrives when the list is due must police, not only read the list
+{const w=await join(room,K(9),'eve'); assert.equal(w.closed,0); await nap(); sql("INSERT INTO ban (who) VALUES ('eve')");
+ const accepted=[]; globalThis.WebSocketPair=class{constructor(){this[0]={}; this[1]={readyState:1, accept(){}, close(){}, serializeAttachment(v){this.att=v}}; accepted.push(this[1])}}; room.ctx.acceptWebSocket=ws=>{};
+ clock+=EVERY; await room.fetch({headers:{get:()=>'1.2.3.4'}}).catch(()=>{});   // Response(101) is not available in node: the room has already done its work
+ assert.equal(w.closed,4005,'the ban reaches the visitor who was already here'); assert.ok(accepted[0]?.att?.born===clock,'the new socket is stamped with its birth'); delete globalThis.WebSocketPair; delete room.ctx.acceptWebSocket}
+// a socket that never says a word is swept once it is old enough
+{const silent={readyState:1, closed:0, att:undefined, deserializeAttachment(){return this.att}, serializeAttachment(v){this.att=v}, close(c){this.closed=c}, send(){}}; silent.att={born:clock};
+ let done; const r2=new Campus({storage:{get:async()=>undefined,put:async()=>{},delete:async()=>{},setAlarm(){},deleteAlarm(){}},getWebSockets:()=>[silent],getWebSocketAutoResponseTimestamp:()=>null,setWebSocketAutoResponse(){},blockConcurrencyWhile:f=>done=f()},{}); await done;
+ assert.equal(r2.all.size,0,'a socket carrying only its birth is no visitor'); clock+=150e3-1; r2.sweep(); assert.equal(silent.closed,0,'still within its time'); clock+=2; r2.sweep(); assert.equal(silent.closed,4003,'silent for too long: dropped')}
 Date.now=real; console.log('bans: all fine'); process.exit(0);
