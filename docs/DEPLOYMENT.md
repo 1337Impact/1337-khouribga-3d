@@ -46,6 +46,7 @@ Configure these under **Settings → Secrets and variables → Actions**:
 | `CLOUDFLARE_API_TOKEN` | Cloudflare API token with **Cloudflare Pages: Edit** and **Workers Scripts: Edit** permissions |
 | `CLOUDFLARE_ACCOUNT_ID` | Account ID from the Cloudflare dashboard |
 | `OPENROUTER_API_KEY` | An OpenRouter key for Jev. The workflow installs it as a Worker secret for both preview and live rooms. |
+| `SHARED_IPS` | The public addresses that many people share, above all the one of the school. Separate them with commas. `196.0.2.*` covers a range. Write `none` if there is no such address. |
 
 For local chat, set `OPENROUTER_API_KEY` in the ignored `rooms/.dev.vars`. For a first manual deployment, use `npx wrangler secret put OPENROUTER_API_KEY -c rooms/wrangler.jsonc` (add `--env test` for preview rooms). Without the key, visitors can still walk under random names but cannot publish text.
 
@@ -54,6 +55,14 @@ For local chat, set `OPENROUTER_API_KEY` in the ignored `rooms/.dev.vars`. For a
 All rooms in a deployment share one `JevLimits` Durable Object. Each Jev request, including initial display names and renames, needs capacity in both rolling windows for both identifiers. Limits are 12 per minute and 120 per hour per browser, and 60 per minute and 600 per hour per IP. Preview and production have separate counters. Pages overwrites the network header from Cloudflare’s visitor IP. The limiter stores identifier digests and timestamps, with entries older than an hour removed on the next request. It never receives chat text.
 
 The Worker rejects obvious insults and timed-out submissions before reserving capacity. If limits are reached or the limiter is unavailable, the submission stays private. Clearing a display name is always local. Browser storage can be cleared and IPs can change, so retain a provider spending cap as well.
+
+#### Limits per address
+
+`functions/ws.js` asks a `Door` Durable Object, one for each address, before it opens a room. One address may open 300 lines at once and 2 more a second in all rooms together, and gets status 429 after that. It holds at most 20 of the 32 places in a room. For IPv6 the first 64 bits count as one address. Both numbers are high because a whole school shares one address. If the `Door` is unavailable, visitors still come in. The numbers stand in `source/door.js`.
+
+A private window hides which browser it belongs to. So the same kind of device behind the same address counts as one visitor. The page sends the graphics card, the size of the screen, the system, the number of processor cores and touch points, and the server keeps only a hash of that together with the address while the visitor is there. At a school all iMacs look the same and share one address, so put that address into `SHARED_IPS`, or the students throw each other out. Without `SHARED_IPS` the live site leaves this rule out. Test links always use it. To find the address, open any page that shows your public IP on a computer of the school. After you change the secret, run the deploy again.
+
+The setting `TEST_MOVES` switches off the check against flying. Never set it in Cloudflare.
 
 #### Rooms Behaviour & Rollbacks
 
