@@ -25,7 +25,8 @@ const u=anon.all('welcome')[0].name; sql(`INSERT INTO ban (who) VALUES ('${u}')`
 {const w=await join(room,K(6),'runner'); assert.equal(w.closed,0); await nap(); room.webSocketClose(w,1000); await nap(); sql("INSERT INTO ban (who) VALUES ('Runner')"); await look(); assert.equal((await join(room,K(6),'innocent')).closed,4005)}
 // another room knows it too, and a database that is down keeps the last list and lets the others in
 const two=await open({DB:db}); await two.bans.read(clock); assert.equal((await join(two,K(2))).closed,4005); db.down=true; const err=console.error; console.error=()=>{}; clock+=EVERY; assert.equal((await join(two,K(2))).closed,4005); assert.equal((await join(two,K(7))).closed,0); console.error=err; db.down=false;
-// taking it back
+// Refresh before removing the ban so the next greeting is inside the cache interval.
+await room.police();
 sql("DELETE FROM ban WHERE who='SNEAKY' OR why='SNEAKY'"); const late=await join(room,K(8),'sneaky'); assert.equal(late.closed,4005,'the old list still counts for a moment'); await look(); for(const k of [2,4,8])assert.equal((await join(room,K(k),'sneaky')).closed,0,'and then everybody is back');
 // without a database nobody is banned
 assert.equal((await join(await open({}),K(2),'sneaky')).closed,0); assert.equal(a.closed,0);
@@ -37,5 +38,11 @@ assert.equal((await join(await open({}),K(2),'sneaky')).closed,0); assert.equal(
 // a socket that never says a word is swept once it is old enough
 {const silent={readyState:1, closed:0, att:undefined, deserializeAttachment(){return this.att}, serializeAttachment(v){this.att=v}, close(c){this.closed=c}, send(){}}; silent.att={born:clock};
  let done; const r2=new Campus({storage:{get:async()=>undefined,put:async()=>{},delete:async()=>{},setAlarm(){},deleteAlarm(){}},getWebSockets:()=>[silent],getWebSocketAutoResponseTimestamp:()=>null,setWebSocketAutoResponse(){},blockConcurrencyWhile:f=>done=f()},{}); await done;
- assert.equal(r2.all.size,0,'a socket carrying only its birth is no visitor'); clock+=150e3-1; r2.sweep(); assert.equal(silent.closed,0,'still within its time'); clock+=2; r2.sweep(); assert.equal(silent.closed,4003,'silent for too long: dropped')}
+ assert.equal(r2.all.size,0,'a socket carrying only its birth is no visitor'); clock+=20e3-1; r2.sweep(); assert.equal(silent.closed,0,'still within its time'); clock+=2; r2.sweep(); assert.equal(silent.closed,4003,'silent for too long: dropped')}
+// After sleep the in-memory budget is empty. A visitor who sent hello but never pinged still expires.
+{const visitor=()=>({closed:0,send(){},close(c){this.closed=c},serializeAttachment(p){this.att=structuredClone(p)},deserializeAttachment(){return this.att}});
+ const quiet=visitor(), active=visitor(), before=await open({});
+ for(const w of [quiet,active])await before.webSocketMessage(w,JSON.stringify({t:'hello'}));
+ let done; const after=new Campus({...before.ctx,getWebSockets:()=>[quiet,active],getWebSocketAutoResponseTimestamp:w=>w===active?new Date(clock):null,blockConcurrencyWhile:f=>done=f()},{}); await done;
+ clock+=150e3+1; after.sweep(); assert.equal(quiet.closed,4003); assert.equal(active.closed,0); assert.equal(after.all.size,1)}
 Date.now=real; console.log('bans: all fine'); process.exit(0);

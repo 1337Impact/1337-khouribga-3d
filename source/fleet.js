@@ -41,14 +41,16 @@ export class Garage{
   beside(id,o){if(two(o.i))return []; const c=this.at(o.i); if(o.on===true){if(c.by===id)return []; if(c.side&&c.side!==id)return [null,{t:'beside',i:o.i,who:c.side}]; for(const x of Object.values(this.c))if(x.by===id)return []; this.aside(id); c.side=id} else{if(c.side!==id)return []; c.side=0} this.dirty=true; return [{t:'beside',i:o.i,who:c.side}]}
   aside(id){for(const c of Object.values(this.c))if(c.side===id)c.side=0}
   // does somebody sit in a car, on either side?
-  sits(id){return Object.values(this.c).some(c=>c.by===id||c.side===id)}
+  sits(id){return this.where(id)!==null}
+  where(id){for(const i in this.c)if(this.c[i].by===id||this.c[i].side===id)return +i; return null}
   // only the driver, or for an empty car the one who pushes it, may say where it is
-  news(id,o,now){if(!Array.isArray(o.c)||!near(o.n,2**33))return null; const c=o.c.slice(0,CARS).filter(r=>{if(!good(r))return false; const w=this.owner(r[0],now); if(w&&w!==id)return false; if(!this.c[r[0]])this.dirty=true; const x=this.at(r[0]), end=r[1]&REST; x.own=id; x.t=end&&!x.by?0:now; x.r=r; if(end)this.dirty=true; return true}); return c.length?{t:'car',by:id,n:o.n,c}:null}
+  // fair: does the room believe a row? it gets the row and what we know of that vehicle
+  news(id,o,now,fair=()=>true){if(!Array.isArray(o.c)||!near(o.n,2**33))return null; const c=o.c.slice(0,CARS).filter(r=>{if(!good(r))return false; const w=this.owner(r[0],now); if(w&&w!==id||!fair(r,this.c[r[0]]))return false; if(!this.c[r[0]])this.dirty=true; const x=this.at(r[0]), end=r[1]&REST; x.own=id; x.t=end&&!x.by?0:now; x.r=r; if(end)this.dirty=true; return true}); return c.length?{t:'car',by:id,n:o.n,c}:null}
   // a push against a vehicle that somebody else moves. returns [who, message]
   hit(o,now){if(!car(o.i)||!car(o.a)||!Array.isArray(o.d)||o.d.length!==3||!o.d.every(v=>near(v,1e3)))return null; const w=this.owner(o.i,now); return w?[w,{t:'hit',i:o.i,a:o.a,d:o.d.map(v=>clamp(v,-25,25))}]:null}
   noise(id,o,now){return car(o.i)&&near(o.v,100)&&this.owner(o.i,now)===id?{t:'noise',i:o.i,v:o.v}:null}
   // somebody left. gone tells the others that nobody moves this vehicle any more
-  left(id,now){const out=[]; for(const [i,c] of Object.entries(this.c)){if(c.side===id){c.side=0; this.dirty=true; out.push({t:'beside',i:+i,who:0})} if(this.owner(i,now)===id){c.by=c.own=c.t=0; this.dirty=true; out.push({t:'seat',i:+i,by:0,own:0,gone:true})}} return out}
+  left(id,now){const out=[]; for(const [i,c] of Object.entries(this.c)){if(c.side===id){c.side=0; this.dirty=true; out.push({t:'beside',i:+i,who:0})} if(this.owner(i,now)===id){c.by=c.own=c.t=0; c.rolls=now; this.dirty=true; out.push({t:'seat',i:+i,by:0,own:0,gone:true})}} return out}
   // the last one switches off the light, and everything stands in its bay again
   empty(){this.c={}; this.dirty=true}}
 
@@ -93,9 +95,10 @@ export class Fleet{
     const v=this.all[i]; if(!v||v===this.on.mine()||v===this.on.side?.())return;
     delete v.due; this.fresh(v); this.on.home(v); this.on.rider(v)
   }
-  beside(m){const v=this.all[m.i], id=this.net.id(), ride=this.on.side?.()??null; if(!v)return; if(m.who===id){if(v===ride)v.n.side=id; return} if(v===ride){if(m.who){v.n.side=m.who; this.on.out(v)} return}
+  beside(m){const v=this.all[m.i], id=this.net.id(), ride=this.on.side?.()??null; if(!v)return; if(m.no){v.n.side=m.who; if(v===ride)this.on.out(v); return} if(m.who===id){if(v===ride)v.n.side=id; return} if(v===ride){if(m.who){v.n.side=m.who; this.on.out(v)} return}
     if(m.who)for(const q of this.all)if(q.n.side===m.who)q.n.side=0; const was=v.n.side; v.n.side=m.who; this.on.joined?.(v,m.who,was)}
-  seat(m){const v=this.all[m.i], id=this.net.id(); if(!v)return; const n=v.n, mine=this.on.mine(); if(m.by)for(const q of this.all)if(q.n.side===m.by)q.n.side=0; if(m.by===id){if(v===mine)n.by=id; return}
+  // no: the room says that you are too far away to get in
+  seat(m){const v=this.all[m.i], id=this.net.id(); if(!v)return; const n=v.n, mine=this.on.mine(); if(m.no&&v===mine)return this.lose(v,m.by); if(m.by)for(const q of this.all)if(q.n.side===m.by)q.n.side=0; if(m.by===id){if(v===mine)n.by=id; return}
     if(m.by){if(v===mine)return this.lose(v,m.by); if(!this.theirs(v))this.begin(v); n.by=n.own=m.by; n.told=0; v.r.awake=false; n.heard=this.net.now()}
     else if(v===mine)return; else if(m.gone){const last=n.buf.at(-1), first=Math.min(id,...this.net.ids()); if(!this.theirs(v))return; if(last)this.apply(v,last.r,0); n.by=0; n.buf=[]; n.own=first; n.heard=this.net.now(); if(first===id){v.r.awake=true; n.told=1}}   // the driver vanished. the page with the lowest number lets the car roll out
     else{n.by=0; if(m.own!==id)n.own=m.own} this.on.rider(v)}
@@ -104,6 +107,8 @@ export class Fleet{
   news(m){const now=this.net.now(), mine=this.on.mine(), id=this.net.id(); if(m.by===id)return; for(const r of m.c){const v=this.all[r[0]]; if(!v||v===mine)continue; const n=v.n; if(!this.theirs(v)){v.r.awake=false; n.told=0; this.begin(v,m.n-SEND)} n.own=m.by; n.heard=now; const l=n.buf.at(-1); if(l&&l.t>=m.n){if(!(l.r[1]&REST))continue; l.t=m.n-SEND} else if(l&&l.r[1]&REST&&m.n-l.t>SEND*1.6)n.buf.push({t:m.n-SEND,r:l.r}); n.buf.push({t:m.n,r}); if(n.buf.length>40)n.buf.shift();
       const want=clamp(now-m.n+SEND+20,110,650); n.lag=n.lag?Math.max(want,n.lag-(n.lag-want)*.03):want}}   // how far behind we play. as little as this line allows
   hit(m){const v=this.all[m.i]; if(!v||this.theirs(v))return; const now=this.net.now(), n=v.n; if(now-(n.felt[m.a]??-1e9)<500)return; n.given[m.a]=now; const r=v.r; r.v[0]+=m.d[0]; r.v[2]+=m.d[1]; r.w[1]+=m.d[2]; r.awake=true; r.still=0; r.free=0; n.told=1; this.on.felt(v,Math.hypot(m.d[0],m.d[1]))}
+  // the room did not believe where your vehicle went
+  back(m){const v=this.all[m.i]; if(!v||this.theirs(v))return; this.apply(v,m.r,0); v.r.v=[0,0,0]; v.r.w=[0,0,0]; v.r.awake=true; v.n.told=1}
   noise(m){const v=this.all[m.i]; if(v&&this.theirs(v))this.on.noise(v,m.v)}
   loud(v,x){if(this.net.id()&&!this.theirs(v))this.net.send({t:'noise',i:v.i,v:x})}
 

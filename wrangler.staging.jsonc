@@ -4,5 +4,5 @@
   "name": "1337-campus-staging",
   "compatibility_date": "2026-01-01",
   "pages_build_output_dir": "./site",
-  "durable_objects": { "bindings": [{ "name": "CAMPUS", "class_name": "Campus", "script_name": "1337-campus-rooms-staging" }] }
+  "durable_objects": { "bindings": [{ "name": "CAMPUS", "class_name": "Campus", "script_name": "1337-campus-rooms-staging" }, { "name": "DOOR", "class_name": "Door", "script_name": "1337-campus-rooms-staging" }] }
 }
