@@ -1,20 +1,28 @@
 // The cars, the motorbike and the bicycle, the same for everybody online. This file runs in the page and on the server, so test both after a change. test_fleet.mjs does it without a browser.
+import {HZ} from './lift.js';
 // One page at a time works out how a vehicle moves: the page of the driver, or of whoever pushed it when nobody sits in it. All others play the news about it a moment later.
 // The server keeps who sits where and where everything stands. It never works out a movement itself.
 export const ROW=25, CARS=32, REST=1, LAMPS=2, BRAKE=4, HOLD=700, SEND=95;   // numbers in a row of news, most vehicles, what the second number tells, how long a push counts, milliseconds between news
 // A car has two seats. The driver sits on the left. Whoever rides along sits on the right and only plays the news, like everybody who stands outside.
 // a row: number, flags, place x y z, turn x y z w, speed x y z, spin, lean, steering, front wheels, rear wheels, engine or pedals, gas, four slides, how fast the tyres slide, gear
-const near=(v,m)=>Number.isFinite(v)&&Math.abs(v)<=m, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), car=i=>Number.isInteger(i)&&i>=0&&i<CARS;
+const near=(v,m)=>Number.isFinite(v)&&Math.abs(v)<=m, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), car=i=>Number.isInteger(i)&&i>=0&&i<PARKED.length;
 const good=r=>Array.isArray(r)&&r.length===ROW&&car(r[0])&&Number.isInteger(r[1])&&r.every(v=>near(v,2e4))&&r.slice(2,5).every(v=>near(v,2000))&&r.slice(9,13).every(v=>near(v,200))&&Math.abs(Math.hypot(r[5],r[6],r[7],r[8])-1)<.02;
 
 export const PARKED=[['m4',0x123a86,24.05,1.6,0,42],['golf',0xc4c9ce,19.05,1.7,0,13],['getz',0x74131a,31.55,1.6,180,37],['m4',0x1b1d21,36.55,1.6,0,99],['golf',0x1d3d33,9.05,1.7,180,404],['getz',0x9aa3aa,4.05,1.7,0,21],['golf',0x20242b,3.35,17.1,0,64],['getz',0x20507a,8.35,17.1,180,7],['m4',0xb9bcc0,34.75,17.0,180,80],['moto',0x9d0b0f,27.35,16.6,180,33],['bike',0x12356e,26.2,17.3,180,0]];
 const RETURN_MS=120_000, two=i=>!PARKED[i]||/^(moto|bike)$/.test(PARKED[i][0]);   // nobody rides along on two wheels
+const PARK=HZ[4], CAR_UP=2.2, CAR_REACH=4.6;   // the parking floor; metres: how far above or below a car and how far around it somebody may stand and still reach it (half its length is 2.33 and getting in reaches 1.35 from the body)
+// at: [x, north, height] of a visitor, like spot() in server.js. x, up, z: a place in three.js, like a row
+const within=(at,x,up,z)=>!!at&&Math.abs(at[2]-up)<=CAR_UP&&Math.hypot(at[0]-x,at[1]+z)<=CAR_REACH;
 
 // ---------------------------------------------------------------- the server
 export class Garage{
   constructor(saved){this.c=saved??{}; this.dirty=false}   // number: {by: who drives, side: who rides along, own: who pushed it last, t: when, r: the last row}
   at(i){return this.c[i]??={by:0,side:0,own:0,t:0,r:null}}
   owner(i,now){const c=this.c[i]; return c?c.by||(now-c.t<HOLD?c.own:0):0}
+  // where a vehicle stands: its last row, or its bay in the parking when nobody has reported it yet
+  where(i){const r=this.c[i]?.r, p=PARKED[i]; return r?[r[2],r[3],r[4]]:[p[2],PARK,-p[3]]}
+  // is somebody at [x, north, height] beside the vehicle?
+  reach(i,at){const [x,up,z]=this.where(i); return within(at,x,up,z)}
   // after a sleep only those count who are still here
   wake(ids){for(const c of Object.values(this.c)){if(!ids.has(c.by))c.by=0; if(!ids.has(c.side))c.side=0; c.own=c.t=0}}
   // Only occupancy changes the deadline. Rolling, bumps and final position reports do not.
@@ -36,9 +44,10 @@ export class Garage{
   }
   list(){return Object.entries(this.c).map(([i,c])=>[+i,c.by,c.r,c.side||0])}
   // the first one gets the seat. returns [message for everybody, message only for whoever asked]
-  seat(id,o,now){if(!car(o.i))return []; if(o.s===1)return this.beside(id,o); const c=this.at(o.i); if(o.on===true){if(c.by&&c.by!==id)return [null,{t:'seat',i:o.i,by:c.by}]; for(const [i,x] of Object.entries(this.c))if(x.by===id&&+i!==o.i)x.by=0; this.aside(id); c.by=id} else{if(c.by!==id)return []; c.by=0; c.own=id; c.t=now} this.dirty=true; return [{t:'seat',i:o.i,by:c.by,own:id}]}
+  forget(key,i){if(key)for(const [j,x] of Object.entries(this.c))if(+j!==i){if(x.back===key)x.back=0; if(x.seatBack===key)x.seatBack=0}}   // one page drives one vehicle: its key lets go of the others
+  seat(id,o,now,at,key){if(!car(o.i))return []; if(o.s===1)return this.beside(id,o,now,at,key); const c=this.at(o.i); if(o.on===true){if(c.by&&c.by!==id)return [null,{t:'seat',i:o.i,by:c.by}]; if(c.by!==id&&c.side!==id&&!this.reach(o.i,at)&&!(key&&c.back===key))return [null,{t:'seat',i:o.i,by:c.by,no:true}]; for(const [i,x] of Object.entries(this.c))if(+i!==o.i&&x.by===id)x.by=0; const wasSide=c.side===id; this.forget(key,o.i); this.aside(id); if(wasSide){c.side=0; c.seatBack=0} c.by=id; c.back=key||0} else{if(c.by!==id)return []; c.by=0; c.own=id; c.t=now; c.back=0} this.dirty=true; return [{t:'seat',i:o.i,by:c.by,own:id}]}
   // the seat on the right, the same way. whoever drives cannot ride along, and taking the wheel gives this seat back
-  beside(id,o){if(two(o.i))return []; const c=this.at(o.i); if(o.on===true){if(c.by===id)return []; if(c.side&&c.side!==id)return [null,{t:'beside',i:o.i,who:c.side}]; for(const x of Object.values(this.c))if(x.by===id)return []; this.aside(id); c.side=id} else{if(c.side!==id)return []; c.side=0} this.dirty=true; return [{t:'beside',i:o.i,who:c.side}]}
+  beside(id,o,now,at,key){if(two(o.i))return []; const c=this.at(o.i); if(o.on===true){if(c.by===id)return []; if(c.side&&c.side!==id)return [null,{t:'beside',i:o.i,who:c.side}]; if(c.side!==id&&!this.reach(o.i,at)&&!(key&&c.seatBack===key))return [null,{t:'beside',i:o.i,who:c.side,no:true}]; for(const x of Object.values(this.c))if(x.by===id)return []; this.forget(key,o.i); this.aside(id); c.side=id; c.seatBack=key||0} else{if(c.side!==id)return []; c.side=0; c.seatBack=0} this.dirty=true; return [{t:'beside',i:o.i,who:c.side}]}
   aside(id){for(const c of Object.values(this.c))if(c.side===id)c.side=0}
   // does somebody sit in a car, on either side?
   sits(id){return Object.values(this.c).some(c=>c.by===id||c.side===id)}
@@ -48,9 +57,9 @@ export class Garage{
   hit(o,now){if(!car(o.i)||!car(o.a)||!Array.isArray(o.d)||o.d.length!==3||!o.d.every(v=>near(v,1e3)))return null; const w=this.owner(o.i,now); return w?[w,{t:'hit',i:o.i,a:o.a,d:o.d.map(v=>clamp(v,-25,25))}]:null}
   noise(id,o,now){return car(o.i)&&near(o.v,100)&&this.owner(o.i,now)===id?{t:'noise',i:o.i,v:o.v}:null}
   // somebody left. gone tells the others that nobody moves this vehicle any more
-  left(id,now){const out=[]; for(const [i,c] of Object.entries(this.c)){if(c.side===id){c.side=0; this.dirty=true; out.push({t:'beside',i:+i,who:0})} if(this.owner(i,now)===id){c.by=c.own=c.t=0; this.dirty=true; out.push({t:'seat',i:+i,by:0,own:0,gone:true})}} return out}
-  // the last one switches off the light, and everything stands in its bay again
-  empty(){this.c={}; this.dirty=true}}
+  left(id,now,key){const out=[]; for(const [i,c] of Object.entries(this.c)){if(c.side===id){c.side=0; if(key)c.seatBack=key; this.dirty=true; out.push({t:'beside',i:+i,who:0})} if(this.owner(i,now)===id){if(c.by===id&&key)c.back=key; c.by=c.own=c.t=0; this.dirty=true; out.push({t:'seat',i:+i,by:0,own:0,gone:true})}} return out}
+  // the last one switches off the light, and everything stands in its bay again. a vehicle whose driver or rider just lost the line stays where it is for its two minutes, so their page can come back to it
+  empty(){for(const i in this.c)if(!this.c[i].back&&!this.c[i].seatBack)delete this.c[i]; this.dirty=true}}
 
 // ---------------------------------------------------------------- the page
 const round=(v,n)=>Math.round(v*n)/n, mix=(a,b,k)=>a+(b-a)*k;
@@ -93,9 +102,9 @@ export class Fleet{
     const v=this.all[i]; if(!v||v===this.on.mine()||v===this.on.side?.())return;
     delete v.due; this.fresh(v); this.on.home(v); this.on.rider(v)
   }
-  beside(m){const v=this.all[m.i], id=this.net.id(), ride=this.on.side?.()??null; if(!v)return; if(m.who===id){if(v===ride)v.n.side=id; return} if(v===ride){if(m.who){v.n.side=m.who; this.on.out(v)} return}
+  beside(m){const v=this.all[m.i], id=this.net.id(), ride=this.on.side?.()??null; if(!v)return; if(m.no){if(v===ride){v.n.side=0; this.on.out(v)} return} if(m.who===id){if(v===ride)v.n.side=id; return} if(v===ride){if(m.who){v.n.side=m.who; this.on.out(v)} return}
     if(m.who)for(const q of this.all)if(q.n.side===m.who)q.n.side=0; const was=v.n.side; v.n.side=m.who; this.on.joined?.(v,m.who,was)}
-  seat(m){const v=this.all[m.i], id=this.net.id(); if(!v)return; const n=v.n, mine=this.on.mine(); if(m.by)for(const q of this.all)if(q.n.side===m.by)q.n.side=0; if(m.by===id){if(v===mine)n.by=id; return}
+  seat(m){const v=this.all[m.i], id=this.net.id(); if(!v)return; const n=v.n, mine=this.on.mine(); if(m.no){if(v===mine){n.by=n.own=0; n.key=''; this.on.kick(v)} return} if(m.by)for(const q of this.all)if(q.n.side===m.by)q.n.side=0; if(m.by===id){if(v===mine)n.by=id; return}
     if(m.by){if(v===mine)return this.lose(v,m.by); if(!this.theirs(v))this.begin(v); n.by=n.own=m.by; n.told=0; v.r.awake=false; n.heard=this.net.now()}
     else if(v===mine)return; else if(m.gone){const last=n.buf.at(-1), first=Math.min(id,...this.net.ids()); if(!this.theirs(v))return; if(last)this.apply(v,last.r,0); n.by=0; n.buf=[]; n.own=first; n.heard=this.net.now(); if(first===id){v.r.awake=true; n.told=1}}   // the driver vanished. the page with the lowest number lets the car roll out
     else{n.by=0; if(m.own!==id)n.own=m.own} this.on.rider(v)}
