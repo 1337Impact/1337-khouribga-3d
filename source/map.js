@@ -1,11 +1,11 @@
 // The small round map. It is a real picture of the campus from straight above: the site in tiles, and one cut through the building for every floor.
-// A picture is only taken when you come near it, at most one before each frame, and then kept. The spot you stand on never waits. The way you look is always up.
+// A picture is only taken when you come near it, at most one before each frame, and kept while you stay near it; far behind you it is let go and taken again if you come back. The spot you stand on never waits. The way you look is always up.
 import * as THREE from 'three';
 import {card,drained} from './files.js';
 const TILE=48, PX=640, PLAN={x0:-8.5,x1:48.5,y0:-4,y1:22}, CUT=[0,2.75,5.3,8.55,11.8,-3.5];   // plan metres. CUT holds the floor heights, the parking comes last
 const tiles=new Map(), camera=new THREE.OrthographicCamera(), INK='#24303a';
 const capMat=new THREE.MeshBasicMaterial({color:INK,side:THREE.BackSide,toneMapped:false,fog:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-400});
-let o=null, ctx, cv, at=[0,0,0], wait=0, zoom=0, said='', last=0;
+let o=null, ctx, cv, at=[0,0,0], wait=0, zoom=0, said='', last=0, ci=NaN, cj=NaN;   // ci, cj: the cell the outdoor tiles were last pruned for
 export function init(options){o=options; cv=o.canvas; ctx=cv.getContext('2d')}
 const floorOf=z=>{let k=0; if(z<-1.2)return 5; CUT.forEach((h,i)=>{if(i<5&&z>h-1.2)k=i}); return k};
 // take one picture. the main canvas is used as paper, the real frame is drawn over it a moment later
@@ -20,11 +20,12 @@ function shoot(key,x0,y0,x1,y1,top,near,far,cap){
   const g=R.getContext(), b=g.createBuffer(), n=w*4; g.bindBuffer(g.PIXEL_PACK_BUFFER,b); g.bufferData(g.PIXEL_PACK_BUFFER,n*h,g.STREAM_READ); g.readPixels(0,0,w,h,g.RGBA,g.UNSIGNED_BYTE,0); g.bindBuffer(g.PIXEL_PACK_BUFFER,null);
   drained(R).then(()=>{if(card.gone(R))return tiles.delete(key); const d=new Uint8Array(n*h), q=p.createImageData(w,h); g.bindBuffer(g.PIXEL_PACK_BUFFER,b); g.getBufferSubData(g.PIXEL_PACK_BUFFER,0,d); g.bindBuffer(g.PIXEL_PACK_BUFFER,null); g.deleteBuffer(b); for(let y=0;y<h;y++)q.data.set(d.subarray((h-1-y)*n,(h-y)*n),y*n); for(let i=3;i<n*h;i+=4)q.data[i]=255; p.putImageData(q,0,0)});
   R.setScissorTest(false); R.setViewport(0,0,buf.x/ratio,buf.y/ratio); R.autoClear=auto; R.setClearColor(clear); R.toneMappingExposure=expo; sky.visible=true; o.U.on.value=on; sc.fog.near=fog0; sc.fog.far=fog1;
-  tiles.set(key,{c,x0,y0,x1,y1})}
+  tiles.set(key,{c,x0,y0,x1,y1,i:key[0]==='f'?undefined:Math.round(x0/TILE),j:key[0]==='f'?undefined:Math.round(y0/TILE)})}
 // before a frame: is a picture missing near you?
 export function paint(){if(!o)return; const [x,y,z]=at, out=o.outside(); wait--;
   if(!out){const f=floorOf(z), key='f'+f; if(!tiles.has(key)){shoot(key,PLAN.x0,PLAN.y0,PLAN.x1,PLAN.y1,CUT[f]+2.15,.01,f===1?5.2:2.6,true); wait=20} return}
-  let best=null, m=46; const i0=Math.floor(x/TILE), j0=Math.floor(y/TILE); for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++){if(tiles.has(i+','+j))continue; const d=Math.hypot(Math.max(i*TILE-x,0,x-(i+1)*TILE),Math.max(j*TILE-y,0,y-(j+1)*TILE)); if(d<m){m=d;best=[i,j]}}
+  const i0=Math.floor(x/TILE), j0=Math.floor(y/TILE); if(i0!==ci||j0!==cj){ci=i0; cj=j0; for(const k of tiles.keys()){const t=tiles.get(k); if(t.i!==undefined&&(Math.abs(t.i-i0)>2||Math.abs(t.j-j0)>2))tiles.delete(k)}}   // only when you enter another cell: the tiles more than two cells away go, so walking across an edge and back does not shoot them again
+  let best=null, m=46; for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++){if(tiles.has(i+','+j))continue; const d=Math.hypot(Math.max(i*TILE-x,0,x-(i+1)*TILE),Math.max(j*TILE-y,0,y-(j+1)*TILE)); if(d<m){m=d;best=[i,j]}}
   if(best&&(m===0||wait<=0)){shoot(best.join(),best[0]*TILE,best[1]*TILE,(best[0]+1)*TILE,(best[1]+1)*TILE,95,1,130,false); wait=8}}
 // after a frame: draw the map with you in the middle
 export function show(x,y,z,yaw){at=[x,y,z]; const now=performance.now(); if(!o||now-last<30)return; last=now; const out=o.outside(), f=floorOf(z), css=cv.clientWidth; if(!css)return; const dpr=Math.min(devicePixelRatio||1,2), S=Math.round(css*dpr); if(cv.width!==S)cv.width=cv.height=S;
@@ -42,5 +43,5 @@ export function show(x,y,z,yaw){at=[x,y,z]; const now=performance.now(); if(!o||
 // how far the map shows other people, in metres. way.js points at everybody beyond that
 export const reach=()=>zoom*.94;
 // the pictures got sharper, so take them again
-export function again(){tiles.clear()}
+export function again(){tiles.clear(); ci=cj=NaN}
 export const debug={tiles};
