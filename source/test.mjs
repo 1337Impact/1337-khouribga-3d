@@ -23,7 +23,7 @@ const SOURCE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SOURCE, '..');
 const PY = process.env.PY || (existsSync(path.join(SOURCE, 'v/bin/python')) ? 'v/bin/python' : 'python3');
 
-const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'fight', 'staff', 'play', 'go', 'money', 'ps', 'dj', 'tabs', 'fair'];
+const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'fight', 'staff', 'play', 'go', 'money', 'ps', 'dj', 'tabs', 'fair', 'window'];
 
 // All runnable test tasks.
 const TASKS = {
@@ -113,7 +113,7 @@ const GROUPS = {
   cats: ['cats:way', 'cats:sim', 'unit:pet', 'net:pet'],
   closet: ['closet:ui', 'net:look'],
   chat: ['unit:chat', 'net:chat'],
-  tabs: ['unit:tabs', 'net:tabs'],
+  tabs: ['unit:tabs', 'net:tabs', 'net:window'],
   fair: ['unit:fair', 'unit:door', 'net:fair'],
   lift: ['unit:lift', 'walk:0', 'net:lift'],
   shake: ['unit:shake', 'net:shake'],
@@ -224,7 +224,7 @@ const RULES = [
   [/^source\/(shake|greet|hand)\.js$/, ['net:shake']],
   [/^source\/(fight|fists|brawl)\.js$/, ['net:fight', 'npc']],
   [/^source\/(closet|wear|looks|thumbs)\.js$|^source\/wear\.json$|^source\/(humans|santa|cast)\.(py|mjs)$|^source\/people\//, ['closet:ui', 'net:look']],
-  [/^source\/(people|crowd)\.js$/, ['net:meet', 'net:sit', 'net:shake', 'net:pet', 'net:look', 'net:money', 'net:fight', 'net:tabs']],
+  [/^source\/(people|crowd)\.js$/, ['net:meet', 'net:sit', 'net:shake', 'net:pet', 'net:look', 'net:money', 'net:fight', 'net:tabs', 'net:window']],
   [/^source\/server\.js$|^(functions|rooms)\/|^wrangler\.jsonc$/, ALL_NET_IDS],
 ];
 

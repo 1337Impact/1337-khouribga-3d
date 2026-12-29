@@ -5,3 +5,6 @@ export const FULL=300, RATE=2;
 export function knock(b,now){const n=Math.min(FULL,(b?b.n:FULL)+Math.max(0,now-(b?.t??now))/1e3*RATE), ok=n>=1; return {ok,n:ok?n-1:n,t:now}}
 // one connection at home owns 2^64 addresses of the new kind, so only the first half counts
 export const line=ip=>{if(!ip.includes(':'))return ip; if(ip.includes('.'))return ip.slice(ip.lastIndexOf(':')+1); const [a,b='']=ip.split('::'), A=a.split(':').filter(Boolean), B=b.split(':').filter(Boolean); return [...A,...ip.includes('::')?Array(Math.max(0,8-A.length-B.length)).fill('0'):[],...B].slice(0,4).map(v=>parseInt(v,16).toString(16)).join(':')};
+// does one kind of device behind this address count as one visitor? list: SHARED_IPS, the addresses that many people share, like a school full of the same iMacs. a star at the end stands for the rest.
+// without that setting the rule is off, or the first deploy would throw a whole school out. none: there is no such address
+export const alone=(home,list)=>!!list&&home!=='unknown'&&!String(list).split(/[\s,]+/).filter(Boolean).some(a=>a.endsWith('*')?home.startsWith(a.slice(0,-1).toLowerCase()):line(a)===home);

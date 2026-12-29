@@ -31,7 +31,7 @@ const send=o=>{if(ws?.readyState===1)ws.send(JSON.stringify(o))};
 export const sits=s=>{for(const p of all.values())if(p.spot===s)return true; return false};
 export const call=k=>send({t:'lift',k}), door=(i,on)=>send({t:'door',i,on}), chat=text=>{send({t:'chat',text}); window.watch?.('chat_sent',{people:all.size+1})};   // PostHog hears that you wrote, never what
 
-// h: sc, cam, L, dyn, warm, touch, me() with where you stand, up() stands you up, place(taken) to find a free spot, go(id,name) to walk to somebody, change() when you go on or off line, stop() opens the menu, back(at) puts you where the room last saw you
+// h: sc, cam, L, dyn, warm, touch, me() with where you stand, up() stands you up, place(taken) to find a free spot, go(id,name) to walk to somebody, change() when you go on or off line, stop() opens the menu, back(at) puts you where the room last saw you, device() names this kind of device
 export function init(hooks){h=hooks; h.cam.layers.enable(LAYER); h.cam.layers.enable(ARM);
   stroke.init({...h.pet,send,live,id:()=>me?.id??0,all:()=>all.values(),me:h.me,cam:h.cam,wake,touch:h.touch}); fists.init({...h.fight,send,live,id:()=>me?.id??0,all:()=>all.values(),me:h.me,cam:h.cam,wake,say:h.say,wall:h.wall,box:$('#pads')}); if(!able)return; document.body.classList.add('online'); h.sc.add(group);
   try{name=$('#name').value=localStorage.getItem('name')??''}catch{} room=(new URLSearchParams(location.search).get('room')??'').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,30);
@@ -48,7 +48,7 @@ const away=p=>{const m=h.me(); return Math.hypot(p.now.x-m.x,p.now.y-m.y,(p.now.
 // ---------------------------------------------------------------- the line to the server
 // a new login counts at once, also while the menu is open. asked is what the server knows, so a change during the first seconds is not lost
 // under the login: who you are now. the tick says that your login is kept
-const ELSE='You are in another tab. Keep walking to play here.', ALONE='Looking for the others. Until they answer you walk alone.';
+const ELSE='You are in another tab or window. Keep walking to play here.', ALONE='Looking for the others. Until they answer you walk alone.';
 function note(){const n=$('#name').value.trim(), who=n||me?.name, e=$('#iam'); $('#people p').textContent=aside?ELSE:ALONE; if(aside){e.textContent=ELSE; return} $('#log').classList.toggle('saved',!!n&&n===name); if(!who||!n&&name){e.textContent='Without a login you get a random name'; return} const b=document.createElement('b'); b.textContent=who; e.replaceChildren('You are ',b)}
 let asked=null, typing=0; function rename(){clearTimeout(typing); const n=$('#name').value.trim(); if(n!==name){name=n; try{localStorage.setItem('name',n)}catch{}} if(state==='on'&&asked!==name){asked=name; send({t:'name',name})} note()}
 // who you are. mine is what you chose in the closet, and this browser keeps it. whoever never chose gets a character from the server
@@ -60,14 +60,14 @@ export const self=()=>{const {look,style}=mine??me??(mine=initial); return {look
 export function wear(look,style){mine={look,style:tidy(style)}; try{localStorage.setItem('character',JSON.stringify(mine))}catch{} clearTimeout(telling); telling=setTimeout(share,500)}   // half a second of rest, so trying on ten shirts is one message
 function share(){clearTimeout(telling); if(state!=='on')return; Object.assign(me,mine); body?.wear(me.look,me.style); const s=JSON.stringify(mine); if(s!==said){said=s; send({t:'look',...mine})}}
 export function enter(){if(!able)return; if(state==='off'){take=true; aside=false} rename(); window.watchLogin?.(name); if(state==='off'){tabs?.postMessage('here'); join()}}
-// one browser is one visitor. the tab where you press the button last has you, and all others stop. the server decides that for its room, and tabs tells the ones in other rooms.
+// one browser is one visitor, and so is one device with a private window, see device in server.js. the tab where you press the button last has you, and all others stop. the server decides that for its room, and tabs tells the ones in other rooms.
 // take: you pressed the button here and the server has not answered yet. aside: you walk in another tab
 let take=false, aside=false; const tabs=able&&globalThis.BroadcastChannel?new BroadcastChannel('campus'):null; if(tabs)tabs.onmessage=()=>{if(state!=='off')yields()};
 function yields(){const s=ws, was=state; ws=null; clearTimeout(retry); take=false; tries=0; part=1; aside=true; hidden=false; if(voice.S.on)talk(false); gone('off',was); s?.close(); show(); note()}
 // the line is gone, and with it everybody else
 function gone(now,was){state=now; for(const id of [...all.keys()])leave(id); voice.reset(); greet.lost(); stroke.lost(); fists.lost(); board.lost(); if(was==='on'){staff.lost(); wallet.lost(); h.dj?.({t:'lost'}); fleet?.lost(); h.change()}}
 function join(){clearTimeout(retry); state='wait'; const r=(room||'campus')+(part>1?'-'+part:''), s=ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/ws?room='+r); s.binaryType='arraybuffer'; quiet=0;
-  s.onopen=()=>{asked=name; const w=mine??me; said=mine&&JSON.stringify(mine); send({t:'hello',key,take,bank:wallet.key(),name:name||me?.name,look:w?.look,style:w?.style})}; s.onmessage=e=>{if(s!==ws)return; quiet=0; if(typeof e.data!=='string')moves(e.data); else if(e.data!=='pong')got(JSON.parse(e.data))};
+  s.onopen=()=>{asked=name; const w=mine??me; said=mine&&JSON.stringify(mine); send({t:'hello',key,take,device:h.device(),bank:wallet.key(),name:name||me?.name,look:w?.look,style:w?.style})}; s.onmessage=e=>{if(s!==ws)return; quiet=0; if(typeof e.data!=='string')moves(e.data); else if(e.data!=='pong')got(JSON.parse(e.data))};
   s.onclose=e=>{if(s!==ws)return; if(e.code===4006)return yields(); ws=null; gone('wait',state); if(e.code===4001&&part<20){part++; return join()} if(tries>3)part=1; retry=setTimeout(join,Math.min(30e3,1000*2**tries++)*(.7+Math.random()*.6)); show()}}
 let quiet=0; setInterval(()=>{if(ws?.readyState===1){if(++quiet>2)ws.close(); else ws.send('ping')}},15e3);   // a line can die without a word. two questions without any answer, and the page builds a new one
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hidden=voice.S.on; if(hidden)talk(false)} else{if(hidden)talk(true); hidden=false; if(state==='wait'&&!ws){tries=0; join()}}}); let hidden=false;   // nobody hears you while you read another tab
@@ -125,7 +125,7 @@ function keys(){const v=e=>e.code==='KeyV'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e
 export function tell(text,sec=4){news.push([text,performance.now()+sec*1000]); if(news.length>3)news.shift()}
 const row=(text,kind)=>{const e=document.createElement('div'); e.textContent=text; e.className=kind; return e};
 let open=null, seen=''; function show(){const now=performance.now(), n=all.size, on=voice.S.on; news=news.filter(x=>x[1]>now);
-  const lines=[[state==='on'?n?n+1+' people here':'You are the first one here':aside?'You are in another tab':'Playing alone. Looking for the others.','n'],...(voice.talking()?[['You','t']]:[]),...[...all.values()].filter(p=>p.mic&&voice.talking(p.id)).slice(0,5).map(p=>[p.name,'t']),...news.map(x=>[x[0],'told'])], key=JSON.stringify(lines); if(key!==seen){seen=key; $('#who').replaceChildren(...lines.map(l=>row(...l)))}
+  const lines=[[state==='on'?n?n+1+' people here':'You are the first one here':aside?'You are in another tab or window':'Playing alone. Looking for the others.','n'],...(voice.talking()?[['You','t']]:[]),...[...all.values()].filter(p=>p.mic&&voice.talking(p.id)).slice(0,5).map(p=>[p.name,'t']),...news.map(x=>[x[0],'told'])], key=JSON.stringify(lines); if(key!==seen){seen=key; $('#who').replaceChildren(...lines.map(l=>row(...l)))}
   const b=$('#mic'); if(b){b.classList.toggle('off',!on); b.classList.toggle('talk',voice.talking()); b.setAttribute('aria-pressed',String(on)); b.setAttribute('aria-label',on?'Turn the microphone off':'Turn the microphone on')}
   $('#n').textContent=state==='on'?n+1:''; const k=JSON.stringify([me?.name,state,[...all.values()].map(p=>[p.id,p.name,voice.S.hushed.has(p.id)])]), box=$('#here');
   if(k!==list){list=k; note(); box.hidden=state!=='on'; const focus=document.activeElement?.dataset?.id; rows.clear(); box.replaceChildren(...box.hidden?[]:[line(0,me.name),...[...all.values()].map(p=>line(p.id,p.name))]); if(focus)box.querySelector(`[data-id="${focus}"]`)?.focus()}
