@@ -2,7 +2,7 @@
 // Mobile puts the same chat inside the menu panel (#mchat) so it stays out of the way of touch controls.
 // Messages go through server.js via crowd.js and are never stored. Names and text are only ever set as textContent.
 // @ and a name pings somebody, see ping.js. Every message of somebody else rings softly, a ping a little clearer, see note in sound.js.
-import {marks,calls,typing,fits} from './ping.js';
+import {marks,calls,typing,fits,complete} from './ping.js';
 const $=s=>document.querySelector(s), B=document.body.classList, MAX=50;
 let h=null, box=null, log=null, bar=null, input=null, btn=null, badge=null;
 let mobile=false, panelOpen=false, opened=false, back=false, dim=0, unread=0, called=false, away=0, title='';
@@ -114,8 +114,8 @@ function draw(){
   if(hits.length)input.setAttribute('aria-activedescendant','chat-at-'+sel); else input.removeAttribute('aria-activedescendant');
 }
 function pick(i){
-  const head=input.value.slice(0,spot.at)+'@'+hits[i]+' ', tail=input.value.slice(spot.at+1+spot.q.length).replace(/^ /,'');
-  input.value=head+tail; input.setSelectionRange(head.length,head.length); shut(); sync();
+  const [value,caret]=complete(input.value,spot,hits[i],input.selectionEnd??0);
+  input.value=value; input.setSelectionRange(caret,caret); shut(); sync();
 }
 // true means the list took the key
 function choose(e){

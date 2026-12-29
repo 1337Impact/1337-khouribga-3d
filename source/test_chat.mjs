@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'module';
 import {writeFileSync,mkdirSync} from 'fs';
-import {marks,calls,typing,fits} from './ping.js';
+import {marks,calls,typing,fits,complete} from './ping.js';
 
 const esbuild=createRequire(import.meta.url)('esbuild');
 mkdirSync(new URL('out',import.meta.url),{recursive:true});
@@ -46,6 +46,51 @@ const {Campus}=await import(out);
   assert.deepEqual(typing('hi @al',6),{at:3,q:'al'}); assert.deepEqual(typing('hi @al',4),{at:3,q:''}); assert.deepEqual(typing('@ali ba',7),{at:0,q:'ali ba'}); for(const t of ['hi','a@b','at @ 5','@'+'x'.repeat(30)])assert.equal(typing(t,t.length),null,t);
   assert.deepEqual(fits('ali',all),['ali','ali baba']); assert.deepEqual(fits('ali ',all),[],'a complete name with a space is done'); assert.deepEqual(fits('ali b',all),['ali baba']); assert.deepEqual(fits('KD',all),['user_kdmt']); assert.deepEqual(fits('hello there',all),[]); assert.equal(fits('',[...all,...all,'x','y']).length,5);
   console.log('Ping checks passed');
+}
+
+// completing a name with the caret somewhere inside it: the rest of the name after the caret is taken once, not repeated
+{
+  const C=(value,caret,name,sel)=>complete(value,typing(value,caret),name,sel);
+  const rows=[
+    ['@Alice',4,'Alice','@Alice ',7],
+    ['Hey @Alice meet me',8,'Alice','Hey @Alice meet me',11],
+    ['@Ali',4,'Alice','@Alice ',7],
+    ['@Alice, hi',4,'Alice','@Alice, hi',6],
+    ['@Alice and @Alice',4,'Alice','@Alice and @Alice',7],
+  ];
+  for(const [value,caret,name,want,at] of rows)assert.deepEqual(C(value,caret,name),[want,at],`${value} at ${caret} → ${want}`);
+  assert.deepEqual(C('@Al',3,'Alice'),['@Alice ',7],'plain completion keeps its trailing space');
+  assert.deepEqual(C('say @bi',7,'Bilal'),['say @Bilal ',11],'and the caret is after it');
+  assert.deepEqual(C('@',1,'Alice'),['@Alice ',7],'the first name from an empty @');
+  assert.deepEqual(C('hi @ali b',9,'ali baba'),['hi @ali baba ',13],'a multiword name at its end');
+  assert.deepEqual(C('hi @ali baba ok',10,'ali baba'),['hi @ali baba ok',13],'and in the middle of a multiword name');
+  assert.deepEqual(C('@aLICE',4,'Alice'),['@Alice ',7],'mixed case in the text and the name');
+  assert.deepEqual(C('@zoé!',3,'Zoé'),['@Zoé!',4],'an accented name before punctuation');
+  assert.deepEqual(C('@سارة',3,'سارة'),['@سارة ',6],'a right-to-left name');
+  assert.deepEqual(C('(@Al)',4,'Alice'),['(@Alice)',7],'inside brackets, no space before the closing one');
+  assert.deepEqual(C('@Al, hi',3,'Alice'),['@Alice, hi',6],'no space before a comma');
+  assert.deepEqual(C('@Al.',3,'Alice'),['@Alice.',6],'nor before a full stop');
+  assert.deepEqual(C('@Ali say hi to me@alice.ma',4,'Alice'),['@Alice say hi to me@alice.ma',7],'an email address later in the line is not touched');
+  assert.deepEqual(C('@Ali and @Alice',4,'Alice'),['@Alice and @Alice',7],'another mention of the same name is not touched');
+  assert.deepEqual(C('@Alice2x',4,'Alice'),['@Alice ce2x',7],'a rest that runs into a word is not taken, and the text stays after a space');
+  assert.deepEqual(C('@Ali ce2',4,'Alice'),['@Alice ce2',7],'nor one after a space');
+  assert.deepEqual(C('@Ali',4,'Alice2'),['@Alice2 ',8],'a longer name that starts with what was typed');
+  assert.deepEqual(C('@Alxy!',3,'Alice',5),['@Alice!',6],'a selection up to ! is replaced by the name');
+  assert.deepEqual(C('@Alice',4,'Alice',6),['@Alice ',7],'a selection of the rest of the name is replaced once');
+  assert.deepEqual(C('hey @Al',7,'Alice'),['hey @Alice ',11],'Enter on a finished name can send it as typed');
+  // partial selections inside a name that is already complete: the caret stops before the end of the name, the selection stops inside it
+  assert.deepEqual(C('@Alice',3,'Alice',4),['@Alice ',7],'a partial selection inside the name takes the rest of it');
+  assert.deepEqual(C('@Alice',2,'Alice',5),['@Alice ',7],'a selection ending inside the rest still takes it');
+  assert.deepEqual(C('Hi @Alice there',5,'Alice',7),['Hi @Alice there',10],'trailing text after the name stays as it is');
+  assert.deepEqual(C('@Alice, hi',3,'Alice',4),['@Alice, hi',6],'a partial selection before punctuation adds no space');
+  assert.deepEqual(C('@Alice and @Bob',3,'Alice',4),['@Alice and @Bob',7],'an unrelated mention after it is not touched');
+  assert.deepEqual(C('@ALICE',3,'Alice',4),['@Alice ',7],'capitals do not matter for a partial selection');
+  assert.deepEqual(C('@سارة',2,'سارة',3),['@سارة ',6],'a partial selection in a right-to-left name');
+  assert.deepEqual(C('@Al ce',3,'Alice',4),['@Alice ce',7],'after a selection, text that is not the rest of the name is kept after a space');
+  assert.deepEqual(C('@Alix',3,'Alice',4),['@Alice x',7],'a partial selection inside a different tail still completes the name');
+  assert.deepEqual(C('hi @ali baba ok',7,'ali baba',8),['hi @ali baba ok',13],'a partial selection inside a multiword name');
+  assert.deepEqual(C('@Ali say hi to me@alice.ma',3,'Alice',4),['@Alice say hi to me@alice.ma',7],'an email address later in the line stays untouched');
+  console.log('Mention completion checks passed');
 }
 
 const realNow=Date.now;
