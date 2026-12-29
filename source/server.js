@@ -4,7 +4,7 @@
 // Voices never pass through this file: they go from browser to browser, see voice.js.
 // It also counts the money. bank.js holds the rules and the database, and a page only asks.
 import {DurableObject} from 'cloudflare:workers';
-import {HZ,newLift,restoreLift,liftCall,liftMove,between,busy} from './lift.js';
+import {HZ,CX,newLift,restoreLift,liftCall,liftMove,between,busy} from './lift.js';
 import {LOOKS,tidy} from './looks.js';
 import {Garage} from './fleet.js';
 import {Hands} from './shake.js';
@@ -23,7 +23,7 @@ import {mix,news,knob,atScreen,PRICE,TIME} from './show.js';
 import {WIDE} from './mix.js';
 import {Bank,secret,who,visit,work,played,went,spend,refund,counts,placeAt,inside,ALL,MINUTE,GAP,SAVE,STAY,WALK,MAC_DAY,PAY} from './bank.js';
 import CAT from './items.json';
-const MAX=32, TICK=80, POS=16, GONE=150e3, REACH=WIDE+12, STUN=[{urls:'stun:stun.cloudflare.com:3478'}], DESK=32;
+const MAX=32, TICK=80, POS=16, GONE=150e3, REACH=WIDE+12, STUN=[{urls:'stun:stun.cloudflare.com:3478'}], DESK=32, LIFT_COOL=200;
 const ANON=/^user_[a-z]{4}$/, known=n=>Number.isInteger(n)&&n>=0&&n<LOOKS, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words. REACH: no voice goes further than WIDE, and news is late, so a little more
 const clean=s=>String(s??'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/g,' ').trim().slice(0,18).trim();
 const open=({key,bank,chatId,tour,mac,label,...q})=>q, login=p=>ANON.test(p.name)?null:p.name;   // what others may know of a visitor. never which wallet is theirs, only how much is in it
@@ -77,6 +77,8 @@ export class Campus extends DurableObject{
   // where somebody stands, for the handshakes in shake.js, the cats in pet.js, the blows in fight.js and the talks in staff.js. nobody does that in a car
   spot(id){const a=this.all.get(this.find(id))?.at; return !a||this.cars.sits(id)?null:{x:a[0],y:a[1],z:a[5]&4?this.lift.z+a[2]:a[2],yaw:a[3]/1e4,f:a[5]}}
   say(list){for(const m of list)this.tell(m)}
+  // at the lift: in its cabin, or on a floor in front of its doors. uses the position frame of the visitor (feet, or the cabin-relative height while riding)
+  liftNear(p){const a=p.at; if(!a)return false; const z=a[5]&4?this.lift.z+a[2]:a[2]; return Math.abs(a[0]-CX)<1.9&&a[1]>11.7&&a[1]<17.2&&(Math.abs(z-this.lift.z)<.6||HZ.some(h=>Math.abs(h-z)<.5))}
   // the news of the chess tables, see chess.js. every one knows whom it is for, 0 means everybody
   send(list){for(const [to,m] of list){if(!to){this.tell(m); continue} const ws=this.find(to); if(ws)try{ws.send(JSON.stringify(m))}catch{}}}
   chess(list){this.send(list); if(this.boards.dirty){this.boards.dirty=false; this.ctx.storage.put('chess',this.boards.t)}}
@@ -176,7 +178,7 @@ export class Campus extends DurableObject{
     else if(o.t==='look'){if(known(o.look)){p.look=o.look; p.style=tidy(o.style); this.keep(ws,p); this.tell({t:'look',id:p.id,look:p.look,style:p.style},ws)}}   // somebody changed
     else if(o.t==='mic'){p.mic=o.on===true; this.keep(ws,p); this.tell({t:'mic',id:p.id,on:p.mic},ws)}
     else if(o.t==='door'){if(Number.isInteger(o.i)&&o.i>=0&&o.i<1000)this.tell({t:'door',i:o.i,on:o.on===true},ws)}
-    else if(o.t==='lift'){if(Number.isInteger(o.k)&&HZ[o.k]!==undefined){liftCall(this.lift,o.k); this.sayLift(); this.wake()}}
+    else if(o.t==='lift'){if(Number.isInteger(o.k)&&HZ[o.k]!==undefined){const now=Date.now(); if(this.liftNear(p)&&now-(p.called??-1e9)>=LIFT_COOL){p.called=now; liftCall(this.lift,o.k); this.sayLift(); this.wake()} else ws.send(JSON.stringify({t:'lift',s:this.news()}))}}   // a call from anywhere else, or too fast: only the caller hears where the cabin really is
     else if(o.t==='car'){const m=this.cars.news(p.id,o,Date.now()); if(m){this.tell(m,ws); this.park()}}   // at once, not with the next tick. at 100 km/h every moment counts
     else if(o.t==='seat'){const [all,one]=this.cars.seat(p.id,o,Date.now()); if(all)this.tell(all); if(one)ws.send(JSON.stringify(one)); this.park()}
     else if(o.t==='hit'){const m=this.cars.hit(o,Date.now()), to=m&&m[0]!==p.id&&this.find(m[0]); if(to)try{to.send(JSON.stringify(m[1]))}catch{}}
