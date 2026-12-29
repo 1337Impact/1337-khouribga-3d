@@ -1,6 +1,7 @@
 // The other visitors: realistic humans from people/, made by humans.py and dressed by wear.js. The closet also prepares likely choices in the background.
 // They walk and run with the recorded steps of real people. crowd.js adds and removes them and says where everybody is. The model looks along +z, so it stands turned around in here.
 import * as THREE from 'three';
+import * as namebars from './namebars.js';
 import * as files from './files.js';
 import * as wear from './wear.js';
 import * as hand from './hand.js';
@@ -46,9 +47,13 @@ function gait(h,M){const id=Object.fromEntries(M.bones.map((b,i)=>[b[0],i])), up
   return {id,up,rest,axis,swing,sit,seated,walk:take(M.moves.walk),run:take(M.moves.run),idle,air,legs}}
 
 let dark=null; function shade(){if(dark)return dark; const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d'), q=g.createRadialGradient(32,32,2,32,32,32); q.addColorStop(0,'rgba(0,0,0,.5)'); q.addColorStop(.5,'rgba(0,0,0,.22)'); q.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=q; g.fillRect(0,0,64,64); const m=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6}); const p=new THREE.PlaneGeometry(.85,.85); p.rotateX(-Math.PI/2); return dark=[p,m]}
-// the name over the head
+// the three bars by the name: one rounded bar geometry and one material for every bar of every nameplate. the canvas only holds the pill and the text
+const STILL=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches, qt=Q();   // reduced motion: the bars stay at the old still picture
+let barGeo=null, barMat=null;
+function barMesh(){if(!barGeo){const r=3.5/76, w=7/76, h=34/76, s=new THREE.Shape(); s.moveTo(-w/2+r,-h/2); s.lineTo(w/2-r,-h/2); s.absarc(w/2-r,-h/2+r,r,-Math.PI/2,0,false); s.lineTo(w/2,h/2-r); s.absarc(w/2-r,h/2-r,r,0,Math.PI/2,false); s.lineTo(-w/2+r,h/2); s.absarc(-w/2+r,h/2-r,r,Math.PI/2,Math.PI,false); s.lineTo(-w/2,-h/2+r); s.absarc(-w/2+r,-h/2+r,r,Math.PI,Math.PI*1.5,false); barGeo=new THREE.ShapeGeometry(s); barMat=new THREE.MeshBasicMaterial({color:'#0a1406',transparent:true,depthWrite:false,fog:false,toneMapped:false})} return new THREE.Mesh(barGeo,barMat)}
+// the name over the head. when somebody speaks, the left part of the pill is left empty: the three bars are meshes of their own, drawn there
 function label(s,name,on){const c=s.userData.c, g=c.getContext('2d'), F='600 44px Quicksand,system-ui,sans-serif'; g.font=F; const w=Math.min(620,Math.ceil(g.measureText(name).width)+56+(on?46:0)); c.width=w; c.height=76; g.font=F; g.fillStyle=on?'#a3de83':'rgba(6,9,7,.72)'; g.beginPath(); g.roundRect(0,0,w,76,38); g.fill(); g.fillStyle=on?'#0a1406':'#fff'; g.textBaseline='middle'; let x=28;
-  if(on){[[0,16],[12,34],[24,22]].forEach(([d,h])=>{g.beginPath(); g.roundRect(x+d,38-h/2,7,h,3.5); g.fill()}); x+=46} g.fillText(name,x,40,w-x-26); s.userData.ratio=w/76; s.material.map?.dispose(); const t=s.material.map=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; s.material.needsUpdate=true}
+  if(on)x+=46; g.fillText(name,x,40,w-x-26); s.userData.ratio=w/76; s.material.map?.dispose(); const t=s.material.map=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; s.material.needsUpdate=true}
 
 // ---------------------------------------------------------------- one person
 const v=V(0,0,0), qa=Q(), qb=Q(), qc=Q(), hipA=V(0,0,0);
@@ -108,7 +113,7 @@ function dance(p,id,tilt,spine,k){const b=groove.beat+p.odd*.013, seed=Math.floo
     else{const mine=(Math.floor(b/4)%2?1:-1)===m, hi=.5-.5*Math.cos(b*Math.PI); if(mine)for(const i of [up,...low]){tilt(i,SIDE,(-.45-.35*hi)*g); tilt(i,FRONT,m*(-.35+2.45*hi)*g)} else{tilt(up,FRONT,m*.55*g); for(const i of low){tilt(i,FRONT,-m*.65*g); tilt(i,SIDE,-.5*g)}}}}}}   // the finger that points at the ceiling, the other hand on the hip
 export class Person{
   constructor(look,name,self=false,prepare=null,style=null){const g=this.root=new THREE.Group(); this.prepare=prepare; this.self=self; this.gone=false; this.height=1.75; const [p,q]=shade(); this.blob=new THREE.Mesh(p,q); this.blob.position.y=.02; g.add(this.blob);
-    if(!self){const s=this.tag=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,fog:false,toneMapped:false})); s.userData.c=document.createElement('canvas'); g.add(s); this.say(name,false)}
+    if(!self){const s=this.tag=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,fog:false,toneMapped:false})); s.userData.c=document.createElement('canvas'); g.add(s); this.bars=new THREE.Group(); for(let k=0;k<3;k++){const b=barMesh(); b.position.set((31.5+12*k)/76,0,.004); b.renderOrder=1; this.bars.add(b)} this.bars.visible=false; g.add(this.bars); this.barV=namebars.create(); this.level=0; this.say(name,false)}
     this.t=Math.random()*60; this.odd=Math.random()*7; this.phase=0; this.w=[1,0,0,0,0]; this.chair=null; this.turn=null; this.last=null; this.sp=0; this.look_=0; this.hand=null; this.arm=0; this.lean=0; this.to=V(0,0,0); this.grip=0; this.other=undefined; this.askew=0; this.solo=false; this.all=false; this.pet=null; this.play=null; this.kneel=0; this.blow=this.jolt=this.fall=null; this.flat=[0,0]; this.layer(g); this.wear(look,style)}
   layer(o){o.traverse(x=>x.layers.set(this.self?SELF:LAYER))}
   // change the character, the clothes or the colours. the old ones stay until the new ones are here, and only the last wish counts
@@ -122,7 +127,9 @@ export class Person{
   async dress(b,look,wish){const bones=b.rest.map(p=>{const o=new THREE.Bone(); o.position.copy(p); return o}); bones.forEach((o,i)=>{if(b.up[i]>=0)bones[b.up[i]].add(o)}); const F=b.h.hands.map((H,s)=>{const f=H.step.map(p=>{const o=new THREE.Bone(); o.position.copy(p); return o}); f.forEach((o,i)=>(i%3?f[i-1]:bones[hand.HANDS[s].bone]).add(o)); return f}); const m=new THREE.SkinnedMesh(b.lod[0],b.materials); m.boundingSphere=b.lod[0].boundingSphere.clone(); m.receiveShadow=true; m.add(bones[0]); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton([...bones,...F.flat()])); m.rotation.y=Math.PI; this.layer(m); const old=()=>this.gone||this.wish!==wish, drop=()=>{m.skeleton.dispose(); b.free()};
     if(old())return drop(); if(this.prepare){const o=new THREE.Group(); o.add(m); await this.prepare(o)} if(old())return drop(); wear.paint(b,look,wish.style); this.undress(); this.W=bones.map(()=>Q()); this.bones=bones; this.fingers=F; this.bent=[false,false]; this.height=b.h.height; this.b=b; this.mesh=m; this.solo=this.all=false; this.root.add(m)}
   undress(){if(!this.mesh)return; this.root.remove(this.mesh); this.mesh.skeleton.dispose(); this.b.free(); this.mesh=this.b=null}
-  say(name,on){if(this.name===name&&this.on===on)return; this.name=name; this.on=on; label(this.tag,name,on)}
+  say(name,on){if(this.name===name&&this.on===on)return; this.name=name; this.on=on; label(this.tag,name,on); if(this.bars){const r=this.tag.userData.ratio; for(let k=0;k<3;k++)this.bars.children[k].position.x=(31.5+12*k)/76-r/2}}
+  // the bars follow the nameplate: same place, same scale, facing the camera. height only, from the voice level of this frame. nothing is allocated
+  barsAt(cam,t,dt){const b=this.bars; if(!b)return; const show=t.visible&&!!this.on; b.visible=show; if(!show){namebars.step(this.barV,0,dt); return} if(STILL)this.barV.fill(1); else namebars.step(this.barV,this.level,dt); const c=b.children; for(let k=0;k<3;k++)c[k].scale.y=STILL?namebars.PATTERN[k]:namebars.height(this.barV,k); b.position.copy(t.position); b.scale.setScalar(t.scale.y); qt.copy(this.root.quaternion).invert().multiply(cam.quaternion); b.quaternion.copy(qt)}
   // where somebody stands and looks. s: x y z in plan metres, yaw and pitch in radians, ground, wet, and seat with its height, the direction of its back rest or null, and desk for the iMacs. returns true when a foot comes down
   pose(dt,s,cam){if(this.seat){this.seat=false; this.lamp(0); this.w=[1,0,0,0,0]; this.mesh.position.set(0,0,0)} const g=this.root, L=this.last, on=s.seat; if(on){if(!L){this.w=[0,0,0,0,1]; this.turn=on.yaw??s.yaw} else if(!this.chair)this.turning=true; this.chair=on} else if(this.w[SIT]<.004)this.chair=null; let dx=0, dy=0; if(L){dx=s.x-L[0]; dy=s.y-L[1]} const go=Math.hypot(dx,dy), far=go>1.5; this.last=[s.x,s.y]; g.position.set(s.x,s.z,-s.y); if(this.solo&&this.blow)g.position.y+=EYES-this.height*.935;   // your eyes have the same height in every body
    
@@ -141,13 +148,13 @@ export class Person{
       this.mesh.visible=seen; if(seen){this.mesh.geometry=this.solo?b.lod[OWN[this.solo][0]]??=only(b,this.solo):b.lod[d<9?0:d<28?1:2]; this.move(b,w,s,d)}}
     // whoever lies on the ground has the shadow and the name above the body, not above the heels
     {const [k,z]=this.flat; this.blob.position.z=-z*k; this.blob.scale.set(1,1,1+1.3*k); if(this.mesh)this.mesh.frustumCulled=!this.fall}
-    if(cam&&this.tag){const t=this.tag; t.visible=d<45&&seen; const q=clamp(d*.026,.115,.62); t.scale.set(q*t.userData.ratio,q,1); t.position.y=this.height+.1+q*.62-(this.b&&this.chair?w[SIT]*(this.b.idle.hips.y-this.chair.h-.09):0)-smooth(0,1,this.kneel)*.62*this.height/1.75-this.flat[0]*(this.height-.5); t.position.z=-this.flat[1]*this.flat[0]}
+    if(cam&&this.tag){const t=this.tag; t.visible=d<45&&seen; const q=clamp(d*.026,.115,.62); t.scale.set(q*t.userData.ratio,q,1); t.position.y=this.height+.1+q*.62-(this.b&&this.chair?w[SIT]*(this.b.idle.hips.y-this.chair.h-.09):0)-smooth(0,1,this.kneel)*.62*this.height/1.75-this.flat[0]*(this.height-.5); t.position.z=-this.flat[1]*this.flat[0]; this.barsAt(cam,t,dt)}
     return foot}
   // side: 0 at the wheel, 1 on the seat beside it. y: how far the head looks to the side. own: no name, because it is you or somebody beside you
   // in a car, which carries the whole body. on two wheels drive.js draws the rider. pose() takes over again after getting out
   ride(dt,car,cam,side=0,y=0,own=false,light=0){const g=this.root, o=car.o, s=SEATS[car.kind]?.hip; g.position.copy(o.position); g.quaternion.copy(o.quaternion); this.t+=dt; this.sp=0; this.last=null; this.turn=null; this.look_=mix(this.look_,clamp(y,-1.2,1.2),1-Math.exp(-dt*9)); this.arm=0; this.kneel=0; this.flat=[0,0]; this.blob.visible=false; const d=v.copy(cam.position).sub(g.position).length();
     if(this.b){const m=this.mesh; m.visible=!!s&&d<40; if(m.visible){m.geometry=this.solo?this.b.lod[OWN[this.solo][0]]??=only(this.b,this.solo):this.b.lod[d<3?0:d<9?1:2]; m.position.set(...seatAt(s,side)); this.car=car; this.side=side; this.lamp(light); this.seat=true; this.chair=null; this.w=[0,0,0,0,0]; this.move(this.b,this.w,{pitch:0},d)}}
-    const t=this.tag; if(!t)return; t.visible=d<90&&!own; const q=clamp(d*.026,.115,.9); t.scale.set(q*t.userData.ratio,q,1); t.position.y=(car.r.s.two?1.85:1.5)+.1+q*(side?1.75:.62); t.position.z=0}
+    const t=this.tag; if(!t)return; t.visible=d<90&&!own; const q=clamp(d*.026,.115,.9); t.scale.set(q*t.userData.ratio,q,1); t.position.y=(car.r.s.two?1.85:1.5)+.1+q*(side?1.75:.62); t.position.z=0; this.barsAt(cam,t,dt)}
   // the light inside a car at night. it shines only on whoever sits there
   lamp(k){if(this.b)for(const m of this.b.materials)m.emissive?.setScalar(k)}
   move(b,w,s,d){const {W,bones}=this, id=b.id, N=bones.length, t=this.t; let sum=0; hipA.set(0,0,0); for(let i=0;i<N;i++)W[i].set(0,0,0,0);
@@ -170,5 +177,5 @@ export class Person{
     bones[0].position.copy(hipA); for(let i=0;i<N;i++){const p=b.up[i]; if(p<0)bones[i].quaternion.copy(W[i]); else bones[i].quaternion.copy(qc.copy(W[p]).conjugate().multiply(W[i]))}}
   // of yourself, show only one part of OWN, on a layer that no mirror sees. or all of you like anybody else, while the camera is outside
   alone(yes,all=false){if(yes===this.solo&&all===this.all||!this.mesh)return; this.solo=yes; this.all=all; this.root.traverse(o=>o.layers.set(all?LAYER:SELF)); if(yes)this.mesh.layers.set(ARM)}
-  free(){this.gone=true; this.tag?.material.map.dispose(); this.tag?.material.dispose(); this.undress()}
+  free(){this.gone=true; this.tag?.material.map?.dispose(); this.tag?.material.dispose(); if(this.bars){this.bars.removeFromParent(); this.bars=null} this.undress()}
 }
