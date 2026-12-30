@@ -26,9 +26,9 @@ export class Ride{
     const zc=s.heli?0:(shape.front+shape.rear)/2-s.back, xs=s.two?[0]:[-1,1]; this.zc=-zc; this.wheels=[];
     if(!s.heli)for(const [i,z] of [[0,shape.front],[1,shape.rear]])for(const x of xs){const share=(i?shape.front-zc:zc-shape.rear)/(shape.front-shape.rear)/xs.length, N=m*G*share, f=i?1.75:1.6, k=m*share*(TAU*f)**2; this.wheels.push({rear:!!i,x:x*(shape.track??0),z:-z,N0:N,k,c:2*.38*Math.sqrt(k*m*share),rest:N/k,spin:0,turn:0,N,lift:0,slip:0,skid:0,ground:null,hit:[0,0,0],side:x})}
     this.spinI=s.two?(s.legs?.12:.5):1.15; this.engine=s.idle??0; this.gear=1; this.shift=0; this.steer=0; this.lean=0; this.hold=0; this.free=9; this.awake=false; this.still=0; this.load=0; this.pedal=0; this.air=0; this.wetness=0; this.bang=0; this.last={bump:0};
-    if(s.heli){this.rotor=0; this.on=false; this.pitch=0; this.bank=0; this.hx=0; this.gy=0; this.sideIn=0}   // rotor 0..1, engine on, airframe tilt, floor below, sideways cyclic -1..1
+    if(s.heli){this.rotor=0; this.on=false; this.pitch=0; this.bank=0; this.hx=0; this.gy=0; this.sideIn=0; this.crashed=0; this.crashT=0; this.spinOut=0; this.tiltGoal=[0,0]; this.impact=null; this.brush=0}   // rotor 0..1, engine on, airframe tilt, floor below, sideways cyclic -1..1, crash state 0/1/2
     this.matrix()}
-  place(x,y,z,yaw){this.q=[0,Math.sin(yaw/2),0,Math.cos(yaw/2)]; this.matrix(); this.at=[x,y+this.s.cg,z]; const o=this.dir(0,0,this.zc); this.at[0]+=o[0]; this.at[2]+=o[2]; this.v=[0,0,0]; this.w=[0,0,0]; this.lean=0; this.steer=0; this.gear=1; for(const w of this.wheels)w.spin=0; if(this.s.heli){this.rotor=0; this.on=false; this.pitch=0; this.bank=0; this.sideIn=0; this.gy=this.hx=y} return this}
+  place(x,y,z,yaw){this.q=[0,Math.sin(yaw/2),0,Math.cos(yaw/2)]; this.matrix(); this.at=[x,y+this.s.cg,z]; const o=this.dir(0,0,this.zc); this.at[0]+=o[0]; this.at[2]+=o[2]; this.v=[0,0,0]; this.w=[0,0,0]; this.lean=0; this.steer=0; this.gear=1; for(const w of this.wheels)w.spin=0; if(this.s.heli){this.rotor=0; this.on=false; this.pitch=0; this.bank=0; this.sideIn=0; this.gy=this.hx=y; this.crashed=0; this.crashT=0; this.spinOut=0; this.tiltGoal=[0,0]; this.impact=null; this.brush=0} return this}
   matrix(){const [x,y,z,w]=this.q, M=this.M; M[0]=1-2*(y*y+z*z); M[1]=2*(x*y+z*w); M[2]=2*(x*z-y*w); M[3]=2*(x*y-z*w); M[4]=1-2*(x*x+z*z); M[5]=2*(y*z+x*w); M[6]=2*(x*z+y*w); M[7]=2*(y*z-x*w); M[8]=1-2*(x*x+y*y)}
   dir(x,y,z){const M=this.M; return [M[0]*x+M[3]*y+M[6]*z,M[1]*x+M[4]*y+M[7]*z,M[2]*x+M[5]*y+M[8]*z]}
   point(x,y,z){const d=this.dir(x,y-this.s.cg,z-this.zc); return [this.at[0]+d[0],this.at[1]+d[1],this.at[2]+d[2]]}   // a point of the model, in the world
@@ -40,6 +40,20 @@ export class Ride{
   twist(T,h){const M=this.M,I=this.I; const a=(M[0]*T[0]+M[1]*T[1]+M[2]*T[2])*h/I[0], b=(M[3]*T[0]+M[4]*T[1]+M[5]*T[2])*h/I[1], c=(M[6]*T[0]+M[7]*T[1]+M[8]*T[2])*h/I[2]; for(let i=0;i<3;i++)this.w[i]+=M[i]*a+M[3+i]*b+M[6+i]*c}
   velocityAt(p){const x=p[0]-this.at[0],y=p[1]-this.at[1],z=p[2]-this.at[2],w=this.w,v=this.v; return [v[0]+w[1]*z-w[2]*y,v[1]+w[2]*x-w[0]*z,v[2]+w[0]*y-w[1]*x]}
 
+  // trigger a realistic helicopter crash (crashed=1 mid-air spin-out, transitions to crashed=2 once settled on floor)
+  crash(hard=6,kind='wall',nx=0,ny=1,nz=0,px=this.at[0],py=this.at[1],pz=this.at[2]){
+    if(!this.s.heli||this.crashed===2)return;
+    const was=this.crashed; this.crashed=1; this.on=false; this.awake=true; this.still=0;
+    const dir=(Math.sin(this.at[0]*13.7+this.at[2]*7.3)>=0?1:-1);
+    if(!was){
+      this.crashT=0;
+      this.spinOut=dir*clamp(3.0+hard*.25,3.0,5.2);
+      this.tiltGoal=[(dir>0?.18:-.16),dir*.34];
+      this.pitch=clamp(this.pitch+dir*.28,-.55,.55);
+      this.bank=clamp(this.bank-dir*.36,-.6,.6);
+    }
+    this.impact={hard,kind,at:[px,py,pz],n:[nx,ny,nz],first:!was};
+  }
   // go: 0 to 1 gas, stop: 0 to 1 brake, turn: -1 to 1 (left is 1), hand: handbrake, full: no help from the electronics, so the wheels may spin
   // Kestrel K2: the two-seat helicopter of PR #103. It has no wheels: a rotor holds it in the air. With the engine on
   // (this.on) the rotor spins up in five seconds and down in about four; at full rotor speed the collective (hand: climb,
@@ -53,13 +67,52 @@ export class Ride{
   // found now, or the last one found (hx) while far above it.
   fly(h,{go=0,stop=0,turn=0,hand=false,full=false,park=false}={},world){
     const s=this.s, sy=Math.sin(this.yaw), cy=Math.cos(this.yaw);   // forward is (-sin yaw, 0, -cos yaw)
+    const g0=this.at[1]-s.cg, hw=s.half[0], hl=s.half[1]; let gy=-1e9, found=false;
+    if(world){for(let i=0;i<5;i++){const y=world.floorY(this.at[0]+SKIDS[i*2]*hw,g0+.35,this.at[2]+SKIDS[i*2+1]*hl); if(y>gy){gy=y; found=true}}}
+    if(found)this.hx=gy;                     // the floor under it now (and the datum of the 120 m ceiling)
+    this.gy=found?gy:this.hx;                // the shadow lies on that floor (or the last floor seen)
+    // ---- crashed physics: mid-air spin-out tumble (1) -> ground bounce & wrecked rest (2)
+    if(this.crashed){
+      this.on=false; this.load=0; this.crashT+=h;
+      const hitFloor=found&&g0<=gy+.08;
+      if(this.crashed===1){
+        this.rotor=Math.max(0,this.rotor-h*.65); this.engine=this.rotor*s.red;
+        const airD=Math.exp(-h*.42); this.v[0]*=airD; this.v[2]*=airD;
+        this.v[1]=Math.max(-18.5,this.v[1]-G*.95*h);
+        this.w[1]=this.spinOut;
+        const ph=this.crashT*5.5;
+        this.pitch+=(Math.sin(ph)*.48+this.tiltGoal[0]-this.pitch)*Math.min(1,h*7);
+        this.bank+=(Math.cos(ph*1.17)*.55+this.tiltGoal[1]-this.bank)*Math.min(1,h*7);
+      } else {
+        this.rotor=Math.max(0,this.rotor-h*2.2); this.engine=this.rotor*s.red;
+        const grD=Math.exp(-h*4.8); this.v[0]*=grD; this.v[2]*=grD; this.v[1]=hitFloor?0:Math.max(-14,this.v[1]-G*h);
+        this.spinOut*=Math.exp(-h*4.5); this.w[1]=Math.abs(this.spinOut)>.04?this.spinOut:0;
+        this.pitch+=(this.tiltGoal[0]-this.pitch)*Math.min(1,h*5);
+        this.bank+=(this.tiltGoal[1]-this.bank)*Math.min(1,h*5);
+      }
+      for(let i=0;i<3;i++)this.at[i]+=this.v[i]*h;
+      if(this.w[1]){const q=this.q, a=this.w[1]*h*.5, c=Math.cos(a), sn=Math.sin(a), q0=q[0], q1=q[1], q2=q[2], q3=q[3]; q[0]=c*q0+sn*q2; q[1]=c*q1+sn*q3; q[2]=c*q2-sn*q0; q[3]=c*q3-sn*q1}
+      this.matrix();
+      if(found&&this.at[1]-s.cg<=gy){
+        const slam=-this.v[1]; this.at[1]=gy+s.cg;
+        if(this.crashed===1&&slam>3.4){
+          this.v[1]=Math.min(3.2,slam*.26); this.v[0]*=.55; this.v[2]*=.55; this.spinOut*=.45;
+          this.impact={hard:Math.max(6,slam*1.25),kind:'ground',at:[this.at[0],gy,this.at[2]],n:[0,1,0],first:false};
+        } else {
+          if(this.crashed===1&&slam>1.2)this.impact={hard:Math.max(4,slam*1.1),kind:'ground',at:[this.at[0],gy,this.at[2]],n:[0,1,0],first:false};
+          this.crashed=2; this.v[1]=0; this.v[0]*=.7; this.v[2]*=.7;
+        }
+      }
+      const px=this.at[0]-HELI_HOME[0], pz=this.at[2]-HELI_HOME[1];
+      if(px>s.range){this.at[0]=HELI_HOME[0]+s.range; if(this.v[0]>0)this.v[0]=0} else if(px<-s.range){this.at[0]=HELI_HOME[0]-s.range; if(this.v[0]<0)this.v[0]=0}
+      if(pz>s.range){this.at[2]=HELI_HOME[1]+s.range; if(this.v[2]>0)this.v[2]=0} else if(pz<-s.range){this.at[2]=HELI_HOME[1]-s.range; if(this.v[2]<0)this.v[2]=0}
+      this.air=this.crashed===1?1:0;
+      this.still=this.crashed===2&&this.rotor===0&&Math.hypot(this.v[0],this.v[2])<.08&&Math.abs(this.w[1])<.05?this.still+h:0;
+      return;
+    }
     if(park)this.on=false;
     this.rotor=clamp(this.rotor+(this.on?h/s.spinup:-h*s.spindown),0,1); if(this.rotor===0&&this.hx!==undefined&&this.at[1]-s.cg-this.hx<=.08)this.on=false;
     this.engine=this.rotor*s.red; this.load=this.on?1:0; this.gear=1;
-    const g0=this.at[1]-s.cg, hw=s.half[0], hl=s.half[1]; let gy=-1e9, found=false;
-    if(world){for(let i=0;i<5;i++){const y=world.floorY(this.at[0]+SKIDS[i*2]*hw,g0+.3,this.at[2]+SKIDS[i*2+1]*hl); if(y>gy){gy=y; found=true}}}
-    if(found)this.hx=gy;                     // the floor under it now (and the datum of the 120 m ceiling)
-    this.gy=found?gy:this.hx;                // the shadow lies on that floor (or the last floor seen)
     const rest=found&&g0-gy<=.06&&g0-gy>=-.12;   // the skids rest on the floor
     const yag=found?Math.max(0,g0-gy):1e3;   // clearance above the floor (1e3: far above any floor in reach of the probe)
     this.air=rest?0:1;
@@ -68,16 +121,22 @@ export class Ride{
     const kf=ctrl?clamp(go-stop,-1,1):0, kl=ctrl?clamp(this.sideIn||0,-1,1):0;
     f+=(kf*s.vmax-f)*drag; l+=(kl*s.vside-l)*drag;
     this.v[0]=(-sy)*f+cy*l; this.v[2]=(-cy)*f+(-sy)*l;
-    this.pitch+=(kf*.17-this.pitch)*drag; this.bank+=(-kl*.22-this.bank)*drag;
-    // vertical: rotor on and at speed -> collective (climb / descend, hold otherwise); engine off in the air -> at most 4 m/s down; above roof-edge ceiling -> gently descend
-    const over=g0>this.hx+s.ceil+.05;
-    let vy=this.v[1]; const tv=over?-s.vdown:power?clamp((hand?1:0)-(full?1:0),-1,1)*(hand>0?s.vup:s.vdown):rest?0:-s.vdown;
+    // realistic cyclic pitch + lateral strafe bank + coordinated bank when yawing at forward speed
+    const turnBank=ctrl&&Math.abs(f)>3?clamp(turn*f*.012,-.20,.20):0;
+    this.pitch+=(kf*.17-this.pitch)*drag; this.bank+=(clamp(-kl*.22-turnBank,-.28,.28)-this.bank)*drag;
+    // vertical: rotor on and at speed -> collective (climb / descend, hold otherwise); subtle ground-effect cushion near floor; engine off -> autorotation <= 4 m/s
+    const over=g0>this.hx+s.ceil+.05, ge=power&&yag<.8&&!full?1.08:1;
+    let vy=this.v[1]; const tv=over?-s.vdown:power?clamp((hand?1:0)-(full?1:0),-1,1)*(hand>0?s.vup*ge:s.vdown):rest?0:-s.vdown;
     vy+=(tv-vy)*(1-Math.exp(-(power?4:2.5)*h));
     this.v[1]=vy; this.w[1]=ctrl?clamp(turn,-1,1)*s.turn:0;
     for(let i=0;i<3;i++)this.at[i]+=this.v[i]*h;
     if(this.w[1]){const q=this.q, a=this.w[1]*h*.5, c=Math.cos(a), sn=Math.sin(a), q0=q[0], q1=q[1], q2=q[2], q3=q[3]; q[0]=c*q0+sn*q2; q[1]=c*q1+sn*q3; q[2]=c*q2-sn*q0; q[3]=c*q3-sn*q1}
     this.matrix();
-    if(found&&this.at[1]-s.cg<=gy){this.at[1]=gy+s.cg; if(this.v[1]<0)this.v[1]=0; this.pitch*=Math.exp(-h*8); this.bank*=Math.exp(-h*8); if(rest||yag<=.02)this.w[1]=0}
+    if(found&&this.at[1]-s.cg<=gy){
+      const slam=-this.v[1]; this.at[1]=gy+s.cg;
+      if(slam>5.8){this.crash(slam*1.2,'ground',0,1,0,this.at[0],gy,this.at[2]); this.v[1]=Math.min(2.6,slam*.22)}
+      else{if(this.v[1]<0)this.v[1]=0; this.pitch*=Math.exp(-h*8); this.bank*=Math.exp(-h*8); if(rest||yag<=.02)this.w[1]=0}
+    }
     else if(!over&&this.at[1]-s.cg>this.hx+s.ceil){this.at[1]=this.hx+s.ceil+s.cg; if(this.v[1]>0)this.v[1]=0}
     const px=this.at[0]-HELI_HOME[0], pz=this.at[2]-HELI_HOME[1];
     if(px>s.range){this.at[0]=HELI_HOME[0]+s.range; if(this.v[0]>0)this.v[0]=0} else if(px<-s.range){this.at[0]=HELI_HOME[0]-s.range; if(this.v[0]<0)this.v[0]=0}
@@ -181,14 +240,32 @@ export function meet(A,B){if(Math.abs(A.y-B.y)>1.4||Math.hypot(A.c[0]-B.c[0],A.c
   const P=[]; const inside=(o,p)=>{const x=p[0]-o.c[0],y=p[1]-o.c[1]; return Math.abs(x*o.r[0]+y*o.r[1])<=o.w+.02&&Math.abs(x*o.f[0]+y*o.f[1])<=o.l+.02}, corners=o=>[[-1,-1],[1,-1],[-1,1],[1,1]].map(([i,j])=>[o.c[0]+o.r[0]*o.w*i+o.f[0]*o.l*j,o.c[1]+o.r[1]*o.w*i+o.f[1]*o.l*j]);
   for(const p of corners(A))if(inside(B,p))P.push(p); for(const p of corners(B))if(inside(A,p))P.push(p); best.p=P.length?[P.reduce((s,p)=>s+p[0],0)/P.length,P.reduce((s,p)=>s+p[1],0)/P.length]:[(A.c[0]+B.c[0])/2,(A.c[1]+B.c[1])/2]; return best}
 
-const SKIDS=[0,0,-1,-1,1,-1,-1,1,1,1];
+const SKIDS=[0,0,-1,-1,1,-1,-1,1,1,1], CP=new Float64Array(3);
+// zero-allocation closest point on triangle (a,b,c) to point (px,py,pz) -> writes into out[0..2]
+function closestTri(px,py,pz,a,b,c,out){
+  const abx=b.x-a.x, aby=b.y-a.y, abz=b.z-a.z, acx=c.x-a.x, acy=c.y-a.y, acz=c.z-a.z, apx=px-a.x, apy=py-a.y, apz=pz-a.z;
+  const d1=abx*apx+aby*apy+abz*apz, d2=acx*apx+acy*apy+acz*apz;
+  if(d1<=0&&d2<=0){out[0]=a.x; out[1]=a.y; out[2]=a.z; return}
+  const bpx=px-b.x, bpy=py-b.y, bpz=pz-b.z, d3=abx*bpx+aby*bpy+abz*bpz, d4=acx*bpx+acy*bpy+acz*bpz;
+  if(d3>=0&&d4<=d3){out[0]=b.x; out[1]=b.y; out[2]=b.z; return}
+  const vc=d1*d4-d3*d2;
+  if(vc<=0&&d1>=0&&d3<=0){const v=d1/(d1-d3); out[0]=a.x+v*abx; out[1]=a.y+v*aby; out[2]=a.z+v*abz; return}
+  const cpx=px-c.x, cpy=py-c.y, cpz=pz-c.z, d5=abx*cpx+aby*cpy+abz*cpz, d6=acx*cpx+acy*cpy+acz*cpz;
+  if(d6>=0&&d5<=d6){out[0]=c.x; out[1]=c.y; out[2]=c.z; return}
+  const vb=d5*d2-d1*d6;
+  if(vb<=0&&d2>=0&&d6<=0){const w=d2/(d2-d6); out[0]=a.x+w*acx; out[1]=a.y+w*acy; out[2]=a.z+w*acz; return}
+  const va=d3*d6-d5*d4;
+  if(va<=0&&(d4-d3)>=0&&(d5-d6)>=0){const w=(d4-d3)/((d4-d3)+(d5-d6)); out[0]=b.x+w*(c.x-b.x); out[1]=b.y+w*(c.y-b.y); out[2]=b.z+w*(c.z-b.z); return}
+  const denom=1/(va+vb+vc), v=vb*denom, w=vc*denom;
+  out[0]=a.x+abx*v+acx*w; out[1]=a.y+aby*v+acy*w; out[2]=a.z+abz*v+acz*w;
+}
 // ---------------------------------------------------------------- the world as a list of triangles
-// solid is the tree from solid.js. soft(x,z) says what the ground is made of, water(x,z) how high water stands, boxes(x,z) closed doors as [x0,z0,y0,x1,z1,y1]
+// solid is the tree from solid.js. soft(x,z) says what the ground is made of, water(x,z) how high water stands, boxes(x,z) closed doors as [x0,z0,y0,x1,z1,y1], trees flat Float32Array [x,yBase,z,trunkR,canopyR,cy0,cy1]
 export class World{
-  constructor({solid,soft=()=>0,water=()=>null,boxes=()=>[]}){Object.assign(this,{solid,softAt:soft,waterAt:water,boxes}); this.near=[]; this.walls=[]; this.T=[]; this.cap={start:{x:0,y:0,z:0},end:{x:0,y:0,z:0},radius:.1}}
+  constructor({solid,soft=()=>0,water=()=>null,boxes=()=>[],trees=null}){Object.assign(this,{solid,softAt:soft,waterAt:water,boxes,trees}); this.near=[]; this.walls=[]; this.blocks=[]; this.T=[]; this.cap={start:{x:0,y:0,z:0},end:{x:0,y:0,z:0},radius:.1}}
   // all that a vehicle can touch during this frame
-  gather(o,reach){const c=this.cap, T=this.T; c.start.x=o.at[0]-reach; c.start.y=o.at[1]-1.6; c.start.z=o.at[2]-reach; c.end.x=o.at[0]+reach; c.end.y=o.at[1]+1.2; c.end.z=o.at[2]+reach; T.length=0; this.solid.getCapsuleTriangles(c,T); this.near.length=this.walls.length=0;
-    for(const t of T){const {a,b,c:d}=t, ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,vx=d.x-a.x,vy=d.y-a.y,vz=d.z-a.z; let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx; const l=Math.hypot(nx,ny,nz); if(l<1e-9)continue; nx/=l;ny/=l;nz/=l; if(ny>.35)this.near.push([a,b,d,nx,ny,nz]); else if(Math.abs(ny)<.6)this.walls.push([a,b,d,nx,nz])}
+  gather(o,reach){const c=this.cap, T=this.T, hc=!!o.s.heli; c.start.x=o.at[0]-reach; c.start.y=o.at[1]-(hc?2.0:1.6); c.start.z=o.at[2]-reach; c.end.x=o.at[0]+reach; c.end.y=o.at[1]+(hc?3.2:1.2); c.end.z=o.at[2]+reach; T.length=0; this.solid.getCapsuleTriangles(c,T); this.near.length=this.walls.length=this.blocks.length=0;
+    for(const t of T){const {a,b,c:d}=t, ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,vx=d.x-a.x,vy=d.y-a.y,vz=d.z-a.z; let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx; const l=Math.hypot(nx,ny,nz); if(l<1e-9)continue; nx/=l;ny/=l;nz/=l; if(ny>.35)this.near.push([a,b,d,nx,ny,nz]); if(Math.abs(ny)<.6)this.walls.push([a,b,d,nx,nz]); if(hc&&ny<.65)this.blocks.push([a,b,d,nx,ny,nz])}
     this.shut=this.boxes(o.at[0],o.at[2])}
   // fast zero-allocation highest floor below y (for helicopter skids & shadow at any altitude)
   floorY(x,y,z){let best=-1e9; const N=this.near; for(let i=0;i<N.length;i++){const t=N[i], a=t[0], b=t[1], c=t[2], nx=t[3], ny=t[4], nz=t[5]; const d1=(b.x-a.x)*(z-a.z)-(b.z-a.z)*(x-a.x), d2=(c.x-b.x)*(z-b.z)-(c.z-b.z)*(x-b.x), d3=(a.x-c.x)*(z-c.z)-(a.z-c.z)*(x-c.x); if(!(d1<=1e-6&&d2<=1e-6&&d3<=1e-6||d1>=-1e-6&&d2>=-1e-6&&d3>=-1e-6))continue; const h=a.y-(nx*(x-a.x)+nz*(z-a.z))/ny; if(h<=y&&h>best)best=h}
@@ -196,6 +273,103 @@ export class World{
   // the highest ground below y
   ground(x,y,z){let best=null; for(const t of this.near){const [a,b,c,nx,ny,nz]=t; const d1=(b.x-a.x)*(z-a.z)-(b.z-a.z)*(x-a.x), d2=(c.x-b.x)*(z-b.z)-(c.z-b.z)*(x-b.x), d3=(a.x-c.x)*(z-c.z)-(a.z-c.z)*(x-c.x); if(!(d1<=1e-6&&d2<=1e-6&&d3<=1e-6||d1>=-1e-6&&d2>=-1e-6&&d3>=-1e-6))continue; const h=a.y-(nx*(x-a.x)+nz*(z-a.z))/ny; if(h<=y&&(!best||h>best.y))best={y:h,n:[nx,ny,nz]}}
     if(best){best.soft=best.y>-.05&&best.y<.03?this.softAt(x,z):0; const w=best.y<.1?this.waterAt(x,z):null; best.wet=w!==null&&w>best.y+.03} return best}
+  // 3D helicopter collision against building walls, parapets, ceilings, spinning rotor strikes, and campus trees (trunks + canopies)
+  heliHit(o,h){
+    const s=o.s, y0=o.at[1]-s.cg, M=o.M, fl=Math.hypot(M[6],M[8])||1, fx=-M[6]/fl, fz=-M[8]/fl, spin=o.rotor>.25, spd=Math.hypot(o.v[0],o.v[1],o.v[2]);
+    o.brush=0; let hard=0, kind=null, hitX=o.at[0], hitY=o.at[1], hitZ=o.at[2], rotorHit=false, bestPush=0, bnx=0, bny=0, bnz=0;
+    const B=this.blocks;
+    // 1) 3D building walls, pillars, parapets & ceilings: fuselage spheres (center, nose, tail) + spinning main rotor disc
+    const sx0=o.at[0], sy0=y0+1.15, sz0=o.at[2], sx1=sx0+fx*1.25, sy1=y0+.95, sz1=sz0+fz*1.25, sx2=sx0-fx*1.65, sy2=y0+1.2, sz2=sz0-fz*1.65, ry=y0+2.68;
+    for(let i=0;i<B.length;i++){
+      const t=B[i], a=t[0], b=t[1], c=t[2];
+      // test 3 fuselage spheres
+      for(let k=0;k<3;k++){
+        const px=k===0?sx0:k===1?sx1:sx2, py=k===0?sy0:k===1?sy1:sy2, pz=k===0?sz0:k===1?sz1:sz2, rad=k===0?1.2:k===1?.9:.75;
+        closestTri(px,py,pz,a,b,c,CP);
+        const dx=px-CP[0], dy=py-CP[1], dz=pz-CP[2], d2=dx*dx+dy*dy+dz*dz;
+        if(d2<rad*rad&&d2>1e-10){
+          const d=Math.sqrt(d2), pen=rad-d, nx=dx/d, ny=dy/d, nz=dz/d;
+          if(pen>bestPush){bestPush=pen; bnx=nx; bny=ny; bnz=nz; hitX=CP[0]; hitY=CP[1]; hitZ=CP[2]; kind='wall'}
+        }
+      }
+      // test spinning main rotor disc (radius 2.65 m at hub height y0+2.68)
+      if(spin&&o.crashed===0){
+        closestTri(sx0,ry,sz0,a,b,c,CP);
+        const dy=Math.abs(ry-CP[1]);
+        if(dy<.28){
+          const dx=sx0-CP[0], dz=sz0-CP[2], hd=Math.hypot(dx,dz);
+          if(hd<2.65&&hd>1e-5){
+            const pen=2.65-hd, nx=dx/hd, nz=dz/hd;
+            rotorHit=true;
+            if(pen>bestPush){bestPush=Math.min(pen,.45); bnx=nx; bny=0; bnz=nz; hitX=CP[0]; hitY=CP[1]; hitZ=CP[2]; kind='rotor'}
+          }
+        }
+      }
+    }
+    // 2) campus trees: trunks (solid impact / rotor strike) and canopies (outer brush warning, fast/deep hit -> crash)
+    const TR=this.trees;
+    if(TR){
+      for(let i=0;i<TR.length;i+=7){
+        const tx=TR[i], ty0=TR[i+1], tz=TR[i+2], tr=TR[i+3], cr=TR[i+4], cy0=TR[i+5], cy1=TR[i+6];
+        const dx=sx0-tx, dz=sz0-tz, maxR=cr+3.0;
+        if(dx>maxR||dx<-maxR||dz>maxR||dz<-maxR)continue;
+        const hd=Math.hypot(dx,dz), nx=hd>1e-4?dx/hd:1, nz=hd>1e-4?dz/hd:0;
+        // trunk check
+        if(y0+2.8>ty0&&y0<cy0+.8){
+          const fusHit=hd<tr+1.15&&y0+2.2>ty0&&y0<cy0+.6;
+          const rotTrunk=spin&&o.crashed===0&&hd<tr+2.5&&ry>=ty0&&ry<=cy0+.8;
+          if(fusHit||rotTrunk){
+            const pen=fusHit?(tr+1.15-hd):Math.min(tr+2.5-hd,.4);
+            if(rotTrunk)rotorHit=true;
+            if(pen>bestPush){bestPush=pen; bnx=nx; bny=0; bnz=nz; hitX=tx+nx*tr; hitY=Math.min(cy0,y0+1.4); hitZ=tz+nz*tr; kind='tree'}
+            continue;
+          }
+        }
+        // canopy check
+        if(y0+2.85>cy0-.2&&y0<cy1+.2){
+          const cyMid=(cy0+cy1)*.5, cyH=Math.max(.5,(cy1-cy0)*.5), dyF=(y0+1.4-cyMid)/cyH, dyR=(ry-cyMid)/cyH;
+          const eF=Math.hypot(hd/(cr+1.1),dyF), eR=spin?Math.hypot(hd/(cr+2.1),dyR):9;
+          const eMin=Math.min(eF,eR);
+          if(eMin<1){
+            const ov=1-eMin;
+            const deep=hd<cr*.68+1.1&&(Math.abs(dyF)<.85||spin&&Math.abs(dyR)<.75);
+            if(o.crashed===0&&(deep&&spin||spd>=3.4&&eF<.88)){
+              const pen=Math.max(.18,ov*.6);
+              if(spin)rotorHit=true;
+              if(pen>bestPush){bestPush=pen; bnx=nx; bny=0; bnz=nz; hitX=tx+nx*cr*.7; hitY=Math.min(cy1,y0+1.8); hitZ=tz+nz*cr*.7; kind='tree'}
+            } else {
+              // brushing outer leaves: aerodynamic drag + gentle pushback + foliage rustle
+              o.brush=Math.max(o.brush,ov);
+              const drag=Math.exp(-h*3.2*ov); o.v[0]*=drag; o.v[2]*=drag;
+              o.v[0]+=nx*ov*2.6*h; o.v[2]+=nz*ov*2.6*h;
+            }
+          }
+        }
+      }
+    }
+    if(bestPush>0){
+      // push cleanly outside obstacle so helicopter never clips inside buildings/trunks
+      const push=Math.min(bestPush+.02,1.2);
+      o.at[0]+=bnx*push; o.at[1]+=bny*push; o.at[2]+=bnz*push;
+      const vn=o.v[0]*bnx+o.v[1]*bny+o.v[2]*bnz;
+      if(vn<0){
+        const e=o.crashed?1.25:1.38;
+        o.v[0]-=e*vn*bnx; o.v[1]-=e*vn*bny; o.v[2]-=e*vn*bnz;
+        hard=-vn;
+      }
+      const eff=Math.max(hard,spd*.65,rotorHit?7.5:0);
+      if(o.crashed===0&&(rotorHit||eff>=2.2||(kind==='tree'&&eff>=1.8))){
+        o.crash(eff,kind,bnx,bny,bnz,hitX,hitY,hitZ);
+        return {hard:eff,kind,at:[hitX,hitY,hitZ],crashed:true};
+      }
+      if(o.crashed===1&&eff>2.4){
+        o.impact={hard:eff,kind,at:[hitX,hitY,hitZ],n:[bnx,bny,bnz],first:false};
+        return {hard:eff,kind,at:[hitX,hitY,hitZ],crashed:true};
+      }
+      if(hard>.5)return {hard,kind:'scrape',at:[hitX,hitY,hitZ],crashed:false};
+    }
+    return null;
+  }
   // push a vehicle out of walls. returns the hardest hit and where
   bump(o,h){let hard=0, at=null; const y=plan(o).y, lines=[], two=o.s.two;
     for(const level of [.38,.85])for(const [a,b,c,nx,nz] of this.walls){const Y=y+level, l=Math.hypot(nx,nz); if(l<.3)continue; const P=[]; for(const [p,q] of [[a,b],[b,c],[c,a]])if((p.y-Y)*(q.y-Y)<0){const t=(Y-p.y)/(q.y-p.y); P.push([p.x+(q.x-p.x)*t,p.z+(q.z-p.z)*t])} if(P.length===2)lines.push([P[0],P[1],[nx/l,nz/l]])}

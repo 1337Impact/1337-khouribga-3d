@@ -11,7 +11,7 @@ writeFileSync(out('fair.mjs'), fairSrc); copyFileSync(new URL('ground.json',impo
 writeFileSync(out('lift.mjs'), esbuild.transformSync(readFileSync(new URL('lift.js',import.meta.url),'utf8'),{format:'esm'}).code);
 writeFileSync(out('ride.mjs'), esbuild.transformSync(readFileSync(new URL('ride.js',import.meta.url),'utf8'),{format:'esm'}).code);
 writeFileSync(out('fleet.mjs'), esbuild.transformSync(readFileSync(new URL('fleet.js',import.meta.url),'utf8'),{format:'esm'}).code);
-const {Ride,World,HELI_HOME,SPEC}=await import(out('ride.mjs')), {Garage,PARKED,HELI,heli,HELI_PAD_Z}=await import(out('fleet.mjs'));
+const {Ride,World,HELI_HOME,SPEC}=await import(out('ride.mjs')), {Garage,PARKED,HELI,heli,HELI_PAD_Z,CRASH}=await import(out('fleet.mjs'));
 const {Fair,heliStep,heliFloor,heliYaw,HELI:HL,HELI_INDEX,HELI_PAD,HELI_PAD_Y}=await import(out('fair.mjs'));
 let bad=0; const say=(ok,s)=>{if(!ok)bad++; console.log((ok?'ok   ':'FAIL ')+s)};
 
@@ -135,6 +135,50 @@ say(heliStep(row(50,45,10),row(50,45,10,{engine:0}),100),'the engine slot does n
   const rb=readFileSync(new URL('lib/rides.bin',import.meta.url)), hn=rb.readUInt32LE(0), rh=JSON.parse(rb.subarray(4,4+hn));
   let ref=0; for(const v of Object.values(rh))if(v&&typeof v==='object')for(const b of ['pos','nor','col','mat','idx','far'])if(Array.isArray(v[b]))ref+=v[b][1];
   say(rb.length-4-hn===ref,`lib/rides.bin has zero dead bytes (${rb.length-4-hn-ref} dead)`);
+}
+// ---------- realistic crash physics: 3D building wall impact, rotor strike, tree trunk/canopy hit, outer leaf brush, and CRASH anti-cheat
+{
+  // Build a world with a flat floor at y=0, a tall vertical building wall at z=-10 (x in [-10,10], y in [0,25]), and a tree at (30, 0, 0)
+  const wallTris=[
+    {a:{x:-10,y:0,z:-10},b:{x:10,y:0,z:-10},c:{x:10,y:25,z:-10}},
+    {a:{x:-10,y:0,z:-10},b:{x:10,y:25,z:-10},c:{x:-10,y:25,z:-10}}
+  ];
+  const trees=new Float32Array([30,0,0, 0.35, 3.2, 3.5, 9.0]); // [x,yBase,z,trunkR,canopyR,cy0,cy1]
+  const wc=new World({solid:{getCapsuleTriangles:(c,T)=>{T.push({a:F[0],b:F[1],c:F[2]},{a:F[3],b:F[4],c:F[5]},...wallTris)}},trees});
+  const ch=new Ride('heli',{front:1,rear:-1,track:.7,r:.3});
+  const stepC=(input,sec)=>{const n=Math.round(sec*120), dt=1/120; let hit=null; for(let i=0;i<n;i++){if(i%6===0)wc.gather(ch,6.5); ch.step(dt,input,wc); if(i%2===0){const b=wc.heliHit(ch,dt*2); if(b&&!hit)hit=b}} return hit};
+  // 1) Fly forward (yaw=0 -> -z) at altitude 12 m into the building wall at z=-10
+  ch.place(0,12,4,0); ch.on=true; ch.rotor=1; ch.v=[0,0,-14];
+  const hitWall=stepC({go:1},1.5);
+  say(!!hitWall&&hitWall.crashed&&ch.crashed===1,'building wall impact triggers crashed=1 ('+(hitWall?.kind)+')');
+  say(ch.at[2]>-10.05,'building wall collision pushes helicopter outside the wall (z='+ch.at[2].toFixed(2)+')');
+  say(!ch.on&&Math.abs(ch.w[1])>=2.8,'crash cuts engine and triggers tail-rotor spin-out (w1='+ch.w[1].toFixed(2)+' rad/s)');
+  // Let it tumble and crash dramatically into the ground (y=0)
+  let sawFall=false, sawGround=false;
+  for(let i=0;i<600;i++){if(i%6===0)wc.gather(ch,6.5); ch.step(1/120,{},wc); if(ch.v[1]<-6)sawFall=true; if(ch.impact&&ch.impact.kind==='ground'){sawGround=true; ch.impact=null}}
+  say(sawFall&&sawGround&&ch.crashed===2&&Math.abs(ch.at[1]-ch.s.cg)<.05,'crashed helicopter freefalls under gravity, slams into ground, and settles wrecked (crashed=2, tilt='+ch.bank.toFixed(2)+')');
+  // 2) Main rotor strike against building wall while hovering nearby
+  ch.place(0,10,-7.55,0); ch.on=true; ch.rotor=1; ch.v=[0,0,0]; wc.gather(ch,6.5);
+  const hitRot=wc.heliHit(ch,1/60);
+  say(!!hitRot&&hitRot.kind==='rotor'&&ch.crashed===1,'spinning main rotor clipping a building wall triggers rotor strike crash');
+  // 3) Tree trunk strike
+  ch.place(30,2,2.4,0); ch.on=true; ch.rotor=1; ch.v=[0,0,-8]; wc.gather(ch,6.5);
+  const hitTrunk=stepC({go:1},.5);
+  say(!!hitTrunk&&hitTrunk.kind==='tree'&&ch.crashed===1,'flying into a tree trunk triggers tree crash');
+  // 4) Gentle outer tree canopy brush -> aerodynamic drag + brush warning WITHOUT crashing
+  ch.place(30+4.05,5.5,0,0); ch.on=true; ch.rotor=1; ch.v=[0,0,-1.5]; wc.gather(ch,6.5);
+  const brushHit=wc.heliHit(ch,1/60);
+  say(!brushHit&&ch.crashed===0&&ch.brush>0&&Math.abs(ch.v[2])<1.5,'slowly skimming outer tree leaves applies drag and brush>0 without crashing (brush='+ch.brush.toFixed(2)+')');
+  // 5) Fast / deep canopy fly-through -> crashes into tree
+  ch.place(30,5.5,3.5,0); ch.on=true; ch.rotor=1; ch.v=[0,0,-11];
+  const hitCanopy=stepC({go:1},.6);
+  say(!!hitCanopy&&hitCanopy.kind==='tree'&&ch.crashed===1,'flying fast into a tree canopy triggers tree crash');
+  // 6) Server Fair.fly / heliStep CRASH anti-cheat rules
+  const crow=(x,planY,alt0,o={})=>{const r=row(x,planY,alt0,o); r[1]|=CRASH; r[18]=o.load??0; return r};
+  say(heliStep(crow(50,45,25,{vy:-12,w1:4.2}),crow(50,45,10,{vy:-15,w1:4.2}),1000),'heliStep allows downward crash freefall (-15 m/s) and spin-out (4.2 rad/s) when CRASH flag is set');
+  say(!heliStep(crow(50,45,25,{vy:0}),crow(50,45,30,{vy:5}),1000),'heliStep refuses climbing while CRASH flag is set');
+  say(!heliStep(crow(50,45,25,{load:0}),crow(50,45,20,{load:1}),1000),'heliStep refuses engine ON (load=1) while CRASH flag is set');
+  say(!heliStep(crow(50,45,20,{vy:-5}),row(50,45,18,{vy:-2}),1000),'heliStep refuses clearing CRASH flag client-side without server parkHeli');
 }
 // ---------- source check: the I key in drive.js (HUD "I Engine on / off", GUIDE: I in the air == engine off -> descent <= 4 m/s)
 {const drv=readFileSync(new URL('drive.js',import.meta.url),'utf8');

@@ -7,6 +7,23 @@ import {SKY,GLSL,L} from './sky.js';
 const STEP=1/60, G=9.81, SMALL=innerWidth<800;
 export const SUND=new THREE.Vector3(-38,44,58).normalize();
 export const time={value:0};
+// helicopter rotor downwash: (x, y, z, strength 0..1) in three.js world metres; bends trees, blows fountain spray, ripples pools
+export const wash={value:new THREE.Vector4(0,-999,0,0)};
+let washCool=0;
+export function setWash(x,y,z,strength){
+  wash.value.set(x,y,z,strength);
+  if(strength>.15&&y<14){
+    const wy=waterAt(x,z);
+    if(wy!==null&&y-wy<11&&y>wy-.5){
+      const k=strength*(1-(y-wy)/11);
+      if(++washCool%2===0){
+        const a=Math.random()*6.283, r=.6+Math.random()*2.2;
+        hitWater(x+Math.cos(a)*r,z+Math.sin(a)*r,.45+k*.55,-.025*k,-.9*k,.28*k);
+        if(k>.35&&Math.random()<.45)bit(x+Math.cos(a)*r*.9,wy+.03,z+Math.sin(a)*r*.9,Math.cos(a)*(1.6+2.2*k),.4+1.4*k,Math.sin(a)*(1.6+2.2*k),.08+.12*k,2);
+      }
+    }
+  }
+}
 
 // ---------------------------------------------------------------- the wind
 // GLSL and JavaScript hold the same formula, so sounds and physics agree with the picture. Change both or none
@@ -114,7 +131,7 @@ const DT={w:192,h:1,n:0,J:null,K:null}, jets=[]; let state=[], moveMat, spray;
 export function fountains(A,kind,h0,h1,n,nozzle){const U=kind==='rill'?rillJ:poolJ; A.slice(0,NJ).forEach((a,i)=>{const h=h0+h1*((i*.618+.13)%1); U.value[i].set(a[2],-a[3],i*2.1,h); jets.push({x:a[2],z:-a[3],y:a[4],h,n,nozzle,seed:i*2.1+(kind==='rill'?50:0)})})}
 export const DROPS=SMALL?450:1300;
 const FLIGHT=`
-uniform sampler2D uP,uV,uJ,uK; uniform float uT; uniform vec4 uMe; uniform float uDt;
+uniform sampler2D uP,uV,uJ,uK; uniform float uT; uniform vec4 uMe,uWash; uniform float uDt;
 layout(location=0) out highp vec4 oP; layout(location=1) out highp vec4 oV;
 ${WIND}
 vec4 rnd(vec2 p,float t){vec4 q=fract(vec4(p.xyxy)*vec4(.1031,.1030,.0973,.1099)+fract(t*vec4(.731,.417,.913,.559))); q+=dot(q,q.wzxy+33.33); return fract((q.xxyz+q.yzzw)*q.zywx);}
@@ -122,7 +139,9 @@ void main(){ivec2 c=ivec2(gl_FragCoord.xy); vec4 P=texelFetch(uP,c,0), V=texelFe
  if(J.z<.01){oP=vec4(0.);oV=vec4(0.);return;}
  float dt=uDt, h=J.z; bool mist=K.y>.95, core=K.y<.66; vec4 r=rnd(gl_FragCoord.xy,uT); vec4 r2=rnd(gl_FragCoord.yx+71.,uT*1.37+3.);
  // air: big drops hardly notice it, the closed column shields itself on the way up, mist goes where the wind goes
- float gu=gustAt(J.xy,uT); vec3 air=vec3(WD.x,0.,WD.y)*(.35+2.6*gu)*(.35+.4*clamp(P.y,0.,1.6)); vec3 q=V.xyz-air; float k=mist?2.4:core?(V.y>0.?.018:.10):mix(.07,.17,K.z); V.xyz-=(vec3(0.,${G},0.)*(mist?.45:1.)+k*length(q)*q)*dt; vec3 at=P.xyz+V.xyz*dt; float age=P.w+dt;
+ float gu=gustAt(J.xy,uT); vec3 air=vec3(WD.x,0.,WD.y)*(.35+2.6*gu)*(.35+.4*clamp(P.y,0.,1.6));
+ if(uWash.w>.01){vec3 wp=vec3(J.x+P.x,K.w+P.y,J.y+P.z)-uWash.xyz; float whd=length(wp.xz), wvd=-wp.y; float hw=uWash.w*smoothstep(22.,1.5,whd)*smoothstep(26.,1.,max(0.,wvd))*smoothstep(-4.,1.,wvd); vec2 wrd=whd>.2?wp.xz/whd:vec2(1.,0.); air+=vec3(wrd.x,-.35,wrd.y)*(hw*11.);}
+ vec3 q=V.xyz-air; float k=mist?2.4:core?(V.y>0.?.018:.10):mix(.07,.17,K.z); V.xyz-=(vec3(0.,${G},0.)*(mist?.45:1.)+k*length(q)*q)*dt; vec3 at=P.xyz+V.xyz*dt; float age=P.w+dt;
  // you stand in the way: drops bounce off
  vec2 o=J.xy+at.xz-uMe.xz; float y=K.w+at.y-uMe.y, l=length(o); if(l<.30&&y>0.&&y<1.75&&uMe.w>.5){vec2 n=o/max(l,.01); at.xz+=n*(.31-l); float in_=dot(V.xz,n); V.xz+=n*(max(0.,-in_)*1.4+.5*r.x); V.y*=.55; V.xz+=(r.yz-.5)*.8;}
  bool down=at.y<0.&&V.y<0., gone=mist&&age>.8+1.3*K.z;
@@ -139,7 +158,7 @@ function makeDrops(){
   const tex=a=>{const t=new THREE.DataTexture(a,DT.w,DT.h,THREE.RGBAFormat,THREE.FloatType); t.needsUpdate=true; return t}; DT.J=tex(J); DT.K=tex(K);
   const o={count:2,type:R.extensions.has('EXT_color_buffer_float')?THREE.FloatType:THREE.HalfFloatType,format:THREE.RGBAFormat,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false};
   state=[new THREE.WebGLRenderTarget(DT.w,DT.h,o),new THREE.WebGLRenderTarget(DT.w,DT.h,o)];
-  moveMat=new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,depthTest:false,depthWrite:false,uniforms:{uP:{value:tex(P)},uV:{value:tex(V)},uJ:{value:DT.J},uK:{value:DT.K},uT:{value:0},uDt:{value:STEP},uMe:{value:new THREE.Vector4()}},vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:FLIGHT});
+  moveMat=new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,depthTest:false,depthWrite:false,uniforms:{uP:{value:tex(P)},uV:{value:tex(V)},uJ:{value:DT.J},uK:{value:DT.K},uT:{value:0},uDt:{value:STEP},uMe:{value:new THREE.Vector4()},uWash:wash},vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:FLIGHT});
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3)); g.setIndex([0,1,2,0,2,3]); g.instanceCount=n;
   spray=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uP:{value:null},uV:{value:null},uJ:{value:DT.J},uK:{value:DT.K},uLate:{value:0},uS:{value:SUND},uSky:{value:SKY},uLed:{value:LED}},
    vertexShader:`uniform sampler2D uP,uV,uJ,uK; uniform float uLate; uniform vec3 uS; uniform vec3 uLed[${NJ*2}]; varying vec3 vC; varying vec2 vU; varying float vA,vK,vB,vD,vL;
@@ -189,7 +208,7 @@ function drawBits(late_){if(!bitsOn){if(bitMesh.visible){bitMesh.geometry.instan
 const PLANTS={palm:[6.6,.34,.34,.30,0,2],tree:[2.9,.085,.85,.055,.34,0],o_tree:[6.2,.20,.46,.15,.36,0],o_weep:[5.6,.17,.42,.13,.20,1],o_orch:[2.8,.08,.8,.06,.34,0],o_shrub:[.75,.035,1.3,.02,.30,0],o_bush:[.95,.03,1.2,.018,.28,0],o_bushf:[.8,.03,1.2,.018,.28,0],o_bushg:[1.5,.05,1.0,.025,.28,0],o_thuja:[1,.035,1.5,.01,.16,0]};
 export const plants=Object.keys(PLANTS);
 const SWAY=`${WIND}
-uniform float uT; uniform vec4 uTree; uniform vec2 uLeaf;
+uniform float uT; uniform vec4 uTree,uWash; uniform vec2 uLeaf;
 #ifdef USE_CARD
 attribute vec4 aCard;
 #endif
@@ -201,22 +220,30 @@ void sway(inout vec3 p,inout vec3 n){
  #endif
  vec3 to=vec3(WD.x,0.,WD.y)*I, side=vec3(-WD.y,0.,WD.x)*I;   // the wind as this plant sees it
  float ph=fract(sin(dot(o.xz,vec2(12.99,78.23)))*437.58)*6.2832, g=gustAt(o.xz,uT), g1=gustAt(o.xz,uT-.7), H=uTree.x, w0=6.2832*uTree.z/sqrt(max(sc,.3));
+ // helicopter rotor downwash cone: bends trees radially outward and whips branches & leaves
+ vec3 wrel=(o+vec3(0.,H*sc*.5,0.))-uWash.xyz; float whd=length(wrel.xz), wvd=uWash.y-(o.y+H*sc*.45);
+ float hw=uWash.w*smoothstep(28.,2.5,whd)*smoothstep(34.,1.5,max(0.,wvd))*smoothstep(-7.,1.5,wvd);
+ vec2 wrd=whd>.25?wrel.xz/whd:vec2(sin(ph),cos(ph)); vec3 wto=vec3(wrd.x,0.,wrd.y)*I, wside=vec3(-wrd.y,0.,wrd.x)*I;
  vec3 q=p; float fl=0.;
  #ifdef USE_CARD
-  // a twig turns as one piece round its middle. gusts make it shake, and every twig has its own rhythm
-  vec3 c=aCard.xyz; float rn=aCard.w, w=uT*(5.5+5.*rn), e=(.18+.95*g*g)*uLeaf.x; vec3 r=p-c, ax=normalize(side+to*(rn-.5)*1.4), ay=vec3(0.,1.,0.);
-  float t1=e*(sin(w+rn*40.)+.45*sin(w*2.3+rn*17.)+.35), t2=e*.8*sin(w*.77+rn*63.); r+=cross(ax,r)*t1+cross(ay,r)*t2; n=normalize(n+cross(ax,n)*t1*1.3+cross(ay,n)*t2);
-  if(uLeaf.y>.5&&uLeaf.y<1.5){float lo=clamp((c.y+1.-p.y)*.5,0.,1.); float s=lo*lo*(.10+.55*g+.16*(.3+g)*sin(uT*2.1+dot(c.xz,vec2(1.3,.9))+ph)+.05*sin(uT*4.7+rn*9.)); r+=to*s+side*lo*lo*.10*(.3+g)*sin(uT*1.7+c.x*2.+ph); r.y+=s*s*.35;}
+  // a twig turns as one piece round its middle. gusts and rotor downwash make it shake violently
+  vec3 c=aCard.xyz; float rn=aCard.w, w=uT*(5.5+5.*rn), e=(.18+.95*g*g+hw*1.35)*uLeaf.x; vec3 r=p-c, ax=normalize(side+to*(rn-.5)*1.4), ay=vec3(0.,1.,0.);
+  float t1=e*(sin(w+rn*40.)+.45*sin(w*2.3+rn*17.)+.35)+hw*uLeaf.x*.85*sin(uT*24.+rn*37.+ph), t2=e*.8*sin(w*.77+rn*63.); r+=cross(ax,r)*t1+cross(ay,r)*t2; n=normalize(n+cross(ax,n)*t1*1.3+cross(ay,n)*t2);
+  if(uLeaf.y>.5&&uLeaf.y<1.5){float lo=clamp((c.y+1.-p.y)*.5,0.,1.); float s=lo*lo*(.10+.55*g+.16*(.3+g)*sin(uT*2.1+dot(c.xz,vec2(1.3,.9))+ph)+.05*sin(uT*4.7+rn*9.)); r+=to*s+side*lo*lo*.10*(.3+g)*sin(uT*1.7+c.x*2.+ph)+wto*(lo*lo*hw*(.65+.35*sin(uT*13.+ph+rn*19.))); r.y+=s*s*.35;}
   q=c; fl=1.;
  #endif
  // branches: neighbours move together, the trunk does not. bark and leaves use the same rule, so they stay attached
  float out_=smoothstep(.12,.55,length(q.xz)/(H*.32))*smoothstep(.25,.6,q.y/H), y=clamp(q.y/H,0.,1.15); vec3 d=vec3(0.);
- if(uLeaf.y<1.5){float b=dot(q,vec3(1.7,1.1,1.3))+ph; d+=uTree.w*out_*(.25+.95*g)*(to*(sin(uT*w0*.55+b)+.4*sin(uT*w0*.97+b*1.9))+side*.6*sin(uT*w0*.46+b*1.4)+vec3(0.,.55,0.)*sin(uT*w0*.63+b*1.2));}
+ if(uLeaf.y<1.5){float b=dot(q,vec3(1.7,1.1,1.3))+ph; d+=uTree.w*out_*(.25+.95*g)*(to*(sin(uT*w0*.55+b)+.4*sin(uT*w0*.97+b*1.9))+side*.6*sin(uT*w0*.46+b*1.4)+vec3(0.,.55,0.)*sin(uT*w0*.63+b*1.2));
+  if(hw>.001)d+=hw*(uTree.w*2.5+.10)*out_*(wto*(.75+.55*sin(uT*13.+b))+wside*.55*sin(uT*17.+b*1.7)+vec3(0.,-.25+.45*sin(uT*21.+b),0.));}
  else {vec3 f=q-vec3(0.,H-.1,0.); float l=length(f.xz), a=smoothstep(H-1.6,H-.5,q.y); vec3 u=f/max(length(f),.05); float b=dot(u,vec3(4.1,2.7,3.6))+ph, m=l*l*a;   // a fan leaf is a spring: soft at the tip, stiff at the trunk
   d+=uTree.w*m*((.15+.85*g)*(to*(.55+.45*sin(uT*2.6+b))+side*.35*sin(uT*2.1+b*1.7))+vec3(0.,1.,0.)*(.10+.5*g)*(sin(uT*3.1+b*1.3)*.55+.25*sin(uT*6.7+b*2.9))-vec3(0.,.35*g1,0.));
-  d+=.030*g*l*l*a*sin(uT*17.+q.x*9.+q.z*7.+b)*(u*.2+vec3(0.,1.,0.)); n=normalize(n+d*.5);}
- // the whole plant leans away from the wind and swings back
+  d+=.030*g*l*l*a*sin(uT*17.+q.x*9.+q.z*7.+b)*(u*.2+vec3(0.,1.,0.));
+  if(hw>.001)d+=hw*(uTree.w*2.2+.12)*m*(wto*(.85+.55*sin(uT*11.+b))+wside*.45*sin(uT*15.+b*1.4)+vec3(0.,-.50+.40*sin(uT*19.+b*2.1),0.));
+  n=normalize(n+d*.5);}
+ // the whole plant leans away from the wind and rotor downwash and swings back
  float lean=uTree.y*y*y*(.50*g1+.30*g+.05+(.10+.30*g)*sin(uT*w0+ph)), s2=uTree.y*y*y*(.06+.20*g)*sin(uT*w0*.87+ph*1.7); d+=to*lean+side*s2; d.y-=(lean*lean+s2*s2)/(H*1.2);
+ if(hw>.001){float wlean=(uTree.y*2.8+.16)*y*y*hw*(.78+.28*sin(uT*9.5+ph)), ws2=(uTree.y*1.1+.06)*y*y*hw*sin(uT*12.5+ph*1.9); d+=wto*wlean+wside*ws2; d.y-=(wlean*wlean+ws2*ws2)/(H*1.1);}
  #ifdef USE_CARD
   p=c+r+d;
  #else
@@ -229,7 +256,7 @@ function cards(g){const ix=g.index, p=g.attributes.position, n=p.count, up=new I
 // give one mesh of a plant its wind. name is the template, for example o_tree~lo
 export function windy(mesh,name){const P=PLANTS[name.replace('~lo','')]; if(!P)return; const old=mesh.material, m=old.clone(), before=old.onBeforeCompile, key=old.customProgramCacheKey(), card=P[5]!==2&&/^img:o_(leaf|shade|weep|flora)/.test(old.name); if(card)cards(mesh.geometry);
   if(card)m.defines={...m.defines,USE_CARD:''}; const uTree={value:new THREE.Vector4(...P)}, uLeaf={value:new THREE.Vector2(P[4],P[5])};
-  m.onBeforeCompile=(s,r)=>{before.call(m,s,r); Object.assign(s.uniforms,{uT:time,uTree,uLeaf}); s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+SWAY).replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nvec3 swayed=position; sway(swayed,objectNormal);').replace('#include <begin_vertex>','vec3 transformed=swayed;')}; m.customProgramCacheKey=()=>key+'wind'+(card?1:0); mesh.material=m}
+  m.onBeforeCompile=(s,r)=>{before.call(m,s,r); Object.assign(s.uniforms,{uT:time,uTree,uLeaf,uWash:wash}); s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+SWAY).replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nvec3 swayed=position; sway(swayed,objectNormal);').replace('#include <begin_vertex>','vec3 transformed=swayed;')}; m.customProgramCacheKey=()=>key+'wind'+(card?1:0); mesh.material=m}
 
 // ---------------------------------------------------------------- start and every picture
 let warmed=false;
