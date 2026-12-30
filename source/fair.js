@@ -3,7 +3,7 @@
 // A page never moves further in one message than it can in about 0.2 seconds, on a slow computer too. After a stop of the line many messages arrive at once, so the whole way counts against the time that has passed, and only up to CAP.
 import G from './ground.json';
 import {CX} from './lift.js';
-import {PARKED} from './fleet.js';
+import {PARKED,HELI_PAD_PLAN,HELI_PAD_Z} from './fleet.js';
 import {GOALS,SIGNS} from './goals.js';
 const map=new Uint16Array(G.w*G.h); {let i=0; for(let k=0;k<G.runs.length;k+=2){map.fill(G.runs[k+1],i,i+G.runs[k]); i+=G.runs[k]}}
 const CAB=4, WET=2, STARTS=[[21.5,-59,0],[169.9,-321.9,0]];   // STARTS: START in app2.js
@@ -19,12 +19,12 @@ export const LEGS={rate:8.5,cap:45,step:4,up:1.3,fall:5,r:.5,down:.45,over:.3,lo
 // Rows of the helicopter are accepted only from the page that holds the pilot's seat in the garage (fleet.js Garage.seat/where);
 // a passenger, or a page without the seat, is refused before this rule runs.
 export const HELI_INDEX=11, HELI={vmax:21,vside:11,vup:4,depth:4,yaw:1.22,ceil:120,range:320,home:[21.5,-59],slack:1.35};
-// The Kestrel's parking pad (PARKED[HELI_INDEX] in fleet.js): plan 50, 45. The boundary square above stays centred where it always was
-// (plan 21.5, -59, the start point); the pad and the boundary centre are two different things.
-export const HELI_PAD=[50,45];
-// the pad row: on the ground at rest, nose along -z (row: [i,flags,x,y=planY,z,alt,...])
+// The Kestrel's rooftop helipad (PARKED[HELI_INDEX] in fleet.js): plan (7.8, 13.0) at z = 15.05 m on the main building roof, facing south.
+// The 320 m boundary square stays centred at the campus start (plan 21.5, -59).
+export const HELI_PAD=HELI_PAD_PLAN, HELI_PAD_Y=HELI_PAD_Z+.55;
+// the pad row: on the rooftop helipad at rest, facing south (yaw = pi -> q = [0, 1, 0, 0])
 // [i, flags, x, y, z, qx,qy,qz,qw, vx,vy,vz, w1, lean, steer, fspin, bspin, engine, load, skid0..3, slide, gear]
-const HELI_PAD_ROW=[HELI_INDEX,0, HELI_PAD[0],.55,-HELI_PAD[1], 0,0,0,1, 0,0,0, 0, 0,0, 0,0, 0,0, 0,0,0,0, 0,1];
+const HELI_PAD_ROW=[HELI_INDEX,0, HELI_PAD[0],HELI_PAD_Y,-HELI_PAD[1], 0,1,0,0, 0,0,0, 0, 0,0, 0,0, 0,0, 0,0,0,0, 0,1];
 const heliNum=v=>Number.isFinite(v);
 // the floor under the skids: the highest ground cell under the middle or the four corners (the skid footprint) within a metre
 export function heliFloor(x,y,z){const c=G.cell, R=1.3; let top=-1e9;
@@ -95,7 +95,7 @@ export class Fair{
   // a page that stops in the middle of a jump would hang in the air for everybody. true: still in the air. a position: put them back there
   hangs(id,now,lift=0){const s=this.legs.get(id); if(!s||s.car||s.low!==false)return false; if(now-s.t<2e3)return true; s.low=true; if(!s.last)return false; const [x,y,z,,,f]=s.last, cab=!!(f&CAB); s.cab=cab?lift:undefined; this.set(s,x,y,cab?lift+z:z); return s.last}
   // where a vehicle stands, in plan metres. r: its last row of news
-  static at(i,r){const v=PARKED[i]; return r?[r[2],-r[4],r[3]]:[v[2],v[3],.5]}
+  static at(i,r){const v=PARKED[i]; return r?[r[2],-r[4],r[3]]:[v[2],v[3],i===HELI_INDEX?HELI_PAD_Y:.5]}
   // a row of news about a vehicle. was: the row before. fresh: the driver has just come in, perhaps after a lost line
   drive(r,was,now,fresh,unpiloted=false){const i=r[0], v=PARKED[i]; if(!v)return false; if(i===HELI_INDEX)return this.fly(r,was,now,fresh,unpiloted); if(Math.hypot(r[9],r[10],r[11])>WHEELS.rate)return false; const [x,y,z]=Fair.at(i,r), on=floor(x,y,z,WHEELS.r,WHEELS.down,WHEELS.over); let s=this.cars.get(i);
     if(!s||!was){s={room:WHEELS.cap,t:now,way:[]}; this.set(s,...!was&&fresh&&on?[x,y,z]:Fair.at(i,was)); this.cars.set(i,s)}
@@ -105,8 +105,8 @@ export class Fair{
   floats(i,now){const s=this.cars.get(i); if(!s||s.low!==false)return false; if(now-s.t<2e3)return true; s.low=true; if(!s.last)return false; this.set(s,...Fair.at(i,s.last)); return s.last}
   // a row of the Kestrel K2 (vehicle 11). The room keeps the last accepted row (trusted state), its timestamp, and leaky-bucket
   // movement budgets (bh horizontal, bv vertical, by yaw) so rapid packet bursts cannot stack per-packet slack into a speed-hack.
-  // true when the row is the Kestrel standing on its pad: on the ground within 3 m of the pad and at rest
-  static heliAtPad(r){return r[0]===HELI_INDEX&&Math.abs(r[2]-HELI_PAD[0])<3&&Math.abs(-r[4]-HELI_PAD[1])<3&&Math.abs(r[3]-.55)<.3&&Math.hypot(r[9],r[11])<.5}
+  // true when the row is the Kestrel standing on its rooftop helipad: within 3 m of the pad and at rest
+  static heliAtPad(r){return r[0]===HELI_INDEX&&Math.abs(r[2]-HELI_PAD[0])<3&&Math.abs(-r[4]-HELI_PAD[1])<3&&Math.abs(r[3]-HELI_PAD_Y)<.35&&Math.hypot(r[9],r[11])<.5}
   static heliState(row,now=0,pad=false){return {t:now,row:row.slice(),bh:.8,bv:1,by:.25,...(pad?{pad:true}:{})}}
   // the ONLY way a row on the pad is taken without a validated flight: the server authorizes the return (the garage emptied,
   // the 2-minute timer of an abandoned Kestrel, or a wake with the Kestrel parked). Keeps the pad row as the trusted state

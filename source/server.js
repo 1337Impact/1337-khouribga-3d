@@ -19,7 +19,7 @@ import {JevBudget} from './jev_budget.js';
 import {localAbuse} from './local_abuse.js';
 import {moderate} from './moderation.js';
 import {Bans} from './ban.js';
-import {Fair,HELI_INDEX,HELI_PAD,heliFloor} from './fair.js';
+import {Fair,HELI_INDEX,HELI_PAD,HELI_PAD_Y,heliFloor} from './fair.js';
 import {knock,line,alone,FULL} from './door.js';
 import {mix,news,knob,atScreen,PRICE,TIME} from './show.js';
 import {WIDE} from './mix.js';
@@ -196,7 +196,7 @@ export class Campus extends DurableObject{
     else if(o.t==='door'){if(Number.isInteger(o.i)&&o.i>=0&&o.i<1000)this.tell({t:'door',i:o.i,on:o.on===true},ws)}
     else if(o.t==='lift'){if(Number.isInteger(o.k)&&HZ[o.k]!==undefined){liftCall(this.lift,o.k); this.sayLift(); this.wake()}}
     else if(o.t==='car'){this.steer(ws,p,o)}   // at once, not with the next tick. at 100 km/h every moment counts
-    else if(o.t==='seat'){if(o.on===true&&!this.beside(ws,p,o.i))return this.post(ws,o.s===1?{t:'beside',i:o.i,no:true,who:this.cars.c[o.i]?.side||0}:{t:'seat',i:o.i,no:true,by:this.cars.c[o.i]?.by||0}); const now=Date.now(); let snapped=null; if(o.i===HELI_INDEX&&o.on===false){const c=this.cars.c[HELI_INDEX], r=c?.r, holds=o.s===1?c?.side===p.id:c?.by===p.id; if(holds&&r&&!this.tested(ws)){const fl=heliFloor(r[2],r[3],-r[4]); if(fl>-1e8&&r[3]-.55-fl>1.5)return this.post(ws,o.s===1?{t:'beside',i:o.i,who:p.id}:{t:'seat',i:o.i,by:p.id})} if(o.s!==1&&c?.by===p.id){if(r&&r[0]===HELI_INDEX&&Math.hypot(r[2]-HELI_PAD[0],-r[4]-HELI_PAD[1])<3&&Math.abs(r[3]-.55)<.3&&Math.hypot(r[9],r[11])<.5){snapped=c.r=this.fair.parkHeli(now); this.cars.dirty=true} else if(r&&r[17]>0)c.rolls=now}} const [all,one]=this.cars.seat(p.id,o,now); if(all)this.tell(all); if(one)ws.send(JSON.stringify(one)); if(snapped)this.tell({t:'car',by:0,n:now%2**32,c:[snapped]}); this.park()}
+    else if(o.t==='seat'){if(o.on===true&&!this.beside(ws,p,o.i))return this.post(ws,o.s===1?{t:'beside',i:o.i,no:true,who:this.cars.c[o.i]?.side||0}:{t:'seat',i:o.i,no:true,by:this.cars.c[o.i]?.by||0}); const now=Date.now(); let snapped=null; if(o.i===HELI_INDEX&&o.on===false){const c=this.cars.c[HELI_INDEX], r=c?.r, holds=o.s===1?c?.side===p.id:c?.by===p.id; if(holds&&r&&!this.tested(ws)){const fl=heliFloor(r[2],r[3],-r[4]); if(fl>-1e8&&r[3]-.55-fl>1.5)return this.post(ws,o.s===1?{t:'beside',i:o.i,who:p.id}:{t:'seat',i:o.i,by:p.id})} if(o.s!==1&&c?.by===p.id){if(r&&r[0]===HELI_INDEX&&Math.hypot(r[2]-HELI_PAD[0],-r[4]-HELI_PAD[1])<3&&Math.abs(r[3]-HELI_PAD_Y)<.35&&Math.hypot(r[9],r[11])<.5){snapped=c.r=this.fair.parkHeli(now); this.cars.dirty=true} else if(r&&r[17]>0)c.rolls=now}} const [all,one]=this.cars.seat(p.id,o,now); if(all)this.tell(all); if(one)ws.send(JSON.stringify(one)); if(snapped)this.tell({t:'car',by:0,n:now%2**32,c:[snapped]}); this.park()}
     else if(o.t==='hit'){if(!this.rams(ws,p,o))return; const m=this.cars.hit(o,Date.now()), to=m&&m[0]!==p.id&&this.find(m[0]); if(to)try{to.send(JSON.stringify(m[1]))}catch{}}
     else if(o.t==='noise'){const m=this.cars.noise(p.id,o,Date.now()); if(m)this.tell(m,ws)}
     else if(o.t==='shake'){if(Number.isInteger(o.to)&&this.find(o.to))this.say(o.no===true?this.hands.stop(p.id,o.to,Date.now()):this.hands.want(p.id,o.to,id=>this.pets.has(id,Date.now())||this.fights.down(id,Date.now())||this.plays(id)?null:this.spot(id),Date.now()))}

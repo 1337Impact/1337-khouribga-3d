@@ -8,12 +8,12 @@ const near=(v,m)=>Number.isFinite(v)&&Math.abs(v)<=m, clamp=(v,a,b)=>Math.max(a,
 const good=r=>Array.isArray(r)&&r.length===ROW&&car(r[0])&&Number.isInteger(r[1])&&r.every(v=>near(v,2e4))&&r.slice(2,5).every(v=>near(v,2000))&&r.slice(9,13).every(v=>near(v,200))&&Math.abs(Math.hypot(r[5],r[6],r[7],r[8])-1)<.02;
 // rows of the helicopter of PR #103: the same 25 numbers, but the vertical speed may be a full climb (+4) and the position goes higher than a car (the ceiling is 120 m); the row carries the yaw turn in the spin slot and the airframe tilt of the flight is not sent
 
-// the Kestrel's parking / spawn (plan x, y = fleet.js y). decided by the maintainer (50, 45), north-east of the plaza; the 320 m flight square is centred elsewhere (ride.js HELI_HOME = app start).
-export const HELI_PAD_PLAN=[50,45];   // [plan x, plan y]; row z = -y
-export const PARKED=[['m4',0x123a86,24.05,1.6,0,42],['golf',0xc4c9ce,19.05,1.7,0,13],['getz',0x74131a,31.55,1.6,180,37],['m4',0x1b1d21,36.55,1.6,0,99],['golf',0x1d3d33,9.05,1.7,180,404],['getz',0x9aa3aa,4.05,1.7,0,21],['golf',0x20242b,3.35,17.1,0,64],['getz',0x20507a,8.35,17.1,180,7],['m4',0xb9bcc0,34.75,17.0,180,80],['moto',0x9d0b0f,27.35,16.6,180,33],['bike',0x12356e,26.2,17.3,180,0],['heli',0xf4f5f2,...HELI_PAD_PLAN,0,0]];
+// the Kestrel's rooftop helipad (plan x, y = fleet.js y, z = HELI_PAD_Z = 15.05 m on the main building roof, facing south over the pools).
+// the 320 m flight square stays centred elsewhere (ride.js HELI_HOME = app start).
+export const HELI_PAD_PLAN=[7.8,13.0], HELI_PAD_Z=15.05;   // [plan x, plan y] and rooftop elevation; row z = -y
+export const PARKED=[['m4',0x123a86,24.05,1.6,0,42],['golf',0xc4c9ce,19.05,1.7,0,13],['getz',0x74131a,31.55,1.6,180,37],['m4',0x1b1d21,36.55,1.6,0,99],['golf',0x1d3d33,9.05,1.7,180,404],['getz',0x9aa3aa,4.05,1.7,0,21],['golf',0x20242b,3.35,17.1,0,64],['getz',0x20507a,8.35,17.1,180,7],['m4',0xb9bcc0,34.75,17.0,180,80],['moto',0x9d0b0f,27.35,16.6,180,33],['bike',0x12356e,26.2,17.3,180,0],['heli',0xf4f5f2,...HELI_PAD_PLAN,180,0]];
 const RETURN_MS=120_000, two=i=>!PARKED[i]||/^(moto|bike)$/.test(PARKED[i][0]);   // nobody rides along on two wheels
-// the Kestrel K2 of PR #103 (index 11) waits on the open ground north-east of the plaza (plan 50, 45: the turf there is flat and
-// clear for more than 20 m on every side). It is NOT a new helipad: no mesh was added, the spot is flagged for maintainer review.
+// the Kestrel K2 of PR #103 (index 11) waits on the H helipad on the north-west terrace of the main building roof (7.8, 13.0, z=15.05).
 export const HELI=11, heli=i=>i===HELI;   // the Kestrel K2 is vehicle 11: PARKED[HELI] and the garage entry
 
 // ---------------------------------------------------------------- the server

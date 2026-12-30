@@ -6,7 +6,7 @@ import {readRides,rideSkin} from './rides.js';
 import {Cabin} from './cabin.js'; import {SEATS,TURN,at} from './seats.js';
 import css from './drive.css';
 import {Voice,Far} from './engine.js';
-import {Fleet,PARKED,LAMPS,BRAKE} from './fleet.js';
+import {Fleet,PARKED,LAMPS,BRAKE,HELI_PAD_PLAN,HELI_PAD_Z} from './fleet.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), D2R=Math.PI/180, H=1/240, near=(a,to)=>to+Math.round((a-to)/(2*Math.PI))*2*Math.PI;
 // rotor pivots of the Kestrel K2 (out/rides/heli_pivots.json, packed by rides.mjs); filled in open() from G.heli_pivots
 let PIV={main:[0,2.718,0],tail:[-.205,1.95,4.405]};
@@ -19,6 +19,7 @@ const V=(x=0,y=0,z=0)=>new X.Vector3(x,y,z);
 function canvas(w,h,draw){const c=document.createElement('canvas'); c.width=w;c.height=h; draw(c.getContext('2d'),w,h); const x=new X.CanvasTexture(c); x.colorSpace=X.SRGBColorSpace; x.anisotropy=4; return x}
 const plate=n=>canvas(512,112,(c,w,h)=>{c.fillStyle='#f4f4f0';c.fillRect(0,0,w,h);c.strokeStyle='#17181a';c.lineWidth=7;c.strokeRect(5,5,w-10,h-10);c.fillStyle='#17181a';c.font='bold 78px Arial, sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('1337',128,h/2+5);c.fillText('ب',308,h/2-6);c.fillText(String(n),428,h/2+5);c.fillRect(246,14,5,h-28);c.fillRect(362,14,5,h-28)});
 function drop(two){return canvas(64,128,(c,w,h)=>{const d=c.createImageData(w,h); for(let y=0;y<h;y++)for(let x=0;x<w;x++){const a=Math.max(0,Math.abs(x/w*2-1)-.55)/.45,b=Math.max(0,Math.abs(y/h*2-1)-.72)/.28, e=clamp(1-Math.hypot(a,b),0,1); d.data[(y*w+x)*4+3]=255*(two?.5:.78)*e*e*(3-2*e)} c.putImageData(d,0,0)})}
+const helipad=()=>canvas(512,512,(c,w,h)=>{const cx=w/2, cy=h/2, r=w*.47; c.beginPath(); c.arc(cx,cy,r,0,Math.PI*2); c.fillStyle='rgba(38,42,48,.88)'; c.fill(); c.lineWidth=6; c.strokeStyle='rgba(225,228,232,.48)'; c.stroke(); c.beginPath(); c.arc(cx,cy,r*.86,0,Math.PI*2); c.lineWidth=22; c.strokeStyle='#f2c230'; c.stroke(); c.beginPath(); c.arc(cx,cy,r*.75,0,Math.PI*2); c.lineWidth=5; c.strokeStyle='rgba(255,255,255,.55)'; c.stroke(); c.fillStyle='#f6f7f9'; const bw=44, bh=206, gap=62, ch=42; c.fillRect(cx-gap/2-bw,cy-bh/2,bw,bh); c.fillRect(cx+gap/2,cy-bh/2,bw,bh); c.fillRect(cx-gap/2,cy-ch/2,gap,ch)});
 
 // ---------------------------------------------------------------- the ground: hard, earth, grass or gravel. the grid reaches from the school to the far end of the student residence
 function softness(list){const x0=-170,z0=-150,w=440,h=760,A=new Uint8Array(w*h); const p=[V(),V(),V()];
@@ -58,7 +59,7 @@ const skins=new Map(); let glass, clear, dark={};   // clear: the windows of the
 const skin=c=>rideSkin(X,c);
 function pair(name){const g=G[name], far=new X.BufferGeometry(); for(const k in g.attributes)far.setAttribute(k,g.attributes[k]); far.setIndex(g.userData.far??g.index); far.boundingSphere=g.boundingSphere; far.boundingBox=g.boundingBox; return [g,far]}
 const pairs={}; const part=(name,m)=>{const o=new X.Mesh((pairs[name]??=pair(name))[0],m); o.userData.pair=pairs[name]; o.receiveShadow=true; return o};
-function build([kind,color,x,y,look,num]){const s=G[kind], r=new Ride(kind,s), o=new X.Group(), m=skin(color), v={r,o,m,kind,name:SPEC[kind].name,home:[x,kind==='heli'?0:app.floor,-y,look*D2R],wheels:[],parts:[],num}; const own=(n,to=o,mt=m)=>{const p=part(n,mt); to.add(p); v.parts.push(p); return p};
+function build([kind,color,x,y,look,num]){const s=G[kind], r=new Ride(kind,s), o=new X.Group(), m=skin(color), v={r,o,m,kind,name:SPEC[kind].name,home:[x,kind==='heli'?HELI_PAD_Z:app.floor,-y,look*D2R],wheels:[],parts:[],num}; const own=(n,to=o,mt=m)=>{const p=part(n,mt); to.add(p); v.parts.push(p); return p};
   if(r.s.heli){
     // Kestrel K2 (PR #103): body and canopy out of lib/rides.bin (rides.py / rides_heli.py made them); the main rotor and the
     // tail rotor sit in their own groups so that they can spin. PIV comes from out/rides/heli_pivots.json (rides.mjs packs it).
@@ -92,6 +93,8 @@ function pose(v,still){const {r,o}=v, s=G[v.kind]; const p=r.point(0,0,0); o.pos
 // ---------------------------------------------------------------- start
 export async function open(a){app=a; X=a.X; Q=q1(); E=q1(); A3=new X.Matrix4(); AX=V(1,0,0); AZ=V(0,0,1); G=await readRides(X,a.bytes); G.m4.track=.755; if(G.heli_pivots)PIV=G.heli_pivots; const pane=opacity=>new X.MeshStandardMaterial({color:0x0a0d0f,roughness:.04,metalness:.1,transparent:true,opacity}); glass=pane(.5); clear=pane(.07); cabin=new Cabin(X,G,canvas);
   marks=new Marks(); smoke=new Smoke(); voice=new Voice(a.sound,a.clip); all=PARKED.map(build); cabin.put(all[0]); cabin.o.visible=false; world=()=>new World({solid:a.solid,soft,water:a.water,boxes:a.boxes}); const soft=softness(a.soft);
+  // Rooftop H-circle helipad on the main building's north-west terrace
+  const pad=new X.Mesh(new X.PlaneGeometry(8.4,8.4).rotateX(-Math.PI/2),new X.MeshStandardMaterial({map:helipad(),roughness:.88,metalness:.02,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})); pad.name='helipad'; pad.position.set(HELI_PAD_PLAN[0],HELI_PAD_Z+.012,-HELI_PAD_PLAN[1]); pad.receiveShadow=true; pad.renderOrder=0; app.sc.add(pad);
   const st=document.createElement('style'); st.textContent=css; document.head.append(st); dash(); for(const v of all)settle(v);
   const net=a.net??{id:()=>0,ids:()=>[],time:()=>0,now:()=>0,send(){}}; fleet=new Fleet(all,net,{mine:()=>me,side:()=>side,home,rider:seated,kick:()=>leave(true),out:()=>leave(true),joined,noise:heard,felt:(v,k)=>{if(v===me)ride.shake=Math.max(ride.shake,Math.min(1,k/9)); voice.crash(k,null,true,v.r.s.two)}}); net.join?.(fleet); see(); return api}
 function settle(v){const w=v.w??=world(); w.gather(v.r,3.2); for(let i=0;i<200;i++)v.r.step(H,{park:true},w); v.r.v=[0,0,0]; v.r.w=[0,0,0]; if(v.kind==='bike')v.r.lean=-.09; pose(v)}
