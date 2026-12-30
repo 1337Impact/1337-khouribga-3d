@@ -62,7 +62,7 @@ Press **C** on foot or tap the **shirt** icon in the menu (you can also customiz
 1. **Person**: one of the 21 characters. The last one is Santa.
 2. **Skin**: a skin colour.
 3. **Head**: 20 cuts or none, a hair colour, and a Santa hat that fits everybody.
-4. **Clothes**: 17 tops and outfits, 6 kinds of trousers and skirts, 7 pairs of shoes. Santa's coat, trousers, and boots are among them. Each one takes any colour. The staff hoodie has `STAFF` in green on the back.
+4. **Clothes**: 24 tops and outfits, 6 kinds of trousers and skirts, 7 pairs of shoes. Santa's coat, trousers, and boots are among them, and so are seven more outfits from the same MakeHuman packs: a casual jacket, a club blazer, a bow-tie jacket, a linen tunic, a racer suit, a tiered dress and a lace ruffle dress. Each one takes any colour. The staff hoodie has `STAFF` in green on the back.
 
 Everybody online sees a change after about half a second. The page keeps your choice in your browser, and **Reset** gives the character its first look back. Anybody can wear the staff hoodie, so it does not prove that somebody works here.
 

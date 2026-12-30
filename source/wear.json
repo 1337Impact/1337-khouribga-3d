@@ -17,7 +17,14 @@
   {"id":"dress","on":"f","name":"Long dress","src":"aethelraed_flapper_dress","own":1,"gray":"solid","whole":1},
   {"id":"midi","on":"f","name":"Midi dress","src":"toigo_halter_dress_midi","own":1,"gray":"solid","whole":1},
   {"id":"santa","made":"santa","name":"Santa coat","colour":"#b0131d"}
- ],
+ ,
+  {"id":"jacket","name":"Casual jacket","src":"male_casualsuit06","own":1,"gray":"solid"},
+  {"id":"club","name":"Club blazer","src":"toigo_male_double-breasted_suit","own":1,"gray":"solid","key":1},
+  {"id":"tux","name":"Bow-tie jacket","src":"toigo_suit_with_jacket_and_bowtie","own":1,"gray":"solid","key":1},
+  {"id":"tunic","name":"Linen tunic","src":"wdg_mycenaean_tunic","own":1,"gray":"dye","whole":1},
+  {"id":"racer","on":"f","name":"Racer suit","src":"female_sportsuit01_racer","own":1,"gray":"dye","whole":1},
+  {"id":"tiered","on":"f","name":"Tiered dress","src":"toigo_dress_with_tiered_skirt","own":1,"gray":"solid","whole":1},
+  {"id":"ruffle","on":"f","name":"Lace ruffle dress","src":"toigo_bodice_dress_with_lace_ruffle_skirt","own":1,"gray":"solid","whole":1}],
  "legs":[
   {"id":"jeans","name":"Jeans","src":"male_casualsuit04","own":1,"gray":"dye"},
   {"id":"leggings","name":"Leggings","src":"female_sportsuit01","colour":"#2e3138"},
