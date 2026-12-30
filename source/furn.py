@@ -323,6 +323,13 @@ def _():
         fs+=[(I(i,0),I(i+1,0),I(i+1,0,1),I(i,0,1)) for i in range(nu)]+[(I(i+1,nv),I(i,nv),I(i,nv,1),I(i+1,nv,1)) for i in range(nu)]+[(I(0,j+1),I(0,j),I(0,j,1),I(0,j+1,1)) for j in range(nv)]+[(I(nu,j),I(nu,j+1),I(nu,j+1,1),I(nu,j,1)) for j in range(nv)]
         add(vs,fs if s<0 else [tuple(reversed(q)) for q in fs],'white')
     b(.10,.034,.124,.052,.06,.2,'white'); b(.1235,.0415,.125,.0445,.07,.19,'black')   # disc drive with its slot
+@tpl('pschair',(.6,.62,.5))   # a gaming chair, two before each PlayStation
+def _():
+    sq(.03,0,.42,.27,.25,.06,'plastic',.35,.4,14,6); sq(.05,0,.462,.2,.15,.035,'red',.4,.5,12,6); [sq(.03,s*.235,.46,.24,.045,.05,'red',.4,.6,12,6) for s in(-1,1)]
+    moved(lambda:(sq(0,0,.34,.055,.24,.36,'plastic',.35,.4,14,8),sq(.035,0,.27,.04,.14,.2,'red',.4,.5,12,6),[sq(.04,s*.2,.32,.05,.045,.24,'red',.5,.6,10,6) for s in(-1,1)],sq(.045,0,.6,.045,.13,.055,'plastic',.5,.5,12,6)),-.24,0,.44,0,-9)
+    rod((0,0,.1),(0,0,.38),.028,'steelD',8)
+    for k in range(5): a=k*2*math.pi/5; x,y=.29*math.cos(a),.29*math.sin(a); rod((0,0,.12),(x,y,.075),.02,'plastic',5); B(x,y,.05,.05,0,.055,'plastic')
+    for s in(-1,1): rod((-.06,s*.27,.42),(-.06,s*.3,.6),.016,'plastic',5); B(.02,s*.3,.26,.06,.6,.63,'plastic')
 @tpl('pad')   # the controller, lying on its back
 def _():
     sq(.0,0,.03,.042,.07,.019,'white',.7,.6,18,8); [moved(lambda:sq(0,0,0,.055,.021,.018,'white',.9,.9,14,8),-.035,s*.062,.022,s*14) for s in(-1,1)]
@@ -606,9 +613,9 @@ for k in(1,2):
     # feature wall with screens
     if k==1: pic((40.4,10.8),(40.4,10.8-5.6),z,z+.01,'game',.0) if 0 else None
     pic((40.4,9.2),(40.4,6.8),z+.05,z+2.9,'robot' if k==1 else 'vader',.012)
-    for y in(5.95,10.05): put('tvgame',40.38,y,z+1.62,180); [put(n,x,y+d,z+.52,r) for n,x,d,r in(('ps5',40.2,.34,180),('pad',40.08,-.02,165),('pad',40.1,-.28,200))]; box(39.95,y-.7,40.38,y+.7,z+.45,z+.52,'white')
-    for x,y,c in((38.3,6.4,'pink'),(38.6,7.6,'pink'),(38.3,9.4,'pink'),(37.7,10.3,'teal'),(32.0,12.0,'pink'),(33.3,3.4,'pink'),(41.6,4.2,'yel')) if k==1 else ((36.4,4.6,'pink'),(37.2,4.9,'teal'),(38.9,10.4,'pink'),(37.9,10.7,'yel'),(32.0,12.0,'pink')): put('cube'+c,x,y,z,RN.uniform(0,40))
-    put('beanred',38.9,8.5 if k==1 else 4.7,z); put('beanlime',37.8 if k==1 else 36.2,5.6 if k==1 else 10.4,z,20)
+    for y in(5.95,10.05): put('tvgame',40.38,y,z+1.62,180); [put(n,x,y+d,z+.52,r) for n,x,d,r in(('ps5',40.2,.34,180),('pad',40.08,-.02,165),('pad',40.1,-.28,200))]; box(39.95,y-.7,40.38,y+.7,z+.45,z+.52,'white'); [put('pschair',38.6,y+s*.46,z,-s*15) for s in(1,-1)]   # both face the middle of the screen. ps.js counts them, the left one first
+    for x,y,c in((39.4,7.3,'pink'),(38.4,8.0,'pink'),(39.5,8.9,'pink'),(37.2,11.4,'teal'),(32.0,12.0,'pink'),(33.3,3.4,'pink'),(41.6,4.2,'yel')) if k==1 else ((36.4,4.6,'pink'),(37.2,4.9,'teal'),(39.3,8.8,'pink'),(37.3,11.4,'yel'),(32.0,12.0,'pink')): put('cube'+c,x,y,z,RN.uniform(0,40))
+    put('beanred',38.7 if k==1 else 39.2,8.75 if k==1 else 7.4,z); put('beanlime',37.0 if k==1 else 36.2,5.0 if k==1 else 10.4,z,20)
     for x,y in((32.6,12.6),(36.0,12.4),(33.4,2.2),(36.2,16.6),(33.0,17.2)):
         put('smalltable',x,y,z); put('chess',x,y,z+.46); [put('chairw',x+c,y+s,z,r) for c,s,r in((-.65,0,0),(.65,0,180))]
     for x,y in((42.2,3),(42.4,7),(42.6,11),(42.9,15)):

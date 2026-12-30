@@ -1,33 +1,33 @@
-# Every pull request gets a test link. Every merge into main goes live.
-# Both deploy two things: the rooms where visitors meet (source/server.js), then the site.
+# Every pull request gets a test link. Every push to staging goes to https://staging.1337-campus.benkhattab.com.
+# Every merge into main goes live. All three deploy two things: the rooms where visitors meet (source/server.js), then the site.
 # The site is already built in the folder site, so this only uploads it.
 name: Deploy
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, staging]
 
 permissions:
   contents: read
   pull-requests: write   # to post the test link
 
 concurrency:
-  group: deploy-${{ github.event.pull_request.number || 'live' }}
+  group: deploy-${{ github.event.pull_request.number || github.ref_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   deploy:
-    name: ${{ github.event_name == 'pull_request' && 'Test link' || 'Live site' }}
+    name: ${{ github.event_name == 'pull_request' && 'Test link' || github.ref_name == 'staging' && 'Staging' || 'Live site' }}
     # A pull request from a fork gets no secrets, so it gets no link either.
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       # Cloudflare turns the branch name into the address. Only main is the live site.
-      BRANCH: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'main' }}
-      # The rooms of test links are a Worker of their own, so testers never meet real visitors.
-      ROOMS: ${{ github.event_name == 'pull_request' && 'test' || '' }}
+      BRANCH: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref_name }}
+      # Test links and staging each have rooms of their own, so testers never meet real visitors.
+      ROOMS: ${{ github.event_name == 'pull_request' && 'test' || github.ref_name == 'staging' && 'staging' || '' }}
       COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@v5
@@ -41,6 +41,9 @@ jobs:
       # First the rooms, because Cloudflare refuses a site whose rooms do not exist. If this fails, the site stays as it was.
       - name: Deploy the rooms
         env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          # The addresses that many people share, like the one of the school. A test link works without it, the live site then leaves the rule out.
+          SHARED_IPS: ${{ secrets.SHARED_IPS || (github.event_name == 'pull_request' && 'none' || '') }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
@@ -48,7 +51,13 @@ jobs:
             echo "::error::Add the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to this repository. docs/DEPLOYMENT.md says how."
             exit 1
           fi
-          if ! npx --yes wrangler@4.177.0 deploy -c rooms/wrangler.jsonc --env "$ROOMS" --message "$COMMIT"; then
+          : "${OPENROUTER_API_KEY:?Add OPENROUTER_API_KEY to repository secrets for chat moderation}"
+          if [ -z "$SHARED_IPS" ]; then echo "::warning::Without the secret SHARED_IPS a private window still counts as another visitor. docs/DEPLOYMENT.md says how to add it."; fi
+          secrets_file=$(mktemp --suffix=.json)
+          trap 'rm -f "$secrets_file"' EXIT
+          node -e 'process.stdout.write(JSON.stringify({OPENROUTER_API_KEY:process.env.OPENROUTER_API_KEY,...process.env.SHARED_IPS&&{SHARED_IPS:process.env.SHARED_IPS}}))' > "$secrets_file"
+          unset OPENROUTER_API_KEY SHARED_IPS
+          if ! npx --yes wrangler@4.177.0 deploy -c rooms/wrangler.jsonc --env "$ROOMS" --message "$COMMIT" --secrets-file "$secrets_file"; then
             echo "::error::The rooms did not deploy. If the log says authentication error, give the token in CLOUDFLARE_API_TOKEN the permission Workers Scripts, Edit. docs/DEPLOYMENT.md says how."
             exit 1
           fi
@@ -58,6 +67,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
+          # Staging is a Pages project of its own, and Wrangler only reads wrangler.jsonc.
+          if [ "$ROOMS" = staging ]; then cp wrangler.staging.jsonc wrangler.jsonc; fi
           npx --yes wrangler@4.177.0 pages deploy --branch "$BRANCH" --commit-hash "$COMMIT"
 
       - name: Post the test link

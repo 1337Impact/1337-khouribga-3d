@@ -216,14 +216,17 @@ for k in(1,2,3):
         wall((2.6,2),(x1,2),z,top,'wall',[(3.6,4.5,z,z+2.1,'bdoor'),(7.4,8.3,z,z+2.1,'door')])
         for x in(2.6,8.2,x1): wall((x,ff(x)),(x,2),z,top)
         box(-1.6,13.2,-1.3,19,z,top,'blue'); box(40.2,3.2,40.45,12.6,z,top,'wall')
-LV='4 Roof'; z=Z[4]; RT=z+2.7; FY=11.9   # the slab leaves a hole for the stairs. a small room with a door covers them
+LV='4 Roof'; z=Z[4]; RT=z+2.7; FY=11.9; RIM=z+.95   # RIM: top of the wall around the roof, low enough to look over. the louvres in outside.py stop there too. the slab leaves a hole for the stairs. a small room with a door covers them
 for q in([FL,FR,(eR(Y0),Y0),(eL(Y0),Y0)],[(eL(Y0),Y0),(C0,Y0),(C0,rf(C0)),BL],[(C1,Y0),(eR(Y0),Y0),BR,(C1,rf(C1))]): prism(q,z-T,z,'slab'); prism(q,z,z+.004,'roofc',False)
 prism([FL,(C0,ff(C0)),(C0,rf(C0)),BL],z-T-.012,z-T,'dark',False)
 wall((C0,FY),(C1,FY),z,RT,'wall',[(2.35,3.35,z,z+2.1,'steel')])
 for x in(C0,C1): L=math.dist((x,FY),(x,rf(x))); wall((x,FY),(x,rf(x)),z-T,RT,'wall',[(3.9,5.0,z+1.2,z+2.0,'glass')])
-a,b=(C0,rf(C0)),(C1,rf(C1)); wall(a,b,16.9,RT,'stone',t=.3); liner(a,b,z-T,RT,[],-1); shaft(z-T,RT,None)
+a,b=(C0,rf(C0)),(C1,rf(C1)); wall(a,b,RIM,RT,'stone',t=.3); liner(a,b,z-T,RT,[],-1); shaft(z-T,RT,None)
 prism([(C0-.25,FY-.25),(C1+.25,FY-.25),(C1+.25,rf(C1)+.15),(C0-.25,rf(C0)+.15)],RT,RT+.18,'slab')
-for p,q in((FL,FR),(FR,BR),(BR,BL),(BL,FL)): wall(p,q,z-T,16.9,'stone',t=.3)
+for p,q in((FL,FR),(FR,BR),(BR,BL),(BL,FL)): wall(p,q,z-T,RIM-.07,'stone',t=.3); L=math.dist(p,q); seg(p,q,0,L,.3,RIM,z+3,None)   # nobody can jump over the edge
+def ring(o): return [(FL[0]-o,FL[1]-o),(FR[0]+o,FR[1]-o),(BR[0]+o,BR[1]+o),(BL[0]-o,BL[1]+o)]
+O_,I_=ring(.2),ring(-.2)
+for i in range(4): j=(i+1)%4; prism([O_[i],O_[j],I_[j],I_[i]],RIM-.07,RIM,'cream')   # the pale stones on top
 
 # ---------------------------------------------------------------- to Blender
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; sc.unit_settings.system='METRIC'

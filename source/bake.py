@@ -20,12 +20,13 @@ for m in bpy.data.materials:
         else: k=c.default_value; v=.2126*k[0]+.7152*k[1]+.0722*k[2]; c.default_value=(v,v,v,1)
         c=s.inputs['Emission Color']
         if c.is_linked: [nt.links.remove(l) for l in list(c.links)]; s.inputs['Emission Strength'].default_value*=.3
-        c.default_value=(1,0,0,1) if m.name in('glow','o_d_led') else (0,1,0,1)
-        if m.name not in('lamp','glow','o_d_led'): m.cycles.emission_sampling='NONE'   # hundreds of screens would take the samples away from the lamps
+        c.default_value=(1,0,0,1) if m.name in('glow','bulb','o_d_led') else (0,1,0,1)
+        if m.name not in('lamp','glow','bulb','o_d_led'): m.cycles.emission_sampling='NONE'   # hundreds of screens would take the samples away from the lamps
     e=s.inputs['Emission Strength']
     if m.name in('lamp',): e.default_value=300 if DORM else LAMP   # the lamps in there are only 9 cm wide
     elif m.name=='o_d_led': e.default_value=9 if NIGHT else 12
     elif m.name=='glow': e.default_value=3
+    elif m.name=='bulb': e.default_value=40   # the small warm lamps on the roof
     elif m.name.startswith('img:') and e.default_value: e.default_value*=.8
     t=nt.nodes.new('ShaderNodeTexImage'); t.image=im; nt.nodes.active=t; [setattr(n,'select',n==t) for n in nt.nodes]
 # far floors and far furniture only cost time

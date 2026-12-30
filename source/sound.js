@@ -4,8 +4,8 @@
 import {get} from './files.js'; import {now} from './sky.js';
 import * as mix from './mix.js';
 // the recordings in audio/. they come over the network after the first click
-const CLIPS=['stepsout','stepsrun','stepsgrass','stepsin','stepscab','dooropen','doorshut','slideopen','slideshut','cubicleopen','cubicleshut','liftopen','liftshut','bulbul'], LOOPS=['fountain','leaves','wind','air','ride'];
-const SLOT={bulbul:4,stepsin:.5,stepsout:.5,stepsrun:.5,stepsgrass:.5,stepscab:.5}; // these files hold several pieces, one every so many seconds. audio.py must say the same
+const CLIPS=['stepsout','stepsrun','stepsgrass','stepsin','stepscab','dooropen','doorshut','slideopen','slideshut','cubicleopen','cubicleshut','liftopen','liftshut','bulbul','poolhit','poolcue','pooledge','pooldrop'], LOOPS=['fountain','leaves','wind','air','ride'];
+const SLOT={poolhit:.25,poolcue:.25,pooledge:.35,bulbul:4,stepsin:.5,stepsout:.5,stepsrun:.5,stepsgrass:.5,stepscab:.5}; // these files hold several pieces, one every so many seconds. audio.py and cues.py must say the same
 const RATE=32000, TAU=Math.PI*2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 let ctx=null, master, out, inn, wet, muted=false, raw=null, bufs={}, N={}, A={jets:[],trees:[],hums:[],racks:[],macs:[]}, doors=[], btn=null, last=null, acc=0, foot=1, nextBird=0, lastBit={}, moving=new WeakMap(), gust=.5, lift={door:0,dir:0,go:null,want:[],hold:0}, tick=0;
 try{muted=localStorage.getItem('muted')==='1'}catch{}
@@ -102,7 +102,29 @@ export function land(force){const to=spot(ear.x,ear.y,ear.z-1.5,.75,3,place==='o
 export function sit(down){const to=spot(ear.x,ear.y,ear.z-.8,.6,3,false,.4); if(!to)return; const t=ctx.currentTime; count('sit'); puff(to,t,.3,{type:'lowpass',f:down?700:420,f1:down?240:620,q:.5,v:.5,att:.05}); tone(to,t+.05,.16,{f:down?150:190,f1:down?95:240,v:.12,type:'triangle',att:.03}); puff(to,t+.3,.5,{f:900,f1:600,q:2,v:.09,att:.12})}
 export function purr(x,y,z){const to=spot(x,y,z,.55,1.1,place==='out',.15,'cats'); if(!to)return; count('purr'); play(to,'purr',{rate:rnd(.95,1.05)})}
 // a piece on the board, and a small chord when a game begins or ends
+// Load the original Three_Playground impact only when someone uses the table.
+let pongClip;
+export function loadPong(){
+  if(ctx&&!pongClip)pongClip=unpack('pingpong').then(b=>{bufs.pingpong=b; if(!b)pongClip=null});
+}
+export function pong(kind){
+  if(!live())return;
+  if(!bufs.pingpong)return loadPong();
+  const bat=kind==='bat', to=spot(ear.x,ear.y,ear.z-.4,bat?.55:.35,3,true,0,'things');
+  count('pingpong'); play(to,'pingpong',{rate:bat?.96:1.15});
+}
 export function chess(kind){const to=spot(ear.x,ear.y,ear.z-.4,.4,3,false,.3); if(!to)return; const t=ctx.currentTime; count('chess'); if(kind==='start')return [392,523.3].forEach((f,i)=>tone(to,t+i*.12,.5,{f,v:.16,att:.01})); puff(to,t,.05,{f:1900,f1:900,q:1.5,v:.6,att:.002}); tone(to,t,.07,{f:330,f1:190,v:.3,type:'triangle'})}
+// the pool and football tables. p is a place in plan metres, force goes from 0 to 1, and late is how many seconds to wait
+export function table(kind,p,force=1,late=0){const to=spot(p[0],p[1],p[2],.6,3,false,.35); if(!to)return; const t=ctx.currentTime, v=.12+.88*force; count('table '+kind);
+  if(kind==='start')return [392,523.3].forEach((f,i)=>tone(to,t+i*.12,.5,{f,v:.16,att:.01})); if(kind==='goal'){tone(to,t,.16,{f:140,f1:70,v:.8}); return [523.3,659.3,784].forEach((f,i)=>tone(to,t+.1+i*.09,.45,{f,v:.16,att:.01}))}
+  // recordings of real balls. a soft touch is quiet and dull, a hard one loud and bright
+  if(kind==='hit'||kind==='cue'||kind==='edge'){to.frequency.value=Math.min(to.frequency.value,1800+15000*force); if(play(to,'pool'+kind,{v:(kind==='edge'?.75:1.25)*(.05+.95*force**.8),rate:rnd(.95,1.06),t:t+late}))return}
+  if(kind==='drop'&&play(to,'pooldrop',{v:.8,rate:rnd(.96,1.04),t:t+late}))return;
+  // until they have arrived, noise stands in for them
+  if(kind==='hit'||kind==='cue')return puff(to,t+late,.012,{f:2300,q:.6,v:.9*v,att:.0004}); if(kind==='edge')return puff(to,t+late,.06,{type:'lowpass',f:420,f1:200,q:.7,v:.6*v,att:.002}); if(kind==='drop')return puff(to,t+late,.3,{type:'lowpass',f:620,f1:260,q:.7,v:.5,att:.01});
+  if(kind==='kick'){puff(to,t,.035,{f:1500,f1:800,q:1.3,v:.9,att:.001}); return tone(to,t,.07,{f:300,f1:150,v:.5,type:'triangle'})} puff(to,t,.03,{f:kind==='man'?1100:750,q:1.6,v:.45,att:.001}); tone(to,t,.05,{f:kind==='man'?420:260,f1:180,v:.2,type:'triangle'})}
+// the small sounds of the games on the PlayStations, see ps/main.js. they come out of the screen
+export function game(p,f,f1,sec,v,type){const to=spot(p[0],p[1],p[2],.5,3,false,.2); if(!to)return; count('game'); tone(to,ctx.currentTime,sec,{f,f1,v,type})}
 export function chime(){const to=spot(ear.x,ear.y,ear.z,.3,3,false,.3); if(!to)return; const t=ctx.currentTime; count('login'); [392,587.3,784].forEach((f,i)=>tone(to,t+i*.07,.9,{f,v:.16,att:.012}))}
 // somebody wrote in the chat: one low, round note. a ping is two. both start slowly, so nobody jumps, and a busy chat rings once every two seconds at most
 let rang=-9; export function note(ping){if(!live())return; const t=ctx.currentTime; if(t-rang<(ping?.5:2))return; rang=t; count(ping?'ping':'message'); const to=filt('lowpass',1400,.3,bus.chat.out); (ping?[[440,0],[587.3,.16]]:[[440,0]]).forEach(([f,d])=>tone(to,t+d,.6,{f,v:ping?.04:.025,att:.03}))}

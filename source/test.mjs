@@ -23,13 +23,17 @@ const SOURCE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SOURCE, '..');
 const PY = process.env.PY || (existsSync(path.join(SOURCE, 'v/bin/python')) ? 'v/bin/python' : 'python3');
 
-const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'fight', 'staff', 'go', 'money'];
+const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'fight', 'staff', 'play', 'go', 'money', 'ps', 'dj', 'tabs', 'fair', 'window'];
 
 // All runnable test tasks.
 const TASKS = {
   // Fast Node-only unit tests (no build, no browser)
   'unit:wallet': {cmd: ['node', 'test_wallet.js'], type: 'unit'},
   'unit:bank':   {cmd: ['node', 'test_bank.mjs'], type: 'unit'},
+  'unit:ban':    {cmd: ['node', 'test_ban.mjs'], type: 'unit'},
+  'unit:tabs':   {cmd: ['node', 'test_tabs.mjs'], type: 'unit'},
+  'unit:fair':   {cmd: ['node', 'test_fair.mjs'], type: 'unit'},
+  'unit:door':   {cmd: ['node', 'test_door.mjs'], type: 'unit'},
   'unit:visitor': {cmd: ['node', 'test_visitor.mjs'], type: 'unit'},
   'unit:trail':  {cmd: ['node', 'test_trail.mjs'], type: 'unit'},
   'unit:lift':   {cmd: ['node', 'test_lift.mjs'], type: 'unit'},
@@ -38,8 +42,11 @@ const TASKS = {
   'unit:shake':  {cmd: ['node', 'test_shake.mjs'], type: 'unit'},
   'unit:pet':    {cmd: ['node', 'test_pet.mjs'], type: 'unit'},
   'unit:fight':   {cmd: ['node', 'test_fight.mjs'], type: 'unit'},
+  'unit:rally':  {cmd: ['node', 'test_rally.mjs'], type: 'unit'},
   'unit:chess':  {cmd: ['node', 'test_chess.mjs'], type: 'unit'},
+  'unit:tables': {cmd: ['node', 'test_tables.mjs'], type: 'unit'},
   'unit:staff':  {cmd: ['node', 'test_staff.mjs'], type: 'unit'},
+  'unit:ps':     {cmd: ['node', 'test_ps.mjs'], type: 'unit'},
 
   // Python geometry check (needs out/full.glb)
   'cats:way':    {cmd: [PY, '-I', 'cats_way.py'], type: 'py', needsFull: true},
@@ -56,18 +63,24 @@ const TASKS = {
   'dorm:walk':    {cmd: ['node', 'test_dorm.js', 'walk'], type: 'browser'},
   'dorm:rooms':   {cmd: ['node', 'test_dorm.js', 'rooms'], type: 'browser'},
   'dorm:page':    {cmd: ['node', 'test_dorm.js', 'page'], type: 'browser'},
+  'dorm:retry':  {cmd: ['node', 'test_dorm.js', 'retry'], type: 'browser'},
   'ui:pc':        {cmd: ['node', 'ui2.js', 'pc'], type: 'browser'},
   'ui:phone':     {cmd: ['node', 'ui2.js', 'phone'], type: 'browser'},
   'mac:pc':       {cmd: ['node', 'test_mac.js', 'pc'], type: 'browser'},
   'mac:phone':    {cmd: ['node', 'test_mac.js', 'phone'], type: 'browser'},
   'mac:memory':   {cmd: ['node', 'test_mac.js', 'memory'], type: 'browser'},
+  'ps:pc':        {cmd: ['node', 'test_ps.js', 'pc'], type: 'browser'},
+  'ps:phone':     {cmd: ['node', 'test_ps.js', 'phone'], type: 'browser'},
+  'ps:memory':    {cmd: ['node', 'test_ps.js', 'memory'], type: 'browser'},
   'drive:routes': {cmd: ['node', 'test_drive.js', 'foot,road,home'], type: 'browser'},
   'drive:sim':    {cmd: ['node', 'test_drive.js', 'drift,bump,view,two,keys,touch'], type: 'browser'},
   'vend:ui':      {cmd: ['node', 'test_vend.js'], type: 'browser'},
   'disco:ui':     {cmd: ['node', 'test_disco.js'], type: 'browser'},
   'voice:sim':    {cmd: ['node', 'test_voice.js'], type: 'browser'},
   'mix':          {cmd: ['node', 'test_mix.js'], type: 'browser'},
+  'pong:ui':      {cmd: ['node', 'test_pong.js'], type: 'browser'},
   'signs':        {cmd: ['node', 'test_signs.js'], type: 'browser'},
+  'spot':         {cmd: ['node', 'test_spot.js'], type: 'browser'},
   'npc':          {cmd: ['node', 'test_npc.js'], type: 'browser'},
   'talk:pc':      {cmd: ['node', 'test_talk.js', 'pc'], type: 'browser'},
   'talk:lang':    {cmd: ['node', 'test_talk.js', 'lang'], type: 'browser'},
@@ -95,21 +108,26 @@ const GROUPS = {
   walk: ['walk:0', 'walk:1', 'walk:2'],
   guide: ['guide:0', 'guide:1', 'guide:2', 'net:go'],
   out: ['out'],
-  dorm: ['dorm:walk', 'dorm:rooms', 'dorm:page', 'dorm:phone'],
+  dorm: ['dorm:walk', 'dorm:rooms', 'dorm:page', 'dorm:phone', 'dorm:retry'],
   ui: ['ui:pc', 'ui:phone'],
   mac: ['mac:pc', 'mac:phone', 'mac:memory'],
   drive: ['drive:routes', 'drive:sim', 'unit:fleet', 'net:drive'],
   vend: ['vend:ui', 'unit:wallet'],
   wallet: ['unit:wallet', 'unit:bank', 'vend:ui', 'net:money'],
-  disco: ['disco:ui', 'view'],
+  disco: ['disco:ui', 'view', 'unit:bank', 'net:dj'],
   view: ['view'],
   cats: ['cats:way', 'cats:sim', 'unit:pet', 'net:pet'],
   closet: ['closet:ui', 'net:look'],
   chat: ['unit:chat', 'net:chat'],
+  tabs: ['unit:tabs', 'net:tabs', 'net:window'],
+  fair: ['unit:fair', 'unit:door', 'net:fair'],
   lift: ['unit:lift', 'walk:0', 'net:lift'],
   shake: ['unit:shake', 'net:shake'],
   fight: ['unit:fight', 'net:fight', 'npc'],
+  pong: ['unit:rally', 'pong:ui'],
   chess: ['unit:chess', 'net:chess'],
+  play: ['unit:tables', 'net:play'],
+  ps: ['unit:ps', 'ps:pc', 'ps:phone', 'ps:memory', 'net:ps'],
   pet: ['unit:pet', 'cats:sim', 'net:pet'],
   sit: ['mac:pc', 'net:sit'],
   voice: ['voice:sim', 'net:voice', 'net:radius'],
@@ -127,7 +145,7 @@ const GROUPS = {
 const IGNORED_RE = /^(README\.md|CLAUDE\.md|CREDITS\.md|\.gitignore|docs\/|site\/|plan\/|model\/|\.github\/|source\/out\/)/;
 
 // Files that require a full model/asset rebuild (not just `pack2.sh --page`).
-const FULL_BUILD_RE = /^source\/(build|furn|mk|parking|outside|residence|dorm|lamps|mats|export|assets|pics|o_tex|tex\d*)\.py$|^source\/squeeze\.mjs$|^source\/(tex|light|site_plan)\//;
+const FULL_BUILD_RE = /^source\/(build|furn|roof|mk|parking|outside|residence|dorm|lamps|mats|export|assets|pics|o_tex|tex\d*)\.py$|^source\/squeeze\.mjs$|^source\/(tex|light|site_plan)\//;
 
 // Ordered file -> impacted test tasks mapping. First matching rules accumulate.
 const RULES = [
@@ -146,26 +164,30 @@ const RULES = [
   [/^source\/(test_npc|npc|people)\.js$|^source\/npc\.py$/, ['npc', 'talk:pc']],
   [/^source\/(staff|talk|test_talk)\.js$/, ['talk:pc', 'talk:lang', 'talk:phone', 'net:staff']],
   [/^source\/(lang|darija)\.js$|^functions\/lang\.js$/, ['unit:staff', 'talk:lang', 'talk:phone', 'npc']],
+  [/^source\/(test_pong|pong|rally|app2)\.js$|^source\/(page2\.html|test_rally\.mjs)$/, ['pong:ui']],
   [/^source\/(test_signs|signs)\.js$/, ['signs']],
+  [/^source\/(test_spot|app2)\.js$/, ['spot']],
   [/^source\/test_cats\.js$/, ['cats:sim']],
   [/^source\/(test_watch|trail|posthog|sit|mac|view|chair|stroke|vend|mix)\.js$/, ['watch']],
   [/^source\/test_closet\.js$/, ['closet:ui']],
+  [/^source\/(ps|tv|gamer|chair|stance|test_ps|games)\.js$|^source\/ps\//, ['ps:pc', 'ps:phone', 'ps:memory', 'net:ps']],
+  [/^source\/couch\.js$/, ['ps:pc', 'net:ps']],
   [/^source\/test_lost\.js$/, ['lost']],
   [/^source\/test_net\.js$/, ALL_NET_IDS],
   [/^source\/cats_way\.py$/, ['cats:way']],
-  [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff)\.(m?js)$/, []], // covered by always-on unit tests
+  [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff|tables)\.(m?js)$|^source\/test_ps\.mjs$/, []], // covered by always-on unit tests
   [/^source\/test\.mjs$/, []],
 
   // The walk to somebody
   [/^source\/(guide|test_guide)\.js$/, ['guide:0', 'guide:1', 'guide:2', 'net:go']],
-  [/^source\/(app2|solid|crowd|signs)\.js$|^source\/(build|furn|parking|outside|residence)\.py$/, ['guide:0', 'guide:1', 'guide:2', 'net:go']],
+  [/^source\/(app2|solid|crowd|signs)\.js$|^source\/(build|furn|roof|parking|outside|residence)\.py$/, ['guide:0', 'guide:1', 'guide:2', 'net:go']],
 
   // Indoor geometry & lighting
-  [/^source\/(build|furn|mk|parking|export|mats|assets|tex\d*)\.py$/, ['walk:0', 'walk:1', 'walk:2', 'cats:way', 'drive:routes', 'mac:pc']],
+  [/^source\/(build|furn|roof|mk|parking|export|mats|assets|tex\d*)\.py$/, ['walk:0', 'walk:1', 'walk:2', 'cats:way', 'drive:routes', 'mac:pc']],
   [/^source\/light\/(light|night)_(0|1|2|3|arcade|park)\./, ['walk:0', 'walk:1', 'walk:2']],
 
   // The inside of the student residence
-  [/^source\/(dorm|test_dorm|solid|app2|chair)\.js$|^source\/(dorm|residence|mats|export)\.py$|^source\/(light\/(light|night)_(room|dorm)|tex\/o_d_)/, ['dorm:walk', 'dorm:rooms', 'dorm:page', 'dorm:phone']],
+  [/^source\/(dorm|test_dorm|solid|app2|chair)\.js$|^source\/(dorm|residence|mats|export)\.py$|^source\/(light\/(light|night)_(room|dorm)|tex\/o_d_)/, ['dorm:walk', 'dorm:rooms', 'dorm:page', 'dorm:phone', 'dorm:retry']],
 
   // Outside geometry, lighting & textures
   [/^source\/(outside|residence|lamps|o_tex)\.py$|^source\/site_plan\//, ['out', 'drive:routes', 'view']],
@@ -186,7 +208,7 @@ const RULES = [
   [/^source\/(sit|chair|mac)\.js$|^source\/mac\.css$/, ['mac:pc', 'mac:phone', 'mac:memory', 'net:sit', 'net:money']],
 
   // Vehicles & driving
-  [/^source\/(ride|drive|engine|fleet|rides)\.js$|^source\/drive\.css$|^source\/(engines|rides)\.py$|^source\/rides\.mjs$|^source\/lib\/rides\.bin$/, ['drive:routes', 'drive:sim', 'net:drive']],
+  [/^source\/(ride|drive|engine|fleet|rides|cabin|seats)\.js$|^source\/drive\.css$|^source\/(engines|rides)\.py$|^source\/(rides|cabins)\.mjs$|^source\/lib\/rides\.bin$/, ['drive:routes', 'drive:sim', 'net:drive']],
 
   // Cats & petting
   [/^source\/cats\/cats\.json$/, ['cats:way', 'cats:sim', 'net:pet']],
@@ -196,18 +218,22 @@ const RULES = [
   [/^source\/(vend|wallet|reward|rich|bank)\.js$|^source\/items\.json$/, ['vend:ui', 'mac:pc', 'net:money']],
 
   // Disco & local view toggles
-  [/^source\/(disco|show)\.js$|^source\/disco\.py$/, ['disco:ui', 'view', 'cats:sim']],
+  [/^source\/(disco|show)\.js$|^source\/disco\.py$/, ['disco:ui', 'view', 'cats:sim', 'net:dj']],
+  [/^source\/(booth|bank|wallet)\.js$/, ['net:dj']],
   [/^source\/view\.js$/, ['view']],
 
   // Multiplayer features
   [/^source\/(chat|ping)\.js$/, ['net:chat']],
+  [/^source\/(fair|goals|ground|door)\.(js|json|mjs)$/, ['net:fair', 'net:drive', 'net:go', 'signs', 'dorm:walk']],
   [/^source\/voice\.js$/, ['voice:sim', 'net:voice', 'net:radius']],
   [/^source\/lift\.js$/, ['walk:0', 'drive:routes', 'net:lift']],
   [/^source\/(chess|board|pieces)\.js$/, ['net:chess', 'net:sit']],
+  [/^source\/(pool|foos|tables|play|felt|stance)\.js$/, ['net:play']],
+  [/^source\/games\.js$/, ['net:play', 'net:chess', 'net:sit']],
   [/^source\/(shake|greet|hand)\.js$/, ['net:shake']],
   [/^source\/(fight|fists|brawl)\.js$/, ['net:fight', 'npc']],
   [/^source\/(closet|wear|looks|thumbs)\.js$|^source\/wear\.json$|^source\/(humans|santa|cast)\.(py|mjs)$|^source\/people\//, ['closet:ui', 'net:look']],
-  [/^source\/(people|crowd)\.js$/, ['net:meet', 'net:sit', 'net:shake', 'net:pet', 'net:look', 'net:money', 'net:fight']],
+  [/^source\/(people|crowd)\.js$/, ['net:meet', 'net:sit', 'net:shake', 'net:pet', 'net:look', 'net:money', 'net:fight', 'net:tabs', 'net:window']],
   [/^source\/server\.js$|^(functions|rooms)\/|^wrangler\.jsonc$/, ALL_NET_IDS],
 ];
 

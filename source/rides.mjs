@@ -1,4 +1,5 @@
 // node rides.mjs   packs what rides.py made (out/rides) into lib/rides.bin: a list in front, then every mesh, small enough for the web. drive.js reads it.
+// then run node cabins.mjs, which adds the inside of the cars
 import {MeshoptEncoder as E,MeshoptSimplifier as Z} from 'meshoptimizer';
 import fs from 'node:fs';
 await E.ready; await Z.ready;

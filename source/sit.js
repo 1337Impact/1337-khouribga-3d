@@ -90,7 +90,7 @@ export function stand(){if(state!=='sit'&&state!=='use')return; state='stand'; c
 export function tick(dt){const s=innerWidth+'x'+innerHeight, turned=s!==size; if(turned){size=s; seat.frame=frame(); plan(); fit()}
   if(state==='use'){if(turned)pose(seat.end); return turned}
   if(state==='sit'){seat.t=Math.min(seat.end,seat.t+dt); if(!seat.sat&&seat.t>seat.walk+1){seat.sat=true; sound.sit(true)} pose(seat.t); if(seat.t===seat.end){state='use'; wake()}}
-  else{seat.t=Math.max(0,seat.t-dt*1.35); pose(seat.t); if(!seat.t){const c=seat.m.chair; place(c,c.x,c.z,c.turn); state=''; app.cam.fov=innerWidth<innerHeight?84:72; app.cam.updateProjectionMatrix(); document.body.classList.remove('seated')}}
+  else{seat.t=Math.max(0,seat.t-dt*1.35); pose(seat.t); if(!seat.t){const c=seat.m.chair; place(c,c.x,c.z,c.turn); state=''; app.cam.fov=innerWidth<innerHeight?84:72; app.cam.updateProjectionMatrix(); document.body.classList.remove('seated'); app.lock()}}   // the stand is over: take the mouse back (it could not be taken while still seated)
   return true}
 export function pad(a,b){if(b)stand(); else if(a)desk?.guest()}
 // everything you type belongs to the Mac. nothing of it may walk, jump or mute the campus

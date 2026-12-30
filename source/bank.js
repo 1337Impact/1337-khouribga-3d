@@ -24,6 +24,7 @@ export const work=(minutes,m={last:Date.now(),ms:0,saved:0,n:0},keep=false)=>w=>
 export const played=won=>w=>{if(w.s.chess>=CHESS_DAY)return 0; w.s.chess++; return add(w,won?PAY.win:PAY.chess)};
 export const went=i=>w=>{const bits=w.s.tour|1<<i; if(bits===w.s.tour)return 0; w.s.tour=bits; return bits===ALL?add(w,PAY.tour):0};
 export const spend=price=>w=>{if(w.dh<price)return 0; w.dh-=price; return -price};
+export const refund=n=>w=>add(w,n);   // money back for something that did not come
 // a game that pays: a mate, or an end after enough moves, and never in a few seconds, so nobody sits down, gives up and takes the money
 export const counts=(how,moves,ms)=>ms>=GAME&&(how==='mate'||moves>=MOVES);
 

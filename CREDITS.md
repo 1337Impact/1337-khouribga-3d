@@ -11,7 +11,7 @@ These models come from BlendSwap. They were made lighter for the browser and giv
 | [Office chair](https://blendswap.com/blend/26539) | bloknayrb | CC BY | |
 | [BMW M4 F82](https://blendswap.com/blend/16463) | CuRvEmAsTeR | CC BY | In the parking |
 | [VW Golf MK4](https://blendswap.com/blend/3976) | Jay-Artist | CC BY | In the parking |
-| [Hyundai Getz](https://blendswap.com/blend/30498) | Centurion_1705541 | CC BY | In the parking |
+| [Hyundai Getz](https://blendswap.com/blend/30498) | Centurion_1705541 | CC BY | In the parking. Its seats and dashboard, made to fit, also stand in the Golf |
 | [Chinese motorcycle baotian sanya](https://blendswap.com/blend/31250) | salamota | CC BY | In the parking |
 | [Mountain Bike, Unibike Mission 2010](https://blendswap.com/blend/11678) | hilux | CC BY | In the parking |
 
@@ -33,7 +33,7 @@ The font is [Quicksand](https://github.com/andrew-paglinawan/QuicksandFamily) by
 
 The pictures on the three round buttons of a phone come from [game-icons.net](https://game-icons.net), under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). [Punch](https://game-icons.net/1x1/lorc/punch.html) is by Lorc. [High kick](https://game-icons.net/1x1/delapouite/high-kick.html) and [Jump across](https://game-icons.net/1x1/delapouite/jump-across.html) are by Delapouite. The jump lost its two blocks and got a line for the ground.
 
-The recordings in `source/audio` were generated with [ElevenLabs](https://elevenlabs.io) sound effects. The squeal of the tyres is one of them.
+Most recordings in `source/audio` were generated with [ElevenLabs](https://elevenlabs.io) sound effects. The squeal of the tyres is one of them.
 
 The engines are recordings of real ones from Freesound, all in the public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). They were cut into loops.
 
@@ -43,6 +43,10 @@ The engines are recordings of real ones from Freesound, all in the public domain
 | Golf | [BMW 320 1988](https://freesound.org/s/173005/), and the M4 at high revs | ninebilly |
 | Getz | [Car Starting and Accelerating](https://freesound.org/s/433584/) | jackthemurray |
 | Motorbike | [Single Cylinder Motorcycle](https://freesound.org/s/361407/) | richwise |
+
+The pool balls, cue, cushions and pockets are real recordings from the [Pool And Billiards SFX Pack](https://papapleygames.itch.io/pool-and-billiards) by Suraj Kispotta, in the public domain (CC0). `source/cues.py` cut them.
+
+The arcade ping pong game adapts [esc-ouni's Three_Playground](https://github.com/esc-ouni/Three_Playground/tree/c25c7637fed11049674c7c07c8e6e1413b99a91a/Imported-Models-GLTF) and uses its `ping_pong.mp3` impact sound.
 
 The page makes the horns, brakes and crashes with maths. The disco music is made with maths too, by `source/disco.py`. Videos on the stage belong to whoever published them on YouTube.
 
