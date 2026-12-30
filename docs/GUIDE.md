@@ -32,8 +32,17 @@ This guide covers all controls, multiplayer features, campus activities, and aud
 | Toggle personal night / disco | N (night/day), B (disco) | | Sky/disco button |
 | Mute / unmute sound | M | | Sound button |
 | Pause and menu | Esc | Start | Two bars button |
+| Fly over the campus | T while walking. W A S D or arrows fly, Space rises, Shift sinks, the mouse looks, the wheel sets the speed. T or Esc lands | | |
 
 The round map shows where you are and turns with you.
+
+### Fly over the campus
+
+Press `T` while walking to leave your eyes as a free camera and see the whole campus from above. It is only for you: your visitor stays where they stand, nothing is sent to the server, and other visitors see your character standing still.
+
+`W A S D` or the arrows fly forward and sideways, `Space` rises, `Shift` sinks, the mouse looks around (also straight down) and the wheel sets the speed, from 1.5 to 48 metres a second. Press `T` again, `Esc`, or open the pause menu to land: you are back in your own eyes where you left them. Desktop only, with keyboard and mouse.
+
+**Observer camera and walls (policy note).** The fly camera is a free observer: it is not blocked by walls, doors or locked rooms and can go down to 3 m above the parking floor. This is deliberate for a camera that only looks (your visitor never moves, nothing is sent, clicks and tools are off while flying), but it is open for the maintainers to confirm. If a walk-only camera is preferred, clamp the same box to the visitor's capsule collider in `source/fly.js` (`tick`).
 
 ---
 

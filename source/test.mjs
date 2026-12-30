@@ -43,6 +43,7 @@ const TASKS = {
   'unit:pet':    {cmd: ['node', 'test_pet.mjs'], type: 'unit'},
   'unit:fight':   {cmd: ['node', 'test_fight.mjs'], type: 'unit'},
   'unit:rally':  {cmd: ['node', 'test_rally.mjs'], type: 'unit'},
+  'unit:fly':    {cmd: ['node', 'test_fly.mjs'], type: 'unit'},
   'unit:chess':  {cmd: ['node', 'test_chess.mjs'], type: 'unit'},
   'unit:tables': {cmd: ['node', 'test_tables.mjs'], type: 'unit'},
   'unit:staff':  {cmd: ['node', 'test_staff.mjs'], type: 'unit'},
@@ -100,6 +101,7 @@ const ALL_NET_IDS = NET_PARTS.map(p => `net:${p}`);
 // Shorthand feature aliases for CLI targets (`node test.mjs walk drive chat`).
 const GROUPS = {
   unit: UNIT_IDS,
+  fly: ['unit:fly'],
   walk: ['walk:0', 'walk:1', 'walk:2'],
   guide: ['guide:0', 'guide:1', 'guide:2', 'net:go'],
   out: ['out'],
@@ -171,6 +173,7 @@ const RULES = [
   [/^source\/cats_way\.py$/, ['cats:way']],
   [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff|tables)\.(m?js)$|^source\/test_ps\.mjs$/, []], // covered by always-on unit tests
   [/^source\/test\.mjs$/, []],
+  [/^source\/(fly\.js|test_fly\.mjs)$/, ['unit:fly']],
 
   // The walk to somebody
   [/^source\/(guide|test_guide)\.js$/, ['guide:0', 'guide:1', 'guide:2', 'net:go']],

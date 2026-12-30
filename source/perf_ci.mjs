@@ -38,6 +38,8 @@ const VIEWS = [
   ['cluster1', [12.0,   9, 5.3, 100, -10]],
   ['parking',  [21.0, 8.6,-3.5,   0,  -5]],
   ['dorms',    [164, -321, 0.0,  40,  -5]],
+  ['above_hall',    [21.0, -5.0, 55,  0, -55]],   // from above: the main building and the campus around it
+  ['above_parking', [21.0,  8.6, 75,  0, -75]],   // straight down over the building and the parking under it
 ];
 
 function findChrome() {
@@ -292,7 +294,9 @@ async function measureWebGL(siteDir) {
 
         // Measure 2 stationary synchronous frames (zero rAF interleaving)
         subCalls = 0; subBytes = 0;
+        const t0 = performance.now();
         for (let i = 0; i < FRAMES; i++) window.T.render();
+        const frameMs = (performance.now() - t0) / FRAMES;
 
         views[name] = {
           bufSubCalls: +(subCalls / FRAMES).toFixed(1),
@@ -300,6 +304,7 @@ async function measureWebGL(siteDir) {
           draws: window.T.R.info.render.calls,
           tris: window.T.R.info.render.triangles,
           reflOn: window.T.U.on.value,
+          frameMs: +frameMs.toFixed(1),
         };
       }
 
@@ -402,8 +407,8 @@ function compareReports(baseFile, prFile) {
     `| Runtime errors (\`/\` & \`/dormitory\`) | ${base.webgl.errors.length} | ${pr.webgl.errors.length} | - | ${pr.webgl.errors.length === 0 ? '✅' : '❌'} |`,
     '',
     '### Stationary WebGL Counters (per view)',
-    '| View | `bufferSubData` calls (KB/f) | Draw calls | Triangles |',
-    '|---|---:|---:|---:|',
+    '| View | `bufferSubData` calls (KB/f) | Draw calls | Triangles | Frame ms |',
+    '|---|---:|---:|---:|---:|',
   ];
 
   for (const [name, pv] of Object.entries(pr.webgl.views)) {
@@ -411,7 +416,8 @@ function compareReports(baseFile, prFile) {
     const subCol = `${bv.bufSubCalls} (${bv.bufSubKB} KB) → **${pv.bufSubCalls} (${pv.bufSubKB} KB)**`;
     const drawCol = `${bv.draws} → **${pv.draws}** (${fmtDelta(bv.draws, pv.draws)})`;
     const triCol = `${(bv.tris / 1e3).toFixed(0)}k → **${(pv.tris / 1e3).toFixed(0)}k** (${fmtDelta(bv.tris, pv.tris)})`;
-    lines.push(`| \`${name}\` | ${subCol} | ${drawCol} | ${triCol} |`);
+    const frameCol = `${bv.frameMs == null ? '-' : bv.frameMs + ' ms'} → **${pv.frameMs} ms** (${fmtDelta(bv.frameMs, pv.frameMs, ' ms')})`;
+    lines.push(`| \`${name}\` | ${subCol} | ${drawCol} | ${triCol} | ${frameCol} |`);
   }
 
   if (failures.length) {

@@ -50,6 +50,7 @@ Then open the local URL printed by Wrangler.
 | Voice & text chat | `V` (toggle/hold mic), `Enter` (chat) | Mic / Chat buttons |
 | Customize character & people list | `C` (character), hold `Tab` (people/login) | Shirt / People buttons |
 | Audio mute & menu / mixer | `M` (mute), `Esc` (menu & sliders) | Sound / Menu buttons |
+| Fly over the campus | `T` while walking (desktop only): `W A S D` / arrows fly, `Space` up, `Shift` down, mouse looks, wheel sets the speed; `T` or `Esc` lands. An observer camera: walls do not stop it (see GUIDE.md, policy note) | — |
 
 See **[docs/GUIDE.md](docs/GUIDE.md)** for full keyboard, game controller, phone, driving, and feature instructions.
 
