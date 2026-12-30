@@ -7,17 +7,21 @@ const D2R=Math.PI/180, REACH=1.9, EYE=.66, LOW=1.12, clamp=(v,a,b)=>Math.max(a,M
 // for each kind: how high you sit, how far in front of its middle, and where you look. 'back' has a back rest, on a 'stool' you look where you looked before, on a 'pouf' you turn around to where you came from. a 'game' chair belongs to a PlayStation, so only ps.js sits anybody down there
 // the shapes stand in furn.py, roof.py and outside.py. more: where the seats of a wide piece are, along its length
 const KINDS=[[/^(office|bluechair)$/,.52,0,'back'],[/^chair/,.475,-.05,'back'],[/^pschair$/,.49,-.05,'game'],[/^o_seat$/,.456,-.04,'back'],[/^spike$/,.61,.08,'back'],[/^armgrey$/,.4,0,'back'],[/^rsofa$/,.47,.06,'back',[[.06,-.77],[.06,0],[.06,.77]]],[/^rchair$/,.43,.02,'back'],[/^bean/,.5,.14,'back'],[/^stool$/,.74,0,'stool'],[/^bench$/,.46,0,'pouf',[[0,-.36],[0,.36]]],[/^gpouf$/,.39,0,'pouf',[[-.25,0],[.28,.05]]],[/^(cube|hex)/,.45,0,'pouf'],[/^wobble$/,.46,0,'pouf']];
-let app=null, seats=[], target=null, cur=null, best=0;
+let app=null, fixed=[], seats=[], target=null, cur=null, best=0;
 export const on=()=>cur!==null, aimed=()=>target!==null, over=()=>target, aim=()=>best, drop=()=>show(null), all=()=>seats, still=()=>!!cur&&cur.turned&&!cur.up;   // still: you sit and nothing moves
 
 export function setup(a){app=a; const nth={}; seats=[];
   for(const [n,,x,y,z,r,size=1] of a.inst){const k=nth[n]=(nth[n]??-1)+1, K=KINDS.find(q=>q[0].test(n)); if(!K)continue; const t=r*D2R, c=Math.cos(t), s=Math.sin(t), g=a.lods.find(q=>q.name===n);
     for(const [u,w] of K[4]??[[K[2],0]])seats.push({x:x+(u*c-w*s)*size,y:y+(u*s+w*c)*size,z,h:K[1]*size,off:K[2]*size,kind:K[3],yaw:K[3]==='back'||K[3]==='game'?t-Math.PI/2:null,g,k,own:[x,-y,t],now:''})}
+  fixed=seats; seats=fixed.concat(more);
   const p=a.popup; p.firstChild.textContent=a.touch?'Tap to sit':'Click to sit'; p.onclick=()=>start()}
+
+// the seats of the student residence, which come and go with its rooms, see dorm.js. they are part of the building, so nothing about them moves
+let more=[]; export function extra(list){more=list; seats=fixed.concat(more); if(target&&!seats.includes(target))show(null)}
 
 // ---------------------------------------------------------------- the seat somebody sits on, and the chairs at the iMacs
 export function at(x,y,z){let b=null, m=.45; for(const s of seats){if(Math.abs(s.z-z)>.5)continue; const d=Math.hypot(s.x-x,s.y-y); if(d<m){m=d;b=s}} return b}
-export function roll(s,x,y,yaw){const now=x.toFixed(2)+y.toFixed(2)+yaw.toFixed(2); if(s.now===now)return; s.now=now; const t=yaw+Math.PI/2; place({g:s.g,k:s.k,y:s.z},x-s.off*Math.cos(t),-(y-s.off*Math.sin(t)),t)}
+export function roll(s,x,y,yaw){if(!s.g)return; const now=x.toFixed(2)+y.toFixed(2)+yaw.toFixed(2); if(s.now===now)return; s.now=now; const t=yaw+Math.PI/2; place({g:s.g,k:s.k,y:s.z},x-s.off*Math.cos(t),-(y-s.off*Math.sin(t)),t)}
 export function back(s){if(!s.now)return; s.now=''; place({g:s.g,k:s.k,y:s.z},...s.own)}
 
 // ---------------------------------------------------------------- the popup
