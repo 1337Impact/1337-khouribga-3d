@@ -3,7 +3,7 @@
 // A page never moves further in one message than it can in about 0.2 seconds, on a slow computer too. After a stop of the line many messages arrive at once, so the whole way counts against the time that has passed, and only up to CAP.
 import G from './ground.json';
 import {CX} from './lift.js';
-import {PARKED,HELI_PAD_PLAN,HELI_PAD_Z} from './fleet.js';
+import {PARKED,HELI_PAD_PLAN,HELI_PAD_Z,CRASH} from './fleet.js';
 import {GOALS,SIGNS} from './goals.js';
 const map=new Uint16Array(G.w*G.h); {let i=0; for(let k=0;k<G.runs.length;k+=2){map.fill(G.runs[k+1],i,i+G.runs[k]); i+=G.runs[k]}}
 const CAB=4, WET=2, STARTS=[[21.5,-59,0],[169.9,-321.9,0]];   // STARTS: START in app2.js
@@ -37,27 +37,30 @@ export function heliYaw(r){return Math.atan2(2*(r[6]*r[8]+r[5]*r[7]), 1-2*(r[6]*
 export function heliPureYaw(r){return Math.abs(r[5])<=.08&&Math.abs(r[7])<=.08&&Math.abs(Math.hypot(r[5],r[6],r[7],r[8])-1)<=.03}
 const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // may the helicopter go from row a to row b, dt milliseconds after a was taken?  a is the last accepted (trusted) row of the room.
-// Validated: position and horizontal speed (<= 21 m/s), altitude above the floor and vertical speed (engine on or off: <= 4 m/s),
-// the 320 m square around home, the 120 m ceiling, heading from the quaternion (<= 1.22 rad/s, pure yaw only), rotor/load bounds,
+// Validated: position and horizontal speed (<= 21 m/s), altitude above the floor and vertical speed (normal <= 4 m/s; crashed freefall <= 22 m/s down only),
+// the 320 m square around home, the 120 m ceiling, heading from the quaternion (normal <= 1.22 rad/s; crashed spin-out <= 6.2 rad/s), rotor/load bounds,
 // and the reported velocities within the limits of the flight model.
 export function heliStep(a,b,dt){const k=Math.min(3,Math.max(.02,dt/1000));
   if(!b||b[0]!==HELI_INDEX)return false;
   for(const i of [2,3,4,9,10,11,12,5,6,7,8,17,18])if(!heliNum(b[i]))return false;
   if(b[17]<-.5||b[17]>481||b[18]<-.05||b[18]>1.05)return false;
   if(!heliPureYaw(b))return false;
+  const cr=!!(b[1]&CRASH), wasCr=!!(a[1]&CRASH);
+  if(wasCr&&!cr)return false;   // once crashed, cannot uncrash without server-authorized parkHeli
+  if(cr&&b[18]>.05)return false;   // engine must stay off while crashed
   const dx=b[2]-a[2], dy=b[3]-a[3], dz=b[4]-a[4], h=Math.hypot(dx,dz);
   // horizontal: 21 m/s (the circle of radius 21 bounds 21 forward and 11 sideways), 10% + 0.8 m for lumps of news
   if(h>HELI.vmax*1.1*k+.8)return false;
-  // vertical: 4 m/s up or down (engine on collective, engine off autorotation descent <= 4 m/s), 15% + 0.8 m slack
-  if(Math.abs(dy)>HELI.vup*1.15*k+.8)return false;
-  // the velocity the row reports: horizontal within 21*(1+k) m/s (it may lead the move by a message), vertical within 4 m/s
+  // vertical: normal <= 4 m/s up/down; crashed allows gravity freefall up to 22 m/s down and tiny ground bounce, never climbing
+  if(cr){if(dy>3.6*k+.8||-dy>22*k+1.4||b[10]>4||b[10]<-22)return false}
+  else{if(Math.abs(dy)>HELI.vup*1.15*k+.8||Math.abs(b[10])>HELI.vup*1.15)return false}
+  // the velocity the row reports: horizontal within 21*1.1 m/s
   if(Math.hypot(b[9],b[11])>HELI.vmax*1.1)return false;
-  if(Math.abs(b[10])>HELI.vup*1.15)return false;
-  // the turn the row reports (spin slot, w[1]) cannot exceed the yaw rate of the flight model
-  if(Math.abs(b[12])>HELI.yaw*1.1+.05)return false;
-  // heading from the quaternion: <= 1.22 rad/s, 10% + 0.25 rad slack
+  // the turn the row reports (spin slot, w[1]) and quaternion heading change
+  const maxYaw=cr?6.2:HELI.yaw*1.1, yawSlack=cr?.55:.25;
+  if(Math.abs(b[12])>maxYaw+.05)return false;
   const dyaw=Math.abs(wrapAngle(heliYaw(b)-heliYaw(a)));
-  if(dyaw>HELI.yaw*1.1*k+.25)return false;
+  if(dyaw>maxYaw*k+yawSlack)return false;
   // the 320 m square around home (plan x, y = row x, -row z)
   const x=b[2], y=-b[4]; if(x<HELI.home[0]-HELI.range||x>HELI.home[0]+HELI.range||y<HELI.home[1]-HELI.range||y>HELI.home[1]+HELI.range)return false;
   // altitude above the floor under it: never under the floor (the skids; the map has 0.5 m steps; row y = skid base + 0.55) and at most 120 m above it
@@ -123,12 +126,13 @@ export class Fair{
     const sec=Math.min(3,stepDt/1000), h=Math.hypot(r[2]-s.row[2],r[4]-s.row[4]), dy=r[3]-s.row[3], ady=Math.abs(dy), dyaw=Math.abs(wrapAngle(heliYaw(r)-heliYaw(s.row)));
     // unpiloted autorotation after pilot disconnect/exit: allow controlled descent & spin-down only (no climb, no flying away, no spin-up, no nudging once stopped on the ground)
     if(unpiloted){const sfl=heliFloor(s.row[2],s.row[3],-s.row[4]), air=s.row[3]-.55-sfl>.15, sv=Math.hypot(s.row[9],s.row[11]), rv=Math.hypot(r[9],r[11]);
-      if(!air&&s.row[17]<=0)return false;
+      if(!air&&s.row[17]<=0&&sv<.05&&Math.abs(s.row[10])<.05)return false;
       if(dy>.08||r[10]>.2||r[17]>s.row[17]+8||rv>sv+.35||h>(air?sv*sec+.35:Math.max(.08,sv*sec+.15)))return false}
-    // leaky-bucket budgets: allow single-packet jitter slack once, not stacked at 40 msg/s
+    // leaky-bucket budgets: allow single-packet jitter slack once, not stacked at 40 msg/s (crashed rows may freefall/spin downward)
+    const cr=!!(r[1]&CRASH), vr=cr?22:HELI.vup*1.15, yr=cr?6.2:HELI.yaw*1.1;
     const bh=Math.min(HELI.vmax*1.1*3+.8,s.bh+HELI.vmax*1.1*sec);
-    const bv=Math.min(HELI.vup*1.15*3+.8,s.bv+HELI.vup*1.15*sec);
-    const by=Math.min(HELI.yaw*1.1*3+.25,s.by+HELI.yaw*1.1*sec);
+    const bv=Math.min(vr*3+(cr?1.4:.8),s.bv+vr*sec);
+    const by=Math.min(yr*3+(cr?.55:.25),s.by+yr*sec);
     if(h>bh||ady>bv||dyaw>by)return false;
     s.bh=bh-h; s.bv=bv-ady; s.by=by-dyaw; delete s.pad; s.t=now; s.row=r.slice(); return true}
   // the helicopter can stay in the air: a page that stops sending rows is handled on the pages (fleet.js lets it down after a lost

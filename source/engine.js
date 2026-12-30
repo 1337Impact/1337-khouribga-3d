@@ -57,6 +57,24 @@ export class Voice{
   // v: how hard, in metres per second. car: against another vehicle, which rings more
   crash(v,p,car,small){const k=this.k; this.count('crash'); if(!k||!k.live())return; const t=k.ctx.currentTime, f=clamp(v/9,.12,1), to=this.near(Math.min(.6,.12+.6*f)*(small?.55:1)); k.tone(to,t,.12+.2*f,{f:95+40*(1-f),f1:42,v:.9*f+.15,att:.002}); k.puff(to,t,.09+.2*f,{type:'lowpass',f:900+2600*f,f1:240,v:.9,att:.002}); k.puff(to,t+.01,.16+.34*f,{f:1700,f1:800,q:1.4,v:.55*f+.08,att:.004});
     for(const [q,d] of car?[[310,.5],[547,.36],[890,.3],[1460,.2]]:[[230,.35],[415,.26],[700,.2]])k.tone(to,t+.004,d*(.4+f),{f:q*(.95+Math.random()*.1),v:.13*f,att:.002}); if(v>6.5&&!small)for(let i=0;i<14;i++)k.tone(to,t+.05+Math.random()*.5,.05+Math.random()*.08,{f:2600+Math.random()*4200,v:.05,att:.001})}
+  // dramatic multi-layered helicopter crash: structural boom, metallic crunch, rotor blade snap, wood crackle (tree), turbine failure whine, and cockpit alarm
+  heliCrash(v,kind='wall',first=true){const k=this.k; this.count('crash'); if(!k||!k.live())return; const t=k.ctx.currentTime, f=clamp(v/10,.35,1), to=this.near(Math.min(.88,.35+.53*f));
+    // heavy structural boom & crunch
+    k.tone(to,t,.42+.22*f,{f:kind==='ground'?72:90,f1:24,v:1.15,att:.002});
+    k.puff(to,t,.28+.32*f,{type:'lowpass',f:2800+1400*f,f1:160,v:1.0,att:.002});
+    k.puff(to,t+.02,.32+.38*f,{f:1350,f1:380,q:1.3,v:.65*f,att:.004});
+    for(const [q,d] of [[185,.65],[342,.52],[615,.38],[1090,.28]])k.tone(to,t+.005,d*(.6+f*.5),{f:q*(.94+Math.random()*.12),v:.18*f,att:.002});
+    // rotor blade snap / rapid metallic whacks
+    if(kind==='rotor'||kind==='wall'||first)for(let i=0;i<5;i++){const d=i*.055+Math.random()*.02; k.puff(to,t+d,.06,{f:2400+Math.random()*1200,q:2.2,v:.55*(1-i*.15),att:.001}); k.tone(to,t+d,.11,{f:520-i*55,f1:160,v:.28*(1-i*.15),att:.001})}
+    // tree wood snap + branch crackle
+    if(kind==='tree')for(let i=0;i<7;i++){const d=i*.045+Math.random()*.03; k.puff(to,t+d,.09,{f:1400+Math.random()*1800,q:1.8,v:.48,att:.002}); k.tone(to,t+d,.06,{f:260+Math.random()*180,f1:90,v:.25,att:.001})}
+    // glass canopy shatter + debris scatter
+    for(let i=0;i<16;i++)k.tone(to,t+.04+Math.random()*.65,.04+Math.random()*.09,{f:2800+Math.random()*4400,v:.06*f,att:.001});
+    // turbine spool-down failure whine + cockpit warning alarm on initial mid-air impact
+    if(first){k.tone(to,t+.06,1.15,{f:940,f1:185,v:.22,type:'sawtooth',att:.02}); if(!this.far)for(let i=0;i<4;i++)k.tone(to,t+.18+i*.28,.12,{f:i%2?1180:880,v:.20,type:'square',att:.005})}}
+  // gentle leaf/branch brush when skimming a tree canopy
+  foliage(strength=.5){const k=this.k; if(!k||!k.live())return; const t=k.ctx.currentTime, to=this.near(clamp(strength*.28,.06,.32));
+    k.puff(to,t,.18,{f:2200+Math.random()*900,f1:1100,q:1.2,v:.75,att:.015}); k.puff(to,t+.05,.12,{f:3100,q:1.6,v:.45,att:.01})}
 }
 // the vehicle of somebody else. it sounds from where it is, and shares the recordings
 export class Far extends Voice{
