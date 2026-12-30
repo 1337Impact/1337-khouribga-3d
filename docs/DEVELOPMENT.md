@@ -79,7 +79,7 @@ node test.mjs --all
 1. `build.py` — main building walls, floors, stairs, and windows.
 2. `mk.py` — patches `build.py` and joins all geometry builders into `full.py`.
 3. `furn.py` — interior furniture, murals, lights, and elevator. `roof.py` — everything on the roof of the main building: LEET, the machines, and the glass room (`mk.py` inserts it after the furniture).
-4. `outside.py` — everything outside the main building (see [OUTSIDE.md](OUTSIDE.md)).
+4. `outside.py`, `residence.py`, `dorm.py` — everything outside the main building, the student residence and its inside (see [OUTSIDE.md](OUTSIDE.md)). `o_dorm_tex.py` draws the pictures for the inside.
 5. `parking.py` — underground parking, tunnel, ramp, and gate (`mk.py` inserts it between furniture and outside).
 6. `mats.py` — colors, textures, and surface relief.
 7. `export.py` — exports both the packed Blender file (`out/full.blend`) and the web model (`out/full.glb`).
@@ -91,7 +91,7 @@ node test.mjs --all
 ### Walkthrough Runtime & Core UI
 
 12. `app2.js`, `page2.html`, `menu.js` — main Three.js walkthrough, loading screen SVG/drawing, HUD menus, and Tab view. Uses the Quicksand font in `font/`.
-13. `nature.js`, `map.js`, `solid.js` — wind, GPU water simulation, fountains, splashes, and swaying trees (`nature.js`); minimap (`map.js`); collision BVH (`solid.js`).
+13. `nature.js`, `map.js`, `solid.js` — wind, GPU water simulation, fountains, splashes, and swaying trees (`nature.js`); minimap (`map.js`); collision BVH (`solid.js`). `dorm.js` loads and shows the inside of the student residence.
 14. `sound.js`, `mix.js`, `audio.py` — spatial sound playback (`sound.js`) and audio mixer panel (`mix.js`). Ambient recordings in `audio/` were generated with ElevenLabs via `audio.py`; the pool sounds are cut by `cues.py` from recordings in [CREDITS.md](../CREDITS.md); splashes, buttons, chimes, hall gates, and machine sounds are synthesized in code.
 15. `sit.js`, `chair.js`, `mac.js`, `mac.css` — seating (`chair.js`), iMac interaction & screen alignment (`sit.js`), and the simulated desktop OS (`mac.js`, `mac.css`).
 16. `vend.js`, `items.json`, `wallet.js`, `bank.js`, `reward.js`, `rich.js` — vending machines and bag (`vend.js`, `items.json`), the wallet of the page (`wallet.js`), the rules and the database behind it (`bank.js`, also on the server), the card for a reward and the iMac counter (`reward.js`), and the box with the richest people and the tasks (`rich.js`).
@@ -109,7 +109,7 @@ node test.mjs --all
 
 ### Test Suite Scripts
 
-- **Playwright integration tests**: `test2.js` (routes & elevator), `ui2.js` (desktop & mobile UI/sound), `test_mac.js` (iMac desktop & leak check), `test_ps.js` (PlayStation on a computer and a phone & leak check), `test_vend.js` (vending & bag), `test_mix.js` (audio mixer attenuation), `test_npc.js` (bocal staff), `test_disco.js` (disco visuals/audio), `test_view.js` (sky/disco overrides), `test_talk.js` (guard/cook dialogue & routes), `test_closet.js` (character asset loads & switching), `test_drive.js` (driving, crashes, donuts, marks; e.g. `node test_drive.js road`), `test_cats.js` (full cat rounds & disco), `test_guide.js` (the button Go, on routes between all floors, the parking and the residence; `PART=0/3` runs a third), `test_net.js` (two-client live server test — run after `bash pack2.sh`), `test_lost.js` (forced WebGL context loss & mobile memory budget), `shot.js` (screenshots).
+- **Playwright integration tests**: `test2.js` (routes & elevator), `ui2.js` (desktop & mobile UI/sound), `test_mac.js` (iMac desktop & leak check), `test_ps.js` (PlayStation on a computer and a phone & leak check), `test_dorm.js` (every room and place in the student residence), `test_vend.js` (vending & bag), `test_mix.js` (audio mixer attenuation), `test_npc.js` (bocal staff), `test_disco.js` (disco visuals/audio), `test_view.js` (sky/disco overrides), `test_talk.js` (guard/cook dialogue & routes), `test_closet.js` (character asset loads & switching), `test_drive.js` (driving, crashes, donuts, marks; e.g. `node test_drive.js road`), `test_cats.js` (full cat rounds & disco), `test_guide.js` (the button Go, on routes between all floors, the parking and the residence; `PART=0/3` runs a third), `test_net.js` (two-client live server test — run after `bash pack2.sh`), `test_lost.js` (forced WebGL context loss & mobile memory budget), `shot.js` (screenshots).
 - **Fast Node-only tests**: `test_voice.js` (32-visitor voice routing & peer caps), `test_wallet.js` (the wallet of the page), `test_bank.mjs` (wallet rules, database, server checks, and cheaters), `test_fleet.mjs` (slow-network vehicle sync), `test_staff.mjs` (staff dialogue & Darija parity), `test_chess.mjs`, `test_tables.mjs`, `test_ps.mjs` (the PlayStation games: late buttons, every game ends, every level can be finished), `test_pet.mjs`, `test_shake.mjs`, `test_fight.mjs`, `test_chat.mjs`, `test_tabs.mjs` (one browser is one visitor, also with 40 tabs or a private window), `test_fair.mjs` (nobody flies, jumps from place to place or fills a room from one address), `test_door.mjs` (how many new lines one address may open).
 
 ---

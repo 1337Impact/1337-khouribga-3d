@@ -12,7 +12,7 @@ def tris(x):   # in the axes of the plan
     for p in J['meshes'][x['mesh']]['primitives']:
         P=acc(p['attributes']['POSITION']).astype('f8')+x.get('translation',[0,0,0]); assert 'rotation' not in x and 'scale' not in x and 'matrix' not in x; o.append(np.stack([P[:,0],-P[:,2],P[:,1]],1)[acc(p['indices'])[:,0].reshape(-1,3)])
     return np.concatenate(o)
-ALL={x['name']:tris(x) for x in J['nodes'] if 'mesh' in x}; SOLID=ALL.pop('COLLIDER'); TPL={k[2:]:v for k,v in ALL.items() if k.startswith('T|')}; STILL=np.concatenate([v for k,v in ALL.items() if not k.startswith('T|') and not (k[0]=='D' and k[1:].isdigit())])
+ALL={x['name']:tris(x) for x in J['nodes'] if 'mesh' in x}; SOLID=ALL.pop('COLLIDER'); TPL={k[2:]:v for k,v in ALL.items() if k.startswith('T|')}; STILL=np.concatenate([v for k,v in ALL.items() if not k.startswith('T|') and not (k[0]=='D' and k[1:].isdigit()) and k[:2]!='6 '])   # the inside of the residence lies at the origin until dorm.js places it
 WATER=np.concatenate([v for k,v in ALL.items() if 'water' in k.lower()])
 # Precompute triangle AABBs once for static arrays
 STILL_BB=(STILL.min(1),STILL.max(1)); SOLID_BB=(SOLID.min(1),SOLID.max(1)); WATER_BB=(WATER.min(1),WATER.max(1))

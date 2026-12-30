@@ -1,6 +1,6 @@
 # bash pack2.sh            builds the model and the page, reuses the baked light
 # bash pack2.sh --bake 64  also bakes the light again (64 samples, about 6 minutes a floor on 4 cores)
-# ATLAS=site bash pack2.sh --bake   bakes one part only. the parts are 0 1 2 3 arcade site around town home yard park
+# ATLAS=site bash pack2.sh --bake   bakes one part only. the parts are 0 1 2 3 arcade site around town home yard park room dorm
 # NIGHT=1 bash pack2.sh --bake      bakes the light of the night. do both after a shape changed
 # bash pack2.sh --page     only puts the page together again
 set -e; cd "$(dirname "$0")"; mkdir -p out; PY=${PY:-v/bin/python}
@@ -11,8 +11,8 @@ if [ "$1" != "--page" ]; then
 fi
 if [ "$1" = "--bake" ]; then
   N=${NIGHT:+night_}
-  for a in ${ATLAS:-0 1 2 3 arcade site around town home yard park}; do $PY -I bake.py out/full.blend $a ${2:-64} ${3:-2048} > out/bake_$N$a.txt 2>&1 || { tail -5 out/bake_$N$a.txt; exit 1; }; grep -a "^baked\|^mean" out/bake_$N$a.txt; done
-  $PY -I light.py out ${ATLAS:-0 1 2 3 arcade site around town home yard park} 2>&1 | grep -a "range\|Error"
+  for a in ${ATLAS:-0 1 2 3 arcade site around town home yard park room dorm}; do $PY -I bake.py out/full.blend $a ${2:-64} ${3:-2048} > out/bake_$N$a.txt 2>&1 || { tail -5 out/bake_$N$a.txt; exit 1; }; grep -a "^baked\|^mean" out/bake_$N$a.txt; done
+  $PY -I light.py out ${ATLAS:-0 1 2 3 arcade site around town home yard park room dorm} 2>&1 | grep -a "range\|Error"
 fi
 [ "$1" = "--page" ] && [ -f out/shell.glb ] || { $PY -I pics.py; node squeeze.mjs; node ground.mjs; }
 ES=./node_modules/.bin/esbuild; [ -x "$ES" ] || ES="npx esbuild"

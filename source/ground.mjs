@@ -8,6 +8,10 @@ const CELL=.5, STEP=.05, STEEP=.35, JOIN=5, RIM=1.6, OUT=new URL('ground.json',i
 await MeshoptDecoder.ready; const b=readFileSync(new URL('out/shell.glb',import.meta.url)), loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const glb=await loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),''); let col=null; glb.scene.updateMatrixWorld(true); glb.scene.traverse(o=>{if(o.name==='COLLIDER')col=o}); if(!col)throw new Error('no collision shape in out/shell.glb');
 const T=[]; col.traverse(o=>{if(!o.isMesh)return; const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry, p=g.attributes.position.clone().applyMatrix4(o.matrixWorld); for(let i=0;i<p.count;i+=3)T.push([0,1,2].map(k=>[p.getX(i+k),-p.getZ(i+k),p.getY(i+k)]))});   // plan metres: x, y, height
+// the inside of the student residence is one shape for all five bars, and dorm.js puts it into place. the same here
+if(existsSync(new URL('out/dormcol.json',import.meta.url))){const rd=n=>JSON.parse(readFileSync(new URL('out/'+n,import.meta.url),'utf8')), C=rd('dormcol.json'), D=rd('full.json').dorm, turn=a=>[Math.cos(a*Math.PI/180),Math.sin(a*Math.PI/180)];
+  const put=([x,y,deg],{v,f},u=0,w=0,z=0,k=1)=>{const [c,s]=turn(deg), p=i=>{const a=u+k*v[i*3], b=w+k*v[i*3+1]; return [x+a*c-b*s,y+a*s+b*c,z+v[i*3+2]]}; for(const q of f)for(let i=2;i<q.length;i++)T.push([p(q[0]),p(q[i-1]),p(q[i])])};
+  for(const [,...at] of D.bars){put(at,C.Ground); D.z.forEach((z,k)=>{if(!k)return; put(at,C.Floor,0,0,z); put(at,k<3?C.Stair:C.Top,0,0,z); D.slots.forEach(([b,x,y],i)=>{if(!D.gone.some(g=>g[0]===k&&g[1]===i))put(at,b?C.RoomB:C.RoomA,x,y,z,b?-1:1)})})} put(D.rest,C.Rest)}
 // the part of a polygon on one side of a line
 const cut=(P,k,v,s)=>{const R=[]; P.forEach((a,i)=>{const c=P[(i+1)%P.length], p=(a[k]-v)*s, q=(c[k]-v)*s; if(p>=0)R.push(a); if(p*q<0){const t=p/(p-q); R.push(a.map((x,j)=>x+(c[j]-x)*t))}}); return R};
 // the squares cover everything that is built. far out there is only the plain, and out is its height

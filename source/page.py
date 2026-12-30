@@ -9,7 +9,7 @@ S='out/site'; shutil.rmtree(S,ignore_errors=True); os.makedirs(S+'/a'); FILES={}
 def add(name,b,ext):   # the name changes with the contents, so a browser can keep every file for good
     f=f'a/{name.replace(":","_").replace("/","_")}.{hashlib.md5(b).hexdigest()[:8]}.{ext}'; open(f'{S}/{f}','wb').write(b); FILES[name]=[f,len(b)]; RAW[name]=b; return f
 # what comes after the start: furniture, full pictures, sounds
-add('mac',rd('out/mac.min.js'),'js'); add('drive',rd('out/drive.min.js'),'js'); add('rides',gzip.compress(rd('lib/rides.bin'),Z,mtime=0),'bin'); add('furn',gzip.compress(rd('out/furn.glb'),Z,mtime=0),'bin'); add('park',gzip.compress(rd('out/park.glb'),Z,mtime=0),'bin')
+add('mac',rd('out/mac.min.js'),'js'); add('drive',rd('out/drive.min.js'),'js'); add('rides',gzip.compress(rd('lib/rides.bin'),Z,mtime=0),'bin'); add('furn',gzip.compress(rd('out/furn.glb'),Z,mtime=0),'bin'); add('park',gzip.compress(rd('out/park.glb'),Z,mtime=0),'bin'); add('dorm',gzip.compress(rd('out/dorm.glb'),Z,mtime=0),'bin'); add('dormcol',gzip.compress(rd('out/dormcol.json'),Z,mtime=0),'bin')
 for n,p in PICS.items(): add(n,rd(p['full']),'avif')
 for f in sorted(os.listdir('audio')): add('audio/'+f[:-4],rd('audio/'+f),'mp3')
 add('ps',rd('out/ps.min.js'),'js')   # the games on the PlayStations, see ps.js
@@ -30,9 +30,10 @@ def blob(b):
     global at
     parts.append(b); at+=len(b); return [at-len(b),len(b)]
 PARK=[k for k in PICS if k in('light:park','night:park') or k.startswith('p_')]   # the pictures of the parking come with the parking
+DORM=[k for k in PICS if k.startswith('o_d_') or k[:6] in('light:','night:') and k[6:] in('room','dorm')]   # the inside of the student residence brings its own too, see dorm.js
 # the stand-ins for the light of the night come in a pack of their own, and only visitors in the dark ask for it
-N=[k for k in PICS if k[:6]=='night:']; q=[rd(PICS[k]['small']) for k in N]; h=json.dumps({k:[sum(map(len,q[:i])),len(q[i])] for i,k in enumerate(N)},separators=(',',':')).encode(); dusk=struct.pack('<I',len(h))+h+b''.join(q); add('dusk',dusk,'bin')
-head={'park':PARK,'shell':blob(rd('out/shell.glb')),'data':json.load(open('out/full.json')),'files':dict(FILES),'small':{n:blob(rd(p['small'])) for n,p in PICS.items() if 'small' in p and n not in PARK+N},'light':{k:[PICS['light:'+k]['range'],PICS['night:'+k]['range']] for k in LAY},'order':['light:'+k for k in('0','site','town','around','arcade','yard','home','1','2','3') if k in LAY]+[n for n in ORDER if n not in PARK]}
+N=[k for k in PICS if k[:6]=='night:' and k not in DORM]; q=[rd(PICS[k]['small']) for k in N]; h=json.dumps({k:[sum(map(len,q[:i])),len(q[i])] for i,k in enumerate(N)},separators=(',',':')).encode(); dusk=struct.pack('<I',len(h))+h+b''.join(q); add('dusk',dusk,'bin')
+head={'park':PARK,'dorm':DORM,'shell':blob(rd('out/shell.glb')),'data':json.load(open('out/full.json')),'files':dict(FILES),'small':{n:blob(rd(p['small'])) for n,p in PICS.items() if 'small' in p and n not in PARK+N+DORM},'light':{k:[PICS['light:'+k]['range'],PICS['night:'+k]['range']] for k in LAY},'order':['light:'+k for k in('0','site','town','around','arcade','yard','home','1','2','3') if k in LAY]+[n for n in ORDER if n not in PARK+DORM]}
 h=json.dumps(head,separators=(',',':')).encode(); core=add('core',gzip.compress(struct.pack('<I',len(h))+h+b''.join(parts),Z,mtime=0),'bin')
 js=rd('out/app2.min.js'); app=add('app',js,'js'); t=open('page2.html').read().replace('@@POSTHOG@@',open('posthog.js').read()); fill=lambda v:__import__('functools').reduce(lambda s,q:s.replace(f'@@{q[0]}@@',q[1]),v,t)
 font=rd('font/quicksand.woff2'); face=add('font',font,'woff2'); del FILES['font']; web=fill([('N','0'),('FONT',face),('PRELOAD',f'<link rel="preload" href="{core}" as="fetch" crossorigin><link rel="preload" href="{app}" as="script">'),('PACKS',f'<script>window.FILES={json.dumps({k:FILES[k] for k in("core","dusk")})}</script>'),('APP',f'<script src="{app}"></script>')]); [open(f'{S}/{n}.html','w').write(web) for n in('index','dormitory')]   # /dormitory is the same page. it starts at the student residence
