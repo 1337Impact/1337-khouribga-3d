@@ -49,6 +49,13 @@ def _():
     b(.24,.14,.42,.34,0,.003,'plastic')   # mouse pad
     for c,pts in(('white',((-.03,.03,.12),(-.09,.02,.13),(-.15,.02,.05),(-.19,.0,.008),(-.2,-.1,.006),(-.17,-.16,.006),(-.2,-.21,.006),(-.24,-.17,.006),(-.21,-.12,.006),(-.17,-.2,.006))),('red',((-.03,-.05,.13),(-.08,-.04,.12),(-.13,0,.075),(-.16,.02,.02),(-.19,.1,.006),(-.23,.19,.006)))):
         for u,v in zip(pts,pts[1:]): rod(u,v,.0035,c,6)
+    # workstation details (phase 2): power cable, chin vent strip + status LED, keyboard cable
+    for a,b_ in(((-.075,.06,.030),(-.135,.11,.012)),((-.135,.11,.012),(-.150,.205,.004)),((-.150,.205,.004),(-.085,.300,.004))):
+        rod(a,b_,.0042,'black',5)
+    for k in range(5): b(.095,-.075+k*.036,.0985,-.075+k*.036+.022,0.086,0.0975,'gloss')
+    b(.097,-.012,.099,-.006,.012,.018,'led')
+    for a,b_ in(((.320,-.028,.0105),(.335,-.120,.0105)),((.335,-.120,.0105),(.360,-.185,.004))):
+        rod(a,b_,.0032,'black',5)
 LIB['imac']=[('imac',0,0,0,0,1),('kb',.32,0,0,0,1),('mouse',.33,.24,.003,0,1)]
 @tpl('table5',(.8,3.5,.75))
 def _():
@@ -695,4 +702,63 @@ for x,y in((42.6,5),(42.8,8),(43,11)): put('shelf',x,y,z,180)
 put('plant',31.0,17.5,z); put('plant',41.2,14.2,z)
 # one more chess set on a round table of oterrace() in outside.py, right of the main door. two of its chairs face each other, and the board is turned towards them. it comes last, so the tables inside keep their numbers, see chess.js
 LV='0 Outside'; put('chess',27.3,-8.6,.737,-12.8)
+
+# ---------------------------------------------------------------- campus life: cups, notebooks, birds (phase 2)
+# small reusable props drawn at the origin facing +x, like every template. no RN draws here, so the RN stream of the
+# placements above stays exactly as it was. each prop uses 1 or 2 materials to keep draw calls low.
+@tpl('cup')
+def _():   # saucer + espresso cup + handle, 9 cm tall. materials: white, brown
+    lathe(0,0,[(.042,0),(.043,.004),(.036,.007),(.032,.007)],'white',14)
+    lathe(0,0,[(.026,.007),(.030,.012),(.033,.055),(.034,.085),(.032,.088),(.029,.086),(.027,.060),(.024,.014)],'white',14)
+    lathe(0,0,[(.028,.083),(.028,.085)],'brown',12)
+    for k in range(4):
+        a=k*math.pi/4; rod((.012+.020*math.cos(a),.030+.022*math.sin(a),.074-.005*k),(.012+.020*math.cos(a+.8),.030+.022*math.sin(a+.8),.074-.005*(k+1)),.0035,'white',6)
+@tpl('mug')
+def _():   # tall mug with a handle on the -y side. materials: grey, brown
+    lathe(0,0,[(.032,0),(.034,.006),(.036,.088),(.034,.092),(.031,.090),(.029,.008)],'grey',14)
+    lathe(0,0,[(.030,.085),(.030,.087)],'brown',12)
+    for k in range(4):
+        a=k*math.pi/4; rod((.012+.022*math.cos(a),-.034-.020*math.sin(a),.076-.006*k),(.012+.022*math.cos(a+.7),-.034-.020*math.sin(a+.7),.076-.006*(k+1)),.0035,'grey',6)
+@tpl('notebook')
+def _():   # closed A5 notebook with a band and a pen on top. materials: navy, white
+    b(-.074,-.105,.074,.105,0,.010,'navy'); b(-.070,-.101,.070,.101,.010,.012,'white')
+    b(-.075,-.018,-.072,.018,0,.013,'navy'); b(.072,-.105,.075,.105,0,.012,'navy')
+    rod((.02,-.06,.017),(.02,.07,.017),.004,'navy',6); rod((.02,.07,.017),(.03,.082,.017),.0025,'navy',6)
+@tpl('pen')
+def _():   # one pen lying flat. material: navy
+    rod((-.07,0,.005),(.05,0,.005),.004,'navy',6); rod((.05,0,.005),(.07,0,.005),.0025,'navy',6); rod((-.07,0,.005),(-.078,0,.005),.003,'navy',6)
+@tpl('pigeon')
+def _():   # a small city pigeon: body, head, beak, eyes, legs, tail and folded wings. materials: lgrey, steelD
+    sq(-.01,0,.105,.075,.048,.055,'lgrey',.85,.8,12,8); sq(.055,0,.165,.026,.026,.026,'lgrey',.9,.9,10,6)
+    sq(.075,0,.165,.012,.010,.012,'steelD',.8,.8,8,6); sq(.088,.007,.163,.004,.004,.004,'steelD',6,6,6,4)
+    sq(.088,-.007,.163,.004,.004,.004,'steelD',6,6,6,4); sq(.083,0,.160,.006,.005,.005,'steelD',.6,.6,6,4)
+    for s in(-1,1): rod((.06,s*.016,.16),(.08,s*.014,.15),.0025,'steelD',5)
+    for s in(-1,1): rod((.01,s*.018,.07),(.012,s*.02,0),.003,'steelD',5); rod((.012,s*.02,0),(.026,s*.02,0),.0025,'steelD',5); rod((.012,s*.02,0),(.0,s*.02,0),.0025,'steelD',5)
+    sq(-.07,0,.125,.055,.022,.022,'lgrey',.7,.5,10,6); sq(-.10,0,.135,.034,.018,.014,'steelD',.5,.5,8,4)
+    for s in(-1,1): sq(-.02,s*.045,.11,.065,.006,.035,'steelD',.6,.3,10,5)
+for fl in (1,2):
+    LV=f'{fl} Stuff'; z2=Z[fl]
+    for k,(yc,a,e) in enumerate(((2.05,10,13),(8.5,9,15),(15.45,13,16))):
+        for i in range(a,e):
+            x0=16.8-i*1.68+.4
+            for q in range(5):
+                y=yc+(q-2)*.69; off=-.50 if q%2==0 else .50
+                if (i+q+k+fl)%3==0: put('cup',x0+off,y+.16,z2+.75)
+                elif (i+q)%4==1: put('notebook',x0+(off*.96),y-.12,z2+.75,0 if q%2==0 else 180)
+                elif (i+2*q+fl)%5==2: put('mug',x0+(off*1.04),y+.10,z2+.75)
+LV='3 Stuff'; z3=Z[3]
+for x in(2.6,8.2,13.8):
+    for y in(16.0,17.62):
+        if int((x+y)*10)%3==0: put('cup',x,y+.26,z3+.75,180)
+        if int((x+y)*10)%4==1: put('notebook',x+.82,y+.30,z3+.75)
+        if int((x+y)*10)%5==2: put('pen',x+.86,y-.20,z3+.75,25)
+LV='0 Deck'
+for x,y in((8.3,16.0),(10.9,18.4),(13.2,16.9)):
+    put(('mug','cup')[int((x+y)*10)%2],x+.12,y+.36,DK+.74,40)
+LV='0 Outside'
+for x,y in((5.7,-8.7),(16.5,-9.5),(27.3,-8.7),(38.1,-9.5)):
+    put('cup',x+.16,y+.10,.74,30)
+for x,y,r in((6.3,-7.4,60),(6.9,-7.9,200),(16.0,-8.1,120),(26.8,-7.6,300),(28.1,-8.2,10),(37.6,-7.8,170),(38.6,-8.4,250)):
+    put('pigeon',x,y,0,r)
+
 print('seats',seats,'pieces',len(INST),'moving parts',len(DYN))
