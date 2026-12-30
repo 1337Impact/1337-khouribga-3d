@@ -12,7 +12,7 @@ writeFileSync(out('fair.mjs'),fairSrc); copyFileSync(new URL('ground.json',impor
 writeFileSync(out('lift.mjs'),esbuild.transformSync(readFileSync(new URL('lift.js',import.meta.url),'utf8'),{format:'esm'}).code);
 writeFileSync(out('ride.mjs'),esbuild.transformSync(readFileSync(new URL('ride.js',import.meta.url),'utf8'),{format:'esm'}).code);
 writeFileSync(out('fleet.mjs'),esbuild.transformSync(readFileSync(new URL('fleet.js',import.meta.url),'utf8'),{format:'esm'}).code);
-const {Ride,World}=await import(out('ride.mjs')), {Fleet,Garage,PARKED}=await import(out('fleet.mjs')), {Fair,HELI_PAD}=await import(out('fair.mjs'));
+const {Ride,World}=await import(out('ride.mjs')), {Fleet,Garage,PARKED}=await import(out('fleet.mjs')), {Fair,HELI_PAD,heliFloor}=await import(out('fair.mjs'));
 let bad=0; const say=(ok,s)=>{if(!ok)bad++; console.log((ok?'ok   ':'FAIL ')+s)};
 let seed=7; const rnd=()=>(seed=seed*16807%2147483647)/2147483647; const H=1/240, HELI=11;
 const far=600, F=[[-far,0,-far],[-far,0,far],[far,0,far],[-far,0,-far],[far,0,far],[far,0,-far]].map(a=>({x:a[0],y:a[1],z:a[2]}));
@@ -24,11 +24,11 @@ class Room{constructor(){this.t=1e6; this.g=new Garage(); this.fair=new Fair(); 
   tell(m,but){for(const p of this.pages)if(p!==but)this.say(p,m)}
   welcome(p){const cars=this.g.list(), alone=!this.pages.length; p.on=true; this.pages.push(p); this.say(p,{t:'welcome',cars,alone})}
   got(p,s){if(!this.pages.includes(p))return; const m=JSON.parse(s), g=this.g, now=this.t;
-    if(m.t==='car'){const r=g.news(p.id,m,now,(r,c)=>{const c0=g.c[r[0]]; return this.fair.drive(r,c0?.r??null,now,false)}); if(r)this.tell({t:'car',by:p.id,n:r.n,c:r.c},p)}
-    else if(m.t==='seat'){const [all,one]=g.seat(p.id,m,now); if(all)this.tell(all); if(one)this.say(p,one)}
+    if(m.t==='car'){const r=g.news(p.id,m,now,(r,c)=>{const heli=r[0]===HELI, drop=heli&&!c?.by&&now-(c?.rolls??0)<40e3; if(heli&&c?.by!==p.id&&!drop)return false; return this.fair.drive(r,c?.r??null,now,false,drop)}); if(r)this.tell({t:'car',by:p.id,n:r.n,c:r.c},p)}
+    else if(m.t==='seat'){let snapped=null; if(m.i===HELI&&m.on===false){const c=g.c[HELI], r=c?.r, holds=m.s===1?c?.side===p.id:c?.by===p.id; if(holds&&r){const fl=heliFloor(r[2],r[3],-r[4]); if(fl>-1e8&&r[3]-.55-fl>1.5)return this.say(p,m.s===1?{t:'beside',i:m.i,who:p.id}:{t:'seat',i:m.i,by:p.id})} if(m.s!==1&&c?.by===p.id){if(r&&r[0]===HELI&&Math.hypot(r[2]-HELI_PAD[0],-r[4]-HELI_PAD[1])<3&&Math.abs(r[3]-.55)<.3&&Math.hypot(r[9],r[11])<.5){snapped=c.r=this.fair.parkHeli(now)} else if(r&&r[17]>0)c.rolls=now}} const [all,one]=g.seat(p.id,m,now); if(all)this.tell(all); if(one)this.say(p,one); if(snapped)this.tell({t:'car',by:0,n:now%2**32,c:[snapped]})}
     else if(m.t==='park'){this.tell(m)}
   }
-  drop(p){this.pages=this.pages.filter(q=>q!==p); p.live=false; p.f.lost(); for(const m of this.g.left(p.id,this.t))this.pages.forEach(q=>this.say(q,m)); if(!this.pages.length)this.g.empty()}
+  drop(p){this.pages=this.pages.filter(q=>q!==p); p.live=false; p.f.lost(); for(const m of this.g.left(p.id,this.t))this.pages.forEach(q=>this.say(q,m)); if(!this.pages.length){this.g.empty(); this.fair.cars.clear()}}
   run(sec,each=()=>{}){for(const end=this.t+sec*1000;this.t<end;){this.t+=1; this.q.sort((a,b)=>a[0]-b[0]); while(this.q.length&&this.q[0][0]<=this.t)this.q.shift()[1](); for(const p of this.pages)if(this.t>=p.next){p.next=this.t+p.frame*.9+rnd()*p.frame*.2; p.tick(); each(p)}}}
 }
 class Page{constructor(room,id,frame=16){this.room=room; this.id=id; this.frame=frame; this.next=0; this.clk=room.t; this.live=true; this.me=null; this.guest=null; this.input={}; this.felt=0; this.up={}; this.down={};
@@ -60,6 +60,9 @@ const st=p=>{const v=p.all[HELI], r=v.r; return {x:+r.at[0].toFixed(2),alt:+(r.a
   say(a1.alt>6,'A climbs to '+a1.alt+' m');
   say(Math.abs(b1.alt-a1.alt)<1.5&&b1.rotor>.9,'B sees the Kestrel at the same altitude ('+b1.alt+' vs '+a1.alt+', rotor '+b1.rotor+')');
   say(Math.abs(c1.alt-a1.alt)<1.5,'C sees the Kestrel at the same altitude ('+c1.alt+' vs '+a1.alt+')');
+  // mid-air seat exit is refused by the server so neither pilot nor passenger can jump out mid-air to bypass walk checks
+  B.f.net.send({t:'seat',i:HELI,on:false,s:1}); A.f.net.send({t:'seat',i:HELI,on:false}); R.run(0.3);
+  say(R.g.at(HELI).by===40&&R.g.at(HELI).side===20,'mid-air seat on:false is refused for both pilot and passenger');
   // passenger tries to fly: B sends its own car row (taken from B's own page, 10 m higher than the truth) and a seat request; the row must be refused
   const before=st(A), rowBefore=JSON.stringify(R.g.c[HELI].r); const fake=B.f.row(B.all[HELI],0); fake[3]=Number(fake[3])+10; B.f.net.send({t:'car',n:R.t%2**32,c:[fake]}); B.f.net.send({t:'seat',i:HELI,on:true}); R.run(0.4);
   const after=st(A), trusted=R.g.c[HELI].r; const fakeAlt=fake[3]-.55; say(R.g.at(HELI).by===40&&Math.abs((trusted[3]-.55)-fakeAlt)>5,'a passenger row is refused (garage owner still 40; the trusted row stays near the real altitude '+((trusted[3]-.55).toFixed(1))+' m, not the fake '+fakeAlt.toFixed(1)+' m)');
@@ -70,15 +73,21 @@ const st=p=>{const v=p.all[HELI], r=v.r; return {x:+r.at[0].toFixed(2),alt:+(r.a
   A.input={go:1}; R.run(2); A.input={go:0}; const a2=st(A); say(Math.hypot(a2.x-a1.x,a2.z-a1.z)>4,'the pilot keeps flying alone ('+Math.hypot(a2.x-a1.x,a2.z-a1.z).toFixed(1)+' m)');
   // a page that comes back takes the free passenger seat again
   const B2=new Page(R,21); R.welcome(B2); R.run(0.4); B2.ride(HELI); R.run(0.5); say(R.g.at(HELI).side===21,'a page that comes back takes the free passenger seat');
-  // ---- pilot disconnects in the air: seat freed, the remaining pages see the Kestrel come down (<= 4 m/s) and land; it stays there
+  // ---- pilot disconnects in the air: seat freed, bystander climb is refused, lowest-ID autorotation lands safely
   const altDrop=a2.alt;
   R.drop(A); R.run(0.4); say(!R.g.at(HELI).by,'pilot disconnect frees the pilot seat');
+  const climbHijack=C.f.row(C.all[HELI],0); climbHijack[3]=R.g.c[HELI].r[3]+1.5; climbHijack[10]=3;
+  say(!R.fair.drive(climbHijack,R.g.c[HELI].r,R.t+500,false,true),'unpiloted autorotation refuses any climb/hijack row');
   let maxRate=0, prev=null, landed=false, tLand=0;
   for(let k=0;k<200&&!landed;k++){ R.run(0.1); const s=st(B2); if(prev!==null)maxRate=Math.max(maxRate,(prev-s.alt)/0.1); prev=s.alt; if(s.alt<0.15){landed=true; tLand=k*0.1} }
   say(landed,'after the pilot vanished the Kestrel comes down and lands from '+altDrop+' m in about '+tLand.toFixed(1)+' s');
   say(maxRate<=4.6,'descent never faster than the 4 m/s limit ('+maxRate.toFixed(2)+' m/s)');
   const l1=st(B2); R.run(1.5); const l2=st(B2); say(Math.abs(l2.alt-l1.alt)<0.3&&l2.alt<0.3,'it stays on the ground where it landed (alt '+l2.alt+')');
   say(Math.abs(st(C).alt-l2.alt)<0.5,'the other page agrees where it landed ('+st(C).alt+' vs '+l2.alt+')');
+  say(R.g.c[HELI].r[3]-.55<0.3,'server garage row itself reached the ground (not stranded mid-air)');
+  // once landed and rotor stopped, unpiloted bystander nudges are refused
+  R.run(6.5); const stoppedRow=R.g.c[HELI].r.slice(); stoppedRow[2]+=0.2;
+  say(!R.fair.drive(stoppedRow,R.g.c[HELI].r,R.t+200,false,true),'unpiloted helicopter on the ground with stopped rotor refuses bystander nudge');
   // ---- the abandoned Kestrel: the passenger leaves too; with nobody aboard the garage timer returns it to its pad after 2 minutes
   R.drop(B2); R.run(0.4); say(!R.g.at(HELI).side,'when the passenger leaves as well nobody guards the Kestrel');
   const g=R.g; const due=g.nextReturn(R.t); say(Number.isFinite(due),'the abandoned Kestrel starts the 2 minute garage timer on the server');
@@ -93,7 +102,12 @@ const st=p=>{const v=p.all[HELI], r=v.r; return {x:+r.at[0].toFixed(2),alt:+(r.a
   R.run(0.3); C.sit(HELI); R.run(0.3);
   C.all[HELI].r.on=true; R.run(5.1); C.input={climb:true}; R.run(3.2); C.input={climb:false}; R.run(0.4);
   const h2=st(C); say(h2.rotor>=.99&&h2.alt>1,'after the authorized return the Kestrel can be flown again (rotor '+h2.rotor+', climbed to '+h2.alt+' m)');
+  // when the last visitor leaves while the Kestrel is airborne, fair.cars is cleared with g.empty() so the next visitor can take off from the pad
   R.input=null; C.input={}; R.drop(C);
+  say(R.fair.cars.size===0,'empty room clears Fair.cars along with Garage.empty()');
+  const D=new Page(R,50); R.welcome(D); R.run(0.3); D.sit(HELI); R.run(0.3); D.all[HELI].r.on=true; R.run(5.1); D.input={climb:true}; R.run(2.5); D.input={climb:false}; R.run(0.3);
+  say(st(D).alt>1&&R.g.c[HELI].r[3]-.55>1,'next visitor after empty room takes off cleanly from the pad ('+st(D).alt+' m)');
+  R.drop(D);
 }
 // ---------- a page cannot jump onto a pad row while the trusted state is elsewhere
 {const f=new Fair(), T=5e6; const nr=(x,y,alt)=>[HELI,0,x,alt+.55,-y,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]; f.parkHeli(T);
@@ -104,8 +118,10 @@ const st=p=>{const v=p.all[HELI], r=v.r; return {x:+r.at[0].toFixed(2),alt:+(r.a
   say(!f.fly(padRow,null,T+2100),'a pad row is refused while the trusted state is 10 m away and 1 m up');
   say(f.heliPadRow()===null,'and the trusted pad row is not offered to a joining page (the Kestrel is not on the pad)');
 }
-// ---------- source checks: the room only lets the pilot's seat send Kestrel rows (server.js steer), the van follows the same ow
+// ---------- source checks: server.js enforces pilot-seat ownership + controlled unpiloted autorotation, rejects heli rams, clears fair.cars on empty, syncs heli on wake
 {const srv=readFileSync(new URL('server.js',import.meta.url),'utf8');
- say(/r\[0\]===HELI_INDEX&&!free&&c\?\.by!==p\.id\)return false/.test(srv)&&/r\[0\]!==HELI_INDEX&&\(this\.beside/.test(srv),'server.js: Kestrel rows only from the pilot seat; cars keep beside/rolls pushing');
+ say(/if\(heli&&!free&&c\?\.by!==p\.id&&!drop\)return false/.test(srv)&&/!heli&&\(this\.beside/.test(srv),'server.js: Kestrel rows only from pilot seat (or controlled unpiloted descent); cars keep beside/rolls pushing');
+ say(/o\.a===HELI_INDEX\|\|o\.i===HELI_INDEX/.test(srv),'server.js: rams() rejects car-to-helicopter hit impulses');
+ say(/this\.cars\.empty\(\);\s*this\.fair\.cars\.clear\(\)/.test(srv)&&/this\.fair\.syncHeli\(/.test(srv),'server.js: clears fair.cars on empty room and restores heli state on wake');
  say(/HELI_INDEX/.test(srv),'server.js imports HELI_INDEX from fair.js');}
 console.log(bad?bad+' FAILED':'heli net: all fine'); process.exit(bad?1:0);

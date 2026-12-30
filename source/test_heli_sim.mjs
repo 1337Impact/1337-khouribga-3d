@@ -114,6 +114,26 @@ say(heliStep(row(50,45,10),row(50,45,10,{engine:0}),100),'the engine slot does n
   const g3=new Garage(); g3.seat(7,{i:HELI,on:true},0); g3.seat(8,{i:HELI,on:true,s:1},0);
   say(!g3.news(8,{n:1,c:[r]},1000,()=>true),'the passenger page cannot send rows of the Kestrel either');
 }
+// ---------- hardened checks: RPM/load bounds, leaky-bucket rate limit, roof-edge ceiling descent, DO wake syncHeli, rides.bin compaction
+{const nr=(x,planY,alt0,o={})=>{const r=row(x,planY,alt0,o); if(o.load!==undefined)r[18]=o.load; return r};
+  say(!heliStep(nr(50,45,10),nr(50,45,10,{engine:900}),1000)&&!heliStep(nr(50,45,10),nr(50,45,10,{engine:-5}),1000),'out-of-range rotor RPM (900 / -5) is refused');
+  say(!heliStep(nr(50,45,10),nr(50,45,10,{load:2}),1000)&&!heliStep(nr(50,45,10),nr(50,45,10,{load:-1}),1000),'out-of-range load (2 / -1) is refused');
+  say(heliStep(nr(50,45,124),nr(50,45,123),1000)&&!heliStep(nr(50,45,124),nr(50,45,124),1000)&&!heliStep(nr(50,45,124),nr(50,45,125),1000),'above ceiling (e.g. leaving a roof edge): descending is allowed while hovering/climbing stays refused');
+  // leaky-bucket stops 40 msg/s additive jitter speed-hack (0.75 m per 25 ms = 30 m/s average > 21*1.1)
+  const f=new Fair(); let t=6e6;
+  say(f.fly(Object.assign(nr(50,45,0),{1:1}),null,t),'leaky-bucket test: pad rest row accepted');
+  let x=50, okBurst=0, failBurst=0;
+  for(let k=0;k<12;k++){t+=25; x+=.75; if(f.fly(nr(x,45,0,{vx:22}),null,t))okBurst++; else failBurst++}
+  say(okBurst>0&&failBurst>0,`rapid 40 Hz horizontal burst (+0.75 m / 25 ms = 30 m/s) is throttled (${okBurst} ok, ${failBurst} refused)`);
+  // DO hibernation wake restores trusted state from stored garage row
+  const f2=new Fair(), saved=nr(50,45,25); f2.syncHeli(saved,7e6);
+  say(!f2.fly(Object.assign(nr(50,45,0),{1:1}),saved,7e6+100),'after syncHeli at 25 m, sudden jump to pad is refused');
+  say(f2.fly(nr(50,45,26),saved,7e6+1000),'after syncHeli at 25 m, normal 1 m climb is accepted');
+  // lib/rides.bin has zero dead unreferenced bytes
+  const rb=readFileSync(new URL('lib/rides.bin',import.meta.url)), hn=rb.readUInt32LE(0), rh=JSON.parse(rb.subarray(4,4+hn));
+  let ref=0; for(const v of Object.values(rh))if(v&&typeof v==='object')for(const b of ['pos','nor','col','mat','idx','far'])if(Array.isArray(v[b]))ref+=v[b][1];
+  say(rb.length-4-hn===ref,`lib/rides.bin has zero dead bytes (${rb.length-4-hn-ref} dead)`);
+}
 // ---------- source check: the I key in drive.js (HUD "I Engine on / off", GUIDE: I in the air == engine off -> descent <= 4 m/s)
 {const drv=readFileSync(new URL('drive.js',import.meta.url),'utf8');
  const k=drv.indexOf("c==='KeyI'&&me.r.s.heli");

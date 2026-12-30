@@ -7,10 +7,16 @@ import fs from 'node:fs';
 await E.ready; await Z.ready;
 const list={}, parts=[]; let at=0; const put=b=>{parts.push(Buffer.from(b)); at+=b.length; return [at-b.length,b.length]};
 let hadHeli=false;
+const rebuild=new Set(['golf','m4','getz','moto','bike','rider','heli'].filter(f=>fs.existsSync(`out/rides/${f}.json`)));
 if(fs.existsSync('lib/rides.bin')){
-  const old=fs.readFileSync('lib/rides.bin'), n=old.readUInt32LE(0), head=JSON.parse(old.subarray(4,4+n).toString());
-  for(const [k,v] of Object.entries(head)) if(!k.startsWith('heli')&&k!=='heli_pivots') list[k]=v;   // keep what is there; the heli is always rebuilt from out/rides/heli.*
-  parts.push(old.subarray(4+n)); at+=old.length-4-n;
+  const old=fs.readFileSync('lib/rides.bin'), n=old.readUInt32LE(0), head=JSON.parse(old.subarray(4,4+n).toString()), body=old.subarray(4+n);
+  for(const [k,v] of Object.entries(head)){
+    if(rebuild.has(k.split(':')[0])||(k==='heli_pivots'&&rebuild.has('heli'))) continue;   // drop entries being rebuilt so no dead bytes stay behind
+    if(v&&typeof v==='object'){
+      const m={...v}; for(const b of ['pos','nor','col','mat','idx','far']) if(Array.isArray(m[b])) m[b]=put(body.subarray(m[b][0],m[b][0]+m[b][1]));
+      list[k]=m;
+    } else list[k]=v;
+  }
 }
 for(const f of ['golf','m4','getz','moto','bike','rider','heli']){
   if(!fs.existsSync(`out/rides/${f}.json`)) continue; if(f==='heli')hadHeli=true;

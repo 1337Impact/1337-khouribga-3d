@@ -38,11 +38,12 @@ export function heliPureYaw(r){return Math.abs(r[5])<=.08&&Math.abs(r[7])<=.08&&
 const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // may the helicopter go from row a to row b, dt milliseconds after a was taken?  a is the last accepted (trusted) row of the room.
 // Validated: position and horizontal speed (<= 21 m/s), altitude above the floor and vertical speed (engine on or off: <= 4 m/s),
-// the 320 m square around home, the 120 m ceiling, heading from the quaternion (<= 1.22 rad/s, pure yaw only), the velocity slots
-// consistent with the move (vx, vz and w1 follow from it), and the reported vertical speed within the 4 m/s of the flight model.
+// the 320 m square around home, the 120 m ceiling, heading from the quaternion (<= 1.22 rad/s, pure yaw only), rotor/load bounds,
+// and the reported velocities within the limits of the flight model.
 export function heliStep(a,b,dt){const k=Math.min(3,Math.max(.02,dt/1000));
   if(!b||b[0]!==HELI_INDEX)return false;
-  for(const i of [2,3,4,9,10,11,12,5,6,7,8])if(!heliNum(b[i]))return false;
+  for(const i of [2,3,4,9,10,11,12,5,6,7,8,17,18])if(!heliNum(b[i]))return false;
+  if(b[17]<-.5||b[17]>481||b[18]<-.05||b[18]>1.05)return false;
   if(!heliPureYaw(b))return false;
   const dx=b[2]-a[2], dy=b[3]-a[3], dz=b[4]-a[4], h=Math.hypot(dx,dz);
   // horizontal: 21 m/s (the circle of radius 21 bounds 21 forward and 11 sideways), 10% + 0.8 m for lumps of news
@@ -60,8 +61,11 @@ export function heliStep(a,b,dt){const k=Math.min(3,Math.max(.02,dt/1000));
   // the 320 m square around home (plan x, y = row x, -row z)
   const x=b[2], y=-b[4]; if(x<HELI.home[0]-HELI.range||x>HELI.home[0]+HELI.range||y<HELI.home[1]-HELI.range||y>HELI.home[1]+HELI.range)return false;
   // altitude above the floor under it: never under the floor (the skids; the map has 0.5 m steps; row y = skid base + 0.55) and at most 120 m above it
+  // if flying horizontally off an elevated roof above 120 m over the lower ground, only descending rows are allowed until back below ceiling
   const fl=heliFloor(x,b[3],y); if(fl<-1e8)return Math.abs(b[3]-.55)<2;
-  if(b[3]<fl+.55-.8||b[3]>fl+.55+HELI.ceil+.5)return false;
+  const maxY=fl+.55+HELI.ceil+.5;
+  if(b[3]<fl+.55-.8)return false;
+  if(b[3]>maxY&&!(dy<-1e-3&&a[3]>maxY&&b[3]<=maxY+20))return false;
   return true}
 
 // how high something can be t seconds after it left the floor
@@ -93,34 +97,40 @@ export class Fair{
   // where a vehicle stands, in plan metres. r: its last row of news
   static at(i,r){const v=PARKED[i]; return r?[r[2],-r[4],r[3]]:[v[2],v[3],.5]}
   // a row of news about a vehicle. was: the row before. fresh: the driver has just come in, perhaps after a lost line
-  drive(r,was,now,fresh){const i=r[0], v=PARKED[i]; if(!v)return false; if(i===HELI_INDEX)return this.fly(r,was,now,fresh); if(Math.hypot(r[9],r[10],r[11])>WHEELS.rate)return false; const [x,y,z]=Fair.at(i,r), on=floor(x,y,z,WHEELS.r,WHEELS.down,WHEELS.over); let s=this.cars.get(i);
+  drive(r,was,now,fresh,unpiloted=false){const i=r[0], v=PARKED[i]; if(!v)return false; if(i===HELI_INDEX)return this.fly(r,was,now,fresh,unpiloted); if(Math.hypot(r[9],r[10],r[11])>WHEELS.rate)return false; const [x,y,z]=Fair.at(i,r), on=floor(x,y,z,WHEELS.r,WHEELS.down,WHEELS.over); let s=this.cars.get(i);
     if(!s||!was){s={room:WHEELS.cap,t:now,way:[]}; this.set(s,...!was&&fresh&&on?[x,y,z]:Fair.at(i,was)); this.cars.set(i,s)}
     // Reset puts it back into its bay or to a place where it drove before
     if(on&&(near([v[2],v[3]],x,y,3)&&z<2||s.way.some(a=>near(a,x,y,6)&&Math.abs(a[2]-z)<1.5))){s.t=now; this.set(s,x,y,z)} else if(!this.go(WHEELS,s,x,y,z,on,now))return false;
     if(on&&!s.way.some(a=>near(a,x,y,4)&&Math.abs(a[2]-z)<1)){s.way.push([x,y,z]); if(s.way.length>120)s.way.shift()} s.low=on&&floor(x,y,z,WHEELS.r,WHEELS.down,WHEELS.low); if(s.low)s.last=r; return true}
   floats(i,now){const s=this.cars.get(i); if(!s||s.low!==false)return false; if(now-s.t<2e3)return true; s.low=true; if(!s.last)return false; this.set(s,...Fair.at(i,s.last)); return s.last}
-  // a row of the Kestrel K2 (vehicle 11). The room keeps the last accepted row (trusted state) and the time it took it.
-  //   - no state yet: the trusted state is the home pad of PARKED; the first row must be reachable from it (heliStep with a
-  //     tiny dt: basically the pad itself), so nobody can start anywhere they like;
-  //   - reconnect / first row of a page that just sat down (!was): the page starts from the room's row it was given on sync, so
-  //     the row is checked against the trusted state in the time since the last accepted row, capped at 3 s (the client cannot
-  //     have flown further than that while it was away; a real rejoin begins at the synced place anyway);
-  //   - every later row: heliStep from the previously accepted row, now - t of that row.
-  // Returns false when the row is refused (the garage then sends the page back to the trusted row).
+  // a row of the Kestrel K2 (vehicle 11). The room keeps the last accepted row (trusted state), its timestamp, and leaky-bucket
+  // movement budgets (bh horizontal, bv vertical, by yaw) so rapid packet bursts cannot stack per-packet slack into a speed-hack.
   // true when the row is the Kestrel standing on its pad: on the ground within 3 m of the pad and at rest
   static heliAtPad(r){return r[0]===HELI_INDEX&&Math.abs(r[2]-HELI_PAD[0])<3&&Math.abs(-r[4]-HELI_PAD[1])<3&&Math.abs(r[3]-.55)<.3&&Math.hypot(r[9],r[11])<.5}
+  static heliState(row,now=0,pad=false){return {t:now,row:row.slice(),bh:.8,bv:1,by:.25,...(pad?{pad:true}:{})}}
   // the ONLY way a row on the pad is taken without a validated flight: the server authorizes the return (the garage emptied,
   // the 2-minute timer of an abandoned Kestrel, or a wake with the Kestrel parked). Keeps the pad row as the trusted state
   // and marks it, so the next regular row is stepped FROM the pad (leaving the pad is a normal flight) instead of being jumped to.
-  parkHeli(now=0){const row=HELI_PAD_ROW.slice(); this.cars.set(HELI_INDEX,{t:now,row,pad:true}); return row}
+  parkHeli(now=0){const row=HELI_PAD_ROW.slice(); this.cars.set(HELI_INDEX,Fair.heliState(row,now,true)); return row}
+  // restore trusted helicopter state after Durable Object hibernation wake (when garage storage holds a non-pad row)
+  syncHeli(row,now=0){if(row&&row[0]===HELI_INDEX)this.cars.set(HELI_INDEX,Fair.heliState(row,now,Fair.heliAtPad(row))); else this.cars.delete(HELI_INDEX)}
   // the Kestrel is on its pad in the trusted state (a page joining can be given that row as its starting point)
   heliPadRow(){const s=this.cars.get(HELI_INDEX); return s&&Fair.heliAtPad(s.row)?s.row.slice():null}
-  fly(r,was,now,fresh){let s=this.cars.get(HELI_INDEX);
-    if(!s){s={t:now,row:HELI_PAD_ROW.slice()}; this.cars.set(HELI_INDEX,s)}   // trust starts at the pad: the first row must still be reachable from it (heliStep, tiny dt)
-    const dt=now-s.t;
-    if(!was){if(!heliStep(s.row,r,Math.min(3000,Math.max(0,dt))))return false; delete s.pad; s.t=now; s.row=r.slice(); return true}
-    if(!heliStep(s.row,r,dt))return false;
-    delete s.pad; s.t=now; s.row=r.slice(); return true}
+  fly(r,was,now,fresh,unpiloted=false){let s=this.cars.get(HELI_INDEX);
+    if(!s){s=Fair.heliState(HELI_PAD_ROW,now); this.cars.set(HELI_INDEX,s)}   // trust starts at the pad: the first row must still be reachable from it
+    const dt=Math.max(0,now-s.t), stepDt=was?dt:Math.min(3000,dt);
+    if(!heliStep(s.row,r,stepDt))return false;
+    const sec=Math.min(3,stepDt/1000), h=Math.hypot(r[2]-s.row[2],r[4]-s.row[4]), dy=r[3]-s.row[3], ady=Math.abs(dy), dyaw=Math.abs(wrapAngle(heliYaw(r)-heliYaw(s.row)));
+    // unpiloted autorotation after pilot disconnect/exit: allow controlled descent & spin-down only (no climb, no flying away, no spin-up, no nudging once stopped on the ground)
+    if(unpiloted){const sfl=heliFloor(s.row[2],s.row[3],-s.row[4]), air=s.row[3]-.55-sfl>.15, sv=Math.hypot(s.row[9],s.row[11]), rv=Math.hypot(r[9],r[11]);
+      if(!air&&s.row[17]<=0)return false;
+      if(dy>.08||r[10]>.2||r[17]>s.row[17]+8||rv>sv+.35||h>(air?sv*sec+.35:Math.max(.08,sv*sec+.15)))return false}
+    // leaky-bucket budgets: allow single-packet jitter slack once, not stacked at 40 msg/s
+    const bh=Math.min(HELI.vmax*1.1*3+.8,s.bh+HELI.vmax*1.1*sec);
+    const bv=Math.min(HELI.vup*1.15*3+.8,s.bv+HELI.vup*1.15*sec);
+    const by=Math.min(HELI.yaw*1.1*3+.25,s.by+HELI.yaw*1.1*sec);
+    if(h>bh||ady>bv||dyaw>by)return false;
+    s.bh=bh-h; s.bv=bv-ady; s.by=by-dyaw; delete s.pad; s.t=now; s.row=r.slice(); return true}
   // the helicopter can stay in the air: a page that stops sending rows is handled on the pages (fleet.js lets it down after a lost
   // line); there is nothing for the room to pull back. Kept as a method so land() can call it for every vehicle.
 }

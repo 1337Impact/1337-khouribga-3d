@@ -31,7 +31,7 @@ def rotor_loop(rpm, seed):
     wash = band_noise(n, 90, 700, seed + 1) * (.55 + .45 * env)
     whine = np.sin(2 * np.pi * round((rpm * 16.1 / 60) * LEN) / LEN * t) * .10 + np.sin(2 * np.pi * round((rpm * 24.3 / 60) * LEN) / LEN * t + 1) * .05
     gear = band_noise(n, 1800, 4200, seed + 2) * .14 * (.6 + .4 * np.sin(ph))
-    low = np.sin(2 * np.pi * round(f0 * .5 * LEN) / LEN * t) * .35 if False else np.sin(2 * np.pi * f0 * t + .3) * .3
+    low = np.sin(2 * np.pi * f0 * t + .3) * .3
     y = thump * .6 + wash * .55 + whine + gear + low * .5
     y -= y.mean(); y /= y.std()
     return y

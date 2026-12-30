@@ -167,12 +167,7 @@ def emit(name, P, N, C, S, ao=None):
         C[:, :3] *= A[:, None]
     col = np.concatenate([np.round(np.sqrt(np.clip(C[:, :3], 0, 1)) * 255), C[:, 3:4] * 50], 1).astype(np.uint8)
     s8 = np.round(np.clip(S, 0, 1) * 255).astype(np.uint8)
-    if name in OUT:   # append to the existing entry
-        o = OUT[name]
-        base = o['n']; b0 = o['t'] * 3
-        # rebuild by relocating old buffers from BLOB
-        def rd(idx, dt, cnt):
-            off, ln = o[idx]; return np.frombuffer(BLOB[off], dtype=dt, count=cnt).copy() if False else None
+    if name in OUT:
         raise RuntimeError('second emit to ' + name + ' not supported (use unique names)')
     OUT[name] = dict(n=len(P), t=len(inv) // 3, pos=keep(P.astype(np.float32)), nor=keep(N.astype(np.float32)), col=keep(col),
                      mat=keep(np.concatenate([s8, s8 * 0], 1)), idx=keep(inv.astype(np.uint32)),
