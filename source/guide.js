@@ -34,10 +34,10 @@ class Heap{constructor(){this.k=[];this.v=[]}
   pop(){const K=this.k,V=this.v,top=V[0],k=K.pop(),v=V.pop(),n=K.length; if(n){let i=0; for(;;){let c=2*i+1; if(c>=n)break; if(c+1<n&&K[c+1]<K[c])c++; if(K[c]>=k)break; K[i]=K[c];V[i]=V[c];i=c} K[i]=k;V[i]=v} return top}
   get size(){return this.k.length}}
 const STAIRS=[22.35,13.2,18.8], FLOOR=2.9, flat=(a,b)=>{a=Math.abs(a);b=Math.abs(b);return Math.max(a,b)+.4142*Math.min(a,b)};   // the stairs connect all floors, so another floor is always searched for through them. x, then y from and to
-const open=(x,y)=>x<-7||x>46.5||y<-4||y>22;   // away from the building big steps are enough
 // yields now and then, and returns the way as [x,y,z] points. far says how near counts as there
 export function* search(g,from,to,far=CLOSE,avoid=null,most=25e3){
-  const N=[], at=new Map(), heap=new Heap(), key=(i,j,z)=>((i+4096)*8192+j+4096)*128+Math.round((z+6)*4), left=(x,y,z)=>{const up=Math.abs(z-to[2]); return up>FLOOR?flat(x-STAIRS[0],Math.max(0,STAIRS[1]-y,y-STAIRS[2]))+up*4.5+flat(STAIRS[0]-to[0],STAIRS[1]-to[1]):flat(x-to[0],y-to[1])+up};
+  const open=(x,y)=>(x<-7||x>46.5||y<-4||y>22)&&!g.w.indoors?.(x,y), st=g.w.stairs?.(to[0],to[1])??g.w.stairs?.(from[0],from[1])??STAIRS;   // away from the buildings big steps are enough
+  const N=[], at=new Map(), heap=new Heap(), key=(i,j,z)=>((i+4096)*8192+j+4096)*128+Math.round((z+6)*4), left=(x,y,z)=>{const up=Math.abs(z-to[2]); return up>FLOOR?flat(x-st[0],Math.max(0,st[1]-y,y-st[2]))+up*4.5+flat(st[0]-to[0],st[1]-to[1]):flat(x-to[0],y-to[1])+up};
   const add=(i,j,z,cost,from_)=>{const x=i*S,y=j*S,k=key(i,j,z); let n=at.get(k); if(!n){let r=g.room(x,y,z); if(r&&avoid?.some(a=>Math.hypot(a[0]-x,a[1]-y)<.5&&Math.abs(a[2]-z)<1))r=0; n={i,j,x,y,z,r,c:Infinity,h:left(x,y,z),p:null,done:false}; at.set(k,n)} if(!n.r)return false; const c=(from_?from_.c:0)+cost*(from_?(n.r+from_.r)/2:1); if(c<n.c-1e-6&&!n.done){n.c=c; n.p=from_; heap.push(c+n.h*LOOSE,n)} return true};
   const fi=Math.round(from[0]/S), fj=Math.round(from[1]/S);
   for(let r=0;r<4&&!heap.size;r++)for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++)if(Math.max(Math.abs(i),Math.abs(j))===r){const x=(fi+i)*S,y=(fj+j)*S,z=g.floor(x,y,from[2]); if(z!==null)add(fi+i,fj+j,z,Math.hypot(x-from[0],y-from[1]),null)}
