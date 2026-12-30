@@ -29,7 +29,7 @@ The cats come from Sketchfab. All three are by [Nyilonelycompany](https://sketch
 
 They look like the animals that Google shows in its search, so the uploader may not be the author. That is not confirmed. Ask before you use them anywhere else.
 
-The font is [Quicksand](https://github.com/andrew-paglinawan/QuicksandFamily) by The Quicksand Project Authors, under the [SIL Open Font License 1.1](source/font/LICENSE).
+The font is [Quicksand](https://github.com/andrew-paglinawan/QuicksandFamily) by The Quicksand Project Authors, under the [SIL Open Font License 1.1](source/font/LICENSE). The picture for shared links, `source/share.jpg`, uses [Space Grotesk](https://github.com/floriankarsten/space-grotesk) by The Space Grotesk Project Authors, under the same license.
 
 The pictures on the three round buttons of a phone come from [game-icons.net](https://game-icons.net), under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). [Punch](https://game-icons.net/1x1/lorc/punch.html) is by Lorc. [High kick](https://game-icons.net/1x1/delapouite/high-kick.html) and [Jump across](https://game-icons.net/1x1/delapouite/jump-across.html) are by Delapouite. The jump lost its two blocks and got a line for the ground.
 
