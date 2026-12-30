@@ -1,7 +1,7 @@
 // node test_ps.mjs   checks the games on the PlayStations: that the same buttons always give the same round, also when they arrive late, that every game ends, and who plays at which screen. without a browser and without a network
 import assert from 'node:assert/strict';
 import {readFileSync} from 'fs';
-import {Couches,SCREENS,GAMES,HZ,READY,LATE,FAR,KEYS,PIECE,inside} from './couch.js';
+import {Couches,SCREENS,GAMES,HZ,READY,LATE,FAR,KEYS,PIECE,LONG,inside} from './couch.js';
 import {Run,LEFT,RIGHT,UP,DOWN,A,B} from './ps/run.js';
 import * as fight from './ps/fight.js'; import * as rumble from './ps/rumble.js'; import * as boom from './ps/boom.js'; import * as mine from './ps/mine.js';
 import {POSE,CAST} from './ps/cast.js';
@@ -54,6 +54,91 @@ const mk=()=>{const b=new Couches(); b.sit(1,'A',0,T); return b}, rows=(L,i=0)=>
  assert.deepEqual(b.watch(5,0,true,at),[[1,{t:'ps',i:0,eyes:1}],[1,{t:'ps',i:0,ask:5}]],'the page of the player hears of it'); assert.deepEqual(b.watch(5,0,true,at),[],'once is enough'); b.watch(8,0,true,at); b.hear(1,{do:'pick',k:2},T);
  const log=(o={})=>b.hear(1,{do:'log',to:0,n:1,k:2,seed:5,q:9,first:true,last:true,L:[0,3,A],...o},T), go=(o={})=>b.hear(1,{do:'run',n:1,q:20,L:[10,A,12,0],...o},T); assert.equal(ids(log()),'5,8'); assert.equal(ids(log({to:8})),'8'); assert.equal(ids(log({to:7})),''); assert.equal(ids(go()),'5,8','what you do alone goes to those who watch and to nobody else');
  for(const o of [{L:[1,3,A]},{L:[0,3]},{L:[0,-1,A]},{L:[0,3,KEYS]},{L:'x'},{L:Array(PIECE*3+3).fill(0)},{q:1e9},{q:.5},{seed:0},{k:1},{n:-1}])assert.deepEqual(log(o),[],JSON.stringify(o).slice(0,40)); for(const o of [{L:[1]},{L:[1,KEYS]},{L:[-1,A]},{L:Array(500).fill(0)},{q:-1},{n:'1'}])assert.deepEqual(go(o),[],JSON.stringify(o).slice(0,40)); assert.deepEqual(b.hear(5,{do:'run',n:1,q:20,L:[]},T),[],'whoever watches says nothing'); assert.deepEqual(Object.keys(log({evil:'<b>'})[0][1].log).join(),'n,k,seed,two,q,first,last,L');
- assert.deepEqual(b.sit(2,'B',0,T).at(-1),[2,{t:'ps',i:0,eyes:2}],'the second player hears it too'); assert.deepEqual(go(),[],'with two the server knows every button'); assert.equal(ids(b.hear(2,{do:'key',n:1,q:1,c:A},T+READY+50)),'1,2,5,8'); assert.deepEqual(log({n:99}),[],'another round'); assert.equal(ids(b.hear(1,{do:'log',to:5,n:b.t[0].n,k:2,seed:5,q:9,first:true,last:true,L:[1,3,A]},T)),'5');
+ assert.deepEqual(b.sit(2,'B',0,T).at(-1),[2,{t:'ps',i:0,eyes:2}],'the second player hears it too'); assert.deepEqual(go(),[],'with two the server knows every button'); assert.equal(ids(b.hear(2,{do:'key',n:1,q:1,c:A},T+READY+50)),'1,2,5,8'); assert.deepEqual(log({n:99}),[],'another round'); assert.deepEqual(b.hear(1,{do:'log',to:5,n:b.t[0].n,k:2,seed:b.t[0].seed%2147483647+1,q:9,first:true,last:true,L:[1,3,A]},T),[],'not with another seed than the round of the server'); assert.equal(ids(b.hear(1,{do:'log',to:5,n:b.t[0].n,k:2,seed:b.t[0].seed,q:9,first:true,last:true,L:[1,3,A]},T)),'5');
  P[5]={x:28,y:8,z:5.3}; assert.equal(ids(b.moved(id=>id<3?{x:38,y:6,z:5.3}:at(id),T)),'1,2','out of the playground'); assert.deepEqual([...b.eyes[0]],[8]); b.left(8,T); assert.equal(b.eyes[0].size,0,'and out of the room'); P[5]={x:34,y:8,z:5.3}; b.watch(5,0,true,at); b.leave(1,T); b.leave(2,T); assert.equal(b.eyes[0].size,0,'nobody plays any more')}
+// ---------------------------------------------------------------- the server keeps the round of two and the clock of every log, and nobody pushes both back to the countdown alone
+{const T0=5e12, P={5:{x:34,y:8,z:5.3}}, at=id=>P[id]??null, b=new Couches(), ids=L=>L.map(x=>x[0]).sort().join();
+ b.sit(1,'A',0,T0); b.watch(5,0,true,at); b.hear(1,{do:'pick',k:1},T0);
+ const log=(o={},t=T0)=>b.hear(1,{do:'log',to:0,n:1,k:1,seed:7,q:60,first:true,last:true,L:[0,30,A],...o},t), run=(o={},t=T0)=>b.hear(1,{do:'run',n:1,q:60,L:[20,A,40,0],...o},t);
+ assert.equal(ids(log()),'5','the ticks count from the pick'); assert.deepEqual(log({q:181}),[],'not more ticks than the clock since the pick, plus three seconds for a slow line');
+ assert.deepEqual(log({L:[0,61,A]}),[],'no tick of the log beyond q'); assert.deepEqual(run({L:[20,A,61,0]}),[],'nor of a run');
+ assert.deepEqual(log({q:432000}),[],'not two hours of game at once'); assert.equal(ids(log({q:181},T0+100)),'5','a moment later the clock allows a few more'); assert.deepEqual(log({q:181},T0+16),[],'16 ms later not yet');
+ assert.equal(ids(run({q:240},T0+3000)),'5','three seconds on: 180 ticks + 180 of slack'); assert.deepEqual(run({q:361},T0+3000),[]);
+ b.sit(2,'B',0,T0); const g=T0+READY, seed=b.t[0].seed, n=b.t[0].n;
+ const two=(o={},t=g+50)=>b.hear(1,{do:'log',to:0,n,k:1,seed,q:9,first:true,last:true,L:[1,3,A],...o},t);
+ assert.equal(ids(two()),'5'); assert.deepEqual(two({seed:seed%2147483647+1}),[],'not with another seed than the round of the server'); assert.deepEqual(two({q:200}),[],'not more ticks than the clock since go, plus three seconds');
+ assert.equal(ids(two({L:[1,10,A]})),'5','a tick rolled back past q, after a snapshot, still fits the clock'); assert.deepEqual(two({L:[1,184,A]}),[],'but not a tick beyond the clock and its slack'); assert.equal(ids(two({q:183})),'5','three ticks on the clock and three seconds of slack');
+ assert.deepEqual(b.hear(1,{do:'pick',k:2},g+100),[],'a pick while a game is on for two changes nothing'); assert.deepEqual([b.t[0].k,b.t[0].n,b.t[0].go],[1,n,g],'neither the game, nor the round, nor its start');
+ assert.deepEqual(b.hear(2,{do:'pick',k:1},g+200),[]); assert.deepEqual([b.t[0].n,b.t[0].go],[n,g]);
+ assert.equal(rows(b.hear(2,{do:'pick',k:-1},g+300)).k,-1,'back to the menu first'); const r3=rows(b.hear(1,{do:'pick',k:3},g+400)); assert.deepEqual([r3.k,r3.n,r3.go],[3,n+1,g+400+READY],'and then a new game starts a new round');
+}
+// ---------------------------------------------------------------- a solo player who lost the line sits again and picks again: the page starts a fresh round, so its ticks count from the new pick
+{const T1=5.1e12, P={5:{x:34,y:8,z:5.3}}, at=id=>P[id]??null, b=new Couches(), ids=L=>L.map(x=>x[0]).sort().join();
+ b.sit(1,'A',0,T1); b.watch(5,0,true,at); b.hear(1,{do:'pick',k:0},T1);
+ assert.equal(ids(b.hear(1,{do:'log',to:0,n:1,k:0,seed:5,q:3600,first:true,last:true,L:[0,30,A]},T1+60100)),'5','sixty seconds of solo play');
+ b.left(1,T1+60200); b.sit(1,'A',0,T1+60300); assert.equal(b.t[0].k,-1,'sitting again puts the screen back to the menu');
+ b.watch(5,0,true,at); b.hear(1,{do:'pick',k:0},T1+60400);
+ assert.equal(ids(b.hear(1,{do:'log',to:0,n:2,k:0,seed:9,q:120,first:true,last:true,L:[0,30,A]},T1+60600)),'5','after the re-pick the fresh round counts from zero');
+ assert.equal(ids(b.hear(1,{do:'run',n:2,q:120,L:[20,A,40,0]},T1+60600)),'5'); assert.deepEqual(b.hear(1,{do:'run',n:2,q:400,L:[20,A,40,0]},T1+60600),[],'and not ahead of the new clock');}
+// ---------------------------------------------------------------- solo recovery keeps the run: a quiet pick with 'carry' backdates the solo clock by the ticks already played
+{const T1=5.15e12, P={5:{x:34,y:8,z:5.3}}, at=id=>P[id]??null, b=new Couches(), ids=L=>L.map(x=>x[0]).sort().join();
+ b.sit(1,'A',0,T1); b.watch(5,0,true,at); b.hear(1,{do:'pick',k:0},T1);
+ // 60 s of play, then the screen is back at the menu (row k=-1): the page sends a quiet recovery pick for the same run with carry=60 s
+ b.t[0].k=-1; b.hear(1,{do:'pick',k:0,carry:3600},T1+60100);   // carry is in ticks (60 s = 3600 ticks)
+ assert.equal(b.t[0].k,0); assert.ok(Math.abs(b.t[0].go-(T1+100))<2,'the solo clock is backdated by the carried ticks');
+ assert.equal(ids(b.hear(1,{do:'log',to:0,n:1,k:0,seed:5,q:3600,first:true,last:true,L:[0,30,A]},T1+60200)),'5','the carried clock accepts the run so far (tick 3600 at 60 s)');
+ assert.equal(ids(b.hear(1,{do:'run',n:1,q:3660,L:[3600,A,3660,0]},T1+60200)),'5','and what was played since');
+ assert.deepEqual(b.hear(1,{do:'log',to:0,n:1,k:0,seed:5,q:3900,first:false,last:true,L:[0,30,A]},T1+60200),[],'but not more than the clock since the backdated start plus slack');
+ // a carry cannot exceed LONG, and is ignored when negative, missing or not a number
+ b.t[0].k=-1; b.hear(1,{do:'pick',k:0,carry:1e12},T1+70000); assert.ok(b.t[0].go>=T1+70000-LONG*1000/HZ-1,'carry is clamped to LONG');
+ b.t[0].k=-1; b.hear(1,{do:'pick',k:0,carry:1.5},T1+71000); assert.equal(b.t[0].go,T1+71000,'a fractional carry is ignored');
+ b.t[0].k=-1; b.hear(1,{do:'pick',k:0,carry:-5},T1+80000); assert.equal(b.t[0].go,T1+80000,'a negative carry is ignored');
+ b.t[0].k=-1; b.hear(1,{do:'pick',k:0},T1+81000); assert.equal(b.t[0].go,T1+81000,'a pick without carry starts now');
+ b.t[0].k=-1; b.hear(1,{do:'pick',k:0,carry:'60'},T1+82000); assert.equal(b.t[0].go,T1+82000,'a carry that is not a number is ignored');
+ // two carries in a row do not stack beyond the clock: the second backdates from the time of that pick
+ b.t[0].k=-1; b.hear(1,{do:'pick',k:0,carry:1800},T1+90000); assert.ok(Math.abs(b.t[0].go-(T1+90000-30000))<2);
+ b.t[0].k=-1; b.hear(1,{do:'pick',k:0,carry:1800},T1+100000); assert.ok(Math.abs(b.t[0].go-(T1+100000-30000))<2,'the clock follows the carried run, it does not add up');
+}
+// ---------------------------------------------------------------- a second player leaving during the countdown must not leave the solo round with a future start
+{const T2=5.2e12, P={5:{x:34,y:8,z:5.3}}, at=id=>P[id]??null, b=new Couches(), ids=L=>L.map(x=>x[0]).sort().join();
+ b.sit(1,'A',0,T2); b.watch(5,0,true,at); b.hear(1,{do:'pick',k:1},T2); b.sit(2,'B',0,T2);
+ const t=b.t[0], g=t.go; assert.equal(g,T2+READY,'the round for two counts down');
+ // Player 2 leaves 200 ms into the countdown (Player 1 stays seated): the round goes on as a solo one, its start clamped to now
+ const out=b.left(2,T2+200); assert.ok(out.some(x=>x[1]?.t==='ps'&&x[1]?.i===0&&x[1]?.s[0]?.[0]===1&&x[1]?.s[1]===null),'the screen keeps the one left on it');
+ assert.equal(b.t[0].go,T2+200,'the countdown is clamped to now'); assert.equal(b.t[0].k,1);
+ // Player 1 clicks "Play alone" (start) without a pick: 3 s later the page's own q (180 ticks) fits the clock, and 181 does not
+ assert.equal(ids(b.hear(1,{do:'log',to:0,n:1,k:1,seed:t.seed,q:180,first:true,last:true,L:[0,90,A]},T2+200+3000)),'5','solo log after the clamp fits the clock');
+ assert.deepEqual(b.hear(1,{do:'log',to:0,n:1,k:1,seed:t.seed,q:361,first:true,last:true,L:[0,90,A]},T2+200+3000),[],'solo log beyond the clamped clock + 3 s slack refused');
+ assert.equal(ids(b.hear(1,{do:'run',n:1,q:180,L:[20,A,180,0]},T2+200+3000)),'5','solo run at the fresh clock');
+ assert.deepEqual(b.hear(1,{do:'run',n:1,q:361,L:[20,A,40,0]},T2+200+3000),[],'solo run ahead of the clock refused');
+}
+// ---------------------------------------------------------------- two-player log ticks stay valid up to LONG even when the clock ran past it, and bounded by Q(T) before that
+{const T3=5.3e12, P={5:{x:34,y:8,z:5.3}}, at=id=>P[id]??null, b=new Couches(), ids=L=>L.map(x=>x[0]).sort().join();
+ b.sit(1,'A',0,T3); b.sit(2,'B',0,T3); b.watch(5,0,true,at); b.hear(1,{do:'pick',k:1},T3); const t=b.t[0], n=t.n, seed=t.seed, g=t.go;
+ const two=(o={},t2=g+50)=>b.hear(1,{do:'log',to:0,n,k:1,seed,q:9,first:true,last:true,L:[1,3,A],...o},t2);
+ // right after go: a tick past Q(T) (~183) is refused
+ assert.deepEqual(two({L:[1,184,A]}),[],'tick beyond Q(T) refused at the start');
+ assert.equal(ids(two({L:[1,183,A]})),'5','tick at Q(T) accepted at the start');
+ // more than two hours later: Q(T) > LONG, a tick up to LONG is still a valid stored tick, beyond LONG refused
+ const late=g+2.1*3600*1000;
+ assert.equal(ids(two({L:[1,400000,A]},late)),'5','a tick inside LONG is accepted late in the round, bounded by min(LONG, Q(T))');
+ assert.deepEqual(two({L:[1,LONG+1,A]},late),[],'a tick beyond LONG is refused even late');
+ // and the two-player pick rule still holds: alone a pick during a two-player round changes nothing, -1 then a game starts a new round
+ assert.deepEqual(b.hear(2,{do:'pick',k:2},g+10),[]); assert.equal(ids(b.hear(2,{do:'pick',k:-1},g+20)),'0');
+}
+// ---------------------------------------------------------------- source checks for the ps/main.js rules (no browser): no unconditional pick(k) on reconnect; explicit buttons re-pick
+{const src=readFileSync(new URL('ps/main.js',import.meta.url),'utf8');
+ assert.ok(!/at!=='home'&&r\.k!==k\)pick\(k\)/.test(src),'row() must not pick(k) unconditionally on reconnect');
+ assert.ok(/at==='play'&&r\.k!==k\)again_\(\)/.test(src),'row() only schedules a fresh solo pick while playing');
+ assert.ok(/button\('Play on',resume/.test(src)&&/row\.k!==k\)return pick\(k\)/.test(src),'Play on re-picks a solo round the server dropped');
+ assert.ok(/if\(row&&row\.k!==k\)o\.send\(\{do:'pick',k\}\)/.test(src),'Play again tells the server when its screen is back at the menu');
+ assert.ok(/if\(at!=='play'\|\|!run\|\|run\.two\|\|!row\|\|row\.k===k\|\|tried>=MAXTRY\)return; const wait=ASK-\(now\(\)-recAt\); if\(recAt&&wait>0\)return again_\(\); tried\+\+; recAt=now\(\); pick\(k,true,run&&!run\.two\?run\.seed:null,run&&!run\.two\?run\.t:0\)/.test(src),'recovery: while playing only, at most MAXTRY quiet picks per solo round, at least ASK ms apart, same seed, carries the ticks played');
+ assert.ok(/const ASK=1500, MAXTRY=2;/.test(src),'recovery limits (MAXTRY quiet picks, at least ASK ms between recovery picks)');
+ assert.ok(/function pick\(i,quiet,seed,carry\)\{k=i; if\(!quiet\)\{note\('pick'\); tried=0; recAt=0\} o\.send\(\{do:'pick',k:i,\.\.\.\(carry>0\?\{carry\}:\{\}\)\}\); if\(!two\(\)&&!\(carry>0\)\)start\(i,quiet,seed\)\}/.test(src),'a recovery pick is quiet (no blip; the explicit pick re-arms the guard) and carries the ticks of the run so the page keeps its Run');
+ assert.ok(/function start\(g,quiet,seed\)\{side=0; begin\(g,seed\?\?1\+Math\.floor\(Math\.random\(\)\*2147483646\),false\); solo\+\+; if\(eyes\)log\(0\); if\(!quiet\)o\.told\(GAMES\[g\],false\)\}/.test(src),'quiet recovery does not fire playstation_played again');
+ assert.ok(!/tried=0; go\(\)\}/.test(src),'begin() does not re-arm the recovery guard (quiet restarts stay bounded)');
+ assert.ok(/if\(re\)\{clearTimeout\(re\); re=0\} if\(r&&r\.k===k\)tried=0;/.test(src),'a real server row clears the pending timer and re-arms the guard');
+ assert.ok(/close\(\)\{clearInterval\(timer\); if\(re\)\{clearTimeout\(re\); re=0\} recAt=0; tried=0;/.test(src),'close() leaves no recovery timer behind');
+ assert.ok(/function home\(\)\{at='home'; run=null; gone=false; if\(re\)\{clearTimeout\(re\); re=0\} forget\(\);/.test(src),'home() drops a pending recovery');
+}
 console.log('ok   the PlayStations: '+GAMES.join(', '));

@@ -26,16 +26,20 @@ export function open(box,o){
   const two=()=>foe!=='', small=(w,h,paint)=>{const e=el('canvas',{width:w,height:h,'aria-hidden':'true'}), q=e.getContext('2d'); q.imageSmoothingEnabled=false; paint(q); return e};
   // a heading in the letters of the games. the words stay in the page for whoever listens to it
   const title=(s,more={})=>{const t=s.slice(0,30); return el('h1',more,el('span',{},s),small(t.length*12+8,22,q=>text(q,t,t.length*6+4,3,{size:2,col:'#ffe08a'})))};
-  function home(){at='home'; run=null; gone=false; forget(); g2.setTransform(1,0,0,1,0,0); place(g2,2,0,150); show(); const about=el('p',{},PLAY[k].about); shown=()=>{const p=$('.with'); p.replaceChildren(...two()?[el('b',{},foe),' plays with you. Choose a game']:['You play alone. Whoever joins here is your rival'])};
+  function home(){at='home'; run=null; gone=false; if(re){clearTimeout(re); re=0} forget(); g2.setTransform(1,0,0,1,0,0); place(g2,2,0,150); show(); const about=el('p',{},PLAY[k].about); shown=()=>{const p=$('.with'); p.replaceChildren(...two()?[el('b',{},foe),' plays with you. Choose a game']:['You play alone. Whoever joins here is your rival'])};
     panel.className='menu'; panel.replaceChildren(title('Choose a game'),el('div',{class:'tiles'},...GAMES.map((n,i)=>{const b=button('',()=>pick(i),{'data-first':i===k,'aria-label':n}), say=()=>{k=i; about.textContent=PLAY[i].about+(best[n]&&!two()?`. Your record is ${best[n]}`:'')}; b.append(small(96,60,PLAY[i].cover),n); b.onfocus=b.onpointerenter=say; return b})),about,el('p',{class:'with',role:'status'})); shown(); focus()}
-  function pause(){at='pause'; shown=null; panel.className='over'; panel.replaceChildren(title(two()?'The game goes on':'Pause'),el('p',{},PLAY[k].tip),el('div',{class:'do'},button('Play on',go,{'data-first':true}),button('Other games',other),button('Leave',()=>o.leave()))); buttons(); bar(); focus()}
-  function end(head,line=''){at='end'; calm=now()+700; panel.className='over'; const again=button('',()=>{if(!two())return start(k); waits=true; o.send({do:'again'}); shown()},{'data-first':true}); panel.replaceChildren(title(head,{role:'status'}),el('p',{},line),el('div',{class:'do'},again,button('Other games',other),button('Leave',()=>o.leave())));
+  function pause(){at='pause'; shown=null; panel.className='over'; panel.replaceChildren(title(two()?'The game goes on':'Pause'),el('p',{},PLAY[k].tip),el('div',{class:'do'},button('Play on',resume,{'data-first':true}),button('Other games',other),button('Leave',()=>o.leave()))); buttons(); bar(); focus()}
+  function end(head,line=''){at='end'; calm=now()+700; panel.className='over'; const again=button('',()=>{if(!two()){if(row&&row.k!==k)o.send({do:'pick',k}); return start(k)} waits=true; o.send({do:'again'}); shown()},{'data-first':true}); panel.replaceChildren(title(head,{role:'status'}),el('p',{},line),el('div',{class:'do'},again,button('Other games',other),button('Leave',()=>o.leave())));
     shown=()=>{again.textContent=!two()?gone?'Play alone':'Play again':waits?`Waiting for ${foe}`:row?.again[1-side]?`Play again, ${foe} wants to`:'Play again'; again.disabled=two()&&waits}; shown(); buttons(); bar(); focus()}
-  const go=()=>{at='play'; shown=null; panel.replaceChildren(); panel.className=''; mute=mask; all.focus({preventScroll:true}); bar()}, other=()=>{if(two())return o.send({do:'pick',k:-1}); o.send({do:'pick',k:-1}); home(); bar()};
+  const go=()=>{at='play'; shown=null; panel.replaceChildren(); panel.className=''; mute=mask; all.focus({preventScroll:true}); bar()}, resume=()=>{if(!two()&&run&&!run.two&&row&&row.k!==k)return pick(k); go()}, other=()=>{if(two())return o.send({do:'pick',k:-1}); o.send({do:'pick',k:-1}); home(); bar()};
   // ---------------------------------------------------------------- rounds
-  function pick(i){k=i; note('pick'); o.send({do:'pick',k:i}); if(!two())start(i)}
+  let recAt=0, re=0, tried=0; const ASK=1500, MAXTRY=2;   // tried: quiet recovery picks sent for this solo round; recAt: time of the last one
+  // carry: the ticks of the Run in progress (a quiet recovery pick only). The server backdates the solo clock by them and the page
+  // keeps its Run: score, moves, tick and game state continue. Every other pick starts a new round with a new Run
+  function pick(i,quiet,seed,carry){k=i; if(!quiet){note('pick'); tried=0; recAt=0} o.send({do:'pick',k:i,...(carry>0?{carry}:{})}); if(!two()&&!(carry>0))start(i,quiet,seed)}
+  let again_=()=>{};
   function begin(g,seed,both){k=g; forget(); keep={}; run=new Run(PLAY[g],seed,both); acc=0; sent=0; drawn=-1; counted=0; waits=gone=false; go()}
-  function start(g){side=0; begin(g,1+Math.floor(Math.random()*2147483646),false); solo++; if(eyes)log(0); o.told(GAMES[g],false)}
+  function start(g,quiet,seed){side=0; begin(g,seed??1+Math.floor(Math.random()*2147483646),false); solo++; if(eyes)log(0); if(!quiet)o.told(GAMES[g],false)}
   function versus(){if(round!==row.n)round=row.n; begin(row.k,row.seed,true); o.told(GAMES[row.k],true)}
   // ---------------------------------------------------------------- people in the playground watch, see view.js. the round so far for one of them, or for all with 0, in pieces that fit into one message
   function log(to){if(!run||at==='home')return; const L=run.log.filter(e=>!run.two||!e.guess), n=run.two?round:solo; for(let i=0;i===0||i<L.length;i+=PIECE)o.send({do:'log',to,n,k,seed:run.seed,q:run.t,first:i===0,last:i+PIECE>=L.length,L:L.slice(i,i+PIECE).flatMap(e=>[e.side,e.t,e.c])}); toldT=run.t; toldL=run.log.length}
@@ -64,6 +68,7 @@ export function open(box,o){
   const show=()=>{c.imageSmoothingEnabled=false; c.drawImage(pic,0,0,cv.width,cv.height)};
   function draw(t){const names=[side?foe:'You',side?'You':foe].map((n,i)=>plain(n,'P'+(i+1))); g2.setTransform(1,0,0,1,0,0); g2.globalAlpha=1; PLAY[k].draw(g2,run.g,{me:side,tone:TONE,names,keep});
     if(run.two&&t<0){against(g2,names.map((n,s)=>s===side?'You':n),Math.ceil(-t/HZ))} show()}
+  again_=()=>{if(re)return; re=setTimeout(()=>{re=0; if(at!=='play'||!run||run.two||!row||row.k===k||tried>=MAXTRY)return; const wait=ASK-(now()-recAt); if(recAt&&wait>0)return again_(); tried++; recAt=now(); pick(k,true,run&&!run.two?run.seed:null,run&&!run.two?run.t:0)},400)};
   const timer=setInterval(()=>{if(now()-hand>IDLE)o.leave('You did not play for a while, so the screen is free again')},5000);
   home(); bar();
   return {
@@ -74,7 +79,7 @@ export function open(box,o){
     // the screen lies at x,y and is w wide. a phone has the buttons beside or under it
     fit({x,y,w,h,tall}){Object.assign(screen.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'}); const n=Math.max(1,Math.min(4,Math.ceil(w*(devicePixelRatio||1)/W))); cv.width=W*n; cv.height=H*n; Object.assign($('#bar').style,{left:'8px',right:'8px',top:y+h+(tall?8:4)+'px'}); all.style.setProperty('--x',tall?'22px':'max(10px,env(safe-area-inset-left))'); all.style.setProperty('--b',tall?'max(34px,8dvh)':'max(18px,env(safe-area-inset-bottom))'); show(); drawn=-1; bar(); if(!root.activeElement)focus()},
     // the server says who sits here and which game is on. null: the line broke, so you play alone until it is back
-    row(r,id){const had=two(), old=foe; row=r; if(r)off=Math.min(off,now()-r.now); const s=r?r.s.findIndex(q=>q?.[0]===id):-1; foe=s>=0?r.s[1-s]?.[1]??'':''; if(!two()){waits=false; tally=[0,0]; if(had&&run?.two){gone=true; const over=run.over; side=s<0?0:s; if(at==='end'&&over)shown(); else end(r?`${old} left`:'The connection broke','You can play on alone')} else if(r&&run&&at!=='home'&&r.k!==k)o.send({do:'pick',k}); shown?.(); return bar()}
+    row(r,id){const had=two(), old=foe; row=r; if(r)off=Math.min(off,now()-r.now); if(re){clearTimeout(re); re=0} if(r&&r.k===k)tried=0; const s=r?r.s.findIndex(q=>q?.[0]===id):-1; foe=s>=0?r.s[1-s]?.[1]??'':''; if(!two()){waits=false; tally=[0,0]; if(had&&run?.two){gone=true; const over=run.over; side=s<0?0:s; if(at==='end'&&over)shown(); else end(r?`${old} left`:'The connection broke','You can play on alone')} else if(r&&run&&!run.two&&at==='play'&&r.k!==k)again_(); shown?.(); return bar()}
       if(!had)tally=[0,0]; side=s; if(r.k<0){if(at!=='home'||run)home(); else shown?.()} else if(!run?.two||round!==r.n)versus(); else shown?.(); bar()},
     // buttons on their way through the server: your own come back with the tick that counts
     heard(m){if(!run?.two||m.n!==round)return; off=Math.min(off,now()-m.now); if(m.by===side)run.agree(side,m.was,m.q,m.c); else run.press(m.by,m.q,m.c)},
@@ -85,4 +90,4 @@ export function open(box,o){
     pad(m,menu){press('pad',m); if(menu)back()},
     // the window lost the keys. alone the game waits
     blur(){press('key',0); press('pad',0); if(at==='play'&&!run?.two)pause()},
-    close(){clearInterval(timer); run=row=shown=null; forget(); cv.width=cv.height=pic.width=pic.height=0; root.replaceChildren()}}}
+    close(){clearInterval(timer); if(re){clearTimeout(re); re=0} recAt=0; tried=0; run=row=shown=null; forget(); cv.width=cv.height=pic.width=pic.height=0; root.replaceChildren()}}}
