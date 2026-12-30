@@ -8,7 +8,13 @@ export const SPEC={
   golf:{name:'Volkswagen Golf R32',mass:1480,half:[.86,2.07],cg:.5,back:-.08,torque:[[800,200],[2800,320],[5200,305],[6250,270],[6700,200]],idle:800,red:6500,gears:[3.36,2.09,1.47,1.1,.87],final:3.94,rear:.86,lsd:200,brake:4400,grip:[1.06,.97],drag:.41,spin:.2,lock:37,cyl:6},
   getz:{name:'Hyundai Getz',mass:1090,half:[.83,1.9],cg:.5,back:-.04,torque:[[800,130],[2400,205],[4800,215],[6200,175],[6700,120]],idle:850,red:6500,gears:[3.55,1.95,1.37,1.03,.82],final:4.1,rear:1,lsd:130,brake:3200,grip:[1.0,.92],drag:.39,spin:.14,lock:38,cyl:4},
   moto:{name:'Sanya motorbike',two:true,mass:215,half:[.34,1.0],cg:.62,back:.04,torque:[[1400,11],[5000,18],[7500,18.5],[9000,14],[9800,7]],idle:1400,red:9400,gears:[25,16.6,12.6,10.2,8.8],final:1,rear:1,lsd:0,brake:760,grip:[1.08,1.0],drag:.36,spin:.012,lock:34,lean:46,cyl:1},
-  bike:{name:'mountain bike',two:true,legs:true,mass:90,half:[.3,.88],cg:.85,back:.06,power:520,push:210,brake:300,grip:[.98,.92],drag:.3,spin:.002,lock:40,lean:36,gears:[1],final:1,rear:1,lsd:0,cyl:0}};
+  bike:{name:'mountain bike',two:true,legs:true,mass:90,half:[.3,.88],cg:.85,back:.06,power:520,push:210,brake:300,grip:[.98,.92],drag:.3,spin:.002,lock:40,lean:36,gears:[1],final:1,rear:1,lsd:0,cyl:0},
+  // Kestrel K2 (PR #103): a two-seat helicopter. The numbers are the ones of kestrel/flight.mjs: forward 21 m/s, sideways 11 m/s,
+  // climb and descent 4 m/s, yaw 1.22 rad/s, ceiling 120 m, boundary 320 m around the workshop, 5 s to spin the rotor up.
+  heli:{name:'Kestrel K2',heli:true,mass:640,half:[1.05,2.45],cg:.55,back:0,idle:0,red:480,lock:0,cyl:0,vmax:21,vside:11,vup:4,vdown:4,turn:1.22,dragAir:1.5,dragGround:9,ceil:120,range:320,spinup:5,spindown:.25}};
+// the Kestrel flies inside a 320 m square around the START of app2.js (plan 21.5, -59 = three x 21.5, z 59)
+export const HELI_HOME=[21.5,59];
+// where the Kestrel stands when nobody flies it (plan x, z = three z): PARKED[HELI_INDEX] in fleet.js (50, 45); it is NOT the centre of the 320 m square
 const curve=(P,x)=>{if(x<=P[0][0])return P[0][1]; for(let i=1;i<P.length;i++)if(x<=P[i][0]){const [a,b]=P[i-1],[c,d]=P[i]; return b+(d-b)*(x-a)/(c-a)} return P[P.length-1][1]};
 // ground: 0 hard, 1 earth, 2 grass, 3 gravel. grip and how much it holds you back
 const SOFT=[[1,.012],[.62,.05],[.56,.06],[.66,.055]], WET=.09;
@@ -17,10 +23,12 @@ export class Ride{
   // shape comes from lib/rides.bin: front and rear are the axles in front of the middle, track is half the distance between the wheels, r the wheel, w the tyre
   constructor(kind,shape){const s=this.s=SPEC[kind]; this.kind=kind; this.shape=shape; const m=s.mass; this.at=[0,0,0]; this.q=[0,0,0,1]; this.v=[0,0,0]; this.w=[0,0,0]; this.M=new Float64Array(9);
     const L=s.half[1]*2,W=s.half[0]*2,H=1.2; this.I=s.two?[m*.35,m*.32,m*.12]:[m*(L*L+H*H)/12*1.05,m*(L*L+W*W)/12*.98,m*(W*W+H*H)/12*1.25];
-    const zc=(shape.front+shape.rear)/2-s.back, xs=s.two?[0]:[-1,1]; this.zc=-zc; this.wheels=[];
-    for(const [i,z] of [[0,shape.front],[1,shape.rear]])for(const x of xs){const share=(i?shape.front-zc:zc-shape.rear)/(shape.front-shape.rear)/xs.length, N=m*G*share, f=i?1.75:1.6, k=m*share*(TAU*f)**2; this.wheels.push({rear:!!i,x:x*(shape.track??0),z:-z,N0:N,k,c:2*.38*Math.sqrt(k*m*share),rest:N/k,spin:0,turn:0,N,lift:0,slip:0,skid:0,ground:null,hit:[0,0,0],side:x})}
-    this.spinI=s.two?(s.legs?.12:.5):1.15; this.engine=s.idle??0; this.gear=1; this.shift=0; this.steer=0; this.lean=0; this.hold=0; this.free=9; this.awake=false; this.still=0; this.load=0; this.pedal=0; this.air=0; this.wetness=0; this.bang=0; this.last={bump:0}; this.matrix()}
-  place(x,y,z,yaw){this.q=[0,Math.sin(yaw/2),0,Math.cos(yaw/2)]; this.matrix(); this.at=[x,y+this.s.cg,z]; const o=this.dir(0,0,this.zc); this.at[0]+=o[0]; this.at[2]+=o[2]; this.v=[0,0,0]; this.w=[0,0,0]; this.lean=0; this.steer=0; this.gear=1; for(const w of this.wheels)w.spin=0; return this}
+    const zc=s.heli?0:(shape.front+shape.rear)/2-s.back, xs=s.two?[0]:[-1,1]; this.zc=-zc; this.wheels=[];
+    if(!s.heli)for(const [i,z] of [[0,shape.front],[1,shape.rear]])for(const x of xs){const share=(i?shape.front-zc:zc-shape.rear)/(shape.front-shape.rear)/xs.length, N=m*G*share, f=i?1.75:1.6, k=m*share*(TAU*f)**2; this.wheels.push({rear:!!i,x:x*(shape.track??0),z:-z,N0:N,k,c:2*.38*Math.sqrt(k*m*share),rest:N/k,spin:0,turn:0,N,lift:0,slip:0,skid:0,ground:null,hit:[0,0,0],side:x})}
+    this.spinI=s.two?(s.legs?.12:.5):1.15; this.engine=s.idle??0; this.gear=1; this.shift=0; this.steer=0; this.lean=0; this.hold=0; this.free=9; this.awake=false; this.still=0; this.load=0; this.pedal=0; this.air=0; this.wetness=0; this.bang=0; this.last={bump:0};
+    if(s.heli){this.rotor=0; this.on=false; this.pitch=0; this.bank=0; this.hx=0; this.gy=0; this.sideIn=0}   // rotor 0..1, engine on, airframe tilt, floor below, sideways cyclic -1..1
+    this.matrix()}
+  place(x,y,z,yaw){this.q=[0,Math.sin(yaw/2),0,Math.cos(yaw/2)]; this.matrix(); this.at=[x,y+this.s.cg,z]; const o=this.dir(0,0,this.zc); this.at[0]+=o[0]; this.at[2]+=o[2]; this.v=[0,0,0]; this.w=[0,0,0]; this.lean=0; this.steer=0; this.gear=1; for(const w of this.wheels)w.spin=0; if(this.s.heli){this.rotor=0; this.on=false; this.pitch=0; this.bank=0; this.sideIn=0; this.gy=this.hx=y} return this}
   matrix(){const [x,y,z,w]=this.q, M=this.M; M[0]=1-2*(y*y+z*z); M[1]=2*(x*y+z*w); M[2]=2*(x*z-y*w); M[3]=2*(x*y-z*w); M[4]=1-2*(x*x+z*z); M[5]=2*(y*z+x*w); M[6]=2*(x*z+y*w); M[7]=2*(y*z-x*w); M[8]=1-2*(x*x+y*y)}
   dir(x,y,z){const M=this.M; return [M[0]*x+M[3]*y+M[6]*z,M[1]*x+M[4]*y+M[7]*z,M[2]*x+M[5]*y+M[8]*z]}
   point(x,y,z){const d=this.dir(x,y-this.s.cg,z-this.zc); return [this.at[0]+d[0],this.at[1]+d[1],this.at[2]+d[2]]}   // a point of the model, in the world
@@ -33,7 +41,49 @@ export class Ride{
   velocityAt(p){const x=p[0]-this.at[0],y=p[1]-this.at[1],z=p[2]-this.at[2],w=this.w,v=this.v; return [v[0]+w[1]*z-w[2]*y,v[1]+w[2]*x-w[0]*z,v[2]+w[0]*y-w[1]*x]}
 
   // go: 0 to 1 gas, stop: 0 to 1 brake, turn: -1 to 1 (left is 1), hand: handbrake, full: no help from the electronics, so the wheels may spin
-  step(h,{go=0,stop=0,turn=0,hand=false,full=false,park=false}={},world){
+  // Kestrel K2: the two-seat helicopter of PR #103. It has no wheels: a rotor holds it in the air. With the engine on
+  // (this.on) the rotor spins up in five seconds and down in about four; at full rotor speed the collective (hand: climb,
+  // full: descend, at most 4 m/s) and the cyclic (go / stop: forward / back 21 m/s, sideIn: sideways 11 m/s, turn: yaw
+  // 1.22 rad/s) move it, and it hovers when they are released. pitch and bank show the tilt of the airframe; the quaternion
+  // is a pure yaw (the server reads the heading from it). Limits are those of kestrel/flight.mjs: ceiling 120 m above the
+  // last floor under the skids, and a 320 m square around HELI_HOME. At the boundary the speed that leads out is set to 0.
+  // The skids rest on the floor the ground probe finds under the middle and the four corners; on the ground the cyclic
+  // does not bite and it does not turn. Engine off in the air is an autorotation descent: it comes down at no more than
+  // 4 m/s (the same limit the server allows) and lands. park stops the engine. gy is the floor for the shadow: the floor
+  // found now, or the last one found (hx) while far above it.
+  fly(h,{go=0,stop=0,turn=0,hand=false,full=false,park=false}={},world){
+    const s=this.s, sy=Math.sin(this.yaw), cy=Math.cos(this.yaw);   // forward is (-sin yaw, 0, -cos yaw)
+    if(park)this.on=false;
+    this.rotor=clamp(this.rotor+(this.on?h/s.spinup:-h*s.spindown),0,1); if(this.rotor===0&&this.hx!==undefined&&this.at[1]-s.cg-this.hx<=.08)this.on=false;   // the engine switch off only rests on the ground: in the air the rotor may stand still and the flare still comes down
+    this.engine=this.rotor*s.red; this.load=this.rotor>0?1:0; this.gear=1;
+    const g0=this.at[1]-s.cg; let gy=-1e9, found=false;
+    if(world)for(const [ox,oz] of [[0,0],[-s.half[0],-s.half[1]],[s.half[0],-s.half[1]],[-s.half[0],s.half[1]],[s.half[0],s.half[1]]]){const g=world.ground(this.at[0]+ox,g0+.3,this.at[2]+oz); if(g&&g.y>gy){gy=g.y;found=true}}
+    if(found)this.hx=gy;                     // the floor under it now (and the datum of the 120 m ceiling)
+    this.gy=found?gy:this.hx;                // the shadow lies on that floor (or the last floor seen)
+    const rest=found&&g0-gy<=.06&&g0-gy>=-.12;   // the skids rest on the floor
+    const yag=found?Math.max(0,g0-gy):1e3;   // clearance above the floor (1e3: far above any floor in reach of the probe)
+    const power=this.rotor>=.999&&this.on, air=power&&!rest, ctrl=power&&!rest&&yag>.12;
+    let f=this.v[0]*(-sy)+this.v[2]*(-cy), l=this.v[0]*cy+this.v[2]*(-sy); const drag=1-Math.exp(-h*(air?s.dragAir:s.dragGround));
+    const kf=ctrl?clamp(go-stop,-1,1):0, kl=ctrl?clamp(this.sideIn||0,-1,1):0;
+    f+=(kf*s.vmax-f)*drag; l+=(kl*s.vside-l)*drag;
+    this.v[0]=(-sy)*f+cy*l; this.v[2]=(-cy)*f+(-sy)*l;
+    this.pitch+=(kf*.17-this.pitch)*drag; this.bank+=(-kl*.22-this.bank)*drag;
+    // vertical: rotor on and at speed -> collective (climb / descend, hold otherwise); engine off in the air -> at most 4 m/s down; on the skids -> held
+    let vy=this.v[1]; const tv=power?clamp((hand?1:0)-(full?1:0),-1,1)*(hand>0?s.vup:s.vdown):rest?0:-s.vdown;
+    vy+=(tv-vy)*(1-Math.exp(-(power?4:2.5)*h));
+    this.v[1]=vy; this.w[1]=ctrl?clamp(turn,-1,1)*s.turn:0;
+    for(let i=0;i<3;i++)this.at[i]+=this.v[i]*h;
+    if(this.w[1]){const q=this.q, a=this.w[1]*h*.5, c=Math.cos(a), sn=Math.sin(a); this.q=[c*q[0]+sn*q[2], c*q[1]+sn*q[3], c*q[2]-sn*q[0], c*q[3]-sn*q[1]]}
+    this.matrix();
+    if(found&&this.at[1]-s.cg<=gy){this.at[1]=gy+s.cg; if(this.v[1]<0)this.v[1]=0; this.pitch*=Math.exp(-h*8); this.bank*=Math.exp(-h*8); if(rest||yag<=.02)this.w[1]=0}
+    else if(this.at[1]-s.cg>this.hx+s.ceil){this.at[1]=this.hx+s.ceil+s.cg; if(this.v[1]>0)this.v[1]=0}
+    const px=this.at[0]-HELI_HOME[0], pz=this.at[2]-HELI_HOME[1];
+    if(px>s.range){this.at[0]=HELI_HOME[0]+s.range; if(this.v[0]>0)this.v[0]=0} else if(px<-s.range){this.at[0]=HELI_HOME[0]-s.range; if(this.v[0]<0)this.v[0]=0}
+    if(pz>s.range){this.at[2]=HELI_HOME[1]+s.range; if(this.v[2]>0)this.v[2]=0} else if(pz<-s.range){this.at[2]=HELI_HOME[1]-s.range; if(this.v[2]<0)this.v[2]=0}
+    this.still=rest&&this.rotor===0&&!kf&&!kl&&!turn&&!hand?this.still+h:0;   // a Kestrel whose rotor still turns is not asleep: the spin-down finishes
+  }
+  step(h,input={},world){if(this.s.heli)return this.fly(h,input,world);
+    let {go=0,stop=0,turn=0,hand=false,full=false,park=false}=input;
     const s=this.s, f=this.speed, vel=Math.hypot(f,this.side), W=this.wheels; this.free+=h; if(hand||full)this.free=0;
     // forward or back. the brake turns into reverse once you stand, and the other way round
     let gas=go, brake=stop; if(this.gear>0){if(stop>.05&&go<.05&&f<.6&&!s.legs)this.gear=-1; else if(s.legs&&stop>.05&&f<.3){this.gear=-1}} else if(go>.05&&stop<.05&&f>-.6)this.gear=1; if(this.gear<0){gas=stop;brake=go}

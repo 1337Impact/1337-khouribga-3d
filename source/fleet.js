@@ -6,9 +6,15 @@ export const ROW=25, CARS=32, REST=1, LAMPS=2, BRAKE=4, HOLD=700, SEND=95;   // 
 // a row: number, flags, place x y z, turn x y z w, speed x y z, spin, lean, steering, front wheels, rear wheels, engine or pedals, gas, four slides, how fast the tyres slide, gear
 const near=(v,m)=>Number.isFinite(v)&&Math.abs(v)<=m, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), car=i=>Number.isInteger(i)&&i>=0&&i<PARKED.length;
 const good=r=>Array.isArray(r)&&r.length===ROW&&car(r[0])&&Number.isInteger(r[1])&&r.every(v=>near(v,2e4))&&r.slice(2,5).every(v=>near(v,2000))&&r.slice(9,13).every(v=>near(v,200))&&Math.abs(Math.hypot(r[5],r[6],r[7],r[8])-1)<.02;
+// rows of the helicopter of PR #103: the same 25 numbers, but the vertical speed may be a full climb (+4) and the position goes higher than a car (the ceiling is 120 m); the row carries the yaw turn in the spin slot and the airframe tilt of the flight is not sent
 
-export const PARKED=[['m4',0x123a86,24.05,1.6,0,42],['golf',0xc4c9ce,19.05,1.7,0,13],['getz',0x74131a,31.55,1.6,180,37],['m4',0x1b1d21,36.55,1.6,0,99],['golf',0x1d3d33,9.05,1.7,180,404],['getz',0x9aa3aa,4.05,1.7,0,21],['golf',0x20242b,3.35,17.1,0,64],['getz',0x20507a,8.35,17.1,180,7],['m4',0xb9bcc0,34.75,17.0,180,80],['moto',0x9d0b0f,27.35,16.6,180,33],['bike',0x12356e,26.2,17.3,180,0]];
+// the Kestrel's parking / spawn (plan x, y = fleet.js y). decided by the maintainer (50, 45), north-east of the plaza; the 320 m flight square is centred elsewhere (ride.js HELI_HOME = app start).
+export const HELI_PAD_PLAN=[50,45];   // [plan x, plan y]; row z = -y
+export const PARKED=[['m4',0x123a86,24.05,1.6,0,42],['golf',0xc4c9ce,19.05,1.7,0,13],['getz',0x74131a,31.55,1.6,180,37],['m4',0x1b1d21,36.55,1.6,0,99],['golf',0x1d3d33,9.05,1.7,180,404],['getz',0x9aa3aa,4.05,1.7,0,21],['golf',0x20242b,3.35,17.1,0,64],['getz',0x20507a,8.35,17.1,180,7],['m4',0xb9bcc0,34.75,17.0,180,80],['moto',0x9d0b0f,27.35,16.6,180,33],['bike',0x12356e,26.2,17.3,180,0],['heli',0xf4f5f2,...HELI_PAD_PLAN,0,0]];
 const RETURN_MS=120_000, two=i=>!PARKED[i]||/^(moto|bike)$/.test(PARKED[i][0]);   // nobody rides along on two wheels
+// the Kestrel K2 of PR #103 (index 11) waits on the open ground north-east of the plaza (plan 50, 45: the turf there is flat and
+// clear for more than 20 m on every side). It is NOT a new helipad: no mesh was added, the spot is flagged for maintainer review.
+export const HELI=11, heli=i=>i===HELI;   // the Kestrel K2 is vehicle 11: PARKED[HELI] and the garage entry
 
 // ---------------------------------------------------------------- the server
 export class Garage{
@@ -65,7 +71,7 @@ function onward(a,t){const e=clamp((t-a.t)/1000,0,.25), R=[...a.r]; if(!e||R[1]&
 export class Fleet{
   // all: the vehicles of drive.js, each with r from ride.js. net: send, id, ids, time (of this frame), now. on: mine() your vehicle, side() the car you ride along in, out when somebody else had that seat, joined when somebody rides along, kick, home, rider, noise, felt
   constructor(all,net,on){this.all=all; this.net=net; this.on=on; this.sent=0; all.forEach((v,i)=>{v.i=i; this.fresh(v)})}
-  fresh(v){v.n={by:0,side:0,own:0,buf:[],lag:0,show:0,heard:0,f:0,add:[0,0,0],push:null,flushed:0,felt:{},given:{},key:'',told:0}}
+  fresh(v){v.n={by:0,side:0,own:0,buf:[],lag:0,show:0,heard:0,f:0,add:[0,0,0],push:null,flushed:0,felt:{},given:{},key:'',told:0}; if(v.r.s.heli)v.floor=v.home[1]}
   // does the page of somebody else move this one?
   theirs(v){const id=this.net.id(), n=v.n; return !!id&&(n.by?n.by!==id:!!n.own&&n.own!==id)}
   driven(v){const id=this.net.id(); return !!id&&!!v.n.by&&v.n.by!==id}
@@ -77,10 +83,11 @@ export class Fleet{
   off(v){v.n.side=0; if(this.net.id())this.net.send({t:'seat',i:v.i,on:false,s:1})}
   take(v){delete v.due; const n=v.n; n.by=n.own=this.net.id(); if(n.side===n.by)n.side=0; n.buf=[]; n.add=[0,0,0]; n.push=null; n.told=1; n.key=''; if(n.by)this.net.send({t:'seat',i:v.i,on:true})}
   give(v){v.due=Date.now()+RETURN_MS; const n=v.n, id=this.net.id(); n.by=0; n.own=id; n.told=1; v.r.awake=true; if(id)this.net.send({t:'seat',i:v.i,on:false})}
-  row(v,f){const r=v.r, W=r.wheels, two=W.length===2, F=two?[W[0]]:[W[0],W[1]], B=two?[W[1]]:[W[2],W[3]], avg=(A,k)=>A.reduce((s,w)=>s+w[k],0)/A.length, skid=i=>round(clamp(W[i]?.skid||0,0,2),50), q=r.q.map(x=>round(x,1e4));
-    return [v.i,f,...r.at.map(x=>round(x,1e3)),...q,...r.v.map(x=>round(clamp(x,-200,200),100)),round(clamp(r.w[1],-200,200),100),round(r.lean,1e3),round(r.steer,1e3),round(clamp(avg(F,'spin'),-2e3,2e3),10),round(clamp(avg(B,'spin'),-2e3,2e3),10),Math.round(r.s.legs?(r.cadence||0)*100:r.engine),round(r.load,50),skid(0),skid(1),skid(2),skid(3),round(clamp(Math.max(0,...W.map(w=>w.slide||0)),0,99),10),r.gear||0]}
+  row(v,f){const r=v.r, W=r.wheels, hc=r.s.heli, two=W.length===2, F=two?[W[0]]:[W[0],W[1]], B=two?[W[1]]:[W[2],W[3]], avg=(A,k)=>hc?0:A.reduce((s,w)=>s+w[k],0)/A.length, skid=i=>round(clamp(W[i]?.skid||0,0,2),50), q=r.q.map(x=>round(x,1e4));
+    return [v.i,f,...r.at.map(x=>round(x,1e3)),...q,...r.v.map(x=>round(clamp(x,-200,200),100)),round(clamp(r.w[1],-200,200),100),round(r.lean,1e3),round(r.steer,1e3),round(clamp(avg(F,'spin'),-2e3,2e3),10),round(clamp(avg(B,'spin'),-2e3,2e3),10),Math.round(r.s.legs?(r.cadence||0)*100:r.engine),round(r.load,50),skid(0),skid(1),skid(2),skid(3),hc?0:round(clamp(Math.max(0,...W.map(w=>w.slide||0)),0,99),10),r.gear||0]}
   apply(v,R,dt){const r=v.r, n=v.n, W=r.wheels, h=W.length/2; n.f=R[1]; r.at=R.slice(2,5); const l=Math.hypot(R[5],R[6],R[7],R[8])||1; r.q=R.slice(5,9).map(x=>x/l); r.matrix(); const k=Math.exp(-dt*3.5); n.add=n.add.map(x=>x*k); r.v=[R[9]+n.add[0],R[10],R[11]+n.add[1]]; r.w=[0,R[12]+n.add[2],0]; r.lean=R[13]; r.steer=R[14]; if(r.s.legs){r.cadence=R[17]/100; r.pedal+=r.cadence*dt} else r.engine=R[17]; r.load=R[18]; if(R[24])r.gear=Math.round(R[24])||1; r.awake=false; r.still=0;
-    W.forEach((w,i)=>{w.spin=R[i<h?15:16]; w.turn+=w.spin*dt; w.skid=R[19+i]; w.slide=R[23]})}
+    W.forEach((w,i)=>{w.spin=R[i<h?15:16]; w.turn+=w.spin*dt; w.skid=R[19+i]; w.slide=R[23]}); if(r.s.heli){r.rotor=clamp(R[17]/r.s.red,0,1); r.on=r.rotor>0}   // the Kestrel's engine slot is its rotor turns: 480 at full speed
+    }
   halt(v){const n=v.n, r=v.r; n.own=0; n.buf=[]; n.add=[0,0,0]; r.v=[0,0,0]; r.w=[0,0,0]; for(const w of r.wheels){w.spin=w.skid=0} r.awake=false}
 
   // ---- what the server says

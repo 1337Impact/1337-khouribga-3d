@@ -2,7 +2,7 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // Each file holds loops of LEN seconds, one after the other, that go on for PAD seconds at both ends. First idle and four speeds with the foot on the gas, then three speeds without, then the start of the engine.
 // on, off: turns per minute of the loops. idle serves both. v: loudness
-export const LEN=2.4, PAD=.1, ENGINE={m4:{on:[660,1900,3300,4900,6700],off:[660,1900,3300,5000],v:.30},golf:{on:[740,1700,2700,3900,5600],off:[740,1700,3000,4800],v:.27},getz:{on:[1000,2000,2900,4200,5900],off:[1000,1900,3000,4800],v:.24},moto:{on:[1500,3900,5100,6600,8600],off:[1500,3500,5000,7500],v:.26}};
+export const LEN=2.4, PAD=.1, ENGINE={m4:{on:[660,1900,3300,4900,6700],off:[660,1900,3300,5000],v:.30},golf:{on:[740,1700,2700,3900,5600],off:[740,1700,3000,4800],v:.27},getz:{on:[1000,2000,2900,4200,5900],off:[1000,1900,3000,4800],v:.24},moto:{on:[1500,3900,5100,6600,8600],off:[1500,3500,5000,7500],v:.26},heli:{on:[60,140,260,380,480],off:[60,260,420,480],v:.34}};   // Kestrel K2 rotor (engine_heli.mp3, engines_heli.py): 60 to 480 rpm, top = red line
 // how loud each loop is at a speed. two neighbours share, so the sound changes without a step
 export function mix(at,rpm){const w=at.map(()=>0); if(rpm<=at[0])w[0]=1; else if(rpm>=at[at.length-1])w[at.length-1]=1; else{let i=0; while(rpm>at[i+1])i++; const q=Math.log(rpm/at[i])/Math.log(at[i+1]/at[i])*Math.PI/2; w[i]=Math.cos(q); w[i+1]=Math.sin(q)} return w}
 

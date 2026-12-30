@@ -39,6 +39,8 @@ const TASKS = {
   'unit:lift':   {cmd: ['node', 'test_lift.mjs'], type: 'unit'},
   'unit:chat':   {cmd: ['node', 'test_chat.mjs'], type: 'unit'},
   'unit:fleet':  {cmd: ['node', 'test_fleet.mjs'], type: 'unit'},
+  'unit:heli':   {cmd: ['node', 'test_heli_sim.mjs'], type: 'unit'},   // Kestrel K2 flight model + garage seats + fair.js helicopter rule
+  'unit:heli_net': {cmd: ['node', 'test_heli_net.mjs'], type: 'unit'},   // Kestrel K2 seats, pilot/passenger disconnect, abandoned helicopter return to the pad
   'unit:shake':  {cmd: ['node', 'test_shake.mjs'], type: 'unit'},
   'unit:pet':    {cmd: ['node', 'test_pet.mjs'], type: 'unit'},
   'unit:fight':   {cmd: ['node', 'test_fight.mjs'], type: 'unit'},
@@ -199,7 +201,7 @@ const RULES = [
   [/^source\/(sit|chair|mac)\.js$|^source\/mac\.css$/, ['mac:pc', 'mac:phone', 'mac:memory', 'net:sit', 'net:money']],
 
   // Vehicles & driving
-  [/^source\/(ride|drive|engine|fleet|rides|cabin|seats)\.js$|^source\/drive\.css$|^source\/(engines|rides)\.py$|^source\/(rides|cabins)\.mjs$|^source\/lib\/rides\.bin$/, ['drive:routes', 'drive:sim', 'net:drive']],
+  [/^source\/(ride|drive|engine|fleet|rides|cabin|seats|fair)\.js$|^source\/drive\.css$|^source\/(engines|engines_heli|rides|rides_heli)\.py$|^source\/(rides|cabins)\.mjs$|^source\/lib\/rides\.bin$|^source\/(audio\/engine_heli\.mp3|test_heli_sim\.mjs|test_heli_net\.mjs)$/, ['unit:heli', 'unit:heli_net', 'drive:routes', 'drive:sim', 'net:drive']],
 
   // Cats & petting
   [/^source\/cats\/cats\.json$/, ['cats:way', 'cats:sim', 'net:pet']],

@@ -1,0 +1,122 @@
+// node test_heli_sim.mjs   the Kestrel K2 (PR #103) flight model inside ride.js and the rules for it in fleet.js (Garage seats)
+// and fair.js (the server's helicopter step: position, velocity, quaternion heading, altitude, seat ownership, reconnect).
+import {createRequire} from 'module'; import {readFileSync,writeFileSync,copyFileSync,mkdirSync} from 'fs';
+const need=createRequire(import.meta.url); const esbuild=need('esbuild');
+mkdirSync(new URL('out/heli_test',import.meta.url),{recursive:true});
+const out=n=>new URL('out/heli_test/'+n,import.meta.url);
+const fairSrc = esbuild.transformSync(readFileSync(new URL('fair.js',import.meta.url),'utf8'),{format:'esm'}).code
+  .replace(/import\s+(\w+)\s+from\s+['"]\.\/ground\.json['"];?/, "import {readFileSync as __rf} from 'fs'; const $1=JSON.parse(__rf(new URL('./ground.json',import.meta.url)));")
+  .replace(/from ['"]\.\/lift\.js['"]/g,"from './lift.mjs'").replace(/from ['"]\.\/fleet\.js['"]/g,"from './fleet.mjs'").replace(/from ['"]\.\/goals\.js['"]/g,"from './goals.mjs'");
+writeFileSync(out('fair.mjs'), fairSrc); copyFileSync(new URL('ground.json',import.meta.url), out('ground.json')); copyFileSync(new URL('goals.js',import.meta.url), out('goals.mjs'));
+writeFileSync(out('lift.mjs'), esbuild.transformSync(readFileSync(new URL('lift.js',import.meta.url),'utf8'),{format:'esm'}).code);
+writeFileSync(out('ride.mjs'), esbuild.transformSync(readFileSync(new URL('ride.js',import.meta.url),'utf8'),{format:'esm'}).code);
+writeFileSync(out('fleet.mjs'), esbuild.transformSync(readFileSync(new URL('fleet.js',import.meta.url),'utf8'),{format:'esm'}).code);
+const {Ride,World,HELI_HOME,SPEC}=await import(out('ride.mjs')), {Garage,PARKED,HELI,heli}=await import(out('fleet.mjs'));
+const {Fair,heliStep,heliFloor,heliYaw,HELI:HL,HELI_INDEX,HELI_PAD}=await import(out('fair.mjs'));
+let bad=0; const say=(ok,s)=>{if(!ok)bad++; console.log((ok?'ok   ':'FAIL ')+s)};
+
+// ---------- the flight model: flat world at y=0
+const F=[[-1000,0,-1000],[-1000,0,1000],[1000,0,1000],[-1000,0,-1000],[1000,0,1000],[1000,0,-1000]].map(a=>({x:a[0],y:a[1],z:a[2]}));
+const w=new World({solid:{getCapsuleTriangles:(c,T)=>{T.push({a:F[0],b:F[1],c:F[2]},{a:F[3],b:F[4],c:F[5]})}}});
+const h=new Ride('heli',{front:1,rear:-1,track:.7,r:.3}); h.place(21.5,0,59,0); h.on=true;
+const run=(input,sec)=>{const n=Math.round(sec*60); for(let i=0;i<n;i++){ if(i%4===0)w.gather(h,3.2); h.step(1/60,input,w); }};
+const alt=()=>h.at[1]-h.s.cg;
+say(h.rotor===0&&Math.abs(alt())<1e-9,'the Kestrel stands on its skids at the home point, rotor stopped');
+run({hand:true},2.5); say(h.rotor>.45&&h.rotor<.55&&alt()<.01,'2.5 s of start: rotor at 50%, still on the ground');
+run({hand:true},2.6); say(h.rotor>=.999&&h.v[1]>0,'5 s: rotor at full speed, it lifts');
+run({hand:true},5); say(Math.abs(alt()-20)<1.5&&Math.abs(h.v[1]-4)<.05,`5 s of climb at 4 m/s: ${alt().toFixed(1)} m`);
+run({},3); say(Math.abs(h.v[1])<.01&&Math.abs(alt()-20)<1.5,'released: it hovers at '+alt().toFixed(2)+' m');
+run({go:1},5); say(Math.abs(Math.hypot(h.v[0],h.v[2])-21)<.1&&h.pitch>.15,'forward: '+Math.hypot(h.v[0],h.v[2]).toFixed(1)+' m/s, pitch '+h.pitch.toFixed(2));
+run({},3); say(Math.hypot(h.v[0],h.v[2])<.3,'released: it slows to a hover');
+h.sideIn=1; run({},5); say(Math.abs(Math.hypot(h.v[0],h.v[2])-11)<.1&&h.bank<-.15,'sideways: '+Math.hypot(h.v[0],h.v[2]).toFixed(1)+' m/s, bank '+h.bank.toFixed(2)); h.sideIn=0; run({},2);
+const y0=h.yaw; run({turn:1},2); const dy=Math.abs(((h.yaw-y0)%6.283)); say(Math.abs(dy-2.44)<.05,'yaw: 1.22 rad/s (quaternion heading follows)');
+say(Math.abs(h.q[0])<1e-9&&Math.abs(h.q[2])<1e-9,'the quaternion is a pure yaw (x = z = 0), the tilt is drawn only (pitch '+h.pitch.toFixed(2)+', bank '+h.bank.toFixed(2)+')');
+run({hand:1},40); say(Math.abs(alt()-120)<.05&&h.v[1]===0,'ceiling: it stops at 120 m');
+run({full:1},45); say(alt()<.01&&h.v[1]===0,'F descends and rests on the ground');
+run({go:1},2); say(Math.hypot(h.v[0],h.v[2])<.05&&alt()<.01,'on the ground the cyclic does not move it');
+const yb=h.yaw; run({turn:1},1); say(Math.abs(h.yaw-yb)<.001,'on the ground it does not turn');
+h.on=false; run({},6); say(h.rotor<.001&&alt()<.01,'engine off on the ground: rotor spins down');
+// engine off in the air: autorotation descent, never faster than 4 m/s down
+h.place(21.5,0,59,0); h.on=true; run({hand:1},12); const a0=alt(); const on0=h.on;
+h.on=false; let vmaxDown=0, rotorMid=0; for(let i=0;i<60*20;i++){w.gather(h,3.2); h.step(1/60,{},w); vmaxDown=Math.max(vmaxDown,-h.v[1]); if(i===60)rotorMid=h.rotor; if(alt()<=0.01)break}
+say(on0&&a0>20&&alt()<.02&&vmaxDown<=4.001,'engine off in the air: it comes down at most 4 m/s ('+vmaxDown.toFixed(2)+' m/s) and lands from '+a0.toFixed(0)+' m');
+say(rotorMid>0&&rotorMid<1,'the rotor spins down while it descends (rotor after 1 s: '+rotorMid.toFixed(2)+')');
+h.place(330,0,59,-Math.PI/2); h.on=true; run({hand:1},6); run({go:1},20); say(Math.abs(h.at[0]-HELI_HOME[0]-320)<.01&&h.v[0]<=0,'the boundary square stops it at 320 m and clears the outward speed');
+h.place(21.5,0,59,0); h.on=true; run({hand:1},10); run({park:true},20); say(alt()<.01&&h.rotor===0,'park in the air: rotor stops and it comes down');
+say(PARKED[HELI]&&PARKED[HELI][0]==='heli'&&heli(HELI),'PARKED[11] is the Kestrel K2');
+
+// ---------- the server rule: rows of the Kestrel (fleet.js ROW: 25 numbers)
+const yawq=y=>[0,Math.sin(y/2),0,Math.cos(y/2)];
+// row(x, planY, alt, opts): [i,flags,x,y,z, q4, vx,vy,vz, w1, lean, steer, fspin, bspin, engine, load, skid0..3, slide, gear]; y = skid base + .55
+const row=(x,planY,alt0,{yaw=0,vx=0,vy=0,vz=0,w1=0,tilt=0,engine=480}={})=>{const q=yawq(yaw); if(tilt){q[2]=tilt; q[3]=Math.cos(yaw/2)*Math.cos(tilt)} return [HELI,0,x,alt0+.55,-planY,...q,vx,vy,vz,w1,0,0,0,0,engine,1,0,0,0,0,0,1]};
+say(Math.abs(heliYaw(row(50,45,0,{yaw:1}))-1)<.01,'heliYaw reads the heading out of the quaternion (1 rad)');
+say(heliStep(row(50,45,10),row(50,45,11),1000),'a climb of 1 m in 1 s is allowed');
+say(!heliStep(row(50,45,10),row(50,45,19),1000),'a jump of 9 m in 1 s is refused (limit 4 m/s)');
+say(heliStep(row(50,45,10,{vx:20}),row(71,45,10),1000),'21 m forward in 1 s with vx 20 m/s is allowed');
+say(!heliStep(row(50,45,10),row(75,45,10),1000),'25 m in 1 s is refused');
+say(!heliStep(row(50,45,10),row(51,45,10,{vx:40}),1000),'a row that reports 40 m/s horizontal is refused');
+say(!heliStep(row(50,45,10),row(50,45,10,{vy:9}),1000),'a row that reports 9 m/s vertical is refused');
+say(heliStep(row(50,45,10,{yaw:0,w1:1}),row(50,45,10,{yaw:1,w1:1}),1000),'a yaw of 1 rad in 1 s is allowed (quaternion heading + w1 1)');
+say(!heliStep(row(50,45,10,{yaw:0}),row(50,45,10,{yaw:3}),100),'a yaw of 3 rad in 0.1 s is refused');
+say(!heliStep(row(50,45,10,{yaw:0}),row(50,45,10,{yaw:1,tilt:.5}),100),'a tilted quaternion (not a pure yaw) is refused: the tilt is not an orientation');
+say(!heliStep(row(50,45,10,{yaw:0,w1:5}),row(50,45,10,{yaw:0,w1:5}),1000),'a spin slot above the 1.22 rad/s yaw rate is refused');
+say(heliStep(row(50,45,119),row(50,45,120),1000)&&!heliStep(row(50,45,120),row(50,45,121),1000)&&!heliStep(row(50,45,124),row(50,45,124),1000),'the ceiling is 120 m above the floor (120 is allowed, 121 is refused)');
+say(!heliStep(row(50,45,10),row(50+330,45,10),20000),'outside the 320 m square around home is refused');
+say(heliFloor(50,0,45)>-1&&heliFloor(50,0,45)<1,'the floor at the home point is the ground (y~0)');
+say(!heliStep(row(50,45,-3),row(50,45,-3),100),'below the ground is refused');
+say(heliStep(row(50,45,10),row(50,45,6),1000)&&!heliStep(row(50,45,10),row(50,45,3),1000),'descent at 4 m/s allowed, 7 m/s refused');
+say(!heliStep(row(50,45,10),row(50,45,10,{vx:30}),1000),'a row that reports 30 m/s horizontal (above 21*1.1) is refused');
+say(heliStep(row(50,45,10),row(50,45,10,{engine:0}),100),'the engine slot does not change the move rule (engine off is the autorotation descent, same 4 m/s)');
+
+// ---------- Fair.fly: trusted state at the home pad, first row validated, reconnect rows validated
+{const f=new Fair(); const t0=1e6;
+  say(!f.fly(row(100,100,30),null,t0),'first row without state: not at the home pad -> refused');
+  say(!f.fly(row(50,45,5),null,t0),'first row on the pad but 5 m up in 0 s -> refused');
+  say(f.fly([...(row(50,45,0).slice(0,1)),1,...row(50,45,0).slice(2)],null,t0),'first row on the home pad (at rest, flags REST) -> accepted');
+  say(f.fly(row(50,45,1,{vy:1}),null,t0+1000),'next row 1 m up after 1 s -> accepted');
+  say(!f.fly(row(50,45,9,{vy:4}),null,t0+2000),'next row 8 m up in 1 s -> refused');
+  say(!f.fly(row(50,45,60),null,t0+5000),'reconnect row 50 m higher after 5 s (cap 3 s, 4 m/s -> 12 m) -> refused');
+  say(f.fly(row(50,45,5),null,t0+5000),'reconnect row 4 m higher after 5 s -> accepted');
+  say(!f.fly(row(50+400,45,5),null,t0+6000),'reconnect row 400 m away -> refused');
+  say(f.fly(row(50+12,45,5,{vx:12}),null,t0+6000),'reconnect row 12 m away after 1 s -> accepted');
+}
+// ---------- pad vs boundary centre, and the pad return authorized by trusted server state
+{const RESTROW=r=>Object.assign(r,{1:1}), padRow=RESTROW(row(HELI_PAD[0],HELI_PAD[1],0));
+  say(HELI_PAD[0]===50&&HELI_PAD[1]===45&&HL.home[0]===21.5&&HL.home[1]===-59,'the parking pad (50, 45) is separate from the 320 m boundary centre (21.5, -59)');
+  const P=PARKED[HELI]; say(P[2]===HELI_PAD[0]&&P[3]===HELI_PAD[1]&&HELI_PAD[0]!==HL.home[0]&&HELI_PAD[1]!==-HL.home[1],'PARKED[HELI] is the pad, not the boundary centre');
+  // the pad is not a free shortcut: a page whose trusted state is in the air cannot claim the pad
+  const f=new Fair(), t0=2e6;
+  say(f.fly(RESTROW(row(50,45,0)),null,t0),'take off from the pad: first row on the pad at rest accepted');
+  say(f.fly(row(50,45,5),null,t0+1000)&&f.fly(row(50,45,10),null,t0+2000),'climb away above the pad');
+  say(!f.fly(padRow,null,t0+2100),'a row on the pad is REFUSED while the trusted state is 10 m up (no jump-to-pad accepted)');
+  // the server authorizes the return: the garage emptied / the timer fired -> parkHeli keeps the pad as the trusted state
+  const rowPad=f.parkHeli(t0+2200); say(rowPad[2]===HELI_PAD[0]&&rowPad[4]===-HELI_PAD[1]&&rowPad[3]===.55&&f.heliPadRow()!==null,'server-authorized return (parkHeli) puts the trusted state on the pad');
+  say(!f.fly(row(50,45,8),null,t0+2300),'after the authorized return, a row 8 m above the pad in 0.1 s is still refused (heliStep from the trusted pad)');
+  say(f.fly(row(50,45,1),null,t0+3300),'after the authorized return, a normal lift-off from the trusted pad row is accepted');
+  // flying back and landing on the pad is an ordinary validated flight, not a shortcut
+  const g=new Fair(), t1=3e6; g.parkHeli(t1);
+  say(g.fly(row(50,45,1),null,t1+1000)&&g.fly(row(50+10,45,1),null,t1+2000)&&g.fly(row(50,45,1),null,t1+3000),'fly out and back to the pad (each row validated from the previous one)');
+  say(g.fly(padRow,null,t1+4000)&&Math.abs(g.cars.get(HELI_INDEX).row[3]-.55)<1e-9,'landing on the pad: the validated landing row sets the trusted state on the pad');
+  say(g.fly(row(50,45,1),null,t1+5000),'and the next lift-off from the landed pad row is accepted');
+  // a row on the pad from far away with a tiny dt is refused
+  const h=new Fair(), t2=4e6; h.parkHeli(t2);
+  say(h.fly(row(50,45,1),null,t2+1000)&&h.fly(row(50,45,2),null,t2+2000),'a second flight stays away for the next check');
+  say(!h.fly(row(50+60,45,2),null,t2+2100),'a 60 m jump in 0.1 s is refused');
+}
+// ---------- seat ownership (garage): only the pilot/owner may send rows; passenger is refused
+{const g=new Garage(); g.seat(1,{i:HELI,on:true},0); g.seat(2,{i:HELI,on:true,s:1},0); say(g.at(HELI).by===1&&g.at(HELI).side===2&&g.sits(2),'pilot (first) and passenger (second seat) sit in the Kestrel');
+  const third=g.seat(3,{i:HELI,on:true,s:1},0); say(!(third[0]&&third[0].length)||g.at(HELI).side===2&&g.at(HELI).side!==3,'a third visitor cannot take the passenger seat');
+  const one=g.left(2,1000); say(one.some(m=>m.t==='beside'&&m.i===HELI&&m.who===0),'the passenger leaving frees the second seat');
+  const gone=g.left(1,2000); say(gone.some(m=>m.t==='seat'&&m.i===HELI&&m.by===0),'the pilot leaving frees the controls');
+  const g2=new Garage(); g2.seat(7,{i:HELI,on:true},0); const r=row(50,45,1);
+  say(!g2.news(8,{n:1,c:[r]},1000,()=>true),'a non-owner page cannot send a row of the Kestrel');
+  say(!!g2.news(7,{n:1,c:[r]},1000,()=>true),'the owner page can');
+  const g3=new Garage(); g3.seat(7,{i:HELI,on:true},0); g3.seat(8,{i:HELI,on:true,s:1},0);
+  say(!g3.news(8,{n:1,c:[r]},1000,()=>true),'the passenger page cannot send rows of the Kestrel either');
+}
+// ---------- source check: the I key in drive.js (HUD "I Engine on / off", GUIDE: I in the air == engine off -> descent <= 4 m/s)
+{const drv=readFileSync(new URL('drive.js',import.meta.url),'utf8');
+ const k=drv.indexOf("c==='KeyI'&&me.r.s.heli");
+ const rule=k>=0?drv.slice(k,k+260):'';
+ say(k>=0&&/if\(!me\.r\.on\)\{if\(me\.r\.at\[1\]-me\.r\.s\.cg-me\.r\.hx<\.08\)me\.r\.on=true\} else me\.r\.on=false\}/.test(rule),'I starts the engine only on the ground and always stops it (also in the air: engine-off descent)');}
+console.log(bad?bad+' FAILED':'heli: all fine'); process.exit(bad?1:0);

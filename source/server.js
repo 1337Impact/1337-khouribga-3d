@@ -19,7 +19,7 @@ import {JevBudget} from './jev_budget.js';
 import {localAbuse} from './local_abuse.js';
 import {moderate} from './moderation.js';
 import {Bans} from './ban.js';
-import {Fair} from './fair.js';
+import {Fair,HELI_INDEX,HELI_PAD} from './fair.js';
 import {knock,line,alone,FULL} from './door.js';
 import {mix,news,knob,atScreen,PRICE,TIME} from './show.js';
 import {WIDE} from './mix.js';
@@ -84,7 +84,7 @@ export class Campus extends DurableObject{
     }
   }
   alarm(){
-    for(const i of this.cars.expired(Date.now()))this.tell({t:'park',i});
+    for(const i of this.cars.expired(Date.now())){if(i===HELI_INDEX)this.fair.parkHeli(Date.now()); const pad=i===HELI_INDEX?this.fair.heliPadRow():null; this.tell(pad?{t:'park',i,pad}:{t:'park',i})}
     this.nextPark=null; this.cars.dirty=true; this.park()
   }
   // where somebody stands, for the handshakes in shake.js, the cats in pet.js, the blows in fight.js and the talks in staff.js. nobody does that in a car
@@ -196,7 +196,7 @@ export class Campus extends DurableObject{
     else if(o.t==='door'){if(Number.isInteger(o.i)&&o.i>=0&&o.i<1000)this.tell({t:'door',i:o.i,on:o.on===true},ws)}
     else if(o.t==='lift'){if(Number.isInteger(o.k)&&HZ[o.k]!==undefined){liftCall(this.lift,o.k); this.sayLift(); this.wake()}}
     else if(o.t==='car'){this.steer(ws,p,o)}   // at once, not with the next tick. at 100 km/h every moment counts
-    else if(o.t==='seat'){if(o.on===true&&!this.beside(ws,p,o.i))return this.post(ws,o.s===1?{t:'beside',i:o.i,no:true,who:this.cars.c[o.i]?.side||0}:{t:'seat',i:o.i,no:true,by:this.cars.c[o.i]?.by||0}); const [all,one]=this.cars.seat(p.id,o,Date.now()); if(all)this.tell(all); if(one)ws.send(JSON.stringify(one)); this.park()}
+    else if(o.t==='seat'){if(o.on===true&&!this.beside(ws,p,o.i))return this.post(ws,o.s===1?{t:'beside',i:o.i,no:true,who:this.cars.c[o.i]?.side||0}:{t:'seat',i:o.i,no:true,by:this.cars.c[o.i]?.by||0}); const now=Date.now(); if(o.i===HELI_INDEX&&o.s!==1&&o.on===false&&this.cars.c[o.i]?.by===p.id){const r=this.cars.c[o.i].r; if(r&&r[0]===HELI_INDEX&&Math.hypot(r[2]-HELI_PAD[0],-r[4]-HELI_PAD[1])<3&&Math.abs(r[3]-.55)<.3&&Math.hypot(r[9],r[11])<.5){this.cars.c[o.i].r=this.fair.parkHeli(now); this.cars.dirty=true}} const [all,one]=this.cars.seat(p.id,o,now); if(all)this.tell(all); if(one)ws.send(JSON.stringify(one)); this.park()}
     else if(o.t==='hit'){if(!this.rams(ws,p,o))return; const m=this.cars.hit(o,Date.now()), to=m&&m[0]!==p.id&&this.find(m[0]); if(to)try{to.send(JSON.stringify(m[1]))}catch{}}
     else if(o.t==='noise'){const m=this.cars.noise(p.id,o,Date.now()); if(m)this.tell(m,ws)}
     else if(o.t==='shake'){if(Number.isInteger(o.to)&&this.find(o.to))this.say(o.no===true?this.hands.stop(p.id,o.to,Date.now()):this.hands.want(p.id,o.to,id=>this.pets.has(id,Date.now())||this.fights.down(id,Date.now())||this.plays(id)?null:this.spot(id),Date.now()))}
@@ -236,7 +236,8 @@ export class Campus extends DurableObject{
   pull(ws,k,m){const b=this.pulled.get(ws)??{t:{},late:{}}, wait=700-(Date.now()-(b.t[k]??0)); this.pulled.set(ws,b); if(wait>0){b.late[k]??=setTimeout(()=>{delete b.late[k]; const o=m(); if(o)this.pull(ws,k,()=>o)},wait); return} const o=m(); if(o){b.t[k]=Date.now(); this.post(ws,o)}}
   calm(ws,k){const b=this.pulled.get(ws); if(b?.late[k]){clearTimeout(b.late[k]); delete b.late[k]}}
   // the news of a page about its vehicles
-  steer(ws,p,o){const now=Date.now(), free=this.tested(ws), m=this.cars.news(p.id,o,now,(r,c)=>{if(free||(c?.by===p.id||this.beside(ws,p,r[0],40)||now-(c?.rolls??0)<8e3)&&this.fair.drive(r,c?.r??null,now,this.fresh(ws))){this.calm(ws,r[0]); return true} if(c?.r&&c.by===p.id)this.pull(ws,r[0],()=>{const c=this.cars.c[r[0]]; return c?.r&&c.by===p.id&&{t:'back',i:r[0],r:c.r}}); return false}); if(m){this.tell(m,ws); this.park(); this.wake()}}   // at once, not with the next tick. at 100 km/h every moment counts
+  steer(ws,p,o){const now=Date.now(), free=this.tested(ws), m=this.cars.news(p.id,o,now,(r,c)=>{if(r[0]===HELI_INDEX&&!free&&c?.by!==p.id)return false;   // the Kestrel's rows come from the page that holds the pilot seat only (no pushing it from beside)
+    if(free||(c?.by===p.id||r[0]!==HELI_INDEX&&(this.beside(ws,p,r[0],40)||now-(c?.rolls??0)<8e3))&&this.fair.drive(r,c?.r??null,now,this.fresh(ws))){this.calm(ws,r[0]); return true} if(c?.r&&c.by===p.id)this.pull(ws,r[0],()=>{const c=this.cars.c[r[0]]; return c?.r&&c.by===p.id&&{t:'back',i:r[0],r:c.r}}); return false}); if(m){this.tell(m,ws); this.park(); this.wake()}}   // at once, not with the next tick. at 100 km/h every moment counts
   // is somebody near a vehicle?
   beside(ws,p,i,far=15){if(this.tested(ws)||!p.at||this.fresh(ws))return true; if(!Number.isInteger(i)||i<0||i>=PARKED.length)return false; const [x,y,z]=Fair.at(i,this.cars.c[i]?.r); return Math.hypot(p.at[0]-x,p.at[1]-y)<far&&Math.abs(p.at[2]-z)<4}
   // a push counts only from a vehicle that this page moves, and only from close by

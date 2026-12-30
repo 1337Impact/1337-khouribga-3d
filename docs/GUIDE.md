@@ -284,3 +284,7 @@ While much of the campus is modelled from plans, photos, videos, and satellite i
 - The dark room is empty, and the room behind the screens on floor 1 is empty and locked.
 - The size and furniture of the second room on the cantine deck and the last meeting room on floors 1 and 2 are guesses.
 - Some mural positions still need verification.
+
+## Kestrel K2 helicopter
+
+Walk to the white and red Kestrel K2 parked on the open ground north-east of the plaza (plan 50, 45), press **E** to sit at the controls and **I** to start the engine. The rotor spins up in about five seconds. Hold **Space** to climb and **Shift** to descend, **W / S** for forward and back, **A / D** to turn, **Z / X** to slide left and right, **C** for the next camera (the second view is the pilot seat) and **E** again to get out once the skids touch the ground (**E** is always the way out; **Z** and **X** are the sideways controls, so they never clash). If the engine is switched off with **I** in the air the rotor spins down and the Kestrel descends at no more than 4 m/s until it lands. A second visitor presses **E** beside the helicopter to ride along in the passenger seat; the passenger has their own view and cannot work the controls. **R** puts it back on its parking pad at plan (50, 45) (press R again quickly there for a local reset to the spot it last stood on). It flies inside a 320 m square around the plaza up to 120 m above the ground; the engine switches off and the rotor stops when the pilot gets out.
