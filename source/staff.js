@@ -50,7 +50,8 @@ export const line=(i,n)=>typeof n==='string'&&STAFF[i]&&Object.hasOwn(TALK[STAFF
 // of each one: late, the milliseconds lost in older talks. from and to: the newest talk, they stand still between the two. who spoke last, and the line n they answered with
 const ok=s=>s&&[s.late,s.from,s.to].every(Number.isFinite);
 export class Staff{
-  constructor(old){this.s=STAFF.map((_,i)=>ok(old?.[i])?{who:0,n:'',...old[i]}:{late:0,from:0,to:0,who:0,n:''}); this.on=new Map(); this.dirty=false}   // on: visitor -> whom they talk to
+  constructor(old,now=Date.now(),here=null){this.s=STAFF.map((_,i)=>ok(old?.[i])?{who:0,n:'',...old[i]}:{late:0,from:0,to:0,who:0,n:''}); this.on=new Map(); this.dirty=false   // on: visitor -> whom they talk to
+    for(const [i,q] of this.s.entries())if(q.who&&this.busy(i,now)&&(!here||here.has(q.who)))this.on.set(q.who,i)}   // the room may have slept in a talk: only the talk still on, and only for a visitor still here, so leaving or walking away can end it
   // how long number i stood still in the newest talk until now
   still(i,now){const s=this.s[i], all=Math.max(0,since(s.to,s.from)); return Math.max(0,Math.min(all,since(now,s.from)))}
   busy(i,now){const s=this.s[i]; return since(now,s.from)>=0&&since(s.to,now)>0}
