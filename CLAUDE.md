@@ -44,7 +44,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 **Shared.** Small changes only, after you pull main.
 
 * `source/mats.py`, `source/export.py`, `source/app2.js`, `source/page2.html`, `source/posthog.js`
-* `source/bake.py`, `source/light.py`, `source/page.py`, `source/pack2.sh`, `source/pics.py`, `source/squeeze.mjs`, `source/files.js`, `source/test.mjs`, `source/perf_ci.mjs`
+* `source/bake.py`, `source/light.py`, `source/page.py`, `source/share.jpg`, `source/pack2.sh`, `source/pics.py`, `source/squeeze.mjs`, `source/files.js`, `source/test.mjs`, `source/perf_ci.mjs`
 * `source/requirements.txt`, `source/package.json`, `source/package-lock.json`
 * `CREDITS.md`, `CLAUDE.md`, `AGENTS.md`, `agent.md`, `docs/PERFORMANCE.md`, `.gitignore`
 

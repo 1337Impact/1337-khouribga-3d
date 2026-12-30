@@ -69,6 +69,13 @@ jobs:
         run: |
           # Staging is a Pages project of its own, and Wrangler only reads wrangler.jsonc.
           if [ "$ROOMS" = staging ]; then cp wrangler.staging.jsonc wrangler.jsonc; fi
+          # The picture under a shared link needs a full address. This way a test link and staging show their own picture.
+          case "$ROOMS" in
+            staging) home=https://staging.1337-campus.benkhattab.com/ ;;
+            test) home="https://$BRANCH.1337-campus.pages.dev/" ;;
+            *) home= ;;
+          esac
+          if [ -n "$home" ]; then sed -i "s#content=\"https://1337-campus.benkhattab.com/#content=\"$home#g" site/index.html site/dormitory.html; fi
           npx --yes wrangler@4.177.0 pages deploy --branch "$BRANCH" --commit-hash "$COMMIT"
 
       - name: Post the test link

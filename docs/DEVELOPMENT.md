@@ -182,6 +182,10 @@ A script that behaves like a person still earns like a person. Only a real login
 
 ---
 
+### Link Preview
+
+Discord, X and other apps show `source/share.jpg` (1200 x 630) under a link to the site. `SHARE` in `page.py` holds its title and description. The file name on the site changes with the picture, so apps fetch a new one instead of their old copy. The tags need a full address, so `deploy.yml` puts in the address of the test link or of staging there.
+
 ## Progressive Loading & Mobile Graphics Memory
 
 ### How the Page Loads
