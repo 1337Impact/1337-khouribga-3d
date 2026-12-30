@@ -1,4 +1,5 @@
 // node test_ban.mjs   checks the list of banned people in ban.js and what the real room makes of it, with a real SQLite database and without a network
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {createRequire} from 'module';
 import {writeFileSync,mkdirSync} from 'fs';
@@ -6,7 +7,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {EVERY} from './ban.js';
 const d1=()=>{const db=new DatabaseSync(':memory:'), o={db,down:false,prepare(sql){let a=[]; const go=f=>new Promise((ok,no)=>setTimeout(()=>{try{if(o.down)throw new Error('D1_ERROR: down'); ok(f())}catch(e){no(e)}},1)), q={bind(...v){a=v; return q},first:()=>go(()=>db.prepare(sql).get(...a)??null),all:()=>go(()=>({results:db.prepare(sql).all(...a)})),run:()=>go(()=>({meta:{changes:Number(db.prepare(sql).run(...a).changes)}}))}; return q}}; return o};
 const esbuild=createRequire(import.meta.url)('esbuild'); mkdirSync(new URL('out',import.meta.url),{recursive:true});
-const built=await esbuild.build({entryPoints:[new URL('server.js',import.meta.url).pathname],bundle:true,write:false,format:'esm',plugins:[{name:'cf',setup(b){b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'cf',namespace:'cf'})); b.onLoad({filter:/.*/,namespace:'cf'},()=>({contents:'export class DurableObject{constructor(c,e){this.ctx=c;this.env=e}}'}))}}]});
+const built=await esbuild.build({entryPoints:[fileURLToPath(new URL('server.js',import.meta.url))],bundle:true,write:false,format:'esm',plugins:[{name:'cf',setup(b){b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'cf',namespace:'cf'})); b.onLoad({filter:/.*/,namespace:'cf'},()=>({contents:'export class DurableObject{constructor(c,e){this.ctx=c;this.env=e}}'}))}}]});
 const out=new URL('out/t_ban.mjs',import.meta.url); writeFileSync(out,built.outputFiles[0].text); globalThis.WebSocketRequestResponsePair??=class{}; const {Campus}=await import(out);
 let clock=1e12; const real=Date.now; Date.now=()=>clock; const nap=(ms=40)=>new Promise(ok=>setTimeout(ok,ms));
 const open=async env=>{let done; const r=new Campus({storage:{get:async()=>undefined,put:async()=>{},delete:async()=>{},setAlarm(){},deleteAlarm(){}},getWebSockets:()=>[],setWebSocketAutoResponse(){},blockConcurrencyWhile:f=>done=f()},env); await done; r.checkText=async()=>'allow'; return r};

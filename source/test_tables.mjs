@@ -1,4 +1,5 @@
 // node test_tables.mjs   checks the balls and the rules of pool, table football, who plays at which table, and what the real room makes of them, without a network
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {createRequire} from 'module';
 import {writeFileSync,mkdirSync,readFileSync} from 'fs';
@@ -65,7 +66,7 @@ assert.deepEqual([[],[1],[1,1],[1,1,1],[1,1,1,1],[0,1,1,1]].map(L=>place(Object.
 {const b=two(), o={...up,n:0}; assert.deepEqual(b.aim(1,{...o,c:[.1000004,-.8000004]}),[0,{t:'play',i:0,by:0,n:0,aim:[0,1,.5,0,0],c:[.1,-.8]}]); for(const [id,q] of [[2,o],[9,o],[1,{...o,n:3}],[1,{...o,p:7}],[1,{...o,x:'<b>'}],[1,{...o,c:[9,9]}],[1,{...o,c:['0','-.8']}]])assert.equal(b.aim(id,q),null); assert.equal(G(b).f.n,0); const c=two(POOLS); assert.equal(c.aim(1,o),null)}
 // ---------------------------------------------------------------- the real room
 const esbuild=createRequire(import.meta.url)('esbuild'); mkdirSync(new URL('out',import.meta.url),{recursive:true});
-const built=await esbuild.build({entryPoints:[new URL('server.js',import.meta.url).pathname],bundle:true,write:false,format:'esm',plugins:[{name:'cf',setup(b){b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'cf',namespace:'cf'})); b.onLoad({filter:/.*/,namespace:'cf'},()=>({contents:'export class DurableObject{constructor(c,e){this.ctx=c;this.env=e}}'}))}}]});
+const built=await esbuild.build({entryPoints:[fileURLToPath(new URL('server.js',import.meta.url))],bundle:true,write:false,format:'esm',plugins:[{name:'cf',setup(b){b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'cf',namespace:'cf'})); b.onLoad({filter:/.*/,namespace:'cf'},()=>({contents:'export class DurableObject{constructor(c,e){this.ctx=c;this.env=e}}'}))}}]});
 const out=new URL('out/t_tables.mjs',import.meta.url); writeFileSync(out,built.outputFiles[0].text); globalThis.WebSocketRequestResponsePair??=class{}; const {Campus}=await import(out);
 let done; const kept=new Map(), room=new Campus({storage:{get:async k=>kept.get(k),put:async(k,v)=>{kept.set(k,structuredClone(v))},setAlarm(){},deleteAlarm(){}},getWebSockets:()=>[],setWebSocketAutoResponse(){},blockConcurrencyWhile:f=>done=f()},{}); await done;
 room.checkText=async()=>'allow'; // isolate table names from the external moderation service
