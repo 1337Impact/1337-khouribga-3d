@@ -33,7 +33,7 @@ The font is [Quicksand](https://github.com/andrew-paglinawan/QuicksandFamily) by
 
 The pictures on the three round buttons of a phone come from [game-icons.net](https://game-icons.net), under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). [Punch](https://game-icons.net/1x1/lorc/punch.html) is by Lorc. [High kick](https://game-icons.net/1x1/delapouite/high-kick.html) and [Jump across](https://game-icons.net/1x1/delapouite/jump-across.html) are by Delapouite. The jump lost its two blocks and got a line for the ground.
 
-Most recordings in `source/audio` were generated with [ElevenLabs](https://elevenlabs.io) sound effects. The squeal of the tyres is one of them.
+Most recordings in `source/audio` were generated with [ElevenLabs](https://elevenlabs.io) sound effects. The squeal of the tyres is one of them. So are the voice that counts down to the New Year and the booms and launches of the fireworks, from elevenlabs.io.
 
 The engines are recordings of real ones from Freesound, all in the public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). They were cut into loops.
 

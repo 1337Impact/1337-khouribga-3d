@@ -1,8 +1,9 @@
-# The New Year's music, made with maths, so it belongs to nobody else.   v/bin/python newyear.py [song|box|fx]   writes audio/newyear.mp3, audio/newyear_box.mp3 and audio/newyear_fx.mp3
+# The New Year's music, made with maths, so it belongs to nobody else.   v/bin/python newyear.py [song|box|fx|voice]   writes audio/newyear.mp3, audio/newyear_box.mp3, audio/newyear_fx.mp3 and audio/newyear_voice.mp3
 # The melody is Auld Lang Syne, an old Scottish song that anybody may use. TEMPORARY: it goes away together with newyear.js.
 # newyear.mp3 starts at midnight and lasts almost five minutes: 4 bars of bells, the song slowly, three times with drums and hand drums, slowly again, twice with everything, and an end. newyear_box.mp3 is a music box that loops beside the tree. newyear_fx.mp3 holds the noises of the fireworks, one after the other.
+# ElevenLabs made the voice and the recordings of the fireworks. fx and voice read them from out/takes/newyear_*.mp3, which stays out of git. TAKES says which ones, with the text that made them.
 import numpy as np,subprocess,os,sys
-PART=sys.argv[1:] or ['song','box','fx']
+PART=sys.argv[1:] or ['song','box','fx','voice']
 SR=44100; TAU=2*np.pi; R=np.random.default_rng(2027); hz=lambda m:440*2**((m-69)/12)
 # beat, note, length in beats. it starts with one beat before the first bar. bars of four beats, in F
 SONG=[(-1,60,1),
@@ -88,22 +89,32 @@ if 'box' in PART:
         for s,j in enumerate((0,2,3,1,2,3) if i%4!=3 else (0,1,2,3)): m.put(box(c[j]+(12 if s else 0),1.8),(i*4+s*(4/6 if i%4!=3 else 1))*Q+R.uniform(0,.015),.2,(-.4,.4)[s%2],.5)
     write(m.done(loop=n,level=.11),'newyear_box','64k',1)
 
+# ---------------------------------------------------------------- the recordings from ElevenLabs
+TAKES={ # name: the text. sounds from eleven_text_to_sound_v3, the voice from eleven_v4 with the voice Jessica (r1KmysJdVYZjJCm4mL3b)
+ 'boom':'One single huge aerial firework shell exploding high in the night sky, sharp crack, very deep powerful bass boom, long rolling echo over an open city, realistic field recording, no voices',
+ 'lift':'One single professional firework mortar launch, deep hollow thump of the shell leaving the tube, short fizzing whoosh going up, no explosion, realistic close recording, no voices',
+ 'voice':'[excited, shouting to a huge crowd] Ten! ... Nine! ... Eight! ... Seven! ... Six! ... Five! ... Four! ... Three! ... Two! ... One! ... Happy New Year!'}
+def take(name):
+    f=f'out/takes/newyear_{name}.mp3'
+    if not os.path.exists(f): sys.exit(f'{f} is missing, make it with ElevenLabs first')
+    return np.frombuffer(subprocess.run(['ffmpeg','-loglevel','error','-i',f,'-ac','1','-ar',str(SR),'-f','f32le','-'],capture_output=True,check=True).stdout,np.float32).astype(float)
+def loud(x,win=.01): n=int(win*SR); k=len(x)//n; return np.sqrt((x[:k*n].reshape(k,n)**2).mean(1)),n
+def start(x,db=-14,lead=.004): e,n=loud(x); return max(0,int((np.argmax(e>e.max()*10**(db/20))-lead/.01)*n))   # where the noise begins
 # ---------------------------------------------------------------- the fireworks. FX in newyear.js holds the same places
 if 'fx' in PART:
     def env(n,att,dec): t=np.arange(n)/SR; return np.minimum(1,t/att)*np.exp(-t*dec)
     def hall(x,room,wet,hi=1800):   # the bang comes back from the buildings and the hills
         n=len(x); k=int(room*SR); ir=R.normal(size=k)*np.exp(-np.arange(k)/SR*5.5/room); ir[:int(.05*SR)]=0; ir=lp(ir,hi,40); M=1<<(n+k-1).bit_length(); w=np.fft.irfft(np.fft.rfft(x,M)*np.fft.rfft(ir,M),M)[:n]; return x+wet*w/np.abs(w).max()*np.abs(x).max()
-    def boom(k):
-        n=int(6*SR); t=np.arange(n)/SR; f=(62,54,70,47)[k]; z=R.normal(size=n)
-        crack=lp(z,9000,1200)*env(n,.0006,42)*1.3+lp(R.normal(size=n),4200,500)*env(n,.001,16)*.9
-        body=lp(R.normal(size=n),420-40*k,35); body*=env(n,.004,4.6)/body.std()*.55
-        sub=np.sin(TAU*(24*t+(f-24)/7*(1-np.exp(-7*t))))*env(n,.003,3.4)*1.25
-        slow=lp(np.abs(R.normal(size=n)),9); slow/=slow.max(); roll=lp(R.normal(size=n),150,28); roll*=slow*env(n,.12,.95)/roll.std()*.62
-        x=np.tanh(1.7*(crack+body+sub))+roll
-        for d,g in((.31+.05*k,.3),(.58+.07*k,.2),(1.05,.13)): i=int(d*SR); x[i:]+=lp(x[:n-i],750)*g
-        return tail(hall(x,3.6,.34),1.2)
-    def lift(k):   # the mortar on the roof throws the shell out, and it hisses away
-        n=int(1.6*SR); t=np.arange(n)/SR; x=np.tanh(2.2*(np.sin(TAU*(46*t+(150-20*k-46)/26*(1-np.exp(-26*t))))*env(n,.002,11)+lp(R.normal(size=n),700,60)*env(n,.002,19)*2)); return tail(hall(x+lp(R.normal(size=n),5200,1400)*env(n,.03,3.4)*.22,1.2,.2),.3)
+    def bass(x,db): return x+lp(x,130)*(10**(db/20)-1)
+    def roll(x,most,by=.38):   # the long rolling tail comes closer, as it does when you stand below
+        e=np.sqrt(np.maximum(lp(x*x,6),0))+1e-6; return x*np.minimum(10**(most/20),(e/e.max())**-by)
+    def boom(k):   # two recordings begin with the crack. the third one has none, so it lies under a slower one as the far rumble
+        n=int(6*SR); x=[take(f'boom{i}') for i in(1,2,3)]
+        if k<2: y=x[k+1]; y=y[start(y):]
+        else:
+            s=(.78,.68)[k-2]; y=x[k-1]; y=y[start(y):]; y=np.interp(np.arange(0,len(y)-1,s),np.arange(len(y)),y); r=x[0][:n]/np.abs(x[0]).max(); y=y[:n].copy(); y[:len(r)]+=r[:len(y)]*np.abs(y).max()*.3
+        return tail(roll(bass(y[:n],5),14),2.2)
+    def lift(k): x=take(f'lift{k+1}'); return tail(roll(bass(x[start(x):][:int(1.6*SR)],3),9),.5)
     def whistle(k):
         n=int(3.4*SR); t=np.arange(n)/SR; f=(900,1150)[k]+(1500,1100)[k]*np.sin(np.minimum(1,t/3.1)*np.pi*.62)+18*np.sin(TAU*23*t); p=TAU*np.cumsum(f)/SR; return tail((np.sin(p)+.25*np.sin(2*p)+.5*lp(R.normal(size=n),6000,1500))*np.minimum(1,t/.25)*np.clip((3.3-t)/1.6,0,1),.2)
     def crackle(k):
@@ -117,3 +128,24 @@ if 'fx' in PART:
     for f,k,at_,level in ((boom,0,0,.95),(boom,1,6.2,.95),(boom,2,12.4,.95),(boom,3,18.6,.95),(lift,0,24.8,.8),(lift,1,26.6,.8),(whistle,0,28.4,.6),(whistle,1,32,.6),(crackle,0,35.6,.8),(crackle,1,38.8,.8),(jet,0,42,.8),(spring,0,44.4,.5)):
         x=f(k); i=int(at_*SR); o[i:i+len(x)]=(x/np.abs(x).max()*level)[:,None]
     write(o,'newyear_fx','80k',1)
+# ---------------------------------------------------------------- the voice that counts down, as if she spoke into a microphone in front of big speakers. SAID in newyear.js holds the same places
+if 'voice' in PART:
+    v=take('voice'); e,n=loud(v); on=e>e.max()*.02; words=[]; i=0
+    while i<len(on):   # what lies between two silences is one number
+        if on[i]:
+            j=i
+            while j<len(on) and on[j:j+9].any(): j+=1
+            if j-i>12: words.append((i,j))
+            i=j
+        else: i+=1
+    print(len(words),'words',[(round(i*.01,2),round((j-i)*.01,2)) for i,j in words])
+    if len(words)!=11: sys.exit('ten numbers and one greeting should be in there')
+    SLOT=2.6; o=np.zeros((int((SLOT*10+5)*SR),2)); k=int(2.4*SR); ir=R.normal(size=(k,2))*np.exp(-np.arange(k)/SR*2.9)[:,None]; ir[:int(.03*SR)]=0; ir=np.stack([lp(ir[:,c],3200,300) for c in(0,1)],1)
+    for q,(i,j) in enumerate(words):
+        w=v[max(0,i-2)*n:(j+3)*n].copy(); w[:n]*=np.linspace(0,1,n); w=tail(w,.03); L=int((SLOT-.05 if q<10 else 4.9)*SR); w=np.pad(w,(0,L-len(w)))
+        w=lp(w,5600,260); w+=.7*lp(w,3600,1500); w/=np.abs(w).max(); w=np.tanh(2.2*w)/np.tanh(2.2)   # the microphone and the horns of the speakers
+        y=np.stack([w,w],1); 
+        for d,g,hi,l,r in((.21,.34,3600,.55,1),(.43,.24,2600,1,.5),(.66,.15,1900,.5,1),(.9,.09,1400,1,.6)): m=int(d*SR); z=lp(w[:L-m],hi)*g; y[m:,0]+=z*l; y[m:,1]+=z*r   # the buildings answer
+        M=1<<(L+k-1).bit_length(); f=np.fft.rfft(w,M); wet=np.stack([np.fft.irfft(f*np.fft.rfft(ir[:,c],M),M)[:L] for c in(0,1)],1); y+=wet/np.abs(wet).max()*.26
+        y*=.9/np.abs(y).max(); y[-int(.5*SR):]*=np.linspace(1,0,int(.5*SR))[:,None]; a=int(q*SLOT*SR); o[a:a+L]=y
+    write(o,'newyear_voice','96k',2)

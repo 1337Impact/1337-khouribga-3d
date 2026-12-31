@@ -202,7 +202,10 @@ function sing(o,t){if(t>.15)return; const far=(x,y,z,near)=>clamp(near/(Math.hyp
   if(o.kind===9)return fx('spring',o.x,o.z,z,-t,.32*far(o.x,o.z,z,40)); if(o.kind===8)return o.s<.5&&fx('jet',o.x,o.z,z,-t,.5*far(o.x,o.z,z,60),.9+.25*o.s);
   if(-t>o.up-.4){fx('lift',o.from[0],ROOF,-o.from[1],-t-o.up,.75*far(o.from[0],ROOF,-o.from[1],70),.9+.2*o.s); if(o.s>.62)fx('whistle',(o.from[0]+o.x)/2,o.z/2,z/2,-t-o.up+.25,.16*far(o.x,o.z/2,z/2,200),.85+.3*o.s)}
   const v=far(o.x,o.z,z,420); fx('boom',o.x,o.z,z,-t,1.05*v*big**.5,(1.12-.12*o.s)/big**.35); if(o.kind===4||o.kind===2&&o.s>.4||o.kind===7)fx('crackle',o.x,o.z,z,-t+1.15,.5*v,.9+.2*o.s)}
-let told=-99; function beat(n){const c=ready(); if(!c)return; const t=c.currentTime, v=n<4?1.15:.9; hum(desk,t,.5,150,52,.75*v); bang(desk,t,.09,1800,600,.8,.5*v); hum(desk,t+.005,n<4?.5:.28,n<4?880:587,n<4?880:587,.10*v,'triangle')}
+// a woman counts down over the speakers, with a soft drum below her. her numbers lie one after the other in newyear_voice.mp3, ten first and the greeting last, see newyear.py
+const SAID=n=>[(10-n)*2.6,n?2.55:4.9]; let told=-99, spoke=-1;
+function speak(n){const c=ready(), b=pull('newyear_voice'); if(!c||!b)return false; const s=c.createBufferSource(), g=c.createGain(), [at,len]=SAID(n); s.buffer=b; g.gain.value=n?.58:.64; s.connect(g); g.connect(desk); s.start(c.currentTime,at,len); spoke=n; return true}
+function beat(n){const c=ready(); if(!c)return; const t=c.currentTime, v=(n<4?1.15:.9)*(speak(n)?.5:1); hum(desk,t,.5,150,52,.75*v); bang(desk,t,.09,1800,600,.8,.4*v)}
 
 // ---------------------------------------------------------------- the line at the top
 let chip=null, face='', big=null, bigger='';
@@ -226,9 +229,9 @@ export function update(dt){if(!tree||gone)return; if(over())return end(); const 
   if(s>-LEAD-1&&s<SHOW+4){t=s; A=SHELLS; which=0}
   const out=!app.under(); if(desk){const T=desk.context.currentTime; muffle?.frequency.setTargetAtTime(app.out()?16000:out?620:220,T,.15); desk.gain.setTargetAtTime(mix.level('things')*(app.out()?1:out?.55:.25),T,.15)} fire.visible=A!==null&&shoot(A,t,which)&&out; if(A===null&&fire.visible!==false)still(); if(A===null)for(let k=0;k<K;k++)if(used[k]>=0){still(); break} fire.material.uniforms.uDay.value=sky.now.sun;
   if(out)write(0); else write(null); label(s);
-  if(s>=-10&&s<0){const k=Math.ceil(-s); if(k!==told){told=k; beat(k)}}
+  if(s>=-10&&s<1){const k=Math.max(0,Math.ceil(-s)); if(k!==told){told=k; if(k)beat(k); else speak(0)}}
   if(!minute&&came&&s>-60&&s<-14){minute=true; app.say(app.out()?'The fireworks start in one minute':'The fireworks start in one minute. Go outside or up to the roof')}
-  if(s>-75&&s<-12&&n-stray>5){stray=n; pull('newyear'); pull('newyear_fx'); for(let i=1;i<11;i++)letters(String(i)); for(const w of SAY)letters(w[2])}   // everything is there before it is needed
+  if(s>-75&&s<0&&n-stray>5){stray=n; pull('newyear'); pull('newyear_fx'); pull('newyear_voice'); for(let i=1;i<11;i++)letters(String(i)); for(const w of SAY)letters(w[2])}   // everything is there before it is needed
   // the song
   if(s>=0&&s<SHOW){if(!song)song=player('newyear',s,false); if(song){const c=app.sound.ctx; if(Math.abs(c.currentTime-song.from-s)>.25){song.stop(.2); song=null} else song.g.setTargetAtTime(app.sound.quiet?0:loud()*open()*.8,c.currentTime,.12)}} else if(song){song.stop(); song=null}
   // the music box beside the tree, and for a moment everywhere when you come in
@@ -239,4 +242,4 @@ export function update(dt){if(!tree||gone)return; if(over())return end(); const 
 function end(){gone=true; G[3]=0; for(const o of [tree,lights,fire,words]){app.sc.remove(o); o.traverse(q=>{q.geometry?.dispose(); q.material?.map?.dispose(); q.material?.dispose?.()})} tree=null; for(const [g,i,was] of hidden)g.on[i]=was; hidden=[]; chip.remove(); big.remove(); song?.stop(); tune?.stop(); song=tune=null; app.changed()}
 // a: sc, cam, aniso, lean, lods, floor(x,y), net, live(), sound (S of sound.js), say, out() are you under the sky, under() are you below the ground, busy() does something cover the picture, changed() after the tree went
 export function setup(a){app=a; if(over())return; clear(); plantTree(); sized(lights); powder(); page()}
-export const S={get tree(){return tree},get fire(){return fire},get words(){return words},get text(){return text},get used(){return used},get hello(){return hello},get song(){return song},get tune(){return tune},get hidden(){return hidden.length},go(s){held=null; forced=s===null?null:T0+s*1000-Date.now()},hold(s){held=s}};   // for the tests, seconds after midnight: go lets the clock run from there, hold stops it
+export const S={get tree(){return tree},get fire(){return fire},get words(){return words},get text(){return text},get used(){return used},get hello(){return hello},get song(){return song},get tune(){return tune},get hidden(){return hidden.length},get spoke(){return spoke},get voice(){return !!got.newyear_voice?.buf},go(s){held=null; forced=s===null?null:T0+s*1000-Date.now()},hold(s){held=s}};   // for the tests, seconds after midnight: go lets the clock run from there, hold stops it
