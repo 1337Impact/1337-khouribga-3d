@@ -18,6 +18,7 @@ import {existsSync} from 'node:fs';
 import {cpus} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {checkModelStamp} from './build_stamp.mjs';   // is the cached Blender model still matching its inputs (lib.blend, tex/, ...)
 
 const SOURCE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SOURCE, '..');
@@ -39,6 +40,7 @@ const TASKS = {
   'unit:lift':   {cmd: ['node', 'test_lift.mjs'], type: 'unit'},
   'unit:chat':   {cmd: ['node', 'test_chat.mjs'], type: 'unit'},
   'unit:fleet':  {cmd: ['node', 'test_fleet.mjs'], type: 'unit'},
+  'unit:planner': {cmd: ['node', 'test_planner.mjs'], type: 'unit'},
   'unit:shake':  {cmd: ['node', 'test_shake.mjs'], type: 'unit'},
   'unit:pet':    {cmd: ['node', 'test_pet.mjs'], type: 'unit'},
   'unit:fight':   {cmd: ['node', 'test_fight.mjs'], type: 'unit'},
@@ -100,6 +102,7 @@ const ALL_NET_IDS = NET_PARTS.map(p => `net:${p}`);
 // Shorthand feature aliases for CLI targets (`node test.mjs walk drive chat`).
 const GROUPS = {
   unit: UNIT_IDS,
+  planner: ['unit:planner'],
   walk: ['walk:0', 'walk:1', 'walk:2'],
   guide: ['guide:0', 'guide:1', 'guide:2', 'net:go'],
   out: ['out'],
@@ -138,8 +141,10 @@ const GROUPS = {
 // Files that never affect runtime or tests.
 const IGNORED_RE = /^(README\.md|CLAUDE\.md|CREDITS\.md|\.gitignore|docs\/|site\/|plan\/|model\/|\.github\/|source\/out\/)/;
 
-// Files that require a full model/asset rebuild (not just `pack2.sh --page`).
-const FULL_BUILD_RE = /^source\/(build|furn|roof|mk|parking|outside|residence|lamps|mats|export|assets|pics|o_tex|tex\d*)\.py$|^source\/squeeze\.mjs$|^source\/(tex|light|site_plan)\//;
+// Files that require a full model/asset rebuild (not just `pack2.sh --page`): the generator scripts, the Blender library
+// source/lib/lib.blend (export.py instances its meshes), items.json (read by furn.py), tex/, light/, site_plan/ and the
+// packing steps pics.py / squeeze.mjs / ground.mjs.
+const FULL_BUILD_RE = /^source\/(build|furn|roof|mk|parking|outside|residence|lamps|mats|export|assets|pics|o_tex|tex\d*)\.py$|^source\/(squeeze|ground)\.mjs$|^source\/lib\/(lib\.blend|artofbreak\.jpg)$|^source\/items\.json$|^source\/(tex|light|site_plan)\//;
 
 // Ordered file -> impacted test tasks mapping. First matching rules accumulate.
 const RULES = [
@@ -169,15 +174,16 @@ const RULES = [
   [/^source\/test_lost\.js$/, ['lost']],
   [/^source\/test_net\.js$/, ALL_NET_IDS],
   [/^source\/cats_way\.py$/, ['cats:way']],
-  [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff|tables)\.(m?js)$|^source\/test_ps\.mjs$/, []], // covered by always-on unit tests
+  [/^source\/(build_stamp|test_planner)\.mjs$/, ['unit:planner']],
+  [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff|tables|planner)\.(m?js)$|^source\/test_ps\.mjs$/, []], // covered by always-on unit tests
   [/^source\/test\.mjs$/, []],
 
   // The walk to somebody
   [/^source\/(guide|test_guide)\.js$/, ['guide:0', 'guide:1', 'guide:2', 'net:go']],
-  [/^source\/(app2|solid|crowd|signs)\.js$|^source\/(build|furn|roof|parking|outside|residence)\.py$/, ['guide:0', 'guide:1', 'guide:2', 'net:go']],
+  [/^source\/(app2|solid|crowd|signs)\.js$|^source\/(build|furn|roof|parking|outside|residence)\.py$|^source\/lib\/lib\.blend$/, ['guide:0', 'guide:1', 'guide:2', 'net:go']],
 
-  // Indoor geometry & lighting
-  [/^source\/(build|furn|roof|mk|parking|export|mats|assets|tex\d*)\.py$/, ['walk:0', 'walk:1', 'walk:2', 'cats:way', 'drive:routes', 'mac:pc']],
+  // Indoor geometry & lighting (the Blender library source/lib/lib.blend feeds the iMac/keyboard/mouse/office instances)
+  [/^source\/(build|furn|roof|mk|parking|export|mats|assets|tex\d*)\.py$|^source\/lib\/(lib\.blend|artofbreak\.jpg)$/, ['walk:0', 'walk:1', 'walk:2', 'cats:way', 'drive:routes', 'mac:pc']],
   [/^source\/light\/(light|night)_(0|1|2|3|arcade|park)\./, ['walk:0', 'walk:1', 'walk:2']],
 
   // Outside geometry, lighting & textures
@@ -261,6 +267,7 @@ function parseArgs(argv) {
     dryRun: false,
     verbose: false,
     base: '',
+    changed: null,
     jobs: Math.max(2, Math.min(4, Math.floor(cpus().length / 2) || 2)),
     targets: [],
   };
@@ -274,6 +281,7 @@ function parseArgs(argv) {
     else if (a === '--verbose' || a === '-v') opts.verbose = true;
     else if (a.startsWith('--jobs=')) opts.jobs = Math.max(1, Number(a.slice(7)) || 1);
     else if (a.startsWith('--base=')) opts.base = a.slice(7);
+    else if (a.startsWith('--changed=')) opts.changed = a.slice(10).split(',').map(s => s.trim()).filter(Boolean);
     else if (a === '-h' || a === '--help') {
       console.log(`Usage: node test.mjs [options] [features/tasks...]
   (no args)     Change-aware: build only what's needed + unit tests + affected feature tests
@@ -284,6 +292,7 @@ function parseArgs(argv) {
   --no-build    Skip pack2.sh
   --jobs=N      Max parallel workers (default: ${opts.jobs})
   --base=REF    Git base ref for change detection (default: main / origin/main)
+  --changed=a,b Simulate changed files (planner tests; no git needed)
   --dry-run     Print selected build and tests without running
   --verbose     Show output of passing tests too
 
@@ -305,6 +314,7 @@ function selectPlan(opts) {
   let changed = [];
   let needsFullBuild = opts.fullBuild;
   let reason = '';
+  const changedFiles = () => opts.changed ?? detectChangedFiles(opts.base);   // --changed= simulates edits for test_planner.mjs
 
   if (opts.unitOnly) {
     reason = '--unit';
@@ -313,7 +323,7 @@ function selectPlan(opts) {
 
   if (opts.all) {
     ALL_IDS.forEach(id => selected.add(id));
-    changed = detectChangedFiles(opts.base);
+    changed = changedFiles();
     if (changed.some(f => FULL_BUILD_RE.test(f))) needsFullBuild = true;
     reason = '--all';
   } else if (opts.targets.length) {
@@ -328,7 +338,7 @@ function selectPlan(opts) {
     }
     reason = `targets: ${opts.targets.join(', ')}`;
   } else {
-    changed = detectChangedFiles(opts.base);
+    changed = changedFiles();
     const relevant = changed.filter(f => !IGNORED_RE.test(f));
     let unmatched = false;
     for (const f of relevant) {
@@ -353,7 +363,10 @@ function selectPlan(opts) {
   const list = [...selected];
   const needsAnyBrowserOrPy = list.some(id => TASKS[id].type !== 'unit');
   const needsGlb = list.some(id => TASKS[id].needsFull);
-  const hasCachedModel = ['out/shell.glb', 'out/pics.json', 'out/full_layout.json', 'out/halves.json'].every(f => existsSync(path.join(SOURCE, f)));
+  // the cached model counts only when its files exist AND its stamp matches every model input (generator scripts,
+  // source/lib/lib.blend, source/tex, source/light, ...): a changed Blender library can never reuse an outdated model
+  const stamp = checkModelStamp();
+  const hasCachedModel = stamp.ok && ['out/shell.glb', 'out/pics.json', 'out/full_layout.json', 'out/halves.json'].every(f => existsSync(path.join(SOURCE, f)));
   const hasFullGlb = existsSync(path.join(SOURCE, 'out/full.glb'));
 
   let build = 'none';
@@ -362,7 +375,7 @@ function selectPlan(opts) {
     else build = 'page';
   }
 
-  return {selected: list, changed, build, reason};
+  return {selected: list, changed, build, reason, stampReason: stamp.ok ? '' : stamp.reason};
 }
 
 function runProcess(cmd, extraEnv = {}, streamLive = false) {
@@ -415,6 +428,7 @@ async function main() {
       ? `${useFastGzip ? 'FAST=1 ' : ''}bash pack2.sh --page`
       : `${useFastGzip ? 'FAST=1 ' : ''}bash pack2.sh`;
   console.log(`  build:   ${buildLabel}`);
+  if (plan.build === 'full' && plan.stampReason) console.log(`  model:   ${plan.stampReason}`);
   console.log(`  tasks:   ${plan.selected.length} (${plan.selected.join(', ')})`);
   console.log(`  workers: ${opts.jobs}${opts.shots ? '  SHOTS=1' : ''}`);
 
