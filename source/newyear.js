@@ -1,7 +1,7 @@
 // TEMPORARY, for New Year's Eve 2026: a tree as high as the school, a countdown and fireworks at midnight in Khouribga. Everything ends by itself at OVER.
 // To remove it, delete this file, newyear.py, audio/newyear*.mp3 and test_newyear.js, and take newyear out of app2.js, test.mjs, CLAUDE.md and CREDITS.md. Then run bash pack2.sh and copy out/site to site.
 // Everybody sees the same show at the same moment: it follows from the clock of the server and from SHELLS, so nothing goes over the network.
-// ?newyear=-30 after the address starts 30 seconds before midnight, as soon as you press Start walking. With &time=00:00 the sky is dark too.
+// ?newyear=100 shows the start of the disco. ?newyear=-30 after the address starts 30 seconds before midnight, as soon as you press Start walking. With &time=00:00 the sky is dark too.
 import * as THREE from 'three';
 import * as files from './files.js';
 import * as sky from './sky.js';
@@ -211,7 +211,7 @@ function beat(n){const c=ready(); if(!c)return; const t=c.currentTime, v=(n<4?1.
 let chip=null, face='', big=null, bigger='';
 function page(){const css=document.createElement('style'); css.textContent=`#ny{position:fixed;left:max(20px,env(safe-area-inset-left));top:calc(20px + var(--in-t));display:none;align-items:center;gap:9px;height:48px;padding:0 18px;border-radius:24px;background:#0a130ecc;box-shadow:0 0 0 1px var(--edge),inset 0 1px 0 #ffffff3d;white-space:nowrap;pointer-events:none;z-index:2}#ny b{font-weight:700;font-variant-numeric:tabular-nums;color:#ffd27a}#ny svg{width:20px;height:20px;color:#ffd27a}.walking #ny.on{display:flex}body:is(.seated,.plays,.gaming,.bagged,.open,.peek,.talks) #ny{display:none}
 #ny10{position:fixed;inset:0;display:none;place-items:center;pointer-events:none;z-index:4;font-size:min(42vw,46vh);font-weight:700;color:#ffd27a;text-shadow:0 0 .12em #ff9a2ecc,0 0 .02em #000;font-variant-numeric:tabular-nums}.walking #ny10.on{display:grid}#ny10 span{animation:ny .9s ease-out both}@keyframes ny{0%{opacity:0;transform:scale(1.5)}18%{opacity:.95;transform:none}75%{opacity:.8}100%{opacity:0;transform:scale(.92)}}@media(prefers-reduced-motion:reduce){#ny10 span{animation:none}}
-@media(max-width:900px){#ny{height:40px;padding:0 13px;gap:7px;font-size:14px;left:max(14px,env(safe-area-inset-left))}#ny .long{display:none}}.touch #ny{height:40px;padding:0 13px;gap:7px;font-size:14px;left:136px;top:calc(76px + var(--in-t))}.touch #ny .long{display:none}@media(max-aspect-ratio:1/1){#ny,.touch #ny{left:auto;right:12px;top:calc(126px + var(--in-t))}}`; document.head.append(css);
+@media(max-width:900px){#ny{height:40px;padding:0 13px;gap:7px;font-size:14px;left:max(14px,env(safe-area-inset-left))}#ny .long{display:none}}@media(max-width:860px){#ny{top:calc(80px + var(--in-t))}}.touch #ny{height:40px;padding:0 13px;gap:7px;font-size:14px;left:136px;top:calc(76px + var(--in-t))}.touch #ny .long{display:none}@media(max-aspect-ratio:1/1){#ny,.touch #ny{left:auto;right:12px;top:calc(126px + var(--in-t))}}`; document.head.append(css);
   chip=document.createElement('div'); chip.id='ny'; chip.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 9V3M12 21v-6M9 12H3M21 12h-6M9.9 9.9 5.6 5.6M18.4 18.4l-4.3-4.3M14.1 9.9l4.3-4.3M5.6 18.4l4.3-4.3"/></svg><span></span><b></b>'; big=document.createElement('div'); big.id='ny10'; big.setAttribute('aria-hidden','true'); document.body.append(chip,big)}
 const two=n=>String(n).padStart(2,'0');
 function label(s){const n=Math.ceil(-s), t=s<0?n>=3600?`${Math.floor(n/3600)}:${two(Math.floor(n/60)%60)}:${two(n%60)}`:`${Math.floor(n/60)}:${two(n%60)}`:'', key=s<0?t:'happy'; if(key!==face){face=key; const w=chip.children[1]; if(s<0)w.innerHTML='Fireworks <span class="long">at midnight </span>in'; else w.textContent='Happy New Year 2027'; chip.lastChild.textContent=t; chip.lastChild.hidden=s>=0; chip.classList.add('on')}
@@ -220,6 +220,12 @@ function label(s){const n=Math.ceil(-s), t=s<0?n>=3600?`${Math.floor(n/3600)}:${
 const eye=new THREE.Vector3(); function seen(){if(!app.out()||app.busy())return false; eye.copy(sign()).project(app.cam); return eye.z<1&&Math.abs(eye.x)<.85&&Math.abs(eye.y)<.8}
 
 // ---------------------------------------------------------------- running it
+// two minutes after midnight the disco starts for everybody and plays this mix to its end. the fireworks go on above it. at: seconds after midnight, len: the length of the video, EARLY: so long before it the video loads
+export const PARTY={at:120,len:1758,song:'QqJMBaXpbIM',bpm:124,vol:90}, EARLY=20; let base=null, danced=false;
+function dance(s){const q=s-PARTY.at, n=performance.now()/1000; if(q<-EARLY||q>=PARTY.len){if(base!==null){base=null; app.disco.party(null)} return}
+  if(base===null||held===null&&Math.abs(n-q-base)>.6){base=n-q; app.disco.party({song:PARTY.song,bpm:PARTY.bpm,vol:PARTY.vol,since:q*1000,left:(PARTY.len-q)*1000})}   // again when the clock of the server corrects ours
+  if(q>=0&&came&&!danced){danced=true; app.say('The New Year party starts! The stage is on floor 3')}}
+
 let hello=null, asked=0, minute=false, gone=false, came=false, stray=0;
 // you start to walk for the first time. there is a short show for you alone, unless the big one is near
 export function enter(){if(!tree||came)return; came=true; if(TRY!==null&&held!==null){forced=T0+held*1000-Date.now(); held=null} const s=since(); pull('newyear_fx'); if(s<-TEASE-22||s>SHOW)asked=performance.now()/1000; else if(s<0)app.say('The fireworks start in a moment. Look up at the sky')}
@@ -232,14 +238,15 @@ export function update(dt){if(!tree||gone)return; if(over())return end(); const 
   if(s>=-10&&s<1){const k=Math.max(0,Math.ceil(-s)); if(k!==told){told=k; if(k)beat(k); else speak(0)}}
   if(!minute&&came&&s>-60&&s<-14){minute=true; app.say(app.out()?'The fireworks start in one minute':'The fireworks start in one minute. Go outside or up to the roof')}
   if(s>-75&&s<0&&n-stray>5){stray=n; pull('newyear'); pull('newyear_fx'); pull('newyear_voice'); for(let i=1;i<11;i++)letters(String(i)); for(const w of SAY)letters(w[2])}   // everything is there before it is needed
-  // the song
-  if(s>=0&&s<SHOW){if(!song)song=player('newyear',s,false); if(song){const c=app.sound.ctx; if(Math.abs(c.currentTime-song.from-s)>.25){song.stop(.2); song=null} else song.g.setTargetAtTime(app.sound.quiet?0:loud()*open()*.8,c.currentTime,.12)}} else if(song){song.stop(); song=null}
+  dance(s); const djs=!!app.disco.S.show;
+  // the song. it makes room for the disco, and whoever turns the disco off hears it to its end
+  if(s>=0&&s<SHOW&&!(djs&&s>=PARTY.at)){if(!song)song=player('newyear',s,false); if(song){const c=app.sound.ctx; if(Math.abs(c.currentTime-song.from-s)>.25){song.stop(.2); song=null} else song.g.setTargetAtTime(app.sound.quiet?0:loud()*open()*.8*(djs?clamp((PARTY.at-s)/3,0,1):1),c.currentTime,.12)}} else if(song){song.stop(); song=null}
   // the music box beside the tree, and for a moment everywhere when you come in
-  const c=app.cam.position, d=Math.hypot(c.x-TREE.x,c.z+TREE.y), near=app.out()?.5/(1+(d/9)**2)*(d<45?1:0):0, first=hello!==null?.5*clamp((TEASE-t)/3,0,1):0, v=came&&!(s>-12&&s<SHOW+1)?Math.max(near,first):0;
+  const c=app.cam.position, d=Math.hypot(c.x-TREE.x,c.z+TREE.y), near=app.out()?.5/(1+(d/9)**2)*(d<45?1:0):0, first=hello!==null?.5*clamp((TEASE-t)/3,0,1):0, v=came&&!djs&&!(s>-12&&s<SHOW+1)?Math.max(near,first):0;
   if(v>.004){if(!tune)tune=player('newyear_box',first?0:n,true); if(tune){tune.g.setTargetAtTime(app.sound.quiet?0:v*loud(),app.sound.ctx.currentTime,.3); tune.idle=0}} else if(tune&&(tune.idle=(tune.idle??0)+dt)>2){tune.stop(); tune=null} else if(tune)tune.g.setTargetAtTime(0,app.sound.ctx.currentTime,.3);
   // the light of the tree
   const day=sky.now.sun, L=1-day; lights.visible=out; lights.material.uniforms.uT.value=n%1e4; lights.material.uniforms.uOn.value=.2+.8*L; tree.userData.green.emissiveIntensity=.13*L; tree.userData.shine.material.opacity=.42*L; night.value=.5*L; star.userData.gold.emissiveIntensity=.35+1.5*L; star.rotation.y=calm?0:n*.35%TAU}
-function end(){gone=true; G[3]=0; for(const o of [tree,lights,fire,words]){app.sc.remove(o); o.traverse(q=>{q.geometry?.dispose(); q.material?.map?.dispose(); q.material?.dispose?.()})} tree=null; for(const [g,i,was] of hidden)g.on[i]=was; hidden=[]; chip.remove(); big.remove(); song?.stop(); tune?.stop(); song=tune=null; app.changed()}
-// a: sc, cam, aniso, lean, lods, floor(x,y), net, live(), sound (S of sound.js), say, out() are you under the sky, under() are you below the ground, busy() does something cover the picture, changed() after the tree went
+function end(){gone=true; app.disco.party(null); G[3]=0; for(const o of [tree,lights,fire,words]){app.sc.remove(o); o.traverse(q=>{q.geometry?.dispose(); q.material?.map?.dispose(); q.material?.dispose?.()})} tree=null; for(const [g,i,was] of hidden)g.on[i]=was; hidden=[]; chip.remove(); big.remove(); song?.stop(); tune?.stop(); song=tune=null; app.changed()}
+// a: sc, cam, aniso, lean, lods, floor(x,y), net, live(), sound (S of sound.js), say, out() are you under the sky, under() are you below the ground, busy() does something cover the picture, changed() after the tree went, disco is disco.js
 export function setup(a){app=a; if(over())return; clear(); plantTree(); sized(lights); powder(); page()}
 export const S={get tree(){return tree},get fire(){return fire},get words(){return words},get text(){return text},get used(){return used},get hello(){return hello},get song(){return song},get tune(){return tune},get hidden(){return hidden.length},get spoke(){return spoke},get voice(){return !!got.newyear_voice?.buf},go(s){held=null; forced=s===null?null:T0+s*1000-Date.now()},hold(s){held=s}};   // for the tests, seconds after midnight: go lets the clock run from there, hold stops it
