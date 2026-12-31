@@ -186,7 +186,7 @@ function drawBits(late_){if(!bitsOn){if(bitMesh.visible){bitMesh.geometry.instan
 
 // ---------------------------------------------------------------- trees in the wind
 // height, how far the top leans, how often it swings in a second, how far a branch moves, how much a leaf turns, 1 for hanging leaves or 2 for fan leaves of a palm
-const PLANTS={palm:[6.6,.34,.34,.30,0,2],tree:[2.9,.085,.85,.055,.34,0],o_tree:[6.2,.20,.46,.15,.36,0],o_weep:[5.6,.17,.42,.13,.20,1],o_orch:[2.8,.08,.8,.06,.34,0],o_shrub:[.75,.035,1.3,.02,.30,0],o_bush:[.95,.03,1.2,.018,.28,0],o_bushf:[.8,.03,1.2,.018,.28,0],o_bushg:[1.5,.05,1.0,.025,.28,0],o_thuja:[1,.035,1.5,.01,.16,0]};
+const PLANTS={hgrass:[.86,.042,1.05,.018,0,0],palm:[6.6,.34,.34,.30,0,2],tree:[2.9,.085,.85,.055,.34,0],treeB:[2.9,.085,.85,.055,.34,0],o_tree:[6.2,.20,.46,.15,.36,0],o_grove:[6.2,.20,.46,.15,.36,0],o_weep:[5.6,.17,.42,.13,.20,1],o_orch:[2.8,.08,.8,.06,.34,0],o_orchard:[2.8,.08,.8,.06,.34,0],o_shrub:[.75,.035,1.3,.02,.30,0],o_bush:[.95,.03,1.2,.018,.28,0],o_bushf:[.8,.03,1.2,.018,.28,0],o_bushg:[1.5,.05,1.0,.025,.28,0],o_thuja:[1,.035,1.5,.01,.16,0]};
 export const plants=Object.keys(PLANTS);
 const SWAY=`${WIND}
 uniform float uT; uniform vec4 uTree; uniform vec2 uLeaf;
@@ -227,7 +227,7 @@ void sway(inout vec3 p,inout vec3 n){
 function cards(g){const ix=g.index, p=g.attributes.position, n=p.count, up=new Int32Array(n).map((_,i)=>i), root=i=>{while(up[i]!==i)i=up[i]=up[up[i]]; return i}; for(let i=0;i<ix.count;i+=3){const a=root(ix.getX(i)); up[root(ix.getX(i+1))]=a; up[root(ix.getX(i+2))]=a}
   const s=new Float32Array(n*4), out=new Float32Array(n*4); for(let i=0;i<n;i++){const r=root(i)*4; s[r]+=p.getX(i);s[r+1]+=p.getY(i);s[r+2]+=p.getZ(i);s[r+3]++} for(let i=0;i<n;i++){const r=root(i)*4,c=s[r+3], q=Math.sin((s[r]*12.99+s[r+1]*78.23+s[r+2]*37.72)/c)*43758.5; out.set([s[r]/c,s[r+1]/c,s[r+2]/c,q-Math.floor(q)],i*4)} g.setAttribute('aCard',new THREE.BufferAttribute(out,4))}
 // give one mesh of a plant its wind. name is the template, for example o_tree~lo
-export function windy(mesh,name){const P=PLANTS[name.replace('~lo','')]; if(!P)return; const old=mesh.material, m=old.clone(), before=old.onBeforeCompile, key=old.customProgramCacheKey(), card=P[5]!==2&&/^img:o_(leaf|shade|weep|flora)/.test(old.name); if(card)cards(mesh.geometry);
+export function windy(mesh,name){const P=PLANTS[name.replace(/~(lo|far)$/,'')]; if(!P)return; const old=mesh.material, m=old.clone(), before=old.onBeforeCompile, key=old.customProgramCacheKey(), card=P[5]!==2&&/^img:o_(leaf|shade|weep|flora)/.test(old.name); if(card)cards(mesh.geometry);
   if(card)m.defines={...m.defines,USE_CARD:''}; const uTree={value:new THREE.Vector4(...P)}, uLeaf={value:new THREE.Vector2(P[4],P[5])};
   m.onBeforeCompile=(s,r)=>{before.call(m,s,r); Object.assign(s.uniforms,{uT:time,uTree,uLeaf}); s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+SWAY).replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nvec3 swayed=position; sway(swayed,objectNormal);').replace('#include <begin_vertex>','vec3 transformed=swayed;')}; m.customProgramCacheKey=()=>key+'wind'+(card?1:0); mesh.material=m}
 

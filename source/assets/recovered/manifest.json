@@ -1,0 +1,251 @@
+{
+  "assets": [
+    {
+      "name": "palm_near",
+      "source": "Washingtonia  |  pleated fans",
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "foot": [
+        0.5,
+        0.5,
+        3
+      ],
+      "tris": 14469,
+      "verts": 14891,
+      "parts": {
+        "o_palmbark": {
+          "tris": 3587,
+          "verts": 2523
+        },
+        "o_palmpetiole": {
+          "tris": 2058,
+          "verts": 1372
+        },
+        "img:o_leafhi:0:0": {
+          "tris": 8248,
+          "verts": 10213
+        },
+        "o_palmdry": {
+          "tris": 576,
+          "verts": 783
+        }
+      },
+      "bytes": 335746,
+      "file": "palm_near.npz"
+    },
+    {
+      "name": "palm_far",
+      "source": "Washingtonia  |  pleated fans",
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "foot": [
+        0.5,
+        0.5,
+        3
+      ],
+      "tris": 893,
+      "verts": 1505,
+      "parts": {
+        "img:o_leafhi:0:0": {
+          "tris": 350,
+          "verts": 959
+        },
+        "o_palmpetiole": {
+          "tris": 288,
+          "verts": 291
+        },
+        "o_palmbark": {
+          "tris": 239,
+          "verts": 231
+        },
+        "o_palmdry": {
+          "tris": 16,
+          "verts": 24
+        }
+      },
+      "bytes": 34661,
+      "file": "palm_far.npz"
+    },
+    {
+      "name": "treeA_near",
+      "source": "Ficus  |  clipped 103",
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "foot": [
+        0.4,
+        0.4,
+        2
+      ],
+      "tris": 6213,
+      "verts": 4889,
+      "parts": {
+        "o_sapwood": {
+          "tris": 1968,
+          "verts": 1476
+        },
+        "img:o_leafhi:0:0": {
+          "tris": 2400,
+          "verts": 2200
+        },
+        "o_ficusbark": {
+          "tris": 1845,
+          "verts": 1213
+        }
+      },
+      "bytes": 98451,
+      "file": "treeA_near.npz"
+    },
+    {
+      "name": "treeB_near",
+      "source": "Ficus  |  clipped 312",
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "foot": [
+        0.4,
+        0.4,
+        2
+      ],
+      "tris": 5575,
+      "verts": 4381,
+      "parts": {
+        "o_sapwood": {
+          "tris": 1696,
+          "verts": 1272
+        },
+        "img:o_leafhi:0:0": {
+          "tris": 2160,
+          "verts": 1980
+        },
+        "o_ficusbark": {
+          "tris": 1719,
+          "verts": 1129
+        }
+      },
+      "bytes": 88749,
+      "file": "treeB_near.npz"
+    },
+    {
+      "name": "grove_near",
+      "source": "Grove  |  canopy",
+      "scale": [
+        2.025,
+        2.025,
+        1.97
+      ],
+      "foot": [
+        0.5,
+        0.5,
+        2.5
+      ],
+      "tris": 5786,
+      "verts": 4553,
+      "parts": {
+        "o_sapwood": {
+          "tris": 1360,
+          "verts": 1020
+        },
+        "img:o_leafhi:0:0": {
+          "tris": 2400,
+          "verts": 2200
+        },
+        "o_ficusbark": {
+          "tris": 2026,
+          "verts": 1333
+        }
+      },
+      "bytes": 92209,
+      "file": "grove_near.npz"
+    },
+    {
+      "name": "orchard_near",
+      "source": "Ficus  |  clipped 312",
+      "scale": [
+        1.13,
+        1.12,
+        0.94
+      ],
+      "foot": null,
+      "tris": 3056,
+      "verts": 2401,
+      "parts": {
+        "o_sapwood": {
+          "tris": 480,
+          "verts": 360
+        },
+        "img:o_leafhi:0:0": {
+          "tris": 1200,
+          "verts": 1100
+        },
+        "o_ficusbark": {
+          "tris": 1376,
+          "verts": 941
+        }
+      },
+      "bytes": 52523,
+      "file": "orchard_near.npz"
+    },
+    {
+      "name": "mastic_near",
+      "source": "Mastic  |  ground shrub",
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "foot": null,
+      "tris": 1436,
+      "verts": 1237,
+      "parts": {
+        "o_sapwood": {
+          "tris": 476,
+          "verts": 357
+        },
+        "img:o_leafhi:0:0": {
+          "tris": 960,
+          "verts": 880
+        }
+      },
+      "bytes": 21668,
+      "file": "mastic_near.npz"
+    },
+    {
+      "name": "hedge_near",
+      "source": "Mastic  |  ground shrub",
+      "scale": [
+        1.85,
+        1.85,
+        2.1
+      ],
+      "foot": null,
+      "tris": 1720,
+      "verts": 1480,
+      "parts": {
+        "o_sapwood": {
+          "tris": 580,
+          "verts": 435
+        },
+        "img:o_leafhi:0:0": {
+          "tris": 1140,
+          "verts": 1045
+        }
+      },
+      "bytes": 25673,
+      "file": "hedge_near.npz"
+    }
+  ],
+  "notes": "Original-derived optimized vegetation templates from the recovered vegetation master Campus-Enhanced-Vegetation-Master.blend (8859391dac7c0a103fe4f310742505b4b877b0480b7177b08fa101d75a19ef66); original enhanced scene: 1337_khouribga_enhanced.blend (f30b06d4785ead59562103d10ef6621e63d1a0259f160d0a287c5e6a9aaa1e39). Per-material collapse decimation for bark/twigs/petioles, whole original leaf components (outer-canopy weighted, never decimated) for near trees and shrubs, denser pleated palm fans; GN transform scales baked into Grove/Orchard/Hedge.",
+  "total_bytes": 749680,
+  "total_tris": 39148
+}

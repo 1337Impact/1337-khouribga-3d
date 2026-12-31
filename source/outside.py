@@ -2,6 +2,8 @@
 # mk.py joins this file into full.py after build.py and furn.py, so you can use their helpers: box, prism, seg, rod, lathe, quad, tpl, put.
 # Positions come from the approved 2D plan in site_plan. os_() turns a site point (x east, y north) into model metres. Read docs/OUTSIDE.md first.
 # LV='0 Outside' near things, LV='0 Around' the ground, LV='0 Town' the other buildings. Each has its own light picture.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import recovered_assets as ra
 ORN=random.Random(13)   # only for the outside. never use RN here, it belongs to the furniture
 sys.path.append(os.path.dirname(os.path.abspath(__file__))+'/site_plan'); import geo as og, plant as op, home as hm
 from mathutils import Vector as OV, geometry as ogeo
@@ -36,16 +38,49 @@ def tube(pts,r0,r1,mat,k=6):   # bent branch or stalk, one smooth skin
 def ocard(c,n,w,img,spin=None):   # square picture of leaves that faces n
     l=math.hypot(*n) or 1; n=[i/l for i in n]; b_=ORN.uniform(0,6.28) if spin is None else spin; e1=(-n[1],n[0],0) if abs(n[2])<.95 else (1,0,0); l=math.hypot(*e1); e1=[i/l for i in e1]; e2=[n[1]*e1[2]-n[2]*e1[1],n[2]*e1[0]-n[0]*e1[2],n[0]*e1[1]-n[1]*e1[0]]
     ouv([tuple(c[i]+w*(x*(e1[i]*math.cos(b_)+e2[i]*math.sin(b_))+y*(e2[i]*math.cos(b_)-e1[i]*math.sin(b_))) for i in range(3)) for x,y in((-1,-1),(1,-1),(1,1),(-1,1))],[(0,1,2,3)],[(0,0),(1,0),(1,1),(0,1)],img)
+_PLACE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets', 'recovered', 'placements.json')))
+def near_site(q, key, tol=0.35):
+    for x, y in _PLACE[key]:
+        if abs(q[0] - x) <= tol and abs(q[1] - y) <= tol: return True
+    return False
+def _quiet(fn):
+    # build a helper/far template with a private ORN so it consumes zero draws from the placement sequence
+    global ORN
+    k = ORN; ORN = random.Random(9091)
+    try: fn()
+    finally: ORN = k
+def _burn_orn(fn):
+    # consume exactly the ORN draws of a replaced Phase 5B.1 template, without adding its geometry, so every later
+    # template and every placement keeps the same random state (same positions, rotations, scales and counts).
+    global M, UV
+    kM, kUV = M, UV; M = {}; UV = {}
+    try: fn()
+    finally: M, UV = kM, kUV
+def rec_tpl(name, foot, asset, burn=None, cards=None):
+    # Phase 5B.3: original-derived optimized template stored in assets/recovered/<asset>.npz
+    @tpl(name, foot)
+    def _():
+        if burn is not None: _burn_orn(burn)
+        d = ra.load(asset); mats = [str(m) for m in d['mats']]
+        for i, mat in enumerate(mats):
+            v = d['v%d' % i]; f = d['f%d' % i]; uv = d['uv%d' % i]
+            add([tuple(map(float, row)) for row in v], [tuple(map(int, row)) for row in f], mat)
+            UV.setdefault((LV, mat), []).extend((float(u), float(vv)) for u, vv in uv)
+        if cards is not None: _quiet(cards)   # leaf-card canopy on the recovered branch skeleton, private ORN
+@tpl('o_grasscard')
+def _():   # Phase 5B.3: not placed; keeps the baked short-grass card atlas in full.glb/pics.json for grass.js
+    ouv([(-.01,0,-.01),(.01,0,-.01),(.01,0,.01),(-.01,0,.01)],[(0,1,2,3)],[(0,0),(1,0),(1,1),(0,1)],'o_grasscard')
 def ofrond(a,t,H,pet,W,g=4,img='o_frond'):   # one fan leaf. a turns round the trunk, t is the angle from straight up, pet the length of the stalk
     d=lambda t:(math.cos(a)*math.sin(t),math.sin(a)*math.sin(t),math.cos(t)); s=(-math.sin(a),math.cos(a),0); o=(.13*math.cos(a),.13*math.sin(a),H); p=[o]; m=3; sag=.16+.22*math.sin(min(t,1.6))
     for i in range(m): e=d(t+sag*i/m); p.append(tuple(p[-1][j]+e[j]*pet/m for j in range(3)))
     if g>2: tube(p,.02,.012,'o_stalk',4)
     D=d(t+sag); u=(D[1]*s[2]-D[2]*s[1],D[2]*s[0]-D[0]*s[2],D[0]*s[1]-D[1]*s[0]); vs=[];uvs=[]; tw=ORN.uniform(-.25,.25); c=p[-1]
+    cols=6 if g==4 else g
     for j in range(g+1):
-        for i in range(g+1):
-            x=2*i/g-1; y=2*j/g-1+.36; q=math.hypot(x,y); X=x*W; Y=y*W; Zz=W*.42*abs(x); dr=W*.5*q**2.4*(1 if t<2.2 else .2)
-            v=[c[k]+s[k]*X+D[k]*Y+u[k]*(Zz+tw*X) for k in range(3)]; v[2]-=dr; vs.append(tuple(v)); uvs.append((i/g,j/g))
-    ouv(vs,[(j*(g+1)+i,j*(g+1)+i+1,(j+1)*(g+1)+i+1,(j+1)*(g+1)+i) for j in range(g) for i in range(g)],uvs,img)
+        for i in range(cols+1):
+            x=2*i/cols-1; y=2*j/g-1+.36; q=math.hypot(x,y); X=x*W; Y=y*W; Zz=W*(.42*abs(x)+(.046*q*(-1)**i if g==4 else 0)); dr=W*.5*q**2.4*(1 if t<2.2 else .2)
+            v=[c[k]+s[k]*X+D[k]*Y+u[k]*(Zz+tw*X) for k in range(3)]; v[2]-=dr; vs.append(tuple(v)); uvs.append((i/cols,j/g))
+    ouv(vs,[(j*(cols+1)+i,j*(cols+1)+i+1,(j+1)*(cols+1)+i+1,(j+1)*(cols+1)+i) for j in range(g) for i in range(cols)],uvs,img)
 OH=6.6
 def otrunk(H,n,prof):
     for (r0,z0),(r1,z1) in zip(prof,prof[1:]):
@@ -53,31 +88,41 @@ def otrunk(H,n,prof):
         vs=[];uvs=[];fs=[]
         for j in range(n): k=len(vs); vs+=[P_[j],P_[(j+1)%n],P_[n+(j+1)%n],P_[n+j]]; uvs+=[(j/n*2,z0*.6),((j+1)/n*2,z0*.6),((j+1)/n*2,z1*.6),(j/n*2,z1*.6)]; fs.append((k,k+1,k+2,k+3))
         ouv(vs,fs,uvs,'o_palm',0)
-@tpl('palm',(.5,.5,3))
-def _():
+# Phase 5B.4: Washingtonia recovered from Washingtonia | pleated fans (near 14,469 tris: denser pleated fans, whole petioles; far 657 tris)
+def _old_palm():   # original Phase 5B.1 template body, kept only to consume the same ORN draws
     H=OH; otrunk(H,14,[(.42,0),(.34,.25),(.27,.9),(.24,2.4),(.25,H-1.6),(.3,H-.7),(.2,H+.1)])
-    for k in range(70):   # stumps of old leaves
+    for k in range(70):
         a=k*2.4; z=H-2.7+2.5*k/70; r=.25+.05*k/70; c,s=math.cos(a),math.sin(a); w=.07; L=ORN.uniform(.12,.24); p=lambda o,t,h:(c*o-s*t,s*o+c*t,h); add([p(r-.05,-w,z),p(r-.05,w,z),p(r+L*.55,w*.5,z+L),p(r+L*.55,-w*.5,z+L),p(r-.03,0,z+.16)],[(0,3,2,1),(3,0,4),(1,2,4),(2,3,4)],'o_boot')
     for k in range(38): f=k/38; ofrond(k*2.39996+ORN.uniform(-.3,.3),.08+1.95*f**.8+ORN.uniform(-.12,.12),H-.15*f,ORN.uniform(.8,1.3)*(.8+.45*f),ORN.uniform(.72,.95))
     for k in range(9): ofrond(k*2.4+.5,ORN.uniform(2.65,2.95),H-.5,.45,.55,2,'fandry')
-@tpl('palm~lo')
-def _():
+def _old_palm_lo():
     otrunk(OH,6,[(.4,0),(.26,1),(.27,OH)])
     for k in range(24): f=k/24; ofrond(k*2.39996,.12+2.0*f**.85,OH,.9,.98,2)
+rec_tpl('palm', (.5,.5,3), 'palm_near', _old_palm)
+rec_tpl('palm~lo', None, 'palm_far', _old_palm_lo)
 def ocrown(blobs,n,w,img,zc,stems):
     tot=sum(b_[3]**2 for b_ in blobs)
     for x,y,z,r in blobs:
         for k in range(max(3,round(n*r*r/tot))):
             u=1-2*(k+.5)/max(3,round(n*r*r/tot)); a=k*2.39996+x; q=math.sqrt(1-u*u); f=ORN.uniform(.72,1.0); d=(q*math.cos(a),q*math.sin(a),u*.85); ocard((x+d[0]*r*f,y+d[1]*r*f,z+d[2]*r*f),(d[0]+ORN.uniform(-.5,.5),d[1]+ORN.uniform(-.5,.5),d[2]+.35+ORN.uniform(-.5,.5)),w*ORN.uniform(.8,1.2),img)
 OB1=[(0,0,2.35,.95),(.45,.2,2.2,.75),(-.4,.35,2.25,.75),(.05,-.5,2.2,.75),(-.1,.05,2.75,.65)]
-@tpl('tree',(.4,.4,2))
-def _():   # small round trees in front of the buildings, three thin stems each (photo K05)
-    for k in range(3): a=k*2.1; c,s=math.cos(a),math.sin(a); tube([(.1*c,.1*s,0),(.13*c+.03,.13*s,.8),(.28*c,.28*s,1.6),(.6*c,.6*s,2.3)],.04,.02,'bark')
-    sq(0,0,2.3,.78,.78,.62,'o_core',1,1,10,6); ocrown(OB1,230,.36,'o_leaf',2.3,0)
-@tpl('tree~lo')
-def _():
+def old_tree_low():   # Phase 5B.1 low card tree kept as the distant LOD (226 tris)
     for k in range(3): a=k*2.1; c,s=math.cos(a),math.sin(a); rod((.1*c,.1*s,0),(.28*c,.28*s,1.8),.035,'bark',4)
     sq(0,0,2.3,.85,.85,.68,'o_core',1,1,6,4); ocrown(OB1[:1]+OB1[1:],52,.62,'o_leaf',2.3,0)
+# Phase 5B.3: Ficus A / Ficus B recovered from Ficus | clipped 103 / 312 (near 9,488 / 8,632, mid 4,067 / 3,779)
+def _old_tree():
+    for k in range(3): a=k*2.1; c,s=math.cos(a),math.sin(a); tube([(.1*c,.1*s,0),(.13*c+.03,.13*s,.8),(.28*c,.28*s,1.6),(.6*c,.6*s,2.3)],.04,.02,'bark')
+    sq(0,0,2.3,.78,.78,.62,'o_core',1,1,10,6); ocrown(OB1,230,.36,'o_leaf',2.3,0)
+def _old_tree_lo():
+    for k in range(3): a=k*2.1; c,s=math.cos(a),math.sin(a); rod((.1*c,.1*s,0),(.28*c,.28*s,1.8),.035,'bark',4)
+    sq(0,0,2.3,.85,.85,.68,'o_core',1,1,6,4); ocrown(OB1[:1]+OB1[1:],52,.62,'o_leaf',2.3,0)
+def _cards_tree(n): ocrown(OB1, n, .36, 'o_leaf', 2.3, 0)
+rec_tpl('tree',(.4,.4,2),'treeA_near',_old_tree,lambda: _cards_tree(130))
+@tpl('tree~lo')
+def _(): _burn_orn(_old_tree_lo); _quiet(old_tree_low)
+rec_tpl('treeB',(.4,.4,2),'treeB_near',None,lambda: _cards_tree(130))
+@tpl('treeB~lo')
+def _(): _quiet(old_tree_low)
 OB2=[(0,0,4.7,1.5),(1.35,.3,4.1,1.2),(-1.2,.8,4.3,1.25),(.1,-1.4,4.0,1.2),(-.7,-.7,5.4,1.1),(.7,.8,5.6,1.05),(-.2,1.6,3.8,.95),(1.0,-1.0,5.0,.95)]
 def oshade(n,w,core):
     tube([(0,0,-.05),(0,0,.12),(.06,.03,1.1),(-.02,.06,2.3)],.2,.12,'o_bark',9 if core else 5)
@@ -87,6 +132,12 @@ def oshade(n,w,core):
 def _(): oshade(330,.62,True)
 @tpl('o_tree~lo')
 def _(): oshade(64,1.12,False)
+# Phase 5B.3: matched Grove placements (150) use the recovered Grove | canopy template; the 314 unmatched browser
+# trees keep the original o_tree template. GN scale 2.025/2.025/1.97 is baked into the recovered geometry.
+def _cards_grove(n): ocrown(OB2, n, .62, 'o_shade', 4.5, 0)
+rec_tpl('o_grove',(.5,.5,2.5),'grove_near',None,lambda: _cards_grove(170))
+@tpl('o_grove~lo')
+def _(): _quiet(lambda: oshade(64,1.12,False))
 def oweep(n,w,k_):
     tube([(0,0,-.05),(.03,0,.15),(.12,0,1.2),(.05,.1,2.4)],.24,.15,'o_bark',k_)
     for k in range(7): a=k*.9; c,s=math.cos(a),math.sin(a); tube([(.08,.07,1.9),(.3*c+.05,.3*s+.07,2.7),(.9*c,.9*s,3.7),(1.9*c,1.9*s,4.5)],.1,.03,'o_bark',max(3,k_-3))
@@ -96,11 +147,24 @@ def oweep(n,w,k_):
 def _(): oweep(150,1.05,8)
 @tpl('o_weep~lo')
 def _(): oweep(44,1.5,5)
+def old_orch_low(): tube([(0,0,0),(.05,0,1.3)],.09,.07,'o_bark',5); ocrown([(0,0,1.9,1.1),(.5,.3,1.7,.8),(-.5,-.3,1.8,.8)],34,.72,'o_shade',1.9,0)
 @tpl('o_orch')
-def _(): tube([(0,0,0),(.05,0,1.3)],.09,.07,'o_bark',5); ocrown([(0,0,1.9,1.1),(.5,.3,1.7,.8),(-.5,-.3,1.8,.8)],34,.72,'o_shade',1.9,0)
-@tpl('o_shrub')
-def _():
+def _(): old_orch_low()
+# Phase 5B.3: matched Orchard placements (130) use recovered Ficus | clipped 312 with GN scale 1.13/1.12/0.94;
+# the 131 unmatched browser trees keep o_orch. No foot, matching the original o_orch collider behaviour.
+def _cards_orch(n): ocrown([(0,0,1.9,1.1),(.5,.3,1.7,.8),(-.5,-.3,1.8,.8)], n, .58, 'o_shade', 1.9, 0)
+rec_tpl('o_orchard',None,'orchard_near',None,lambda: _cards_orch(40))
+@tpl('o_orchard~lo')
+def _(): _quiet(old_orch_low)
+def _old_shrub():
     for k in range(46): a=k*2.4; r=.5*math.sqrt((k+.5)/46); ocard((r*math.cos(a),r*math.sin(a),.1+.5*(1-2.4*r*r)*ORN.uniform(.4,1.1)),(math.cos(a)*r*1.6,math.sin(a)*r*1.6,ORN.uniform(.25,1)),ORN.uniform(.16,.27),'o_shade' if k%3 else 'o_leaf')
+def _cards_mastic(n):
+    for k in range(n):
+        a=k*2.4; r=.5*math.sqrt((k+.5)/n); ocard((r*math.cos(a),r*math.sin(a),.1+.5*(1-2.4*r*r)*ORN.uniform(.4,1.1)),(math.cos(a)*r*1.6,math.sin(a)*r*1.6,ORN.uniform(.25,1)),ORN.uniform(.16,.27),'o_shade' if k%3 else 'o_leaf')
+# Phase 5B.4: Mastic | ground shrub recovered twig skeleton (676 tris) + 80 whole recovered leaves + 28-card canopy; far is the 92-tri low card shrub
+rec_tpl('o_shrub',None,'mastic_near',_old_shrub,lambda: _cards_mastic(28))
+@tpl('o_shrub~lo')
+def _(): _quiet(_old_shrub)
 @tpl('o_hedge',(2.1,.8,.75))   # not placed at the moment. drawing it still uses up random numbers, so taking it out moves the trees
 def _():
     box(-.95,-.22,.95,.22,0,.5,'o_core')
@@ -166,8 +230,15 @@ def obush(r,h,n,w,imgs,core=.8):   # dense round bush
 def _(): obush(.92,.9,130,.27,('o_flora','o_shade','o_shade'),.72)
 @tpl('o_bushf')
 def _(): obush(.88,.72,120,.25,('o_shade','o_flora','o_leaf'),.72)
-@tpl('o_bushg')
-def _(): obush(.95,1.5,130,.27,('o_leaf','o_leaf','o_shade'))
+def _old_bushg(): obush(.95,1.5,130,.27,('o_leaf','o_leaf','o_shade'))
+def _cards_hedge(n):
+    r=.95; h=1.5; imgs=('o_leaf','o_leaf','o_shade')
+    for k in range(n):
+        u=1-1.25*(k+.5)/n; a=k*2.39996; q=math.sqrt(max(0,1-u*u)); f=ORN.uniform(.82,1.06); ocard((r*q*math.cos(a)*f,r*q*math.sin(a)*f,max(.07,h*.42+h*.5*u*f)),(q*math.cos(a)+ORN.uniform(-.5,.5),q*math.sin(a)+ORN.uniform(-.5,.5),u+.35+ORN.uniform(-.4,.4)),.27*ORN.uniform(.8,1.2),imgs[k%3])
+# Phase 5B.4: Mastic hedging = recovered twig skeleton (GN scale 1.85/1.85/2.1 baked in) + 95 whole recovered leaves + 70-card canopy
+rec_tpl('o_bushg',None,'hedge_near',_old_bushg,lambda: _cards_hedge(70))
+@tpl('o_bushg~lo')
+def _(): _quiet(_old_bushg)
 @tpl('o_thuja')
 def _():   # small round conifer, pointed at the top
     lathe(0,0,[(.03,0),(.03,.2)],'bark',6); lathe(0,0,[(.05,.14),(.17,.3),(.17,.5),(.03,.88)],'o_core',8)
@@ -375,14 +446,16 @@ def oplant():
         if i%3!=1: [oput('o_shrub',(q[0]+.75*math.cos(k*2.1+i),q[1]+.75*math.sin(k*2.1+i)),s=ORN.uniform(.6,1.05)) for k in range(3)]
     for p in op.ORANGE:
         q=os_(p); q,s=(q[0]+ORN.uniform(-.15,.15),q[1]+ORN.uniform(-.15,.15)),ORN.uniform(.9,1.15); r=ORN.uniform(0,360)
-        if math.dist(q,OROOTP)>1.5: oput('tree',q,rot=r,s=s)   # the root stands where the satellite plan had a tree
+        if math.dist(q,OROOTP)>1.5: oput('treeB' if near_site(q,'ficus_b') else 'tree',q,rot=r,s=s)   # the root stands where the satellite plan had a tree
     oput('o_root',OROOTP,rot=0,s=OROOTS)
     [ORN.random() for _ in range(56)]   # 14 trees became garden palms. this keeps every tree below where it was
     for x,y,r in op.SHADE:
         q=os_((x,y)); d=math.hypot(q[0]-10,q[1]+30)
         if r<1.5 and d>150: continue
-        oput('o_weep' if ORN.random()<.22 else 'o_tree',q,s=max(.5,min(1.6,r/2.15)))
-    for p in op.OR: oput('o_orch',os_(p),s=ORN.uniform(.8,1.15))
+        nm='o_weep' if ORN.random()<.22 else 'o_tree'
+        if nm=='o_tree' and near_site(q,'grove'): nm='o_grove'
+        oput(nm,q,s=max(.5,min(1.6,r/2.15)))
+    for p in op.OR: q=os_(p); oput('o_orchard' if near_site(q,'orchard') else 'o_orch',q,s=ORN.uniform(.8,1.15))
     for a,b_,n in(((72,-10.5),(88,-8),6),((73,2),(86,-.5),6),((22,-30.5),(60,-21.5),14),((62,-20.5),(104,-10.5),12),((30,24.8),(110,6),18),((-22,-43.2),(-55,-50.5),9)):
         for k in range(n): t=(k+ORN.random())/n; oput('o_shrub',os_((lerp(a[0],b_[0],t),lerp(a[1],b_[1],t)+ORN.uniform(-1,1))),s=ORN.uniform(.6,1.25))
 oplant()

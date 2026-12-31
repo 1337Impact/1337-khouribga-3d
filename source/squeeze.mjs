@@ -5,7 +5,7 @@ import {MeshoptEncoder as E,MeshoptSimplifier as Z} from 'meshoptimizer';
 import fs from 'node:fs';
 await E.ready; await Z.ready;
 const b=fs.readFileSync('out/full.glb'), jl=b.readUInt32LE(12), J=JSON.parse(b.subarray(20,20+jl)), B=b.subarray(28+jl), PICS=JSON.parse(fs.readFileSync('out/pics.json'));
-const OUTSIDE=/^T\|(o_|palm|tree|jet)/, LATE=/^0 (Home|Yard)\|/, WIDE={SCALAR:1,VEC2:2,VEC3:3,VEC4:4};
+const OUTSIDE=/^T\|(o_|palm|tree|jet)/, FURNVEG=/^T\|(tree($|~)|treeB|o_tree($|~)|o_grove|o_orchard|o_shrub|o_bushg|o_bushf?($|~)|o_thuja($|~)|o_hedge($|~)|o_weep|hgrass($|~))/, LATE=/^0 (Home|Yard)\|/, WIDE={SCALAR:1,VEC2:2,VEC3:3,VEC4:4};
 const read=i=>{if(i===undefined)return null; const A=J.accessors[i], v=J.bufferViews[A.bufferView], k=WIDE[A.type], T={5126:Float32Array,5123:Uint16Array,5125:Uint32Array}[A.componentType], o=B.byteOffset+(v.byteOffset||0)+(A.byteOffset||0); return new T(B.buffer.slice(o,o+A.count*k*T.BYTES_PER_ELEMENT))};
 const picture=t=>t&&J.images?.[J.textures[t.index].extensions.EXT_texture_webp.source].name;
 // materials without their pictures (reads extras.pic from export_image_format='NONE', or falls back to embedded glTF textures)
@@ -46,7 +46,7 @@ function write(file,list){
 const shell=[], furn=[], same=new Map(); let joined=0;
 for(const n of J.nodes){
   const mesh=J.meshes[n.mesh].primitives.map(part), node={}; for(const k of ['translation','rotation','scale','extras'])if(n[k])node[k]=n[k];
-  if(n.name.startsWith('T|')){const L=OUTSIDE.test(n.name)?shell:furn; L.push({name:n.name,mesh,node}); if(L===furn&&!n.name.endsWith('~lo')&&!/\|snackc?$/.test(n.name)&&mesh.length>1){const lo=J.nodes.find(q=>q.name===n.name+'~lo'), f=far(lo?J.meshes[lo.mesh].primitives.map(part):mesh); if(f.length)furn.push({name:n.name+'~far',mesh:f,node})} continue}
+  if(n.name.startsWith('T|')){const L=OUTSIDE.test(n.name)&&!FURNVEG.test(n.name)?shell:furn; L.push({name:n.name,mesh,node}); if(L===furn&&!n.name.endsWith('~lo')&&!/\|snackc?$/.test(n.name)&&mesh.length>1){const lo=J.nodes.find(q=>q.name===n.name+'~lo'), f=far(lo?J.meshes[lo.mesh].primitives.map(part):mesh); if(f.length)furn.push({name:n.name+'~far',mesh:f,node})} continue}
   // the student residence is far from the start, so it comes with the furniture
   // walls of one floor that share a material and a light picture become one piece. furniture that hides with its floor, water and glass stay on their own
   const m=mats[mesh[0].mat], key=mesh.length===1&&!n.translation&&n.name.includes('|')&&!/^\d_Stuff\||water$/.test(n.name)&&m.alphaMode!=='BLEND'&&n.extras?.atlas+'|'+mesh[0].mat+'|'+!!mesh[0].uv1;

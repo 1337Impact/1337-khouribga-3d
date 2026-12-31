@@ -18,6 +18,7 @@ def mat(n):
         if em: nt.links.new(t.outputs[0],s.inputs['Emission Color']); s.inputs['Emission Color'].default_value=(1,1,1,1); s.inputs['Emission Strength'].default_value=em; s.inputs['Base Color'].default_value=(.02,.02,.02,1); s.inputs['Roughness'].default_value=.25; pic['emissive']=tx
         else: nt.links.new(t.outputs[0],s.inputs['Base Color']); s.inputs['Base Color'].default_value=(1,1,1,1); pic['map']=tx
         if al=='1': nt.links.new(t.outputs[1],s.inputs['Alpha'])
+    if n=='img:o_bark:0:0' and n not in REL: REL[n]=('o_barkn',1)   # vegetation bark: grain relief
     if n in REL: rn,rs=REL[n]; q=nt.nodes.new('ShaderNodeTexImage'); q.image=image(rn); q.image.colorspace_settings.name='Non-Color'; w=nt.nodes.new('ShaderNodeNormalMap'); w.inputs[0].default_value=rs; nt.links.new(q.outputs[0],w.inputs[1]); nt.links.new(w.outputs[0],s.inputs['Normal']); pic['normal']=rn; (pic.update(bump=float(rs)) if rs!=1 else None)
     if pic: m['pic']=pic
     if gl: s.inputs['Emission Color'].default_value=(*c,1); s.inputs['Emission Strength'].default_value=gl
@@ -76,7 +77,7 @@ tri=lambda ps:sum(len(q)-2 for p in ps for q in p[2]); main=[]; T_={}; DO={}; ST
 for n in LIB: G_.setdefault('T:'+n,[])
 for lv,ps in G_.items():
     if lv.startswith('T:'):
-        n=lv[2:]; ps=ps if n in SOFT or n[:2]=='o_' or n[-3:]=='~lo' else soften(ps)
+        n=lv[2:]; ps=ps if n in SOFT or n[:2]=='o_' or n[-3:]=='~lo' or n.startswith('tree') or n.startswith('palm') or n.endswith('~far') else soften(ps)
         if n in LIB:
             sw={'chairmesh':'baf'} if n=='bluechair' else {}; ps=ps+libparts(LIB[n],False,sw)
             if any(k[0]+'~lo' in LM for k in LIB[n]): lo=libparts(LIB[n],True,sw); T_[n+'~lo']=(mesh(lv+'~lo',lo),tri(lo))
@@ -161,15 +162,12 @@ cm=bpy.data.meshes.new('COLLIDER'); cm.from_pydata(COL[0],[],COL[1]); cm.polygon
 tm=[]
 for n,(me,_) in T_.items(): o=link(bpy.data.objects.new('T|'+n,me),'Library'); tm.append(o); main.append(o)
 ao_dir=os.path.join(os.path.dirname(os.path.abspath(OUT)),'ao_cache'); os.makedirs(ao_dir,exist_ok=True); ao_mem={}; ao_ready=False; gp=None
-def ao_hash(me):
-    h=hashlib.md5(b'ao24_0.45_v1')
-    v=np.empty(len(me.vertices)*3,'f4'); me.vertices.foreach_get('co',v); h.update(v.tobytes())
-    l=np.empty(len(me.loops),'i4'); me.loops.foreach_get('vertex_index',l); h.update(l.tobytes())
-    p=np.empty(len(me.polygons),'i4'); me.polygons.foreach_get('loop_total',p); h.update(p.tobytes())
-    return h.hexdigest()[:16]
+_ao_img={}
+from ao_cache import ao_hash as _ao_hash
+def ao_hash(me): return _ao_hash(me,_ao_img)
 for o in tm:
     n=o.name[2:]
-    if n in SOFT-{'imac','chess'} or n[:2]=='o_' or n[-3:]=='~lo': continue
+    if n in SOFT-{'imac','chess'} or n[:2]=='o_' or n[-3:]=='~lo' or n.startswith('treeB'): continue
     me=o.data; ca=me.color_attributes.new('Col','BYTE_COLOR','POINT'); me.color_attributes.active_color=ca
     h=ao_hash(me); cf=os.path.join(ao_dir,h+'.npy'); q=ao_mem.get(h)
     if q is None and os.path.exists(cf):
@@ -179,7 +177,7 @@ for o in tm:
         except Exception: q=None
     if q is None:
         if not ao_ready:
-            sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=24; w=bpy.data.worlds.new('ao'); sc.world=w; w.light_settings.distance=.45
+            sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=24; sc.cycles.seed=0; sc.cycles.use_animated_seed=False; w=bpy.data.worlds.new('ao'); sc.world=w; w.light_settings.distance=.45
             gpm=bpy.data.meshes.new('gp'); gpm.from_pydata([(-4,-4,-.001),(4,-4,-.001),(4,4,-.001),(-4,4,-.001)],[],[(0,1,2,3)]); gp=bpy.data.objects.new('gp',gpm); sc.collection.objects.link(gp)
             for u in main: u.hide_render=True
             ao_ready=True
