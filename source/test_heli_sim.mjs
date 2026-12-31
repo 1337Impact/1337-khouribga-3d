@@ -153,10 +153,23 @@ say(heliStep(row(50,45,10),row(50,45,10,{engine:0}),100),'the engine slot does n
   say(!!hitWall&&hitWall.crashed&&ch.crashed===1,'building wall impact triggers crashed=1 ('+(hitWall?.kind)+')');
   say(ch.at[2]>-10.05,'building wall collision pushes helicopter outside the wall (z='+ch.at[2].toFixed(2)+')');
   say(!ch.on&&Math.abs(ch.w[1])>=2.8,'crash cuts engine and triggers tail-rotor spin-out (w1='+ch.w[1].toFixed(2)+' rad/s)');
-  // Let it tumble and crash dramatically into the ground (y=0)
+  // Let it tumble and crash dramatically into the ground (y=0), then confirm ZERO ground wobbling
   let sawFall=false, sawGround=false;
-  for(let i=0;i<600;i++){if(i%6===0)wc.gather(ch,6.5); ch.step(1/120,{},wc); if(ch.v[1]<-6)sawFall=true; if(ch.impact&&ch.impact.kind==='ground'){sawGround=true; ch.impact=null}}
+  for(let i=0;i<600;i++){if(i%6===0)wc.gather(ch,6.5); ch.step(1/120,{},wc); if(i%2===0)wc.heliHit(ch,1/60); if(ch.v[1]<-6)sawFall=true; if(ch.impact&&ch.impact.kind==='ground'){sawGround=true; ch.impact=null}}
   say(sawFall&&sawGround&&ch.crashed===2&&Math.abs(ch.at[1]-ch.s.cg)<.05,'crashed helicopter freefalls under gravity, slams into ground, and settles wrecked (crashed=2, tilt='+ch.bank.toFixed(2)+')');
+  // Step 2 more seconds after settling: verify rock-solid rest (zero wobble in y, pitch, bank, yaw)
+  const snap=[ch.at[1],ch.pitch,ch.bank,ch.yaw]; let maxWob=0;
+  for(let i=0;i<240;i++){if(i%6===0)wc.gather(ch,6.5); ch.step(1/120,{},wc); if(i%2===0)wc.heliHit(ch,1/60); maxWob=Math.max(maxWob,Math.abs(ch.at[1]-snap[0]),Math.abs(ch.pitch-snap[1]),Math.abs(ch.bank-snap[2]),Math.abs(ch.yaw-snap[3]))}
+  say(maxWob<.005,`wrecked helicopter stays rock-solid on ground with zero wobble (max delta=${maxWob.toFixed(5)})`);
+  // 1b) extraSolid (other/empty town buildings) & houses AABB collision both trigger crashes
+  const exWall=[{a:{x:60,y:0,z:-10},b:{x:60,y:0,z:10},c:{x:60,y:16,z:10}},{a:{x:60,y:0,z:-10},b:{x:60,y:16,z:10},c:{x:60,y:16,z:-10}}];
+  const we=new World({solid:{getCapsuleTriangles:(c,T)=>{T.push({a:F[0],b:F[1],c:F[2]},{a:F[3],b:F[4],c:F[5]})}},extraSolid:{getCapsuleTriangles:(c,T)=>{T.push(...exWall)}},houses:new Float32Array([-50,0,-5, -40,8,5])});
+  ch.place(55,9,0,-Math.PI/2); ch.on=true; ch.rotor=1; ch.v=[12,0,0];
+  let hitEx=null; for(let i=0;i<120;i++){if(i%6===0)we.gather(ch,6.5); ch.step(1/120,{go:1},we); if(i%2===0){const b=we.heliHit(ch,1/60); if(b&&!hitEx)hitEx=b}}
+  say(!!hitEx&&hitEx.crashed&&ch.crashed===1&&ch.at[0]<60,'extraSolid building wall (e.g. 0_Town / 0_Home) crashes helicopter cleanly without clipping (x='+ch.at[0].toFixed(2)+')');
+  ch.place(-34,4,0,Math.PI/2); ch.on=true; ch.rotor=1; ch.v=[-12,0,0];
+  let hitHs=null; for(let i=0;i<120;i++){if(i%6===0)we.gather(ch,6.5); ch.step(1/120,{go:1},we); if(i%2===0){const b=we.heliHit(ch,1/60); if(b&&!hitHs)hitHs=b}}
+  say(!!hitHs&&hitHs.crashed&&ch.crashed===1&&ch.at[0]>-40,'instanced neighborhood house AABB crashes helicopter cleanly without clipping (x='+ch.at[0].toFixed(2)+')');
   // 2) Main rotor strike against building wall while hovering nearby
   ch.place(0,10,-7.55,0); ch.on=true; ch.rotor=1; ch.v=[0,0,0]; wc.gather(ch,6.5);
   const hitRot=wc.heliHit(ch,1/60);
