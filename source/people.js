@@ -1,6 +1,7 @@
 // The other visitors: realistic humans from people/, made by humans.py and dressed by wear.js. The closet also prepares likely choices in the background.
 // They walk and run with the recorded steps of real people. crowd.js adds and removes them and says where everybody is. The model looks along +z, so it stands turned around in here.
 import * as THREE from 'three';
+import * as bubble from './bubble.js';
 import * as files from './files.js';
 import * as wear from './wear.js';
 import * as hand from './hand.js';
@@ -46,6 +47,10 @@ function gait(h,M){const id=Object.fromEntries(M.bones.map((b,i)=>[b[0],i])), up
   return {id,up,rest,axis,swing,sit,seated,walk:take(M.moves.walk),run:take(M.moves.run),idle,air,legs}}
 
 let dark=null; function shade(){if(dark)return dark; const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d'), q=g.createRadialGradient(32,32,2,32,32,32); q.addColorStop(0,'rgba(0,0,0,.5)'); q.addColorStop(.5,'rgba(0,0,0,.22)'); q.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=q; g.fillRect(0,0,64,64); const m=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6}); const p=new THREE.PlaneGeometry(.85,.85); p.rotateX(-Math.PI/2); return dark=[p,m]}
+// the three dots over a name while its visitor is typing: one small circle geometry and one material for every dot of every nameplate
+const STILL=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches, qt=Q();
+let dotGeo=null, dotMat=null;
+function dotMesh(){if(!dotGeo){dotGeo=new THREE.CircleGeometry(1,12); dotMat=new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.95,depthWrite:false,fog:false,toneMapped:false})} return new THREE.Mesh(dotGeo,dotMat)}
 // the name over the head
 function label(s,name,on){const c=s.userData.c, g=c.getContext('2d'), F='600 44px Quicksand,system-ui,sans-serif'; g.font=F; const w=Math.min(620,Math.ceil(g.measureText(name).width)+56+(on?46:0)); c.width=w; c.height=76; g.font=F; g.fillStyle=on?'#a3de83':'rgba(6,9,7,.72)'; g.beginPath(); g.roundRect(0,0,w,76,38); g.fill(); g.fillStyle=on?'#0a1406':'#fff'; g.textBaseline='middle'; let x=28;
   if(on){[[0,16],[12,34],[24,22]].forEach(([d,h])=>{g.beginPath(); g.roundRect(x+d,38-h/2,7,h,3.5); g.fill()}); x+=46} g.fillText(name,x,40,w-x-26); s.userData.ratio=w/76; s.material.map?.dispose(); const t=s.material.map=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; s.material.needsUpdate=true}
@@ -108,7 +113,7 @@ function dance(p,id,tilt,spine,k){const b=groove.beat+p.odd*.013, seed=Math.floo
     else{const mine=(Math.floor(b/4)%2?1:-1)===m, hi=.5-.5*Math.cos(b*Math.PI); if(mine)for(const i of [up,...low]){tilt(i,SIDE,(-.45-.35*hi)*g); tilt(i,FRONT,m*(-.35+2.45*hi)*g)} else{tilt(up,FRONT,m*.55*g); for(const i of low){tilt(i,FRONT,-m*.65*g); tilt(i,SIDE,-.5*g)}}}}}}   // the finger that points at the ceiling, the other hand on the hip
 export class Person{
   constructor(look,name,self=false,prepare=null,style=null){const g=this.root=new THREE.Group(); this.prepare=prepare; this.self=self; this.gone=false; this.height=1.75; const [p,q]=shade(); this.blob=new THREE.Mesh(p,q); this.blob.position.y=.02; g.add(this.blob);
-    if(!self){const s=this.tag=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,fog:false,toneMapped:false})); s.userData.c=document.createElement('canvas'); g.add(s); this.say(name,false)}
+    if(!self){const s=this.tag=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,fog:false,toneMapped:false})); s.userData.c=document.createElement('canvas'); g.add(s); this.balloon=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,fog:false,toneMapped:false})); this.balloon.visible=false; this.balloon.layers.set(LAYER); this.balloon.userData={c:null,key:''}; g.add(this.balloon); this.bubbleOn=false; this.bubUntil=0; this.dots=new THREE.Group(); for(let k=0;k<3;k++){const m=dotMesh(); m.position.set((k-1)*.17,.69,.006); m.scale.set(.06,.06,1); this.dots.add(m)} this.dots.visible=false; this.typing=false; this.dotT=0; g.add(this.dots); this.say(name,false)}
     this.t=Math.random()*60; this.odd=Math.random()*7; this.phase=0; this.w=[1,0,0,0,0]; this.chair=null; this.turn=null; this.last=null; this.sp=0; this.look_=0; this.hand=null; this.arm=0; this.lean=0; this.to=V(0,0,0); this.grip=0; this.other=undefined; this.askew=0; this.solo=false; this.all=false; this.pet=null; this.play=null; this.kneel=0; this.blow=this.jolt=this.fall=null; this.flat=[0,0]; this.layer(g); this.wear(look,style)}
   layer(o){o.traverse(x=>x.layers.set(this.self?SELF:LAYER))}
   // change the character, the clothes or the colours. the old ones stay until the new ones are here, and only the last wish counts
@@ -123,6 +128,18 @@ export class Person{
     if(old())return drop(); if(this.prepare){const o=new THREE.Group(); o.add(m); await this.prepare(o)} if(old())return drop(); wear.paint(b,look,wish.style); this.undress(); this.W=bones.map(()=>Q()); this.bones=bones; this.fingers=F; this.bent=[false,false]; this.height=b.h.height; this.b=b; this.mesh=m; this.solo=this.all=false; this.root.add(m)}
   undress(){if(!this.mesh)return; this.root.remove(this.mesh); this.mesh.skeleton.dispose(); this.b.free(); this.mesh=this.b=null}
   say(name,on){if(this.name===name&&this.on===on)return; this.name=name; this.on=on; label(this.tag,name,on)}
+  // a bubble with the newest accepted line from this visitor: literal text wrapped to three lines, personal mentions bold and underlined. one canvas and one texture per person, redrawn only for a new line
+  showBubble(text,names,me,now=performance.now()){const s=this.balloon; if(!s)return; this.bubUntil=now+bubble.LIFE; const key=text+'\u0000'+me+'\u0000'+names.join('\u0001'); if(key===s.userData.key)return; s.userData.key=key;
+    const c=s.userData.c??=document.createElement('canvas'), g=c.getContext('2d'), F='600 38px Quicksand,system-ui,sans-serif', B='700 38px Quicksand,system-ui,sans-serif', pad=26, lh=48, maxW=520, font=h=>h?B:F, measure=(t,h)=>{g.font=font(h); return g.measureText(t).width};
+    const lines=bubble.layout(text,names,me,measure,maxW), widths=lines.map(l=>l.reduce((w,r)=>{g.font=font(r.hot); return w+g.measureText(r.text).width},0));
+    const w=c.width=Math.max(96,Math.ceil(Math.max(0,...widths))+pad*2), h=c.height=lines.length*lh+pad*2+10;
+    g.clearRect(0,0,w,h); g.fillStyle='#fff'; g.beginPath(); g.roundRect(0,0,w,h-10,26); g.fill(); g.beginPath(); g.moveTo(w/2-14,h-12); g.lineTo(w/2+14,h-12); g.lineTo(w/2,h); g.fill(); g.textBaseline='middle'; g.textAlign='left';
+    lines.forEach((l,i)=>{let x=(w-widths[i])/2; const y=pad+lh*i+lh/2; for(const r of l){g.font=font(r.hot); const rw=g.measureText(r.text).width; if(r.hot===2){g.fillStyle='#f3d777'; g.beginPath(); g.roundRect(x-5,y-22,rw+10,44,12); g.fill()} g.fillStyle='#12201a'; g.fillText(r.text,x,y); if(r.hot){g.strokeStyle='#12201a'; g.lineWidth=r.hot===2?4:2; g.beginPath(); g.moveTo(x,y+20); g.lineTo(x+rw,y+20); g.stroke()} x+=rw}});
+    const m=s.material; if(bubble.refit(m.map?.userData.w,m.map?.userData.h,w,h)){m.map?.dispose(); const t=m.map=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.userData.w=w; t.userData.h=h} else m.map.needsUpdate=true; m.needsUpdate=true; s.userData.ratio=w/h}
+  // where the bubble stands this frame: above the name and clear of the typing dots when they show, hidden with the tag, fading at the end. no new texture here
+  bubbleAt(t,now=performance.now()){const s=this.balloon; if(!s)return; const left=this.bubUntil-now, show=this.bubbleOn&&left>0&&t.visible; s.visible=show; if(!show)return; s.material.opacity=STILL||left>=bubble.FADE?1:Math.max(0,left/bubble.FADE); const h=t.scale.y*1.25, lift=this.dots?.visible?t.scale.y*.2:0; s.scale.set(h*s.userData.ratio,h,1); s.position.set(t.position.x,t.position.y+h*1.15+lift,t.position.z)}
+  // the typing dots above the name: three small circles, hidden with the tag, bobbing one after the other. static for reduced motion
+  dotsAt(cam,t,dt){const b=this.dots; if(!b)return; const show=t.visible&&this.typing; b.visible=show; if(!show)return; this.dotT+=dt; const ph=this.dotT*4.6, c=b.children; for(let k=0;k<3;k++){const m=c[k], w=STILL?1:.55+.45*Math.max(0,Math.sin(ph-k*.8)); m.scale.set(.06*w,.06*w,1); m.position.y=.69+(STILL?0:.035*Math.max(0,Math.sin(ph-k*.8)))} b.position.copy(t.position); b.scale.setScalar(t.scale.y); qt.copy(this.root.quaternion).invert().multiply(cam.quaternion); b.quaternion.copy(qt)}
   // where somebody stands and looks. s: x y z in plan metres, yaw and pitch in radians, ground, wet, and seat with its height, the direction of its back rest or null, and desk for the iMacs. returns true when a foot comes down
   pose(dt,s,cam){if(this.seat){this.seat=false; this.lamp(0); this.w=[1,0,0,0,0]; this.mesh.position.set(0,0,0)} const g=this.root, L=this.last, on=s.seat; if(on){if(!L){this.w=[0,0,0,0,1]; this.turn=on.yaw??s.yaw} else if(!this.chair)this.turning=true; this.chair=on} else if(this.w[SIT]<.004)this.chair=null; let dx=0, dy=0; if(L){dx=s.x-L[0]; dy=s.y-L[1]} const go=Math.hypot(dx,dy), far=go>1.5; this.last=[s.x,s.y]; g.position.set(s.x,s.z,-s.y); if(this.solo&&this.blow)g.position.y+=EYES-this.height*.935;   // your eyes have the same height in every body
    
@@ -141,13 +158,13 @@ export class Person{
       this.mesh.visible=seen; if(seen){this.mesh.geometry=this.solo?b.lod[OWN[this.solo][0]]??=only(b,this.solo):b.lod[d<9?0:d<28?1:2]; this.move(b,w,s,d)}}
     // whoever lies on the ground has the shadow and the name above the body, not above the heels
     {const [k,z]=this.flat; this.blob.position.z=-z*k; this.blob.scale.set(1,1,1+1.3*k); if(this.mesh)this.mesh.frustumCulled=!this.fall}
-    if(cam&&this.tag){const t=this.tag; t.visible=d<45&&seen; const q=clamp(d*.026,.115,.62); t.scale.set(q*t.userData.ratio,q,1); t.position.y=this.height+.1+q*.62-(this.b&&this.chair?w[SIT]*(this.b.idle.hips.y-this.chair.h-.09):0)-smooth(0,1,this.kneel)*.62*this.height/1.75-this.flat[0]*(this.height-.5); t.position.z=-this.flat[1]*this.flat[0]}
+    if(cam&&this.tag){const t=this.tag; t.visible=d<45&&seen; const q=clamp(d*.026,.115,.62); t.scale.set(q*t.userData.ratio,q,1); t.position.y=this.height+.1+q*.62-(this.b&&this.chair?w[SIT]*(this.b.idle.hips.y-this.chair.h-.09):0)-smooth(0,1,this.kneel)*.62*this.height/1.75-this.flat[0]*(this.height-.5); t.position.z=-this.flat[1]*this.flat[0]; this.dotsAt(cam,t,dt); this.bubbleAt(t)}
     return foot}
   // side: 0 at the wheel, 1 on the seat beside it. y: how far the head looks to the side. own: no name, because it is you or somebody beside you
   // in a car, which carries the whole body. on two wheels drive.js draws the rider. pose() takes over again after getting out
   ride(dt,car,cam,side=0,y=0,own=false,light=0){const g=this.root, o=car.o, s=SEATS[car.kind]?.hip; g.position.copy(o.position); g.quaternion.copy(o.quaternion); this.t+=dt; this.sp=0; this.last=null; this.turn=null; this.look_=mix(this.look_,clamp(y,-1.2,1.2),1-Math.exp(-dt*9)); this.arm=0; this.kneel=0; this.flat=[0,0]; this.blob.visible=false; const d=v.copy(cam.position).sub(g.position).length();
     if(this.b){const m=this.mesh; m.visible=!!s&&d<40; if(m.visible){m.geometry=this.solo?this.b.lod[OWN[this.solo][0]]??=only(this.b,this.solo):this.b.lod[d<3?0:d<9?1:2]; m.position.set(...seatAt(s,side)); this.car=car; this.side=side; this.lamp(light); this.seat=true; this.chair=null; this.w=[0,0,0,0,0]; this.move(this.b,this.w,{pitch:0},d)}}
-    const t=this.tag; if(!t)return; t.visible=d<90&&!own; const q=clamp(d*.026,.115,.9); t.scale.set(q*t.userData.ratio,q,1); t.position.y=(car.r.s.two?1.85:1.5)+.1+q*(side?1.75:.62); t.position.z=0}
+    const t=this.tag; if(!t)return; t.visible=d<90&&!own; const q=clamp(d*.026,.115,.9); t.scale.set(q*t.userData.ratio,q,1); t.position.y=(car.r.s.two?1.85:1.5)+.1+q*(side?1.75:.62); t.position.z=0; this.dotsAt(cam,t,dt); this.bubbleAt(t)}
   // the light inside a car at night. it shines only on whoever sits there
   lamp(k){if(this.b)for(const m of this.b.materials)m.emissive?.setScalar(k)}
   move(b,w,s,d){const {W,bones}=this, id=b.id, N=bones.length, t=this.t; let sum=0; hipA.set(0,0,0); for(let i=0;i<N;i++)W[i].set(0,0,0,0);
@@ -170,5 +187,5 @@ export class Person{
     bones[0].position.copy(hipA); for(let i=0;i<N;i++){const p=b.up[i]; if(p<0)bones[i].quaternion.copy(W[i]); else bones[i].quaternion.copy(qc.copy(W[p]).conjugate().multiply(W[i]))}}
   // of yourself, show only one part of OWN, on a layer that no mirror sees. or all of you like anybody else, while the camera is outside
   alone(yes,all=false){if(yes===this.solo&&all===this.all||!this.mesh)return; this.solo=yes; this.all=all; this.root.traverse(o=>o.layers.set(all?LAYER:SELF)); if(yes)this.mesh.layers.set(ARM)}
-  free(){this.gone=true; this.tag?.material.map.dispose(); this.tag?.material.dispose(); this.undress()}
+  free(){this.gone=true; this.tag?.material.map?.dispose(); this.tag?.material.dispose(); if(this.dots){this.dots.removeFromParent(); this.dots=null} if(this.balloon){this.balloon.material.map?.dispose(); this.balloon.material.dispose(); this.balloon.removeFromParent(); this.balloon=null} this.undress()}
 }
