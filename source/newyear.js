@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import * as files from './files.js';
 import * as sky from './sky.js';
 import * as mix from './mix.js';
-export const T0=Date.UTC(2027,0,1), OVER=Date.UTC(2027,0,2), SHOW=178, TEASE=16;   // Khouribga is at UTC+0 since September 2026. older browsers do not know that, so midnight is a fixed moment. SHOW: seconds of newyear.mp3, TEASE: the short show when you come in
+export const T0=Date.UTC(2027,0,1), OVER=Date.UTC(2027,0,2), SHOW=294, TEASE=20;   // Khouribga is at UTC+0 since September 2026. older browsers do not know that, so midnight is a fixed moment. SHOW: seconds of newyear.mp3, TEASE: the short show when you come in
 const TAU=Math.PI*2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), smooth=t=>t*t*(3-2*t);
 const seed=s=>()=>{s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296};
 const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -16,6 +16,15 @@ let app=null, off=0; const TRY=(()=>{const v=new URLSearchParams(globalThis.loca
 let forced=TRY, held=TRY===null?null:(TRY+Date.now()-T0)/1000; const wrap=x=>((x+2**31)%2**32+2**32)%2**32-2**31;   // the server sends its time without the upper digits
 const clock=()=>{if(held!==null)return T0+held*1000; if(forced!==null)return Date.now()+forced; if(app?.live())off=wrap(app.net.now()-Date.now()%2**32); return Date.now()+off};
 export const since=()=>(clock()-T0)/1000, over=()=>clock()>=OVER;   // seconds after midnight, before it less than 0
+
+// ---------------------------------------------------------------- the light of the fireworks on the campus. it goes into the shader pieces of three.js, like the light in disco.js, so it needs no lamp in the scene
+const G=new Float32Array(8); THREE.ShaderLib.physical.uniforms.uNY={value:G};   // colour and whether there is any, then where it comes from
+THREE.ShaderChunk.lights_physical_pars_fragment+='\nuniform vec4 uNY[2];\n';
+THREE.ShaderChunk.opaque_fragment=`#ifdef STANDARD
+if(uNY[0].w>0.){vec3 nyP=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz, nyN=(vec4(normal,0.)*viewMatrix).xyz; bool nyIn=nyP.y<15.2&&nyP.y>-9.&&nyP.x>0.&&nyP.x<42.&&nyP.z>-19.&&nyP.z<1.2;   // not in the rooms of the school
+  if(!nyIn&&nyP.y>-1.)outgoingLight+=diffuseColor.rgb*uNY[0].rgb*(.12+.88*clamp(dot(nyN,normalize(uNY[1].xyz-nyP)),0.,1.));}
+#endif
+`+THREE.ShaderChunk.opaque_fragment;
 
 // ---------------------------------------------------------------- the tree
 export const TREE={x:-3.7,y:-15,tall:16,r:4.7,low:2.7}, PILES=[[-3.7,-15,1.75],[-5.914,-17.586,.62],[-8.08,-12.104,.62]];   // plan metres. tall is the top of the wall around the roof, RIM in build.py, and the star stands above it. the gifts at the last two places hide where two palms still stop you
@@ -65,8 +74,8 @@ function plantTree(){const g=new THREE.Group(), R=seed(1337), H=TREE.tall, P=[],
     float w=.72+.28*sin(uT*(1.1+2.*fract(look.w*7.3))+look.w*40.); vC=look.rgb*uOn*w*mix(3.4,.9*uOn,big)*min(1.,.25+s/7.);}`)); lights.position.set(TREE.x,0,-TREE.y); lights.renderOrder=4;
   g.position.set(TREE.x,app.floor(TREE.x,TREE.y),-TREE.y); lights.position.y=g.position.y; g.name='newyear'; tree=g; app.sc.add(g,lights)}
 // round points that shine. by day a colour covers the sky behind it, or nobody would see it
-function glowing(uniforms,vertexShader,soft='float e=(1.-r)*(1.-r); vec3 c=vC*(1.6*smoothstep(.42,.1,r)+.55*e);'){return new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,uniforms:{uH:{value:600},uShow:{value:1},...uniforms},vertexShader,fragmentShader:`varying vec3 vC; varying float vA; void main(){float r=length(gl_PointCoord*2.-1.); if(r>1.)discard; ${soft} gl_FragColor=vec4(c,1.);
-  #include <tonemapping_fragment>
+function glowing(uniforms,vertexShader,soft='float e=(1.-r)*(1.-r); vec3 c=vC*(1.6*smoothstep(.42,.1,r)+.55*e);',tone='#include <tonemapping_fragment>',more=''){return new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,uniforms:{uH:{value:600},uShow:{value:1},...uniforms},vertexShader,fragmentShader:`${more}varying vec3 vC; varying float vA; void main(){float r=length(gl_PointCoord*2.-1.); if(r>1.)discard; ${soft} gl_FragColor=vec4(c,1.);
+  ${tone}
   #include <colorspace_fragment>
   gl_FragColor.a=clamp(vA*(1.-smoothstep(.45,1.,r)),0.,1.);}`,userData:{disco:true}})}
 // the small map and the surroundings that shiny things mirror are kept for long, so no light may get into them
@@ -79,38 +88,71 @@ export function block(x,y,z,r){if(!tree)return null; for(const [a,b,c] of PILES)
 export const boxes=(x,z)=>tree?PILES.filter(p=>Math.abs(p[0]-x)<8&&Math.abs(p[1]+z)<8).map(([a,b,c])=>[a-c*.8,-b-c*.8,0,a+c*.8,-b+c*.8,3]):[];   // for the cars
 
 // ---------------------------------------------------------------- the fireworks
-// a shell: when it bursts, where beside the middle of the show, how wide, what kind, two colours. kinds: 0 a ball, 1 a ring, 2 a willow of gold, 3 a palm, 4 a ball that crackles, 5 a ball of two colours
-const COL={red:[1,.13,.1],green:[.2,1,.28],gold:[1,.6,.16],blue:[.18,.42,1],violet:[.7,.22,1],white:[1,.9,.75],cyan:[.15,.9,1],pink:[1,.3,.6],lime:[.55,1,.25]}, HUE=Object.values(COL);
-const RISE=1.5, LIFE=5.4, K=24, FROM=6;   // seconds from the ground to the burst, how long the longest burst lives, how many shells the graphics card knows at once, and the height of the roofs where they start
-function list(from,to,every,s,{high=[32,54],r=[11,17],wide=42}={}){const R=seed(s), A=[]; for(let t=from,i=0;t<to;t+=every(t)*(.7+.6*R()),i++){const kind=[0,5,1,0,4,3,2,5][Math.floor(R()*8)], a=HUE[Math.floor(R()*HUE.length)], b=HUE[Math.floor(R()*HUE.length)]; A.push({t,x:(R()*2-1)*wide,y:R()*34-6,z:high[0]+R()*(high[1]-high[0]),r:(r[0]+R()*(r[1]-r[0]))*(kind===2?1.15:1),kind,a:kind===2?COL.gold:a,b:kind===2?COL.white:kind===4?COL.white:b,s:R()})} return A}
-const fan=(t,n,kind,a,b,z=40,r=10)=>Array.from({length:n},(_,i)=>({t:t+Math.abs(i-(n-1)/2)*.12,x:(i-(n-1)/2)*(76/n),y:8,z:z+5*Math.cos((i-(n-1)/2)/n*3),r,kind,a,b,s:i/n}));
-const sorted=A=>A.sort((p,q)=>p.t-q.t), more=calm?2.2:1;
-// it follows the song: 4 bars of bells, the slow verse, then faster and faster, and the last big chords at 163 seconds
-export const SHELLS=sorted([...fan(.05,5,2,COL.gold,COL.white,46,14),...list(7,46,()=>2.1*more,11),...fan(48,5,0,COL.green,COL.lime),...list(50,85,()=>1.35*more,12),...fan(86.4,5,5,COL.red,COL.green),...list(88,123,()=>1.05*more,13),...fan(124.8,7,1,COL.cyan,COL.blue),...list(127,150,()=>.85*more,14),...list(150,162,()=>.42*more,15,{r:[13,19]}),...fan(163.2,7,2,COL.gold,COL.white,48,15),...fan(165.6,5,4,COL.white,COL.gold,44,15),...fan(168,7,2,COL.gold,COL.white,52,18),...fan(168.7,5,0,COL.green,COL.white,40,13)]);
-export const HELLO=sorted([{t:1.7,x:0,y:0,z:44,r:14,kind:5,a:COL.green,b:COL.gold,s:.2},{t:3.6,x:-24,y:4,z:38,r:12,kind:0,a:COL.red,b:COL.gold,s:.5},{t:4.3,x:22,y:6,z:42,r:12,kind:4,a:COL.blue,b:COL.white,s:.7},{t:6.6,x:-8,y:10,z:50,r:14,kind:1,a:COL.pink,b:COL.violet,s:.1},{t:8.2,x:16,y:0,z:46,r:15,kind:2,a:COL.gold,b:COL.white,s:.4},{t:10,x:-18,y:2,z:43,r:13,kind:5,a:COL.cyan,b:COL.violet,s:.8},...fan(11.6,3,2,COL.gold,COL.white,48,15)]);
-let fire=null, words=null, uA,uB,uC; const spot=new THREE.Vector3(), used=new Int32Array(K).fill(-1);
-function powder(){const n=app.lean?110:230, trail=app.lean?4:6, puffs=5, one=n*trail+puffs+1+12, P=new Float32Array(K*one*3), A=new Float32Array(K*one*4), R=seed(77); let j=0;
+// a shell leaves a mortar on the roof of the school, climbs 300 to 500 metres and bursts. most fly away from you at an angle, so you see them above the school without looking straight up. plan metres
+// t: when it bursts, up: how long it climbs, from: its mortar, x y z: where it bursts, r: how wide, a b: colours, s: chance. kinds: 0 a ball with a heart, 1 a ring around a ball, 2 a willow of gold, 3 a palm, 4 a ball that crackles, 5 two colours, 6 stars that split into four, 7 white stars that flicker. these stay on the roof: 8 a jet of stars, 9 a row of fountains
+const COL={red:[1,.05,.03],green:[.07,1,.12],gold:[1,.52,.1],blue:[.1,.25,1],violet:[.62,.1,1],white:[1,.86,.66],cyan:[.05,.8,1],pink:[1,.12,.5],lime:[.45,1,.08],orange:[1,.27,.03]}, HUE=Object.values(COL);
+export const LIVE=[3.9,3.9,7.4,4.6,4.7,3.9,3.6,5.2,2.6,7.2], LONG=7.4, LEAD=5, ROOF=16.3; export const K=48;   // how long each kind lives, the longest one, the longest climb, how many shells the graphics card knows at once, and the top of the wall around the roof
+const climb=o=>{o.up=2.5+Math.hypot(o.x-o.from[0],o.y-o.from[1],o.z-ROOF)/230; return o}, W0=21.5, beat_=t=>Math.round(t/.3)*.3;   // on the beat of the song
+function shell(R,t,kind,{high=R()<.26,wide=135,big=1}={}){const a=HUE[Math.floor(R()*HUE.length)], b=HUE[Math.floor(R()*HUE.length)], from=[4+34*R(),5+10*R()], x=W0+(R()*2-1)*(high?60:wide), y=high?50+80*R():228+110*R(), z=high?300+70*R():207+80*R(), q=kind===2?1.2:kind===3?1.1:1; return climb({t,x,y,z,from,r:(high?80:78+34*R())*q*big,kind,a:kind===2?COL.gold:kind===7?COL.white:a,b:kind===2?COL.white:kind===4?COL.gold:b,s:R()})}
+function list(from,to,every,s,kinds,o){const R=seed(s), A=[]; for(let t=from;t<to;t+=every*more*(.65+.7*R()))A.push(shell(R,beat_(t)+.02*R(),kinds[Math.floor(R()*kinds.length)],o)); return A}
+// many at once, side by side
+const fan=(t,n,kind,a,b,{z=235,r=82,y=315,w=320,step=.1}={})=>Array.from({length:n},(_,i)=>{const k=n>1?i/(n-1)*2-1:0; return climb({t:t+Math.abs(k)*step*n/2,x:W0+k*w/2,y,z:z+26*(1-k*k),from:[W0+k*17,9],r,kind,a,b,s:(i*.37+.1)%1})});
+// jets of stars from the front of the roof, leaning outwards, and a row of fountains
+const jets=(t,n,a,b,r=46,lean=.55,step=0)=>Array.from({length:n},(_,i)=>{const k=n>1?i/(n-1)*2-1:0; return {t:t+i*step,up:0,x:W0+k*18,y:1.5,z:ROOF,to:[k*lean,1,0],r,kind:8,a:i%2?b:a,b:i%2?a:b,s:(i*.31+.2)%1}});
+const springs=(t,n=1)=>Array.from({length:n},(_,i)=>({t:t+i*6.4,up:0,x:W0,y:1,z:ROOF,to:[0,1,0],r:9,kind:9,a:COL.gold,b:COL.white,s:.5}));
+const sorted=A=>A.sort((p,q)=>p.t-q.t), more=calm?1.8:1, ALL=[0,5,1,0,4,3,2,5,6,7,0];
+// it follows the song, newyear.py: 4 bars of bells, the slow verse, three verses that grow, a quiet one, two big ones, and the last three chords at 278, 281 and 283 seconds
+export const SHELLS=sorted([
+  ...fan(.05,7,2,COL.gold,COL.white,{r:88}),...jets(.05,7,COL.gold,COL.white,52),...springs(.3,6),...fan(4.8,3,5,COL.green,COL.red,{z:215,w:190}),
+  ...list(9.6,46,2.3,11,[2,3,0,7,2,5,1]),...jets(28.8,5,COL.green,COL.white,38),
+  ...fan(48,5,0,COL.green,COL.white),...jets(48,7,COL.green,COL.lime,50),...list(51,84,1.35,12,ALL),...jets(57.6,5,COL.red,COL.gold,42),...jets(67.2,9,COL.blue,COL.cyan,44,.7,.13),...jets(76.8,5,COL.violet,COL.pink,42),
+  ...fan(86.4,5,5,COL.red,COL.green),...jets(86.4,9,COL.red,COL.green,52),...list(89,122,1.1,13,ALL),...jets(96,7,COL.gold,COL.orange,44),...jets(105.6,9,COL.pink,COL.violet,46,.7,.13),...jets(115.2,7,COL.cyan,COL.white,44),
+  ...fan(124.8,7,1,COL.cyan,COL.blue),...jets(124.8,9,COL.blue,COL.cyan,54),...springs(125,5),...list(127.8,160,.95,14,ALL),...jets(134.4,9,COL.lime,COL.gold,46,.7,.13),...jets(144,7,COL.red,COL.white,46),...jets(153.6,9,COL.violet,COL.gold,48,.7,.13),
+  ...fan(163.2,5,2,COL.gold,COL.white,{r:92}),...springs(163.4,5),...list(168,199,2.2,15,[2,7,2,3,7],{big:1.12}),
+  ...fan(201.6,7,4,COL.red,COL.gold),...jets(201.6,9,COL.gold,COL.red,56),...list(204,238,.92,16,ALL),...jets(211.2,9,COL.green,COL.lime,48,.7,.13),...jets(220.8,7,COL.blue,COL.white,48),...jets(230.4,9,COL.orange,COL.pink,50,.7,.13),
+  ...fan(240,7,6,COL.green,COL.white),...jets(240,9,COL.green,COL.white,58),...springs(240.2,6),...list(242.4,262,.72,17,ALL,{big:1.06}),...jets(249.6,9,COL.red,COL.gold,52,.8,.1),...jets(259.2,9,COL.cyan,COL.violet,52,.8,.1),
+  ...list(262,275.6,.36,18,[0,5,4,6,0,3,1],{big:1.1,wide:155}),...jets(268.8,9,COL.gold,COL.white,56),
+  ...fan(278.4,7,2,COL.gold,COL.white,{r:96,w:330}),...jets(278.4,9,COL.gold,COL.white,60),...fan(280.8,7,4,COL.white,COL.gold,{z:225,w:330}),...jets(280.8,9,COL.red,COL.green,60),
+  ...fan(283.2,9,2,COL.gold,COL.white,{z:265,r:112,w:360}),...jets(283.2,9,COL.white,COL.gold,64),...fan(284.4,5,0,COL.green,COL.red,{z:205,r:72,w:250}),...fan(286.2,1,7,COL.white,COL.white,{z:300,r:130})]);
+export const HELLO=(()=>{const R=seed(4), at=(t,kind,x,z,a,b,r=70)=>climb({t,x:W0+x,y:310,z,from:[W0+x*.12,9],r,kind,a,b,s:R()}); return sorted([...jets(.5,5,COL.green,COL.gold,40),at(4.4,5,0,225,COL.green,COL.gold,82),at(6.4,0,-95,205,COL.red,COL.gold),at(7,4,90,215,COL.blue,COL.gold),at(9.2,1,-30,240,COL.pink,COL.violet),at(10.6,6,70,220,COL.lime,COL.white),at(12.2,3,-75,215,COL.orange,COL.gold,80),...jets(14,7,COL.gold,COL.red,46),...fan(14.4,3,2,COL.gold,COL.white,{r:88,w:200})])})();
+let fire=null, words=null, uA,uB,uC,uD, ONE=0; const spot=new THREE.Vector3(), used=new Int32Array(K).fill(-1);
+function powder(){const n=app.lean?100:190, trail=app.lean?5:9, puffs=app.lean?2:3, comet=app.lean?18:34, one=n*trail+puffs+1+comet+4, P=new Float32Array(K*one*3), A=new Float32Array(K*one*4), R=seed(77); let j=0;
   for(let k=0;k<K;k++){const put=(x,y,z,lag,rnd,cls)=>{P.set([x,y,z],j*3); A.set([k,lag,rnd,cls],j*4); j++};
-    for(let i=0;i<n;i++){const y=1-2*(i+.5)/n, r=Math.sqrt(1-y*y), a=i*2.39996, q=R(), e=.09, X=r*Math.cos(a)+e*(R()-.5), Y=y+e*(R()-.5), Z=r*Math.sin(a)+e*(R()-.5); for(let l=0;l<trail;l++)put(X,Y,Z,l*5/trail,q,0)}
-    for(let i=0;i<puffs;i++){const a=i/puffs*TAU; put(Math.cos(a)*.5,R()-.5,Math.sin(a)*.5,0,R(),1)} put(0,0,0,0,0,2); for(let i=0;i<12;i++)put(0,0,0,i,R(),3)}
-  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(P,3)); g.setAttribute('a',new THREE.BufferAttribute(A,4)); const four=()=>Array.from({length:K},()=>new THREE.Vector4(0,0,0,99)); uA={value:four()}; uB={value:four()}; uC={value:four()};
-  fire=sized(new THREE.Points(g,glowing({uA,uB,uC,uDay:{value:0},uCalm:{value:calm?1:0}},`attribute vec4 a; uniform vec4 uA[${K}],uB[${K}],uC[${K}]; uniform float uH,uShow,uDay,uCalm; varying vec3 vC; varying float vA;
+    for(let i=0;i<n;i++){const y=1-2*(i+.5)/n, r=Math.sqrt(1-y*y), a=i*2.39996, q=R(), e=.12, X=r*Math.cos(a)+e*(R()-.5), Y=y+e*(R()-.5), Z=r*Math.sin(a)+e*(R()-.5); for(let l=0;l<trail;l++)put(X,Y,Z,l/trail,q,0)}
+    for(let i=0;i<puffs;i++){const a=i/puffs*TAU; put(Math.cos(a)*.5,R()-.5,Math.sin(a)*.5,0,R(),1)} put(0,0,0,0,0,2); for(let i=0;i<comet;i++)put(R()-.5,R()-.5,R()-.5,i/comet,R(),3); put(0,0,0,0,0,4); for(let i=0;i<3;i++)put(R()-.5,R(),R()-.5,0,R(),5)}
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(P,3)); g.setAttribute('a',new THREE.BufferAttribute(A,4)); const four=()=>Array.from({length:K},()=>new THREE.Vector4(0,0,0,99)); uA={value:four()}; uB={value:four()}; uC={value:four()}; uD={value:four()}; ONE=one;
+  fire=sized(new THREE.Points(g,glowing({uA,uB,uC,uD,uDay:{value:0},uCalm:{value:calm?1:0}},`attribute vec4 a; uniform vec4 uA[${K}],uB[${K}],uC[${K}],uD[${K}]; uniform float uH,uShow,uDay,uCalm; varying float vS; varying vec3 vC; varying float vA;
    float hash(float n){return fract(sin(n)*43758.5453);}
-   void main(){int i=int(a.x+.5); vec4 A=uA[i], B=uB[i], C=uC[i]; float age=A.w, kind=floor(C.w), sd=fract(C.w)*50., q=a.z, size=0., lum=0., cover=0.; vec3 p=A.xyz, c=B.rgb;
-    if(a.w<.5){float t=age-a.y*(kind==2.?.085:.045);
-     if(t>0.&&age<${LIFE.toFixed(1)}){vec3 d=position; float v=.88+.24*q, life=2.5+.8*q, g=1.1;
-      if(kind==1.){float w=q*6.28318, y=(hash(sd)-.5)*1.6; vec3 n=normalize(vec3(hash(sd+1.)-.5,.55,y)), u=normalize(cross(n,vec3(0.,0.,1.))); d=u*cos(w)+cross(n,u)*sin(w); v=1.+.05*hash(q*91.);}
-      if(kind==2.){v=.62+.42*q; life=4.1+1.1*q; g=2.;}
-      if(kind==3.){float k=floor(q*13.), y=.15+.8*hash(k+sd), w=k*2.39996+sd; d=normalize(vec3(cos(w)*sqrt(1.-y*y),y,sin(w)*sqrt(1.-y*y))+(position*.035)); v=.45+.65*hash(q*57.); life=3.2;}
-      float far=(1.-exp(-2.1*t))*v; p+=d*B.w*far; p.y-=g*t*t*.9*(1.-.35*smoothstep(2.,5.,t)); float f=clamp(1.-t/life,0.,1.);
-      lum=pow(f,1.2)*(1.-a.y*.17)*step(age,life+.5); size=mix(.6,1.15,f)*(1.-a.y*.1); if(kind==2.)size*=.72;
-      if(kind==5.&&hash(q*13.7)>.5)c=C.rgb; if(kind==0.||kind==1.||kind==4.)c=mix(B.rgb,C.rgb,smoothstep(.35,.7,t/life));
-      if(kind==4.&&uCalm<.5&&t>1.1){float w=hash(floor(age*15.)+q*317.); lum*=.35+2.2*step(.72,w);}
-      c=mix(c,vec3(1.,.95,.85),exp(-t*4.5)*.85); lum*=3.*mix(.4,1.,smoothstep(.0,.5,t)); cover=lum*uDay*.8;}
-    }else if(a.w<1.5){if(age>.15&&age<${LIFE.toFixed(1)}){float f=age/${LIFE.toFixed(1)}; p+=position*B.w*(.5+.5*f)+vec3(age*1.1,-.5*age,0.); size=B.w*(.75+.7*f); float s=smoothstep(.0,.12,f)*pow(1.-f,1.4); c=mix(B.rgb*.05,vec3(.82,.83,.86),uDay); lum=s*mix(.09,.24,uDay); cover=s*mix(.0,.26,uDay);}
-    }else if(a.w<2.5){if(age>0.&&age<1.4){size=B.w*2.6; lum=.34*smoothstep(0.,.09,age)*pow(1.-age/1.4,2.)*(1.-.6*uDay)*(1.-.5*uCalm); c=mix(c,vec3(1.,.9,.7),.4);}
-    }else{float t=age-a.y*.035; if(t<0.&&t>-${RISE.toFixed(1)}){float f=1.+t/${RISE.toFixed(1)}, h=1.-(1.-f)*(1.-f); p.y=mix(${FROM.toFixed(1)},A.y,h); p.x+=sin(f*5.+sd)*.35*(1.-f); size=.5*(1.-a.y*.06); lum=(1.-a.y*.08)*1.6*smoothstep(0.,.1,f); c=vec3(1.,.72,.36); cover=lum*uDay*.6;}}
-    vec4 m=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; float s=size*uH*projectionMatrix[1][1]*.5/max(.5,-m.z); gl_PointSize=lum>0.004?uShow*clamp(s,1.6,900.):0.; if(lum<=.004)gl_Position=vec4(2.,2.,2.,1.); vC=c*lum*min(1.,.3+s/3.); vA=cover*min(1.,s/2.);}`))); fire.renderOrder=5; fire.visible=false; app.sc.add(fire);
+   void main(){int i=int(a.x+.5); vec4 A=uA[i], B=uB[i], C=uC[i], D=uD[i]; float age=A.w, kind=floor(C.w), sd=fract(C.w)*50., q=a.z, size=0., lum=0., cover=0., big=B.w/14.; vec3 p=A.xyz, c=B.rgb; vS=a.w<.5||a.w>2.5&&a.w<3.5?0.:1.;
+    if(a.w<.5){float t=age-a.y*(kind==2.?.62:kind==3.?.5:kind==9.?.1:kind==7.?.12:.3);
+     if(t>0.&&age<${LONG.toFixed(1)}){vec3 d=position; float v=.9+.2*q, life=2.6+.9*q, g=2.6;
+      if(kind==9.){   // a row of fountains along the roof
+       float n=floor(q*9.), k=hash(q*77.+n), T=1.25+.35*k, u=mod(t+k*T*3.,T), w=hash(q*31.)*6.28318, e=.25+1.5*hash(q*13.); p.x+=(n-4.)*4.6+cos(w)*e*u; p.z+=sin(w)*e*u; p.y+=(17.+6.*k)*u-9.6*u*u; float f=1.-u/T;
+       lum=(.5+f)*step(a.y,.99)*smoothstep(0.,.6,age)*(1.-smoothstep(6.3,7.2,age))*(.55+.9*hash(floor(age*24.)+q*517.))*(1.-a.y*.6); size=.5*(.5+.5*f)*(1.-a.y*.5); c=mix(c,C.rgb,f*.7); cover=lum*uDay*.8;
+      }else if(kind==8.){   // a jet of stars from the roof
+       vec3 u=normalize(D.xyz), e=(position*.16+u)*(.42+.62*q)*.6; float T=1.5+.9*q, f=clamp(1.-t/T,0.,1.); p+=e*B.w*(1.-exp(-2.*t)); p.y-=3.2*t*t; lum=pow(f,.8)*(1.-a.y*.75)*2.6; size=.95*(1.-a.y*.6)*(.5+.5*f); c=mix(c,C.rgb,step(.55,hash(q*19.))); c=mix(c,vec3(1.,.9,.7),exp(-t*5.)*.8); cover=lum*uDay*.7;
+      }else{
+      if(kind==1.){if(q<.42){float w=q*14.96, y=(hash(sd)-.5)*1.6; vec3 n=normalize(vec3(hash(sd+1.)-.5,.7,y)), u=normalize(cross(n,vec3(0.,0.,1.))); d=u*cos(w)+cross(n,u)*sin(w); v=1.12+.03*hash(q*91.);} else {v*=.52; c=C.rgb;}}
+      if(kind==2.){v=.55+.5*q; life=5.2+1.6*q; g=5.2;}
+      if(kind==3.){float k=floor(q*11.), y=.1+.85*hash(k+sd), w=k*2.39996+sd; d=normalize(vec3(cos(w)*sqrt(1.-y*y),y,sin(w)*sqrt(1.-y*y))+position*.045); v=.5+.62*hash(q*57.); life=3.6; g=4.6;}
+      if(kind==7.){v=.5+.55*q; life=3.8+1.2*q; g=2.;}
+      float far=(1.-exp(-2.3*t))*v; p+=d*B.w*far; p.y-=g*t*t*(1.-.32*smoothstep(2.,6.,t)); float f=clamp(1.-t/life,0.,1.);
+      if(kind==6.&&t>1.05){float u=t-1.05, m=floor(hash(q*41.)*4.)*1.5708+.785; vec3 n=normalize(cross(d,vec3(.3,1.,.2))); p+=(n*cos(m)+cross(d,n)*sin(m))*B.w*.36*(1.-exp(-3.*u)); lum=.7*exp(-u*7.); c=mix(c,C.rgb,smoothstep(0.,.25,u));}
+      lum+=pow(f,.7)*(a.y<.02?1.:.62*(1.-a.y*.9))*step(age,life+.6); size=mix(.34,.6,f)*(1.-a.y*.55)*big; if(kind==2.){size*=.62; lum*=.55+.75*hash(floor(age*18.)+q*97.+a.y*13.);}
+      if(kind==5.&&hash(q*13.7)>.5)c=C.rgb; if(kind==0.){if(q<.3){p=A.xyz+(p-A.xyz)*.42; c=C.rgb;} else c=mix(B.rgb,C.rgb,smoothstep(.45,.75,t/life)*step(.4,hash(sd)));}
+      if(kind==4.){c=mix(c,C.rgb,smoothstep(.3,.5,t/life)); if(uCalm<.5&&t>1.2){float w=hash(floor(age*17.)+q*317.); lum*=.25+3.2*step(.74,w); size*=1.+.6*step(.74,w);}}
+      if(kind==7.){float w=uCalm>.5?.6:step(.62,hash(floor(age*9.+q*7.)+q*211.)); lum*=t<.7?1.:.12+2.2*w;}
+      c=mix(c,vec3(1.,.93,.8),exp(-t*6.)*.9); lum*=2.3*mix(.45,1.,smoothstep(0.,.7,t)); cover=lum*uDay*.8;}}
+    }else if(a.w<1.5){if(kind<8.&&age>.15&&age<${LONG.toFixed(1)}){float f=age/${LONG.toFixed(1)}; p+=position*B.w*(.6+.6*f)+vec3(age*3.2,-1.2*age,0.); size=B.w*(1.1+.9*f); float s=smoothstep(.0,.1,f)*pow(1.-f,1.3); c=mix(mix(B.rgb,C.rgb,.4)*.16*exp(-age*1.1)+vec3(.02,.019,.022),vec3(.82,.83,.86),uDay); lum=s*mix(.42,.24,uDay); cover=s*mix(.1,.26,uDay);}
+    }else if(a.w<2.5){if(kind<8.&&age>0.&&age<1.6){size=B.w*mix(1.1,3.2,smoothstep(0.,.35,age)); lum=(1.1*exp(-age*13.)+.3*exp(-age*2.4))*smoothstep(0.,.05,age)*smoothstep(1.6,1.,age)*(1.-.6*uDay)*(1.-.6*uCalm); c=mix(mix(c,C.rgb,.3),vec3(1.,.9,.72),.1+.8*exp(-age*11.));}
+    }else if(kind>7.5){
+    }else if(a.w<3.5){   // the way up: a bright head and a long tail of sparks that fall behind
+     float w=a.y*.5, t=age-w, rise=D.w; if(t<0.&&t>-rise){float f=1.+t/rise, h=1.-(1.-f)*(1.-f); p=vec3(mix(D.xz,A.xz,f),mix(D.y,A.y,h)).xzy; p+=position*vec3(1.,.6,1.)*(w*7.+.25); p.y-=w*w*9.; float gold=.55+.45*step(.4,fract(sd*3.7)); size=mix(3.4,1.5,sqrt(a.y))*(.45+1.1*f); lum=(a.y<.03?3.2:1.7*pow(1.-a.y,1.4)*(.45+.8*hash(floor(age*30.)+q*71.)))*gold*smoothstep(0.,.03,f)*(1.-.55*smoothstep(.75,1.,f)); c=mix(vec3(1.,.5,.14),vec3(1.,.85,.55),step(a.y,.05)); cover=lum*uDay*.7;}
+    }else{float t=age+D.w; p=D.xyz;   // the mortar: a flash, then smoke
+     if(a.w<4.5){if(t>0.&&t<.5){size=15.; lum=1.1*exp(-t*9.)*smoothstep(0.,.03,t)*(1.-.6*uCalm); c=vec3(1.,.62,.26);}}
+     else if(t>0.&&t<4.5){float f=t/4.5; p+=position*vec3(5.,4.,5.)*(.3+f)+vec3(2.6*t,2.2*t*(1.-.4*f),0.); size=7.+14.*f; float s=smoothstep(0.,.08,f)*pow(1.-f,1.6); c=mix(vec3(.05,.045,.045)+vec3(1.,.5,.2)*exp(-t*6.)*.5,vec3(.8),uDay); lum=s*mix(.34,.3,uDay); cover=s*mix(.1,.3,uDay);}}
+    vec4 m=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; gl_Position.z=min(gl_Position.z,gl_Position.w*.99999);   // some burst behind the end of the picture, and still show
+    float s=size*uH*projectionMatrix[1][1]*.5/max(.5,-m.z); gl_PointSize=lum>.004?uShow*clamp(s,1.7,${app.lean?420:760}.):0.; if(lum<=.004)gl_Position=vec4(2.,2.,2.,1.); vC=c*lum*min(1.,.35+s/3.); vA=cover*min(1.,s/2.);}`,'float e=(1.-r)*(1.-r); vec3 c=vC*mix(1.5*smoothstep(.55,.12,r)+.4*e,1.5*e*(.4+.6*e),vS);','gl_FragColor.rgb=1.-exp(-1.1*gl_FragColor.rgb);','varying float vS; '))); fire.renderOrder=5; fire.visible=false; app.sc.add(fire);
   // the numbers of the countdown and the words, made of sparks
   const W=app.lean?900:1700, g2=new THREE.BufferGeometry(); g2.setAttribute('position',new THREE.BufferAttribute(new Float32Array(W*3),3)); const rnd=new Float32Array(W); for(let i=0;i<W;i++)rnd[i]=R(); g2.setAttribute('rnd',new THREE.BufferAttribute(rnd,1));
   words=sized(new THREE.Points(g2,glowing({uO:{value:new THREE.Vector3()},uR:{value:new THREE.Vector3(1,0,0)},uU:{value:new THREE.Vector3(0,1,0)},uT:{value:0},uL:{value:1},uK:{value:1},uDay:{value:0},uCol:{value:new THREE.Color()}},`attribute float rnd; uniform vec3 uO,uR,uU,uCol; uniform float uT,uL,uK,uH,uShow,uDay; varying vec3 vC; varying float vA; void main(){float s=1.-exp(-uT*9.), e=max(0.,uT-uL); vec2 q=position.xy*(s+e*.2*(rnd-.5))*uK; vec3 p=uO+uR*q.x+uU*q.y; p.y-=e*e*(3.+4.*rnd); p+=uU*sin(uT*3.+rnd*30.)*.04;
@@ -121,8 +163,8 @@ const GLYPH={H:'M0 0V6M4 0V6M0 3H4',A:'M0 6 2 0 4 6M.8 3.9H3.2',P:'M0 6V0H2.4A1.
 const drawn=new Map(); function letters(text){if(drawn.has(text))return drawn.get(text); const rows=text.split('\n'), one=rows.length===1, k=one?2:.86, A=[], max=words.geometry.attributes.position.count, line=document.createElementNS('http://www.w3.org/2000/svg','path'); let wide=0;
   for(let step=one?.1:.17;;step*=1.12){A.length=0; rows.forEach((row,j)=>{const w=[...row].reduce((n,c)=>n+(c===' '?2.6:5.5),-1.5); wide=Math.max(wide,w*k); let x=-w/2; for(const c of row){if(c===' '){x+=2.6; continue} for(const d of GLYPH[c].split(/(?=M)/)){line.setAttribute('d',d); const L=line.getTotalLength(), n=Math.max(2,Math.round(L/step)); for(let i=0;i<=n;i++){const q=line.getPointAtLength(L*i/n); A.push((x+q.x)*k,((rows.length-1)*4.1-j*8.2+3-q.y)*k)}} x+=5.5}}); if(A.length/2<=max)break}
   const o={n:A.length/2,p:new Float32Array(A.length/2*3),wide}; for(let i=0;i<o.n;i++){o.p[i*3]=A[i*2]; o.p[i*3+1]=A[i*2+1]} drawn.set(text,o); return o}
-const SAY=[[.7,6.2,'HAPPY\nNEW YEAR\n2027','#ffc34a'],[86.6,4.2,'1337','#7fe06a'],[125.2,4.2,'2027','#59d8ff'],[169.6,6.5,'HAPPY\nNEW YEAR','#ffc34a']];   // when, how long, what, colour
-// the show hangs over the school, or in front of the student residence for whoever is there
+const SAY=[[3.4,6,'HAPPY\nNEW YEAR\n2027','#ffc34a'],[48.3,4.4,'1337','#7fe06a'],[125,4.4,'2027','#59d8ff'],[201.8,4.4,'1337','#7fe06a'],[285,7.6,'HAPPY\nNEW YEAR','#ffc34a']];   // when, how long, what, colour
+// the words hang over the school, or in front of the student residence for whoever is there
 const home=()=>app.cam.position.z>180, middle=()=>home()?spot.set(118,0,392):spot.set(21,0,-8);
 const right=new THREE.Vector3(), up=new THREE.Vector3(), to=new THREE.Vector3(), UP=new THREE.Vector3(0,1,0);
 const sign=()=>{middle(); if(home())spot.y=29; else {spot.y=23.5; spot.z=16} return spot}; let text='';   // the words hang in front of the school, or its red tower cuts them
@@ -130,11 +172,17 @@ const sign=()=>{middle(); if(home())spot.y=29; else {spot.y=23.5; spot.z=16} ret
   if(!now){words.visible=false; text=''; return} const o=letters(now), u=words.material.uniforms; if(text!==now){text=now; const at=words.geometry.attributes.position; at.array.set(o.p); at.clearUpdateRanges(); at.addUpdateRange(0,o.n*3); at.needsUpdate=true; words.geometry.setDrawRange(0,o.n); u.uCol.value.set(hue)}
   const c=app.cam; u.uO.value.copy(sign()); to.subVectors(u.uO.value,c.position); const d=to.length(); to.divideScalar(d); right.crossVectors(to,UP).normalize(); up.crossVectors(right,to); u.uR.value.copy(right); u.uU.value.copy(up); u.uT.value=age; u.uL.value=len; u.uDay.value=sky.now.sun;
   u.uK.value=Math.min(1.25,1.6*d*Math.tan(c.fov*Math.PI/360)*c.aspect/o.wide); words.visible=true}
-// puts the shells that fly now into the graphics card. it works out nothing for a shell that is gone
-let cursor=[0,0]; function shoot(A,t,which){let any=false; let i=cursor[which]; if(i>0&&A[i-1]&&A[i-1].t+LIFE>t)i=0; while(i<A.length&&A[i].t+LIFE<t)i++; cursor[which]=i;
-  for(;i<A.length&&A[i].t-RISE-.5<t;i++){const o=A[i], k=i%K, id=i+which*1000, a=uA.value[k]; if(A[i+K]&&A[i+K].t-RISE<t)continue; if(used[k]!==id){used[k]=id; const m=middle(); a.set(m.x+o.x,o.z,m.z-o.y,0); uB.value[k].set(...o.a,o.r); uC.value[k].set(...o.b,o.kind+.02+o.s*.9); sing(o,t-o.t,a)} a.w=t-o.t; any=true}
-  for(let k=0;k<K;k++)if(used[k]>=0){const id=used[k]-which*1000, o=A[id]; if(id<0||!o||o.t+LIFE<t||o.t-RISE-.5>t){used[k]=-1; uA.value[k].w=99}} return any}
-const still=()=>{fire.visible=false; for(let k=0;k<K;k++)if(used[k]>=0){used[k]=-1; uA.value[k].w=99}};
+// puts the shells that fly now into the graphics card, and adds up their light
+let cursor=[0,0]; function shoot(A,t,which){let top=-1, light=0, R=0,g=0,b=0,X=0,Y=0,Z=0; for(let k=0;k<K;k++)if(used[k]>=0){const o=A[used[k]-which*1000]; if(!o||t>o.t+LIVE[o.kind]||t<o.t-o.up){used[k]=-1; uA.value[k].w=99}}
+  let i=cursor[which]; if(i>0&&A[i-1].t+LONG>t)i=0; while(i<A.length&&A[i].t+LONG<t)i++; cursor[which]=i;
+  for(;i<A.length&&A[i].t-LEAD<t;i++){const o=A[i], id=i+which*1000; if(t<o.t-o.up||t>o.t+LIVE[o.kind])continue; let k=used.indexOf(id);
+    if(k<0){k=used.indexOf(-1); if(k<0)continue; used[k]=id; uA.value[k].set(o.x,o.z,-o.y,0); uB.value[k].set(...o.a,o.r); uC.value[k].set(...o.b,o.kind+.02+o.s*.9); if(o.up)uD.value[k].set(o.from[0],ROOF,-o.from[1],o.up); else uD.value[k].set(...o.to,0); sing(o,t-o.t)}
+    const q=t-o.t; uA.value[k].w=q; top=Math.max(top,k); if(q>0&&q<2.6&&o.kind!==9){const e=(1-Math.exp(-q*16))*Math.exp(-q*2)*(o.kind===8?.35:o.r/70)*(o.up&&o.y<200?1.2:1); light+=e; R+=e*(.35+.65*(o.a[0]*.7+o.b[0]*.3)); g+=e*(.3+.7*(o.a[1]*.7+o.b[1]*.3)); b+=e*(.22+.78*(o.a[2]*.7+o.b[2]*.3)); X+=e*o.x; Y+=e*o.z; Z-=e*o.y}}
+  fire.geometry.setDrawRange(0,(top+1)*ONE); shine(light,R,g,b,X,Y,Z); return top>=0}
+export const light=()=>G[3]?Math.max(G[0],G[1],G[2]):0;
+// soft on purpose, so many bursts become a steady glow and no strobe
+function shine(e,R,g,b,X,Y,Z){if(e<.004||app.under()){G[3]=0; return} const f=(calm?.13:.34)*(1-.85*sky.now.sun)/(1+.45*e); G[0]=R*f; G[1]=g*f; G[2]=b*f; G[3]=1; G[4]=X/e; G[5]=Y/e; G[6]=Z/e}
+const still=()=>{fire.visible=false; G[3]=0; for(let k=0;k<K;k++)if(used[k]>=0){used[k]=-1; uA.value[k].w=99}};
 
 // ---------------------------------------------------------------- the sound. it goes into the desk of sound.js, so its button and its sliders count here too
 const got={}, pull=(name)=>{const c=app.sound.ctx; if(!c)return null; if(!got[name]){got[name]={buf:null}; files.get('audio/'+name).then(b=>c.decodeAudioData(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength))).then(b=>{got[name].buf=b},e=>{console.warn('no '+name,e); setTimeout(()=>{delete got[name]},15e3)})} return got[name].buf};
@@ -143,11 +191,18 @@ function player(name,t,loop){const c=app.sound.ctx, b=pull(name); if(!b||!c||c.s
 function bang(to,t,dur,f,f1,q,v,type='bandpass',att=.004){const c=app.sound.ctx; if(!noise){noise=c.createBuffer(1,c.sampleRate*2,c.sampleRate); const a=noise.getChannelData(0); for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1} const s=c.createBufferSource(), b=c.createBiquadFilter(), g=c.createGain(); s.buffer=noise; s.loop=true; b.type=type; b.Q.value=q; b.frequency.setValueAtTime(f,t); b.frequency.exponentialRampToValueAtTime(f1,t+dur); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v,t+att); g.gain.exponentialRampToValueAtTime(1e-4,t+dur); s.connect(b); b.connect(g); g.connect(to); s.start(t,Math.random()*1.5); s.stop(t+dur+.02)}
 function hum(to,t,dur,f,f1,v,type='sine',att=.004){const c=app.sound.ctx, o=c.createOscillator(), g=c.createGain(); o.type=type; o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(f1,t+dur); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v,t+att); g.gain.exponentialRampToValueAtTime(1e-4,t+dur); o.connect(g); g.connect(to); o.start(t); o.stop(t+dur+.02)}
 const ready=()=>{const S=app.sound, c=S.ctx; if(!c||!S.master||c.state!=='running'||S.quiet)return null; if(!desk||desk.context!==c){desk=c.createGain(); desk.connect(S.master)} return c};
-// one shell: a soft whistle, then the bang, as late as sound needs for the way
-let last=0; function sing(o,t,at){const c=ready(); if(!c||t>.1)return; const p=app.cam.position, d=Math.hypot(at.x-p.x,at.y-p.y,at.z-p.z), v=clamp(60/(d+20),.1,1)*mix.level('things')*(app.out()?.55:.16), n=c.currentTime, w=n+Math.max(0,-t)+d/343; if(v<.004||home()!==at.z>180)return;
-  if(-t>.6&&o.s>.45)hum(desk,n+.1,-t,650+500*o.s,1500+900*o.s,.025*v,'sine',.3); if(w-last<.05)return; last=w; const cut=app.out()?1:.35; hum(desk,w,.55,95,34,1.1*v); bang(desk,w,.75,900*cut,120,.5,1.5*v,'lowpass',.003); bang(desk,w+.03,1.7,320*cut,70,.6,.5*v,'lowpass',.06);
-  if((o.kind===4||o.kind===2)&&app.out())for(let i=0;i<(app.lean?8:16);i++)bang(desk,w+.9+Math.random()*1.5,.03,2500+Math.random()*4000,1800,1.5,.3*v*Math.random(),'bandpass',.001)}
-let told=-99; function beat(n){const c=ready(); if(!c)return; const t=c.currentTime, v=mix.level('things')*(app.out()?1:.6); hum(desk,t,.5,150,52,.75*v); bang(desk,t,.09,1800,600,.8,.5*v); hum(desk,t+.005,n<4?.5:.28,n<4?880:587,n<4?880:587,.10*v,'triangle')}
+// the noises lie one after the other in newyear_fx.mp3, see newyear.py: where each one starts and how long it is
+const FX={boom:[[0,6],[6.2,6],[12.4,6],[18.6,6]],lift:[[24.8,1.6],[26.6,1.6]],whistle:[[28.4,3.4],[32,3.4]],crackle:[[35.6,3],[38.8,3]],jet:[[42,2.2]],spring:[[44.4,6.8]]};
+const vec=new THREE.Vector3(); let muffle=null; const playing=[];
+function fx(kind,x,y,z,wait,v,rate=1){const c=ready(), b=pull('newyear_fx'); if(!c||!b)return; for(let i=playing.length-1;i>=0;i--)if(playing[i]<c.currentTime)playing.splice(i,1); if(playing.length>(app.lean?18:34))return;
+  if(!muffle||muffle.context!==c){muffle=c.createBiquadFilter(); muffle.type='lowpass'; const press=c.createDynamicsCompressor(); press.threshold.value=-15; press.ratio.value=5; press.attack.value=.002; press.release.value=.22; muffle.connect(press); press.connect(desk)}
+  const L=FX[kind], [at,len]=L[Math.floor(Math.random()*L.length)], e=app.cam.matrixWorld.elements, p=app.cam.position; vec.set(x-p.x,y-p.y,z-p.z); const d=vec.length(), pan=(vec.x*e[0]+vec.y*e[1]+vec.z*e[2])/Math.max(d,1)*.75, t=c.currentTime+Math.max(0,wait)+d/343, s=c.createBufferSource(), g=c.createGain(); s.buffer=b; s.playbackRate.value=rate; g.gain.value=v; s.connect(g);   // light is faster than sound, so the bang comes a second after the flash
+  if(c.createStereoPanner){const q=c.createStereoPanner(); q.pan.value=pan; g.connect(q); q.connect(muffle)} else g.connect(muffle); s.start(t,at,len); playing.push(t+len/rate)}
+function sing(o,t){if(t>.15)return; const far=(x,y,z,near)=>clamp(near/(Math.hypot(x-app.cam.position.x,y-app.cam.position.y,z-app.cam.position.z)+near*.4),.08,1), z=-o.y, big=clamp(o.r/75,.6,1.6);
+  if(o.kind===9)return fx('spring',o.x,o.z,z,-t,.32*far(o.x,o.z,z,40)); if(o.kind===8)return o.s<.5&&fx('jet',o.x,o.z,z,-t,.5*far(o.x,o.z,z,60),.9+.25*o.s);
+  if(-t>o.up-.4){fx('lift',o.from[0],ROOF,-o.from[1],-t-o.up,.75*far(o.from[0],ROOF,-o.from[1],70),.9+.2*o.s); if(o.s>.62)fx('whistle',(o.from[0]+o.x)/2,o.z/2,z/2,-t-o.up+.25,.16*far(o.x,o.z/2,z/2,200),.85+.3*o.s)}
+  const v=far(o.x,o.z,z,420); fx('boom',o.x,o.z,z,-t,1.05*v*big**.5,(1.12-.12*o.s)/big**.35); if(o.kind===4||o.kind===2&&o.s>.4||o.kind===7)fx('crackle',o.x,o.z,z,-t+1.15,.5*v,.9+.2*o.s)}
+let told=-99; function beat(n){const c=ready(); if(!c)return; const t=c.currentTime, v=n<4?1.15:.9; hum(desk,t,.5,150,52,.75*v); bang(desk,t,.09,1800,600,.8,.5*v); hum(desk,t+.005,n<4?.5:.28,n<4?880:587,n<4?880:587,.10*v,'triangle')}
 
 // ---------------------------------------------------------------- the line at the top
 let chip=null, face='', big=null, bigger='';
@@ -162,17 +217,18 @@ function label(s){const n=Math.ceil(-s), t=s<0?n>=3600?`${Math.floor(n/3600)}:${
 const eye=new THREE.Vector3(); function seen(){if(!app.out()||app.busy())return false; eye.copy(sign()).project(app.cam); return eye.z<1&&Math.abs(eye.x)<.85&&Math.abs(eye.y)<.8}
 
 // ---------------------------------------------------------------- running it
-let hello=null, minute=false, gone=false, came=false, stray=0;
+let hello=null, asked=0, minute=false, gone=false, came=false, stray=0;
 // you start to walk for the first time. there is a short show for you alone, unless the big one is near
-export function enter(){if(!tree||came)return; came=true; if(TRY!==null&&held!==null){forced=T0+held*1000-Date.now(); held=null} const s=since(); if(s<-TEASE-15||s>SHOW)hello=performance.now()/1000; else if(s<0)app.say('The fireworks start in a moment. Look up at the sky')}
+export function enter(){if(!tree||came)return; came=true; if(TRY!==null&&held!==null){forced=T0+held*1000-Date.now(); held=null} const s=since(); pull('newyear_fx'); if(s<-TEASE-22||s>SHOW)asked=performance.now()/1000; else if(s<0)app.say('The fireworks start in a moment. Look up at the sky')}
 export function update(dt){if(!tree||gone)return; if(over())return end(); const s=since(), n=performance.now()/1000; let t=null, A=null, which=0;
-  if(hello!==null){t=n-hello; if(t>TEASE+3||s>-RISE-1&&s<SHOW){hello=null; t=null} else {A=HELLO; which=1}}
-  if(s>-RISE-1&&s<SHOW+4){t=s; A=SHELLS; which=0}
-  const out=!app.under(); fire.visible=A!==null&&shoot(A,t,which)&&out; if(A===null&&fire.visible!==false)still(); if(A===null)for(let k=0;k<K;k++)if(used[k]>=0){still(); break} fire.material.uniforms.uDay.value=sky.now.sun;
+  if(asked&&(got.newyear_fx?.buf||n-asked>3)){asked=0; hello=n}   // the noises first, but nobody waits long for them
+  if(hello!==null){t=n-hello; if(t>TEASE+4||s>-LEAD-1&&s<SHOW){hello=null; t=null} else {A=HELLO; which=1}}
+  if(s>-LEAD-1&&s<SHOW+4){t=s; A=SHELLS; which=0}
+  const out=!app.under(); if(desk){const T=desk.context.currentTime; muffle?.frequency.setTargetAtTime(app.out()?16000:out?620:220,T,.15); desk.gain.setTargetAtTime(mix.level('things')*(app.out()?1:out?.55:.25),T,.15)} fire.visible=A!==null&&shoot(A,t,which)&&out; if(A===null&&fire.visible!==false)still(); if(A===null)for(let k=0;k<K;k++)if(used[k]>=0){still(); break} fire.material.uniforms.uDay.value=sky.now.sun;
   if(out)write(0); else write(null); label(s);
   if(s>=-10&&s<0){const k=Math.ceil(-s); if(k!==told){told=k; beat(k)}}
   if(!minute&&came&&s>-60&&s<-14){minute=true; app.say(app.out()?'The fireworks start in one minute':'The fireworks start in one minute. Go outside or up to the roof')}
-  if(s>-75&&s<-12&&n-stray>5){stray=n; pull('newyear'); for(let i=1;i<11;i++)letters(String(i)); for(const w of SAY)letters(w[2])}   // everything is there before it is needed
+  if(s>-75&&s<-12&&n-stray>5){stray=n; pull('newyear'); pull('newyear_fx'); for(let i=1;i<11;i++)letters(String(i)); for(const w of SAY)letters(w[2])}   // everything is there before it is needed
   // the song
   if(s>=0&&s<SHOW){if(!song)song=player('newyear',s,false); if(song){const c=app.sound.ctx; if(Math.abs(c.currentTime-song.from-s)>.25){song.stop(.2); song=null} else song.g.setTargetAtTime(app.sound.quiet?0:loud()*open()*.8,c.currentTime,.12)}} else if(song){song.stop(); song=null}
   // the music box beside the tree, and for a moment everywhere when you come in
@@ -180,7 +236,7 @@ export function update(dt){if(!tree||gone)return; if(over())return end(); const 
   if(v>.004){if(!tune)tune=player('newyear_box',first?0:n,true); if(tune){tune.g.setTargetAtTime(app.sound.quiet?0:v*loud(),app.sound.ctx.currentTime,.3); tune.idle=0}} else if(tune&&(tune.idle=(tune.idle??0)+dt)>2){tune.stop(); tune=null} else if(tune)tune.g.setTargetAtTime(0,app.sound.ctx.currentTime,.3);
   // the light of the tree
   const day=sky.now.sun, L=1-day; lights.visible=out; lights.material.uniforms.uT.value=n%1e4; lights.material.uniforms.uOn.value=.2+.8*L; tree.userData.green.emissiveIntensity=.13*L; tree.userData.shine.material.opacity=.42*L; night.value=.5*L; star.userData.gold.emissiveIntensity=.35+1.5*L; star.rotation.y=calm?0:n*.35%TAU}
-function end(){gone=true; for(const o of [tree,lights,fire,words]){app.sc.remove(o); o.traverse(q=>{q.geometry?.dispose(); q.material?.map?.dispose(); q.material?.dispose?.()})} tree=null; for(const [g,i,was] of hidden)g.on[i]=was; hidden=[]; chip.remove(); big.remove(); song?.stop(); tune?.stop(); song=tune=null; app.changed()}
+function end(){gone=true; G[3]=0; for(const o of [tree,lights,fire,words]){app.sc.remove(o); o.traverse(q=>{q.geometry?.dispose(); q.material?.map?.dispose(); q.material?.dispose?.()})} tree=null; for(const [g,i,was] of hidden)g.on[i]=was; hidden=[]; chip.remove(); big.remove(); song?.stop(); tune?.stop(); song=tune=null; app.changed()}
 // a: sc, cam, aniso, lean, lods, floor(x,y), net, live(), sound (S of sound.js), say, out() are you under the sky, under() are you below the ground, busy() does something cover the picture, changed() after the tree went
 export function setup(a){app=a; if(over())return; clear(); plantTree(); sized(lights); powder(); page()}
 export const S={get tree(){return tree},get fire(){return fire},get words(){return words},get text(){return text},get used(){return used},get hello(){return hello},get song(){return song},get tune(){return tune},get hidden(){return hidden.length},go(s){held=null; forced=s===null?null:T0+s*1000-Date.now()},hold(s){held=s}};   // for the tests, seconds after midnight: go lets the clock run from there, hold stops it
