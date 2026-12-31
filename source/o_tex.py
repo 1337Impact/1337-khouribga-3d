@@ -23,7 +23,14 @@ def soil():
     n=512; b=noise(n,1.5,1,40); g=noise(n,.55,10); a=C('a98f68')*(1+.07*g+.08*b)[...,None]; p=noise(n,.2,60,240); m=np.clip((p-1.9)*2,0,1)[...,None]; a=a*(1-m*.4)+C('cdbd9c')*m*.4
     d=noise(n,.35,30,220)+.9*noise(n,1.6,1,14); m=np.clip((d-.9)*1.1,0,.75)[...,None]; a=a*(1-m)+C('87814a')*(.8+.2*g[...,None])*m; save('o_soil',a,84)
 def turf():
-    n=512; g=noise(n,.45,20); b=noise(n,1.3,1,20); a=C('66733a')*(1+.13*g+.1*b)[...,None]; m=np.clip(noise(n,.8,3,160)*.5-.25,0,.6)[...,None]; save('o_turf',a*(1-m)+C('9c8f5a')*(1+.12*g[...,None])*m,84)
+    n=512; g=noise(n,.45,20); b=noise(n,1.3,1,20); y,x=np.mgrid[0:n,0:n]
+    # short blades in three tones of the same palette, laid diagonally, plus dry patches where the ground shows
+    ang=N.random((n,n))*.9-.45; st=np.sin((x*1.0+y*.55)*.55+noise(n,1.1,1,12)*2.2+ang)
+    blade=np.clip(st*1.15+.15,0,1); dark=np.clip(noise(n,.7,12,90)*.5+.5,0,1)
+    a=C('66733a')*(1+.11*g+.08*b)[...,None]; a=a*(.86+.20*blade)[...,None]+C('4f5e30')*(.10*blade*dark)[...,None]
+    m=np.clip(noise(n,.8,3,160)*.5-.25,0,.6)[...,None]; a=a*(1-m)+C('9c8f5a')*(1+.11*g[...,None])*m
+    save('o_turf',a,84)
+    relief('o_turfn',g*.55+blade*.35+b*.2,1.25)
 def grille():
     n=512; y,x=np.mgrid[0:n,0:n]; s=(y%32)/32; f=np.clip(np.minimum(s-.3,1-s)*12,0,1); o=((x//64+(y//32)%2)%2)*.16; a=C('6b4031')*(.72+.35*s+o+.05*noise(n,1))[...,None]; save('o_grille',a*f[...,None]+C('160e0b')*(1-f[...,None]),88)
 def rust():   # weathered steel panels, and the same with star shaped holes that get fewer toward the bottom
@@ -46,7 +53,13 @@ def win():   # one bay of the ribbon windows on the long buildings, 5 m by 1.9 m
     for i in(0,2,3,5): c=i*w//6; a[int(h*.12):int(h*.68),c+12:c+17]=C('3a2a26')
     Image.fromarray((np.clip(a,0,1)*255).astype('uint8')).save(T+'o_win.jpg',quality=86)
 def bark():
-    n=512; g=noise(n,.9,4); y,x=np.mgrid[0:n,0:n]; r=np.sin((x/n*14+.5*noise(n,1.6,1,10))*2*np.pi); save('o_bark',C('7b6a56')*(.85+.16*r+.13*g)[...,None],84)
+    n=512; g=noise(n,.9,4); y,x=np.mgrid[0:n,0:n]
+    # vertical plates: strong ridges, fine furrows and a few knots, with the old colour range
+    r=np.sin((x/n*14+.5*noise(n,1.6,1,10))*2*np.pi); f=np.sin((x/n*46+.8*noise(n,1.2,4,30))*2*np.pi)
+    kx,ky=(.22*n,.55*n); k=np.hypot(((x-kx+n/2)%n-n/2),(y-ky)); knot=np.exp(-(k/(.045*n))**2)
+    h=np.clip(.55+.25*r+.12*f+.10*g,0,1)*(1-.45*knot)
+    a=C('7b6a56')*(.80+.20*r+.10*g+.06*f)[...,None]*(.86+.18*h)[...,None]
+    save('o_bark',a,84); relief('o_barkn',h*1.1+g*.25,1.35)
 def palm():   # rings left by old leaves, with cracks and loose fibre
     n=512; y,x=np.mgrid[0:n,0:n]; g=noise(n,.8,6); wob=noise(n,1.6,1,8); t=(y/n*11+.22*wob+.10*np.sin(x/n*2*np.pi*3))%1; ring=np.clip(np.minimum(t,1-t)*9,0,1); f=np.fft.fft2(N.normal(size=(n,n))); ky,kx=np.meshgrid(np.fft.fftfreq(n)*n,np.fft.fftfreq(n)*n,indexing='ij'); cr=np.fft.ifft2(f*np.exp(-(ky/9)**2-((abs(kx)-34)/18)**2)).real; cr/=cr.std()
     a=C('75675a')*(.68+.20*ring+.13*(t-.5)+.07*g+.07*cr)[...,None]; m=np.clip(-cr-1.3,0,1)[...,None]*.7; save('o_palm',a*(1-m)+C('35291f')*m,84)
