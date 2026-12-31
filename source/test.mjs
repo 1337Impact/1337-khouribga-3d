@@ -47,6 +47,8 @@ const TASKS = {
   'unit:tables': {cmd: ['node', 'test_tables.mjs'], type: 'unit'},
   'unit:staff':  {cmd: ['node', 'test_staff.mjs'], type: 'unit'},
   'unit:ps':     {cmd: ['node', 'test_ps.mjs'], type: 'unit'},
+  'unit:typing': {cmd: ['node', 'test_typing.mjs'], type: 'unit'},
+  'unit:bubbles': {cmd: ['node', 'test_bubbles.mjs'], type: 'unit'},
 
   // Python geometry check (needs out/full.glb)
   'cats:way':    {cmd: [PY, '-I', 'cats_way.py'], type: 'py', needsFull: true},
@@ -112,7 +114,7 @@ const GROUPS = {
   view: ['view'],
   cats: ['cats:way', 'cats:sim', 'unit:pet', 'net:pet'],
   closet: ['closet:ui', 'net:look'],
-  chat: ['unit:chat', 'net:chat'],
+  chat: ['unit:chat', 'unit:typing', 'unit:bubbles', 'net:chat'],
   tabs: ['unit:tabs', 'net:tabs', 'net:window'],
   fair: ['unit:fair', 'unit:door', 'net:fair'],
   lift: ['unit:lift', 'walk:0', 'net:lift'],
@@ -169,7 +171,8 @@ const RULES = [
   [/^source\/test_lost\.js$/, ['lost']],
   [/^source\/test_net\.js$/, ALL_NET_IDS],
   [/^source\/cats_way\.py$/, ['cats:way']],
-  [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff|tables)\.(m?js)$|^source\/test_ps\.mjs$/, []], // covered by always-on unit tests
+  [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff|tables|typing|bubbles)\.(m?js)$|^source\/test_ps\.mjs$/, []],
+  [/^source\/(bubble|typing|presence)\.js$/, ['unit:bubbles', 'unit:typing', 'net:chat']], // covered by always-on unit tests
   [/^source\/test\.mjs$/, []],
 
   // The walk to somebody
@@ -214,7 +217,7 @@ const RULES = [
   [/^source\/view\.js$/, ['view']],
 
   // Multiplayer features
-  [/^source\/(chat|ping)\.js$/, ['net:chat']],
+  [/^source\/(chat|ping)\.js$/, ['unit:typing', 'net:chat']],
   [/^source\/(fair|goals|ground|door)\.(js|json|mjs)$/, ['net:fair', 'net:drive', 'net:go', 'signs']],
   [/^source\/voice\.js$/, ['voice:sim', 'net:voice', 'net:radius']],
   [/^source\/lift\.js$/, ['walk:0', 'drive:routes', 'net:lift']],

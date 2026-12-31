@@ -25,7 +25,7 @@ import {mix,news,knob,atScreen,PRICE,TIME} from './show.js';
 import {WIDE} from './mix.js';
 import {Bank,secret,who,visit,work,played,went,spend,refund,counts,placeAt,inside,ALL,MINUTE,GAP,SAVE,STAY,WALK,MAC_DAY,PAY} from './bank.js';
 import CAT from './items.json';
-const MAX=32, HOME=20, MUTE=20e3, TICK=80, POS=16, GONE=150e3, REACH=WIDE+12, STUN=[{urls:'stun:stun.cloudflare.com:3478'}], DESK=32;
+const MAX=32, HOME=20, MUTE=20e3, TICK=80, POS=16, GONE=150e3, REACH=WIDE+12, STUN=[{urls:'stun:stun.cloudflare.com:3478'}], DESK=32, TYPING_EVERY=1000, TYPING_BURST=6, TYPING_FILL=.0005;
 // HOME: how many of the 32 places one address can take. a school shares one address, so whoever comes after that lands in the next room, and a script cannot fill a room alone. MUTE: how long a line may stay open without a hello
 const ANON=/^user_[a-z]{4}$/, known=n=>Number.isInteger(n)&&n>=0&&n<LOOKS, LETTERS='bcdfghjkmnpqrstvwxz';   // no vowels, so chance spells no rude words. REACH: no voice goes further than WIDE, and news is late, so a little more
 // only words and numbers count: a json object like {"toString":"x"} makes String() throw, and nobody is called [object Object]
@@ -54,7 +54,7 @@ export class JevLimits extends DurableObject{
 }
 
 export class Campus extends DurableObject{
-  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.pets=new Pets(); this.fights=new Fights(); this.boards=new Boards(); this.tables=new Tables(); this.screens=new Couches(); this.beats=null; this.staff=new Staff(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.pending=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null; this.bank=env.DB?new Bank(env.DB):null; this.bans=new Bans(env.DB); this.fair=new Fair(); this.pulled=new WeakMap(); this.greeting=new WeakSet(); this.best=null; this.births={n:60,t:Date.now()}; this.purses=new WeakMap(); this.stays=new WeakMap(); this.chairs();
+  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.pets=new Pets(); this.fights=new Fights(); this.boards=new Boards(); this.tables=new Tables(); this.screens=new Couches(); this.beats=null; this.staff=new Staff(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.pending=new Map(); this.typing=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null; this.bank=env.DB?new Bank(env.DB):null; this.bans=new Bans(env.DB); this.fair=new Fair(); this.pulled=new WeakMap(); this.greeting=new WeakSet(); this.best=null; this.births={n:60,t:Date.now()}; this.purses=new WeakMap(); this.stays=new WeakMap(); this.chairs();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
     // the object sleeps while nobody moves. each socket carries its visitor, so nothing is lost
     this.all=new Map(); for(const ws of ctx.getWebSockets()){const p=ws.deserializeAttachment(); if(p&&p.id!==undefined)this.all.set(ws,p)}   // {born} only: a socket that never said hello is no visitor
@@ -207,6 +207,12 @@ export class Campus extends DurableObject{
     else if(o.t==='play'&&o.do==='aim'){const m=this.tables.aim(p.id,o); if(m)this.near(...m,p.id)}
     else if(o.t==='play'){const now=Date.now(); this.play(o.do==='sit'&&(this.fights.down(p.id,now)||this.hands.busy(p.id,now)||this.pets.has(p.id,now))?[]:o.do==='sit'?this.tables.sit(p.id,p.key,p.name,o.i,o.s,now):o.do==='up'?this.tables.leave(p.id,now):this.tables.hear(p.id,o,now))}
     else if(o.t==='npc')this.npc(o.no===true?this.staff.stop(p.id,Date.now()):this.staff.want(p.id,o.i,o.n,id=>this.spot(id),Date.now()))
+    else if(o.t==='typing'){   // only a start and a stop, never words. one start a second at most, and a burst of changes goes quiet until the bucket fills again
+      if(typeof o.on!=='boolean')return; const now=Date.now(), on=o.on; let b=this.typing.get(ws); if(!b)this.typing.set(ws,b={on:false,t:0,n:TYPING_BURST,at:now});
+      if(on===b.on&&(!on||now-b.t<TYPING_EVERY))return;
+      const n=Math.min(TYPING_BURST,b.n+(now-b.at)*TYPING_FILL)-1; if(n<0)return; b.n=n; b.at=now; b.on=on; b.t=now;
+      this.tell({t:'typing',id:p.id,on},ws)
+    }
     else if(o.t==='chat'){const text=say(o.text); if(text&&this.chatOk(ws))return this.review(ws,p,'chat',text)}
     else if(o.t==='buy')await this.buy(ws,p,o);
     else if(o.t==='dj')await this.dj(p,o);
@@ -265,7 +271,7 @@ export class Campus extends DurableObject{
     }
   }
   drop(ws,code,why){this.left(ws); try{ws.close(code,why)}catch{}}
-  left(ws){const p=this.all.get(ws); this.all.delete(ws); this.moved.delete(ws); this.budget.delete(ws); this.chat.delete(ws); this.pending.delete(ws); if(!p)return; if(p.mac)this.settle(ws,p,'lost'); if(p.bank&&p.label!==login(p))this.label(p).then(()=>this.away(p.bank)); this.away(p.bank); this.hands.left(p.id); this.pets.left(p.id); this.fights.left(p.id); this.fair.left(p.id); this.npc(this.staff.stop(p.id,Date.now())); this.tell({t:'leave',id:p.id}); for(const m of this.cars.left(p.id,Date.now()))this.tell(m); this.chess(this.boards.left(p.id,Date.now())); this.play(this.tables.left(p.id,Date.now())); this.ps(this.screens.left(p.id,Date.now())); if(!this.all.size)this.cars.empty(); this.park()}
+  left(ws){const p=this.all.get(ws), ty=this.typing.get(ws); this.all.delete(ws); this.moved.delete(ws); this.budget.delete(ws); this.chat.delete(ws); this.pending.delete(ws); this.typing.delete(ws); if(!p)return; if(p.mac)this.settle(ws,p,'lost'); if(p.bank&&p.label!==login(p))this.label(p).then(()=>this.away(p.bank)); this.away(p.bank); this.hands.left(p.id); this.pets.left(p.id); this.fights.left(p.id); this.fair.left(p.id); this.npc(this.staff.stop(p.id,Date.now())); if(ty?.on)this.tell({t:'typing',id:p.id,on:false}); this.tell({t:'leave',id:p.id}); for(const m of this.cars.left(p.id,Date.now()))this.tell(m); this.chess(this.boards.left(p.id,Date.now())); this.play(this.tables.left(p.id,Date.now())); this.ps(this.screens.left(p.id,Date.now())); if(!this.all.size)this.cars.empty(); this.park()}
   // ---------------------------------------------------------------- the money, see bank.js. nothing here may ever stop the room, so without the database people still meet
   post(ws,o){try{ws.send(JSON.stringify(o))}catch{}}
   // the wallet of somebody who came in. their page alone hears what the day pays, everybody hears how much they have

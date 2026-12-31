@@ -3,16 +3,23 @@
 // Messages go through server.js via crowd.js and are never stored. Names and text are only ever set as textContent.
 // @ and a name pings somebody, see ping.js. Every message of somebody else rings softly, a ping a little clearer, see note in sound.js.
 import {marks,calls,typing,fits} from './ping.js';
+import {Typer,IDLE} from './typing.js';
 const $=s=>document.querySelector(s), B=document.body.classList, MAX=50;
 let h=null, box=null, log=null, bar=null, input=null, btn=null, badge=null;
 let mobile=false, panelOpen=false, opened=false, back=false, dim=0, unread=0, called=false, away=0, title='';
 let list=null, hits=[], sel=0, spot=null;   // the names under an @: who fits, which one is chosen, and where the @ stands
+const typer=new Typer(); let idle=0;   // idle: the timer that stops the typing dots after IDLE ms without a keystroke
 
 export const on=()=>opened;
 
 function sync(){if(!btn||!input)return; const has=input.value.trim().length>0; bar.classList.toggle('has',has); btn.disabled=!has}
 
 function mark(){if(!badge)return; badge.textContent=unread?unread>99?'99+':String(unread):''; badge.classList.toggle('at',called)}
+
+// the typing dots for the others: only a start and a stop, never the words. at most one message every KEEP ms, and none on focus alone
+function stopTyping(){clearTimeout(idle); idle=0; if(h?.type&&typer.off(performance.now())==='off')h.type(false)}
+function typed(){clearTimeout(idle); idle=0; if(!h?.type)return; const now=performance.now(); if(!input.value.trim()){if(typer.off(now)==='off')h.type(false); return} if(typer.edit(true,now)==='on')h.type(true); idle=setTimeout(()=>{idle=0; if(typer.off(performance.now())==='off')h.type?.(false)},IDLE)}
+export function lost(){clearTimeout(idle); idle=0; typer.reset()}   // the line went: start again cleanly after the reconnect
 
 function bottom(){if(log)log.scrollTop=log.scrollHeight}
 
@@ -49,6 +56,7 @@ export function open(focus=true){
 }
 
 export function close(again=true){
+  stopTyping();
   if(!opened)return false;
   opened=false; shut(); const relock=back; back=false;
   B.remove('chatting'); box.classList.remove('open');
@@ -131,6 +139,7 @@ function choose(e){
 function submit(){
   const text=input.value.trim();
   if(text){
+    stopTyping();
     if(h.live()){h.send(text); input.value=''; shut(); sync()}
     else note('Not connected yet');
   }
@@ -174,11 +183,11 @@ export function init(hooks){
   }
   input.addEventListener('focus',()=>{if(!opened)open(false)});
   input.addEventListener('blur',()=>{if(opened)close(false)});
-  input.addEventListener('input',()=>{sync(); look()});
+  input.addEventListener('input',()=>{sync(); look(); typed()});
   input.addEventListener('click',look);
   input.addEventListener('keyup',e=>{if(/^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key))look()});
   list.addEventListener('pointerdown',e=>e.preventDefault());   // the text field keeps the keyboard
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&away){away=0; document.title=title}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTyping(); else if(away){away=0; document.title=title}});   // a hidden tab stops typing: nobody is writing there
   btn.addEventListener('pointerdown',e=>e.preventDefault());
   btn.onclick=()=>submit();
   bar.addEventListener('pointerdown',e=>{if(e.target===input||e.target===btn||btn.contains(e.target))return; e.preventDefault(); open(true)});
