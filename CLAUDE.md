@@ -45,7 +45,7 @@ Two agents work on this repository. One owns the main building. The other owns t
 **Shared.** Small changes only, after you pull main.
 
 * `source/mats.py`, `source/export.py`, `source/app2.js`, `source/page2.html`, `source/posthog.js`
-* `source/bake.py`, `source/light.py`, `source/page.py`, `source/share.jpg`, `source/pack2.sh`, `source/pics.py`, `source/squeeze.mjs`, `source/files.js`, `source/test.mjs`, `source/perf_ci.mjs`
+* `source/bake.py`, `source/light.py`, `source/page.py`, `source/share.jpg`, `source/pack2.sh`, `source/pics.py`, `source/squeeze.mjs`, `source/files.js`, `source/test.mjs`, `source/test_deploy.js`, `source/perf_ci.mjs`
 * `source/requirements.txt`, `source/package.json`, `source/package-lock.json`
 * `CREDITS.md`, `CLAUDE.md`, `AGENTS.md`, `agent.md`, `docs/PERFORMANCE.md`, `.gitignore`
 
@@ -67,6 +67,7 @@ The sky, the clock and the lamps sit in `sky.js`, the fog distance and the sun t
 * `squeeze.mjs` sorts models into the first pack or the furniture by name. Outside models start with `o_`, `palm`, `tree` or `jet`. Anything else arrives later, and so do the parts `0 Home` and `0 Yard`. Shapes on level `5 Parking` go into a third pack, `park`.
 * The tests open `out/walk2.html`. `T.ready` means you can walk, `T.full` means every picture is there.
 
+* Cloudflare sends the page (`index.html`, status 200) for a file under `/a/` that it does not have, and `_headers` keeps that answer for a year. For a few seconds after a deploy this happens with the new files. So `page.py` asks again for the program and `get` in `files.js` for everything else, at another address (`?` and the time), when the answer is a page. Load every new file through `files.get`. `node test_deploy.js` checks it.
 * A phone has little graphics memory. `card.lean` in `files.js` says when to save it. Load a big picture with `files.best`, so a phone gets the half one. A phone gives the light of the day or of the night back 20 seconds after nobody needs it, see `lights` in `app2.js`. `test_lost.js` fails when a phone holds more than 330 MB.
 * The browser can throw the 3D picture away at any moment. Whatever you draw into a render target yourself is empty afterwards, and a picture whose bitmap you closed cannot come back alone. Fill both again in `webglcontextrestored` in `app2.js`. Wait for `back()` before you use the graphics card outside `render`.
 * Until `simple` in `app2.js` is false, the picture has no mirrors and no surroundings. That ends after the furniture arrives. New shapes go through `warm`, one after the other, so the page keeps moving. Copying a picture from a busy graphics card stops the page, so wait for `files.drained` first.

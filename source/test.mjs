@@ -87,6 +87,7 @@ const TASKS = {
   'talk:phone':   {cmd: ['node', 'test_talk.js', 'phone'], type: 'browser'},
   'watch':        {cmd: ['node', 'test_watch.js'], type: 'browser'},
   'view':         {cmd: ['node', 'test_view.js'], type: 'browser'},
+  'deploy':       {cmd: ['node', 'test_deploy.js'], type: 'browser'},
   'newyear':      {cmd: ['node', 'test_newyear.js'], type: 'browser'},   // temporary, see newyear.js
   'cats:sim':     {cmd: ['node', 'test_cats.js'], type: 'browser'},
   'closet:ui':    {cmd: ['node', 'test_closet.js'], type: 'browser'},
@@ -138,6 +139,7 @@ const GROUPS = {
   npc: ['npc'],
   signs: ['signs'],
   newyear: ['newyear'],
+  deploy: ['deploy'],
   staff: ['unit:staff', 'talk:pc', 'talk:lang', 'talk:phone', 'net:staff'],
   watch: ['watch', 'unit:visitor'],
   net: ALL_NET_IDS,
@@ -168,6 +170,7 @@ const RULES = [
   [/^source\/(lang|darija)\.js$|^functions\/lang\.js$/, ['unit:staff', 'talk:lang', 'talk:phone', 'npc']],
   [/^source\/(test_pong|pong|rally|app2)\.js$|^source\/(page2\.html|test_rally\.mjs)$/, ['pong:ui']],
   [/^source\/(test_signs|signs)\.js$/, ['signs']],
+  [/^source\/(test_deploy|files)\.js$|^source\/(page\.py|page2\.html)$/, ['deploy']],
   [/^source\/(test_newyear|newyear)\.js$|^source\/newyear\.py$|^source\/audio\/newyear/, ['newyear']],
   [/^source\/(test_spot|app2)\.js$/, ['spot']],
   [/^source\/test_cats\.js$/, ['cats:sim']],

@@ -13,11 +13,12 @@ const nap=ms=>new Promise(ok=>setTimeout(ok,ms));
 export async function get(name,tell){
   const s=document.querySelector(`script.pack[data-n="${name}"]`);   // the page in one file, for tests and for a double click
   if(s){const t=atob(s.textContent), b=new Uint8Array(t.length); for(let i=0;i<t.length;i++)b[i]=t.charCodeAt(i); return b}
-  const [url,size]=files[name]; for(let turn=0;;turn++)try{
-    const r=await fetch(url); if(!r.ok)throw new Error(url+' '+r.status); if(!tell||!r.body)return new Uint8Array(await r.arrayBuffer());
+  // right after a deploy a server of Cloudflare can still miss a new file. it then sends the page instead and keeps that for a year, and so does the browser. another address gets the real one
+  const [url,size]=files[name]; let wrong=false; for(let turn=0;;turn++)try{
+    const r=await fetch(wrong?`${url}?${Date.now()}`:url); if(!r.ok)throw new Error(url+' '+r.status); if(/^text\/html/.test(r.headers.get('content-type')))throw wrong=new Error(url+' is not there yet'); if(!tell||!r.body)return new Uint8Array(await r.arrayBuffer());
     const parts=[], from=r.body.getReader(); let n=0; for(;;){const {done,value}=await from.read(); if(done)break; parts.push(value); n+=value.length; tell(Math.min(1,n/size))}
     const b=new Uint8Array(n); n=0; for(const p of parts){b.set(p,n); n+=p.length} return b
-  }catch(e){if(turn===3)throw e; await nap(500*2**turn)}}
+  }catch(e){if(turn===(wrong?5:3))throw e; await nap(500*2**turn)}}
 // the picture that fits this machine
 export const best=name=>get(card.lean&&files[name+'@half']?name+'@half':name);
 export const unzip=async b=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
