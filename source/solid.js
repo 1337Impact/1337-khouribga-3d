@@ -1,10 +1,12 @@
 // What you bump into. three.js brings an Octree for this, but it copies every long wall into thousands of small boxes: ten seconds and more than a gigabyte here.
 // This is a tree over the triangles themselves. It is ready in a few milliseconds, and the bump itself is still worked out by three.js, so walking feels the same.
-import {Ray,Vector3} from 'three';
+import {Ray,Triangle,Vector3} from 'three';
 import {Octree} from 'three/examples/jsm/math/Octree.js';
 const LEAF=6, line=new Ray(), spot=new Vector3();
 export class Solid extends Octree{
   annex=[];   // more shapes that come and go, with tris and floor like the two below. dorm.js has the inside of the student residence there
+  addMesh(o){const g=o.geometry, P=g.attributes.position, I=g.index, M=o.matrixWorld, n=I?I.count:P.count;
+    for(let i=0;i<n;i+=3){const a=new Vector3().fromBufferAttribute(P,I?I.getX(i):i).applyMatrix4(M), b=new Vector3().fromBufferAttribute(P,I?I.getX(i+1):i+1).applyMatrix4(M), c=new Vector3().fromBufferAttribute(P,I?I.getX(i+2):i+2).applyMatrix4(M); this.addTriangle(new Triangle(a,b,c))}}
   build(){
     const T=this.triangles, n=T.length, B=new Float64Array(n*6), C=new Float64Array(n*3), ids=this.ids=new Uint32Array(n), nodes=new Float64Array(Math.max(1,n*2)*9); let nc=0;
     for(let i=0;i<n;i++){ids[i]=i; const {a,b,c}=T[i], o=i*6, co=i*3;
