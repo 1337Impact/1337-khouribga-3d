@@ -36,6 +36,10 @@ async function visit(browser,phone){
   await page.waitForFunction(()=>T.pong.active()&&!document.pointerLockElement);
   assert.ok(await page.locator('#pingpong .serve').isVisible());
   assert.equal(await page.evaluate(()=>T.paused()),false);
+  assert.ok(await page.evaluate(()=>{
+    const ball=T.sc.getObjectByName('Ping pong ball');
+    return ball.visible&&Math.abs(ball.position.y-ball.geometry.parameters.radius-.76)<.001;
+  }),'the ball rests on the table before the bot serves');
   await shot('ready');
   // Freeze the campus clock and drive the actual match controls deterministically.
   await page.evaluate(()=>{T.pause=true});
