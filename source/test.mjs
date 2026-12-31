@@ -23,7 +23,7 @@ const SOURCE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SOURCE, '..');
 const PY = process.env.PY || (existsSync(path.join(SOURCE, 'v/bin/python')) ? 'v/bin/python' : 'python3');
 
-const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'fight', 'staff', 'play', 'go', 'money', 'ps', 'dj', 'tabs', 'fair', 'window'];
+const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'fight', 'staff', 'play', 'go', 'money', 'ps', 'dj', 'tabs', 'fair', 'window', 'tune'];
 
 // All runnable test tasks.
 const TASKS = {
@@ -47,6 +47,7 @@ const TASKS = {
   'unit:tables': {cmd: ['node', 'test_tables.mjs'], type: 'unit'},
   'unit:staff':  {cmd: ['node', 'test_staff.mjs'], type: 'unit'},
   'unit:ps':     {cmd: ['node', 'test_ps.mjs'], type: 'unit'},
+  'unit:tune':   {cmd: ['node', 'test_tune.mjs'], type: 'unit'},
 
   // Python geometry check (needs out/full.glb)
   'cats:way':    {cmd: [PY, '-I', 'cats_way.py'], type: 'py', needsFull: true},
@@ -130,6 +131,7 @@ const GROUPS = {
   chess: ['unit:chess', 'net:chess'],
   play: ['unit:tables', 'net:play'],
   ps: ['unit:ps', 'ps:pc', 'ps:phone', 'ps:memory', 'net:ps'],
+  tune: ['unit:tune', 'unit:bank', 'net:tune'],
   pet: ['unit:pet', 'cats:sim', 'net:pet'],
   sit: ['mac:pc', 'net:sit'],
   voice: ['voice:sim', 'net:voice', 'net:radius'],
@@ -176,12 +178,14 @@ const RULES = [
   [/^source\/test_cats\.js$/, ['cats:sim']],
   [/^source\/(test_watch|trail|posthog|sit|mac|view|chair|stroke|vend|mix)\.js$/, ['watch']],
   [/^source\/test_closet\.js$/, ['closet:ui']],
-  [/^source\/(ps|tv|gamer|chair|stance|test_ps|games)\.js$|^source\/ps\//, ['ps:pc', 'ps:phone', 'ps:memory', 'net:ps']],
+  [/^source\/(ps|tv|gamer|chair|stance|test_ps|games)\.js$|^source\/ps\//, ['ps:pc', 'ps:phone', 'ps:memory', 'net:ps', 'net:tune']],
+  [/^source\/(tune|jukebox|reel)\.js$/, ['net:tune', 'ps:pc']],
+  [/^source\/(reel|show)\.js$/, ['disco:ui', 'view', 'net:dj', 'net:tune']],
   [/^source\/couch\.js$/, ['ps:pc', 'net:ps']],
   [/^source\/test_lost\.js$/, ['lost']],
   [/^source\/test_net\.js$/, ALL_NET_IDS],
   [/^source\/cats_way\.py$/, ['cats:way']],
-  [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff|tables)\.(m?js)$|^source\/test_ps\.mjs$/, []], // covered by always-on unit tests
+  [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff|tables|tune)\.(m?js)$|^source\/test_ps\.mjs$/, []], // covered by always-on unit tests
   [/^source\/test\.mjs$/, []],
 
   // The walk to somebody

@@ -43,7 +43,7 @@ function start(){
   master=gain(muted?0:.9,lim); N.outGain=gain(1,master); out=filt('lowpass',18000,.3,N.outGain); inn=gain(1,master);
   // the echo of a hard room
   const sr=ctx.sampleRate, ir=ctx.createBuffer(2,Math.floor(1.5*sr),sr); for(let c=0;c<2;c++){const a=low(white(ir.length),3800); for(let i=0;i<a.length;i++)a[i]*=Math.exp(-i/sr*4.6)*Math.min(1,i/200); ir.copyToChannel(level(a,.05),c)} const cv=ctx.createConvolver(); cv.buffer=ir; wet=gain(0); wet.connect(cv); cv.connect(master);
-  voices=gain(mix.level('voices'),master); bus=Object.fromEntries(mix.KINDS.filter(([k])=>k!=='disco').map(([k])=>[k,{out:gain(mix.level(k),out),inn:gain(mix.level(k),inn),wet:gain(mix.level(k),wet)}])); bus.chat={out:gain(mix.level('chat'),master)};   // the chat rings in your ear and not in the room
+  voices=gain(mix.level('voices'),master); bus=Object.fromEntries(mix.KINDS.filter(([k])=>k!=='disco'&&k!=='music').map(([k])=>[k,{out:gain(mix.level(k),out),inn:gain(mix.level(k),inn),wet:gain(mix.level(k),wet)}])); bus.chat={out:gain(mix.level('chat'),master)};   // the chat rings in your ear and not in the room
   N.fan=bed('fan',bus.things.inn); recordings();
   // compressors of fridges and vending machines: mains hum
   N.hum=gain(0,bus.things.inn); for(const [f,v] of [[50,.5],[100,.35],[150,.12],[200,.06]]){const o=ctx.createOscillator(); o.frequency.value=f; o.connect(gain(v,N.hum)); o.start()}
@@ -205,4 +205,4 @@ export function setup(data,dyn,button){
   setTimeout(()=>{if(!ctx)raw??=build()},400)} // ready before the first click, so the click does not stutter
 // what engine.js needs to play the vehicles into the same rooms
 export const kit=()=>ctx&&{ctx,inn:bus.cars.inn,wet:bus.cars.wet,puff,tone,live,bufs};
-export const S={log:{},note,get muted(){return muted},get quiet(){return quiet()},get ctx(){return ctx},get master(){return master},get voices(){return voices},get bus(){return bus},get disco(){return mix.level('disco')},get beds(){return N},get pieces(){return CLIPS.filter(k=>bufs[k]).length}};
+export const S={log:{},note,get muted(){return muted},get quiet(){return quiet()},get ctx(){return ctx},get master(){return master},get voices(){return voices},get bus(){return bus},get disco(){return mix.level('disco')},get music(){return mix.level('music')},get beds(){return N},get pieces(){return CLIPS.filter(k=>bufs[k]).length}};

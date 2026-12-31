@@ -8,7 +8,7 @@ This document covers the Cloudflare Pages and Workers setup, WebRTC TURN relay c
 
 `source/server.js` runs as a standalone Cloudflare Worker (`1337-campus-rooms`, configured in `rooms/wrangler.jsonc`) backed by Durable Objects. Because a Cloudflare Pages site cannot hold stateful rooms directly, `functions/ws.js` proxies visitor WebSocket connections to the Worker.
 
-The server relays visitor positions, door states, elevator floor, vehicle states, chess, pool and babyfoot games, the buttons of a PlayStation game to the other player and to whoever watches in that playground, and WebRTC signaling for voice. It stores the elevator floor, the vehicle positions, and the wallets. The wallets lie in the Cloudflare D1 database `1337-wallets`, those of staging in `1337-wallets-staging`, and those of all test links in `1337-wallets-test`. The table holds a hash of the browser's secret, the balance, how far the tasks are, and the login if the visitor typed one. The server creates and updates the table by itself. It runs on Cloudflare's free plan up to the daily Durable Objects limit—see [Cloudflare Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing). If the server is unreachable, the walkthrough still works in single-player mode.
+The server relays visitor positions, door states, elevator floor, vehicle states, chess, pool and babyfoot games, the buttons of a PlayStation game to the other player and to whoever watches in that playground, which YouTube video plays in a playground, and WebRTC signaling for voice. It stores the elevator floor, the vehicle positions, and the wallets. The wallets lie in the Cloudflare D1 database `1337-wallets`, those of staging in `1337-wallets-staging`, and those of all test links in `1337-wallets-test`. The table holds a hash of the browser's secret, the balance, how far the tasks are, and the login if the visitor typed one. The server creates and updates the table by itself. It runs on Cloudflare's free plan up to the daily Durable Objects limit—see [Cloudflare Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing). If the server is unreachable, the walkthrough still works in single-player mode.
 
 ---
 
@@ -140,6 +140,7 @@ Set `KEY` (your public `phc_...` project token) and `HOST` (your project's regio
 | `computer_opened` | Sitting down at an iMac | |
 | `computer_login` | Logging into an iMac as `guest` | |
 | `playstation_played` | A round on a PlayStation begins | Game, `two` when somebody else plays too |
+| `youtube_played` | Somebody pays for ten minutes of YouTube on a PlayStation | |
 | `vehicle_driven` | First time driving each vehicle type | Vehicle |
 | `vehicle_shared` | First time riding along with somebody in each vehicle type | Vehicle |
 | `voice_on` | Turning the microphone on | |
