@@ -39,6 +39,7 @@ const TASKS = {
   'unit:lift':   {cmd: ['node', 'test_lift.mjs'], type: 'unit'},
   'unit:chat':   {cmd: ['node', 'test_chat.mjs'], type: 'unit'},
   'unit:fleet':  {cmd: ['node', 'test_fleet.mjs'], type: 'unit'},
+  'unit:birds':  {cmd: ['node', 'test_birds.mjs'], type: 'unit'},
   'unit:shake':  {cmd: ['node', 'test_shake.mjs'], type: 'unit'},
   'unit:pet':    {cmd: ['node', 'test_pet.mjs'], type: 'unit'},
   'unit:fight':   {cmd: ['node', 'test_fight.mjs'], type: 'unit'},
@@ -50,6 +51,8 @@ const TASKS = {
 
   // Python geometry check (needs out/full.glb)
   'cats:way':    {cmd: [PY, '-I', 'cats_way.py'], type: 'py', needsFull: true},
+  'birds:way':   {cmd: [PY, '-I', 'birds_way.py'], type: 'py', needsFull: true},
+  'props':       {cmd: ['node', 'check_props.mjs'], type: 'py', needsFull: true},
 
   // Single-page Playwright tests
   'walk:0':       {cmd: ['node', 'test2.js', 'none'], env: {PART: '0/3'}, type: 'browser'},
@@ -100,6 +103,8 @@ const ALL_NET_IDS = NET_PARTS.map(p => `net:${p}`);
 // Shorthand feature aliases for CLI targets (`node test.mjs walk drive chat`).
 const GROUPS = {
   unit: UNIT_IDS,
+  birds: ['unit:birds', 'birds:way'],
+  props: ['props'],
   walk: ['walk:0', 'walk:1', 'walk:2'],
   guide: ['guide:0', 'guide:1', 'guide:2', 'net:go'],
   out: ['out'],
@@ -138,8 +143,10 @@ const GROUPS = {
 // Files that never affect runtime or tests.
 const IGNORED_RE = /^(README\.md|CLAUDE\.md|CREDITS\.md|\.gitignore|docs\/|site\/|plan\/|model\/|\.github\/|source\/out\/)/;
 
-// Files that require a full model/asset rebuild (not just `pack2.sh --page`).
-const FULL_BUILD_RE = /^source\/(build|furn|roof|mk|parking|outside|residence|lamps|mats|export|assets|pics|o_tex|tex\d*)\.py$|^source\/squeeze\.mjs$|^source\/(tex|light|site_plan)\//;
+// Files that require a full model/asset rebuild (not just `pack2.sh --page`): the generator scripts, the Blender library
+// source/lib/lib.blend (export.py instances its meshes), the Cluster-Peripherals import/texture inputs, tex/, light/,
+// site_plan/ and the packing step squeeze.mjs.
+const FULL_BUILD_RE = /^source\/(build|furn|roof|mk|parking|outside|residence|lamps|mats|export|assets|pics|o_tex|p5_tex|tex\d*)\.py$|^source\/squeeze\.mjs$|^source\/lib\/(lib\.blend|import_peripherals\.py)$|^source\/assets\/|^source\/(tex|light|site_plan)\//;
 
 // Ordered file -> impacted test tasks mapping. First matching rules accumulate.
 const RULES = [
@@ -169,22 +176,25 @@ const RULES = [
   [/^source\/test_lost\.js$/, ['lost']],
   [/^source\/test_net\.js$/, ALL_NET_IDS],
   [/^source\/cats_way\.py$/, ['cats:way']],
+  [/^source\/birds\.js$/, ['unit:birds', 'birds:way', 'out']],
+  [/^source\/(birds_way\.py|birds_traj\.mjs)$/, ['birds:way']],
   [/^source\/birds\.js$/, ['out']],
-  [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff|tables)\.(m?js)$|^source\/test_ps\.mjs$/, []], // covered by always-on unit tests
+  [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff|tables|birds)\.(m?js)$|^source\/test_ps\.mjs$/, []], // covered by always-on unit tests
   [/^source\/test\.mjs$/, []],
 
   // The walk to somebody
   [/^source\/(guide|test_guide)\.js$/, ['guide:0', 'guide:1', 'guide:2', 'net:go']],
-  [/^source\/(app2|solid|crowd|signs)\.js$|^source\/(build|furn|roof|parking|outside|residence)\.py$/, ['guide:0', 'guide:1', 'guide:2', 'net:go']],
+  [/^source\/(app2|solid|crowd|signs)\.js$|^source\/(build|furn|roof|parking|outside|residence)\.py$|^source\/lib\/lib\.blend$/, ['guide:0', 'guide:1', 'guide:2', 'net:go']],
 
-  // Indoor geometry & lighting
-  [/^source\/(build|furn|roof|mk|parking|export|mats|assets|tex\d*)\.py$/, ['walk:0', 'walk:1', 'walk:2', 'cats:way', 'drive:routes', 'mac:pc']],
+  // Indoor geometry & lighting (the Blender library source/lib/lib.blend feeds the iMac/keyboard/mouse/office instances)
+  [/^source\/(build|furn|roof|mk|parking|export|mats|assets|p5_tex|tex\d*)\.py$|^source\/lib\/(lib\.blend|import_peripherals\.py)$|^source\/assets\//, ['props', 'birds:way', 'walk:0', 'walk:1', 'walk:2', 'cats:way', 'drive:routes', 'mac:pc']],
   [/^source\/light\/(light|night)_(0|1|2|3|arcade|park)\./, ['walk:0', 'walk:1', 'walk:2']],
 
   // Outside geometry, lighting & textures
-  [/^source\/(outside|residence|lamps|o_tex)\.py$|^source\/site_plan\//, ['out', 'drive:routes', 'view']],
+  [/^source\/(outside|residence|lamps|o_tex)\.py$|^source\/site_plan\//, ['out', 'birds:way', 'drive:routes', 'view']],
   [/^source\/light\/(light|night)_(site|around|town|home|yard)\./, ['out', 'view']],
   [/^source\/tex\/o_/, ['out']],
+  [/^source\/tex\/(kbalu|n_kbalu|kb\.|mouse\.)/, ['props', 'mac:pc', 'walk:0']],
   [/^source\/tex\//, ['walk:0', 'out']],
 
   // Sky, water, foliage, minimap pointer

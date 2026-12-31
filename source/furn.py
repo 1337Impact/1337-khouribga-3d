@@ -47,15 +47,50 @@ for n in('office','bluechair'): LIB[n]=[('office',0,0,0,0,1)]; tpl(n)(lambda:Non
 @tpl('imac')
 def _():
     b(.24,.14,.42,.34,0,.003,'plastic')   # mouse pad
-    for c,pts in(('white',((-.03,.03,.12),(-.09,.02,.13),(-.15,.02,.05),(-.19,.0,.008),(-.2,-.1,.006),(-.17,-.16,.006),(-.2,-.21,.006),(-.24,-.17,.006),(-.21,-.12,.006),(-.17,-.2,.006))),('red',((-.03,-.05,.13),(-.08,-.04,.12),(-.13,0,.075),(-.16,.02,.02),(-.19,.1,.006),(-.23,.19,.006)))):
-        for u,v in zip(pts,pts[1:]): rod(u,v,.0035,c,6)
-    # workstation details (phase 2): power cable, chin vent strip + status LED, keyboard cable
-    for a,b_ in(((-.075,.06,.030),(-.135,.11,.012)),((-.135,.11,.012),(-.150,.205,.004)),((-.150,.205,.004),(-.085,.300,.004))):
-        rod(a,b_,.0042,'black',5)
-    for k in range(5): b(.095,-.075+k*.036,.0985,-.075+k*.036+.022,0.086,0.0975,'gloss')
-    b(.097,-.012,.099,-.006,.012,.018,'led')
-    for a,b_ in(((.320,-.028,.0105),(.335,-.120,.0105)),((.335,-.120,.0105),(.360,-.185,.004))):
-        rod(a,b_,.0032,'black',5)
+    # Phase 5A.1 workstation cabling and ports (replaces the phase-2 floating chin boxes, foot LED and loose cables).
+    #  - power (black, 6 mm): leaves the power port plate on the right side of the back (+y, below the vents), hangs down
+    #    behind the display, lands on the desk behind the stand foot and runs to the back edge of the table;
+    #  - network (black, 4.8 mm): comes through the stand's cable hole, lands behind the foot and runs to the back edge
+    #    on the -y side;
+    #  - keyboard (white, 3.8 mm): leaves the back face of the keyboard at its centre, sweeps around the -y side of the
+    #    foot, runs behind it, crosses under the right side of the display and climbs the curved back shell into the
+    #    USB port plate below the vents (y 0.226, z 0.150), so it visibly connects the keyboard to the computer.
+    # All desk points sit at z = cable radius, stay inside x >= -0.1795 (the table5 back edge is at local x -0.18, the
+    # cable ends are flush with it) and clear of the foot (x -0.109..0.092, |y| <= 0.106), the stand hole (y 0, z 0.12),
+    # the decorations (local x .076...224, |y| >= .115) and each other; checked by check_cables.py.
+    def wire(pts,r,mat):
+        for u,v in zip(pts,pts[1:]): rod(u,v,r,mat,12)   # 12 sides: 30 degree facets stay smooth under the 38 degree sharp-angle rule
+    wire([(0.0262,0.262,0.1500),(0.0210,0.263,0.1475),(0.0120,0.262,0.1350),(0.0000,0.260,0.1120),(-0.0140,0.257,0.0850),(-0.0340,0.252,0.0550),(-0.0600,0.245,0.0280),(-0.0920,0.236,0.0100),(-0.1220,0.226,0.0036),(-0.1460,0.212,0.0032),(-0.1630,0.192,0.0030),(-0.1730,0.168,0.0030),(-0.1780,0.145,0.0030),(-0.1795,0.125,0.0030)],.0030,'black')   # power
+    wire([(-0.062,0.000,0.124),(-0.082,0.000,0.122),(-0.094,0.001,0.111),(-0.102,0.003,0.088),(-0.110,0.005,0.055),(-0.122,0.005,0.026),(-0.140,0.002,0.0080),(-0.160,-0.016,0.0030),(-0.168,-0.050,0.0026),(-0.172,-0.090,0.0026),(-0.176,-0.130,0.0026),(-0.1795,-0.160,0.0026)],.0024,'black')   # network, through the stand hole
+    wire([(0.2585,0.000,0.0070),(0.2500,0.000,0.0062),(0.2410,-0.004,0.0038),(0.2320,-0.016,0.0024),(0.2180,-0.045,0.0019),(0.1960,-0.080,0.0019),(0.1680,-0.106,0.0019),(0.1350,-0.122,0.0019),(0.0950,-0.130,0.0019),(0.0500,-0.133,0.0019),(0.0050,-0.133,0.0019),(-0.0400,-0.131,0.0019),(-0.0800,-0.127,0.0019),(-0.108,-0.120,0.0019),(-0.126,-0.104,0.0019),(-0.134,-0.082,0.0019),(-0.137,-0.052,0.0019),(-0.138,-0.018,0.0019),(-0.138,0.016,0.0019),(-0.136,0.050,0.0019),(-0.133,0.085,0.0019),(-0.127,0.112,0.0019),(-0.112,0.140,0.0019),(-0.092,0.165,0.0019),(-0.066,0.188,0.0019),(-0.036,0.205,0.0019),(-0.006,0.217,0.0019),(0.018,0.224,0.0020),(0.034,0.226,0.0022),(0.0378,0.226,0.0019),(0.0378,0.226,0.0150),(0.0378,0.226,0.0450),(0.0378,0.226,0.0750),(0.0375,0.226,0.0900),(0.0331,0.226,0.1000),(0.0298,0.226,0.1100),(0.0272,0.226,0.1200),(0.0251,0.226,0.1300),(0.0231,0.226,0.1400),(0.0222,0.226,0.1500)],.0019,'white')   # keyboard -> USB port
+    # port plates on the back shell, projected onto the imac mesh 0.6 mm proud and facing -x: power (y .252..272,
+    # z .1444..1554) and USB (y .2196..2326, z .1464..1534), both below the vent banks
+    add([(0.0257,0.25208,0.15542),(0.02848,0.27209,0.15543),(0.02994,0.27208,0.14442),(0.02733,0.25207,0.14441)],[(0,1,2,3)],'black')
+    add([(0.02215,0.21957,0.1534),(0.02361,0.23257,0.1534),(0.02476,0.23257,0.1464),(0.02341,0.21956,0.14639)],[(0,1,2,3)],'black')
+    # soft elliptical contact shadow under the mouse on the pad (alpha gradient texture img:mouseshadow:0:1)
+    UV.setdefault((LV,'img:mouseshadow:0:1'),[]).extend([(0,0),(1,0),(1,1),(0,1)])
+    add([(.255,.197,.0034),(.405,.197,.0034),(.405,.283,.0034),(.255,.283,.0034)],[(0,1,2,3)],'img:mouseshadow:0:1')
+    # Phase 5A rear ventilation: two banks of seven thin dark slots on the lower back, left and right of the stand,
+    # laid on the curved back shell. x(y,z) = C0 + C1*z + C2*y^2 + C3*|y|^2.5 + C4*|y|^3 + C5*z*y^2 + C6*z*|y|^2.5
+    # is a least-squares fit to the imac mesh of lib.blend over y 0.095..0.22, z 0.158..0.205 (max error 0.34 mm, rms
+    # 0.13 mm); the slots sit 0.6 mm proud of it and face -x. They belong to the imac template like the pad and cables.
+    VC=(0.053014,-0.249605,-1.563157,3.907476,-2.001158,6.193774,-8.585889)
+    def back(y,z,off=0.0):
+        a=abs(y); sg=1 if y>=0 else -1
+        x=VC[0]+VC[1]*z+VC[2]*y*y+VC[3]*a**2.5+VC[4]*a**3+VC[5]*z*y*y+VC[6]*z*a**2.5
+        dy=2*VC[2]*y+sg*(2.5*VC[3]*a**1.5+3*VC[4]*a*a)+2*VC[5]*z*y+sg*2.5*VC[6]*z*a**1.5
+        dz=VC[1]+VC[5]*y*y+VC[6]*a**2.5; l=math.sqrt(1+dy*dy+dz*dz)
+        return (x-off/l,y+off*dy/l,z+off*dz/l)
+    for side in(-1,1):
+        for k in range(7):
+            zc=0.168+k*0.0042; vs=[]; fs=[]
+            for i in range(5):
+                y=side*(0.112+i*(0.205-0.112)/4)
+                vs+=[back(y,zc-0.0009,0.0006),back(y,zc+0.0009,0.0006)]
+            for i in range(4):
+                q=(2*i,2*i+2,2*i+3,2*i+1)
+                fs.append(tuple(reversed(q)) if side>0 else q)   # normal -x, seen from behind the iMac
+            add(vs,fs,'black')
 LIB['imac']=[('imac',0,0,0,0,1),('kb',.32,0,0,0,1),('mouse',.33,.24,.003,0,1)]
 @tpl('table5',(.8,3.5,.75))
 def _():
@@ -583,12 +618,12 @@ for k in(1,2,3):
             B(x,y,.8,.8,z,z+.3,'white'); B(x,y,.8,.8,z+2.5,z+2.95,'white'); B(x,y,.84,.84,z+2.42,z+2.5,'glow')
 
 # ---------------------------------------------------------------- clusters
-seats=0
+seats=0; TABLES5=[]   # the real table5 placements (floor, row, i, x, yc, z): the cluster props below reuse them
 for k in(1,2):
     z=Z[k]; LV=f'{k} Stuff'
-    for yc,a,e in((2.05,1,10),(8.5,1,9),(15.45,0,13)):
+    for row,(yc,a,e) in enumerate(((2.05,1,10),(8.5,1,9),(15.45,0,13))):
         for i in range(a,e):
-            x=16.8-i*1.68+.4; put('table5',x,yc,z)
+            x=16.8-i*1.68+.4; put('table5',x,yc,z); TABLES5.append((k,row,i,x,yc,z))
             for q in range(5):
                 y=yc+(q-2)*.69; fwd=q%2==0; seats+=1; put('imac',x+(-.12 if fwd else .12),y,z+.75,0 if fwd else 180); put('office',x+(.68 if fwd else -.68),y+RN.uniform(-.06,.06),z,(180 if fwd else 0)+RN.uniform(-22,22))
             put('tube',x,yc-.9,z+2.45); put('tube',x,yc+.9,z+2.45)
@@ -736,16 +771,17 @@ def _():   # a small city pigeon: body, head, beak, eyes, legs, tail and folded 
     for s in(-1,1): rod((.01,s*.018,.07),(.012,s*.02,0),.003,'steelD',5); rod((.012,s*.02,0),(.026,s*.02,0),.0025,'steelD',5); rod((.012,s*.02,0),(.0,s*.02,0),.0025,'steelD',5)
     sq(-.07,0,.125,.055,.022,.022,'lgrey',.7,.5,10,6); sq(-.10,0,.135,.034,.018,.014,'steelD',.5,.5,8,4)
     for s in(-1,1): sq(-.02,s*.045,.11,.065,.006,.035,'steelD',.6,.3,10,5)
-for fl in (1,2):
-    LV=f'{fl} Stuff'; z2=Z[fl]
-    for k,(yc,a,e) in enumerate(((2.05,10,13),(8.5,9,15),(15.45,13,16))):
-        for i in range(a,e):
-            x0=16.8-i*1.68+.4
-            for q in range(5):
-                y=yc+(q-2)*.69; off=-.50 if q%2==0 else .50
-                if (i+q+k+fl)%3==0: put('cup',x0+off,y+.16,z2+.75)
-                elif (i+q)%4==1: put('notebook',x0+(off*.96),y-.12,z2+.75,0 if q%2==0 else 180)
-                elif (i+2*q+fl)%5==2: put('mug',x0+(off*1.04),y+.10,z2+.75)
+# The cluster props sit on the real table5 placements recorded in TABLES5 (never on guessed indices): every cup, mug and
+# notebook rests on the desk strip between the iMac chin and the keyboard - x0 +.03 on the user side (+x, even q) or -.03
+# for the rotated iMac (odd q) - beside the keyboard, clear of the iMac foot/chin, the keyboard, the mouse and the
+# neighbouring seats. No RN draws here, so the RN stream of the placements above stays exactly as it was.
+for fl,row,i,x0,yc,z2 in TABLES5:
+    LV=f'{fl} Stuff'
+    for q in range(5):
+        y=yc+(q-2)*.69; fwd=q%2==0; ax=x0+(.03 if fwd else -.03)
+        if (i+q+row+fl)%3==0: put('cup',ax,y+(.22 if fwd else -.22),z2+.75)
+        elif (i+q)%4==1: put('notebook',ax,y+(.24 if fwd else -.24),z2+.75,0 if fwd else 180)
+        elif (i+2*q+fl)%5==2: put('mug',ax,y+(-.22 if fwd else .22),z2+.75)
 LV='3 Stuff'; z3=Z[3]
 for x in(2.6,8.2,13.8):
     for y in(16.0,17.62):
@@ -756,8 +792,10 @@ LV='0 Deck'
 for x,y in((8.3,16.0),(10.9,18.4),(13.2,16.9)):
     put(('mug','cup')[int((x+y)*10)%2],x+.12,y+.36,DK+.74,40)
 LV='0 Outside'
-for x,y in((5.7,-8.7),(16.5,-9.5),(27.3,-8.7),(38.1,-9.5)):
-    put('cup',x+.16,y+.10,.74,30)
+# the four terrace tables that carry a cup, at their real centres from oterrace() in outside.py (the chess table
+# 27.3,-8.6 keeps its cup clear of the board at -.36, 0 instead of on the board)
+for x,y,ox,oy in((5.7,-9.5,.16,.10),(16.5,-9.5,.16,.10),(27.3,-8.6,-.36,0),(38.1,-8.6,.16,.10)):
+    put('cup',x+ox,y+oy,.74,30)
 for x,y,r in((6.3,-7.4,60),(6.9,-7.9,200),(16.0,-8.1,120),(26.8,-7.6,300),(28.1,-8.2,10),(37.6,-7.8,170),(38.6,-8.4,250)):
     put('pigeon',x,y,0,r)
 

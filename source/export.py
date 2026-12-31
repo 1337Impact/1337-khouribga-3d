@@ -2,6 +2,7 @@
 # ================================================================ to Blender
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; sc.unit_settings.system='METRIC'; HERE=os.path.dirname(os.path.abspath(__file__))
 lin=lambda c:((c/12.92) if c<=.04045 else ((c+.055)/1.055)**2.4); IM={}
+PBR={'img:kbalu:0:0':(.38,.55),'img:mouse:0:0':(.28,0)}   # phase 5A: (roughness, metallic) for the brushed keyboard housing and the mouse shell
 def image(n):
     if n not in IM: f=f'{HERE}/tex/{n}'; IM[n]=bpy.data.images.load(f+('.png' if os.path.exists(f+'.png') else '.jpg')); IM[n].pack()
     return IM[n]
@@ -18,6 +19,7 @@ def mat(n):
         if em: nt.links.new(t.outputs[0],s.inputs['Emission Color']); s.inputs['Emission Color'].default_value=(1,1,1,1); s.inputs['Emission Strength'].default_value=em; s.inputs['Base Color'].default_value=(.02,.02,.02,1); s.inputs['Roughness'].default_value=.25; pic['emissive']=tx
         else: nt.links.new(t.outputs[0],s.inputs['Base Color']); s.inputs['Base Color'].default_value=(1,1,1,1); pic['map']=tx
         if al=='1': nt.links.new(t.outputs[1],s.inputs['Alpha'])
+    if n in PBR: ro,me=PBR[n]; s.inputs['Roughness'].default_value=ro; s.inputs['Metallic'].default_value=me
     if n=='img:o_bark:0:0' and n not in REL: REL[n]=('o_barkn',1)   # bark from o_tex.py: grain relief
     if n in REL: rn,rs=REL[n]; q=nt.nodes.new('ShaderNodeTexImage'); q.image=image(rn); q.image.colorspace_settings.name='Non-Color'; w=nt.nodes.new('ShaderNodeNormalMap'); w.inputs[0].default_value=rs; nt.links.new(q.outputs[0],w.inputs[1]); nt.links.new(w.outputs[0],s.inputs['Normal']); pic['normal']=rn; (pic.update(bump=float(rs)) if rs!=1 else None)
     if pic: m['pic']=pic

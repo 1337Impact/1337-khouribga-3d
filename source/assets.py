@@ -128,3 +128,7 @@ for n,L in OUTM.items():
         o=len(V); V+=v; F+=[tuple(o+j for j in q) for q in f]; MI+=[i]*len(f); U+=uv or [(0,0)]*sum(map(len,f)); me.materials.append(bpy.data.materials.get(m) or bpy.data.materials.new(m))
     me.from_pydata(V,[],F); me.polygons.foreach_set('material_index',MI); l=me.uv_layers.new(name='UVMap'); l.data.foreach_set('uv',[c for p in U for c in p]); me.use_fake_user=True; me.update()
 bpy.ops.wm.save_as_mainfile(filepath=HERE+'/lib/lib.blend',compress=True)
+# Phase 5A: after rebuilding the library, re-apply the Cluster-Peripherals keyboard and mouse (lib/import_peripherals.py)
+# so a future run of assets.py never silently restores the old BlendSwap peripherals. The script keeps every other mesh.
+if os.path.exists(HERE+'/assets/cluster-peripherals/Cluster-Peripherals.blend'):
+    exec(compile(open(HERE+'/lib/import_peripherals.py').read(),'lib/import_peripherals.py','exec'),{'__file__':HERE+'/lib/import_peripherals.py','__name__':'__main__'})
