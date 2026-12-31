@@ -9,6 +9,7 @@ export async function readRides(X,b){   // X holds the few classes of three.js t
     for(let i=0;i<m.n;i++)for(let k=0;k<3;k++)V[i*3+k]=m.lo[k]+P[i*4+k]/65535*m.size;
     g.setAttribute('position',new X.BufferAttribute(V,3)); at('normal',Int8Array,4,cut(m.nor,m.n,4,'ATTRIBUTES','OCTAHEDRAL')); at('look',Uint8Array,4,cut(m.col,m.n,4,'ATTRIBUTES')); at('skin',Uint8Array,4,cut(m.mat,m.n,4,'ATTRIBUTES'));
     g.setIndex(new X.BufferAttribute(new Uint16Array(cut(m.idx,m.t*3,2,'TRIANGLES')),1)); if(m.far)g.userData.far=new X.BufferAttribute(new Uint16Array(cut(m.far,m.f*3,2,'TRIANGLES')),1); g.computeBoundingSphere(); g.computeBoundingBox(); out[name]=g}
+  if(list.heli_pivots)out.heli_pivots=list.heli_pivots;   // rotor pivots of the Kestrel K2 added by rides_heli.py / rides.mjs
   return out}
 // paint, cloth: colours. emissive: the small light inside, on everything but the paint. lamps.x lights the front, lamps.y the back
 export function rideSkin(X,paint,cloth=0x39424e){
@@ -19,5 +20,5 @@ export function rideSkin(X,paint,cloth=0x39424e){
     s.fragmentShader='varying vec4 vLook; varying vec2 vSkin; varying float vKind; uniform vec3 paint, cloth; uniform vec2 lamps;\n'+s.fragmentShader
       .replace('#include <color_fragment>','vec3 lk=vLook.rgb*vLook.rgb; float kd=floor(vKind+.5); diffuseColor.rgb=kd==1.?paint*lk:kd==4.?cloth*lk*2.:lk;')
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=kd==1.?.26:max(.05,vSkin.x);').replace('#include <metalnessmap_fragment>','float metalnessFactor=kd==1.?.35:vSkin.y;')
-      .replace('#include <emissivemap_fragment>','totalEmissiveRadiance*=kd==1.?vec3(0.):diffuseColor.rgb*(1.-metalnessFactor); if(kd==2.)totalEmissiveRadiance+=vec3(1.,.95,.85)*lamps.x; if(kd==3.)totalEmissiveRadiance+=vec3(1.,.03,.015)*lamps.y;')};
+      .replace('#include <emissivemap_fragment>','totalEmissiveRadiance*=kd==1.||kd==5.?vec3(0.):diffuseColor.rgb*(1.-metalnessFactor); if(kd==2.)totalEmissiveRadiance+=vec3(1.,.95,.85)*lamps.x; if(kd==3.)totalEmissiveRadiance+=vec3(1.,.03,.015)*lamps.y;')};   // kind 5: plain colour, no glow (Kestrel body)
   return m}
