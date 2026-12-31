@@ -47,6 +47,7 @@ const TASKS = {
   'unit:tables': {cmd: ['node', 'test_tables.mjs'], type: 'unit'},
   'unit:staff':  {cmd: ['node', 'test_staff.mjs'], type: 'unit'},
   'unit:ps':     {cmd: ['node', 'test_ps.mjs'], type: 'unit'},
+  'unit:grass':  {cmd: ['node', 'test_grass_core.mjs'], type: 'unit'},   // lawn grass distribution, boundary and spatial grid
 
   // Python geometry check (needs out/full.glb)
   'cats:way':    {cmd: [PY, '-I', 'cats_way.py'], type: 'py', needsFull: true},
@@ -139,7 +140,7 @@ const GROUPS = {
 const IGNORED_RE = /^(README\.md|CLAUDE\.md|CREDITS\.md|\.gitignore|docs\/|site\/|plan\/|model\/|\.github\/|source\/out\/)/;
 
 // Files that require a full model/asset rebuild (not just `pack2.sh --page`).
-const FULL_BUILD_RE = /^source\/(build|furn|roof|mk|parking|outside|residence|lamps|mats|export|assets|pics|o_tex|tex\d*)\.py$|^source\/squeeze\.mjs$|^source\/(tex|light|site_plan)\//;
+const FULL_BUILD_RE = /^source\/(build|furn|roof|mk|parking|outside|residence|lamps|mats|export|assets|pics|o_tex|tex\d*|ao_cache|recovered_assets)\.py$|^source\/squeeze\.mjs$|^source\/assets\/|^source\/(tex|light|site_plan)\//;
 
 // Ordered file -> impacted test tasks mapping. First matching rules accumulate.
 const RULES = [

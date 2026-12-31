@@ -18,9 +18,24 @@ def _():   # the flower beds at the container square
 @tpl('hrose~lo')
 def _(): sq(0,0,.25,.6,.6,.26,'o_core',1,1,6,4); [ocard((.42*math.cos(k*2.4),.42*math.sin(k*2.4),.3+.2*(k%2)),(math.cos(k*2.4)*.5,math.sin(k*2.4)*.5,1),.42,'o_flora') for k in range(8)]
 def hblades(n,L,w):
+    # One original ORN draw per blade. Keep the same base ring and reach.
     for k in range(n):
-        a=k*2.39996; t=.25+.95*((k+.5)/n)**.7; l=L*ORN.uniform(.75,1.1); c,s=math.cos(a),math.sin(a); r=.06+.12*k/n; P_=[(r*c,r*s,0),((r+l*.45*math.sin(t)*.7)*c,(r+l*.45*math.sin(t)*.7)*s,l*.52),((r+l*math.sin(t))*c,(r+l*math.sin(t))*s,l*(.88-.42*t))]
-        vs=[(x-q*s*g,y+q*c*g,z) for (x,y,z),g in zip(P_,(w,w*.9,w*.15)) for q in(-1,1)]; fs=[(0,1,3,2),(2,3,5,4)]; add(vs,fs+[f[::-1] for f in fs],'o_blade' if k%3 else 'o_blade2')
+        a=k*2.39996; t=.25+.95*((k+.5)/n)**.7; l=L*ORN.uniform(.75,1.1); c,s=math.cos(a),math.sin(a); r=.06+.12*k/n
+        count=5 if n>16 else 2
+        vs=[]; fs=[]
+        for j in range(count+1):
+            u=j/count
+            reach=r+l*math.sin(t)*(.19*u+.81*u*u)
+            z=l*(u*(1.29-.12*t)-u*u*(.41+.30*t))
+            lateral=.065*l*math.sin(k*14.07)*u*u
+            angle=a+.64*math.sin(k*7.31)*u
+            width=w*(1-.96*u**1.6)
+            for sign in (-1,1):
+                vs.append((reach*c-lateral*s-sign*width*math.sin(angle),reach*s+lateral*c+sign*width*math.cos(angle),z))
+            if j:
+                i=2*j
+                fs.append((i-2,i-1,i+1,i))
+        add(vs,fs+[f[::-1] for f in fs],'o_blade' if k%3 else 'o_blade2')
 @tpl('hgrass')
 def _(): hblades(64,1.15,.016)
 @tpl('hgrass~lo')
@@ -303,10 +318,16 @@ def hplant():
             for k in range(n):
                 t=(k+.5)/n; s=op.lerp(p,q,t); d=(-(q[1]-p[1])/l,(q[0]-p[0])/l); e=next((g for g in(1.45,-1.45) if oinside((s[0]+d[0]*g,s[1]+d[1]*g),hm.INSIDE)),None)
                 if e: c=(s[0]+d[0]*e,s[1]+d[1]*e); oput('hbush',os_(c),s=ORN.uniform(.95,1.35)) if hfree(c) else None
-    for p in hm.YOUNG: oput('tree',os_(p),s=ORN.uniform(.95,1.5))
-    for p in hm.OLIVE: oput('o_tree' if ORN.random()<.75 else 'o_weep',os_(p),s=ORN.uniform(.55,.85))
+    for p in hm.YOUNG: q=os_(p); oput('treeB' if near_site(q,'ficus_b') else 'tree',q,s=ORN.uniform(.95,1.5))
+    for p in hm.OLIVE:
+        q=os_(p); nm='o_tree' if ORN.random()<.75 else 'o_weep'
+        if nm=='o_tree' and near_site(q,'grove'): nm='o_grove'
+        oput(nm,q,s=ORN.uniform(.55,.85))
     for p in hm.PALMS: oput('palm',os_(p),s=ORN.uniform(.42,.8)); [oput('hgrass',os_((p[0]+ORN.uniform(-1,1),p[1]+ORN.uniform(-1,1))),s=ORN.uniform(.4,.7)) for _ in range(2)]
-    for p in hm.PINES: oput('o_tree' if ORN.random()<.7 else 'o_weep',os_(p),s=ORN.uniform(1.5,2.3))
+    for p in hm.PINES:
+        q=os_(p); nm='o_tree' if ORN.random()<.7 else 'o_weep'
+        if nm=='o_tree' and near_site(q,'grove'): nm='o_grove'
+        oput(nm,q,s=ORN.uniform(1.5,2.3))
     for p in hm.LAMPS: a,b_=min(((a,b_) for L_ in(hm.MED,hm.MEDW) for a,b_ in zip(L_,L_[1:])),key=lambda e:min(math.dist(p,op.lerp(*e,k/8)) for k in range(9))); a,b_=os_(a),os_(b_); oput('o_street',os_(p),rot=math.degrees(math.atan2(b_[1]-a[1],b_[0]-a[0]))+90,s=1.35)
 
 LV='0 Yard'; hground()

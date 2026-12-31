@@ -25,8 +25,13 @@ def save(im,f,**k):
     return f
 def small(im,s): k=min(1,s/max(im.size)); return im.resize((max(1,round(im.width*k)),max(1,round(im.height*k))),Image.LANCZOS)
 HALF={}
+# The recovered vegetation maps are authored at 256-512 px, so the default "nothing smaller than 512" rule would
+# give phones no half variant for them. These exact keys get a half-size variant down to 256 px (128 px for the small
+# normal maps); unrelated and legacy maps keep the default rule.
+VEG_HALF={'o_leafhi','o_leafhin','o_palmbarkhi','o_palmbarkhin','o_ficusbarkhi','o_ficusbarkhin','o_grasscard'}
 def half_path(n,sz,base):
     m=max(sz); s=1280 if n[:6] in('light:','night:') else max(512,m//2)
+    if n in VEG_HALF: s=max(256 if m>=512 else 128,m//2)
     return (f'{base}.half{s}.avif',s) if s<m else (None,0)
 def half(n,im,base,**k):   # nothing gets smaller than 512, and the light keeps a bit more because a whole floor shares one picture
     f,s=half_path(n,im.size,base)
