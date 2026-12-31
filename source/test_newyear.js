@@ -1,0 +1,22 @@
+// node test_newyear.js after bash pack2.sh --page. TEMPORARY, goes away together with newyear.js. Checks the tree, the countdown, the fireworks and that everything ends by itself.
+const {chromium}=require('playwright'), path=require('node:path'); let bad=0; const ok=(what,yes,more='')=>{console.log(`${yes?'ok   ':'FAIL '}${what} ${more}`); if(!yes)bad++};
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required']}); try{
+  const p=await b.newPage({viewport:{width:480,height:300}}), er=[]; p.on('pageerror',e=>er.push(e.message)); p.on('console',m=>{if(/shader|WebGLProgram/i.test(m.text())&&m.type()==='error')er.push(m.text().slice(0,300))});
+  await p.route('http://localhost/**',r=>{const f=new URL(r.request().url()).pathname; return r.fulfill({path:path.join(__dirname,'out/site',f==='/'?'index.html':f)}).catch(()=>r.abort())});
+  await p.goto('http://localhost/?time=00:00&newyear=-4000'); await p.waitForFunction('window.T&&T.ready',null,{timeout:60000});
+  const frames=n=>p.evaluate(n=>new Promise(r=>{const f=()=>n--?requestAnimationFrame(f):r(); f()}),n), at=async(s,n=2)=>{await p.evaluate(s=>T.newyear.S.hold(s),s); await frames(n)}, S=f=>p.evaluate(`(S=>${f})(T.newyear.S)`), chip=()=>p.evaluate(()=>document.querySelector('#ny').textContent);
+  ok('midnight in Khouribga is midnight in UTC',await p.evaluate(()=>T.newyear.T0===Date.parse('2027-01-01T00:00:00Z')));
+  await p.evaluate(()=>{T.Q.refl=false; T.go()}); await frames(3); ok('a short show greets whoever comes in',await S('S.hello!==null')); await p.waitForFunction('T.newyear.S.used.some(i=>i>=1000)',null,{timeout:20000}).then(()=>ok('with fireworks',true),()=>ok('with fireworks',false));
+  // the tree
+  ok('the tree is as high as the wall around the roof, and two palms made room',await p.evaluate(()=>T.newyear.TREE.tall===16&&T.newyear.S.hidden>=2),await S('S.hidden'));
+  const near=await p.evaluate(()=>{T.pause=true; const {x,y}=T.newyear.TREE; let m=9; for(let h=0;h<360;h+=60){const a=h*Math.PI/180; T.put([x+3.4*Math.sin(a),y-3.4*Math.cos(a),0,h]); for(let i=0;i<150;i++)T.step(.01,0,1,false); const q=T.pos(); m=Math.min(m,Math.hypot(q[0]-x,q[1]-y))} T.pause=false; return m}); ok('nobody walks through the trunk or the gifts',near>1.7,near.toFixed(2));
+  // the countdown
+  await p.evaluate(()=>T.put(T.START)); await at(-3725); ok('the line counts down',/1:02:05/.test(await chip()),await chip()); const seen=[]; for(let n=10;n>0;n--){await at(-n+.2); seen.push(await S('S.text'))} ok('ten to one in the sky',seen.join()==='10,9,8,7,6,5,4,3,2,1',seen.join());
+  const big=()=>p.evaluate(()=>{const e=document.querySelector('#ny10'); return e.classList.contains('on')?e.textContent:''}); await p.evaluate(()=>T.put([21.5,-59,0,180,0])); await at(-4.5); ok('whoever looks away gets the number on the screen',await big()==='5',await big()); await p.evaluate(()=>T.put([22,8,0,0,0])); await at(-3.5,4); ok('and whoever is inside too',await big()==='4',await big());
+  // midnight
+  await p.evaluate(()=>T.put([21.5,-59,0,1,12])); await at(1.6,3); ok('at midnight the sky says it',/HAPPY\nNEW YEAR\n2027/.test(await S('S.text'))&&await big()===''); ok('and the fireworks burst',await S('S.fire.visible&&S.used.some(i=>i>=0&&i<1000)')); ok('the line wishes a happy new year',/Happy New Year 2027/.test(await chip()));
+  await p.evaluate(()=>T.newyear.S.go(20)); await p.waitForFunction('T.newyear.S.song',null,{timeout:20000}).then(()=>ok('the song plays, also for somebody who comes later',true),()=>ok('the song plays, also for somebody who comes later',false));
+  const most=await p.evaluate(()=>{const A=T.newyear.SHELLS; let m=0; for(const a of A)m=Math.max(m,A.filter(o=>o.t-1.5<=a.t&&o.t+5.4>a.t).length); return [A.length,m,A.at(-1).t]}); ok('no shell pushes another one out of the sky',most[1]<=24,most.join()); await at(190,3); ok('then the sky is quiet',await S('!S.fire.visible&&!S.words.visible&&!S.song'));
+  // the end
+  await at(86401,3); ok('on the second of January it is all gone and the palms are back',await p.evaluate(()=>!T.newyear.S.tree&&!T.newyear.S.hidden&&!T.sc.getObjectByName('newyear')&&!document.querySelector('#ny')&&T.newyear.block(-3.7,0,15.5,.3)===null)); ok('no errors',!er.length,er.join(' | '));
+  }catch(e){ok('the test ran to its end',false,e.message.slice(0,300))} await b.close(); process.exit(bad?1:0)})();

@@ -48,7 +48,7 @@ The pool balls, cue, cushions and pockets are real recordings from the [Pool And
 
 The arcade ping pong game adapts [esc-ouni's Three_Playground](https://github.com/esc-ouni/Three_Playground/tree/c25c7637fed11049674c7c07c8e6e1413b99a91a/Imported-Models-GLTF) and uses its `ping_pong.mp3` impact sound.
 
-The page makes the horns, brakes and crashes with maths. The disco music is made with maths too, by `source/disco.py`. Videos on the stage belong to whoever published them on YouTube.
+The page makes the horns, brakes and crashes with maths. The disco music is made with maths too, by `source/disco.py`, and so is the song for New Year's Eve, by `source/newyear.py`. Its melody, Auld Lang Syne, is a folk song in the public domain. Videos on the stage belong to whoever published them on YouTube.
 
 Do not use this walkthrough commercially while it contains the iMac, the keyboard, the mouse and the cats.
 
