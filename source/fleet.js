@@ -71,7 +71,7 @@ function onward(a,t){const e=clamp((t-a.t)/1000,0,.25), R=[...a.r]; if(!e||R[1]&
 export class Fleet{
   // all: the vehicles of drive.js, each with r from ride.js. net: send, id, ids, time (of this frame), now. on: mine() your vehicle, side() the car you ride along in, out when somebody else had that seat, joined when somebody rides along, kick, home, rider, noise, felt
   constructor(all,net,on){this.all=all; this.net=net; this.on=on; this.sent=0; all.forEach((v,i)=>{v.i=i; this.fresh(v)})}
-  fresh(v){v.n={by:0,side:0,own:0,buf:[],lag:0,show:0,heard:0,f:0,add:[0,0,0],push:null,flushed:0,felt:{},given:{},key:'',told:0}; if(v.r.s.heli)v.floor=v.home[1]}
+  fresh(v){v.n={by:0,side:0,own:0,buf:[],lag:0,show:0,heard:0,f:0,add:[0,0,0],push:null,flushed:0,felt:{},given:{},key:'',told:0,stow:false}; if(v.r.s.heli)v.floor=v.home[1]}
   // does the page of somebody else move this one?
   theirs(v){const id=this.net.id(), n=v.n; return !!id&&(n.by?n.by!==id:!!n.own&&n.own!==id)}
   driven(v){const id=this.net.id(); return !!id&&!!v.n.by&&v.n.by!==id}
@@ -81,8 +81,12 @@ export class Fleet{
   room(v){return !v.r.s.two&&(!v.n.side||v.n.side===this.net.id())}
   hop(v){v.n.side=this.net.id(); if(v.n.side)this.net.send({t:'seat',i:v.i,on:true,s:1})}
   off(v){v.n.side=0; if(this.net.id())this.net.send({t:'seat',i:v.i,on:false,s:1})}
-  take(v){delete v.due; const n=v.n; n.by=n.own=this.net.id(); if(n.side===n.by)n.side=0; n.buf=[]; n.add=[0,0,0]; n.push=null; n.told=1; n.key=''; if(n.by)this.net.send({t:'seat',i:v.i,on:true})}
+  take(v){delete v.due; const n=v.n; n.by=n.own=this.net.id(); if(n.side===n.by)n.side=0; n.buf=[]; n.add=[0,0,0]; n.push=null; n.told=1; n.key=''; n.stow=false; if(n.by)this.net.send({t:'seat',i:v.i,on:true})}
   give(v){v.due=Date.now()+RETURN_MS; const n=v.n, id=this.net.id(); n.by=0; n.own=id; n.told=1; v.r.awake=true; if(id)this.net.send({t:'seat',i:v.i,on:false})}
+  // A Kestrel's engine is switched off when its pilot gets out on the ground. While we still hold the pilot seat (so the
+  // room accepts the row) tell it the rotor is at 0 and the engine switch off: the room's stored row and the other pages
+  // then see the engine off and the next pilot starts it with one press of I, while our own rotor finishes its spin-down here.
+  stow(v){const r=v.r; if(!r.s.heli)return; v.n.stow=true; const e=r.engine, on=r.on, load=r.load; r.engine=0; r.on=false; r.load=0; const R=this.row(v,0); r.engine=e; r.on=on; r.load=load; const id=this.net.id(); if(id)this.net.send({t:'car',n:Math.round(this.net.time()),c:[R]});}
   row(v,f){const r=v.r, W=r.wheels, hc=r.s.heli, two=W.length===2, F=two?[W[0]]:[W[0],W[1]], B=two?[W[1]]:[W[2],W[3]], avg=(A,k)=>hc?0:A.reduce((s,w)=>s+w[k],0)/A.length, skid=i=>round(clamp(W[i]?.skid||0,0,2),50), q=r.q.map(x=>round(x,1e4));
     return [v.i,f|(hc&&r.crashed?CRASH:0),...r.at.map(x=>round(x,1e3)),...q,...r.v.map(x=>round(clamp(x,-200,200),100)),round(clamp(r.w[1],-200,200),100),round(hc?r.bank||0:r.lean,1e3),round(hc?r.pitch||0:r.steer,1e3),round(clamp(avg(F,'spin'),-2e3,2e3),10),round(clamp(avg(B,'spin'),-2e3,2e3),10),Math.round(r.s.legs?(r.cadence||0)*100:r.engine),round(r.load,50),skid(0),skid(1),skid(2),skid(3),hc?0:round(clamp(Math.max(0,...W.map(w=>w.slide||0)),0,99),10),r.gear||0]}
   apply(v,R,dt){const r=v.r, n=v.n, W=r.wheels, h=W.length/2; n.f=R[1]; r.at=R.slice(2,5); const l=Math.hypot(R[5],R[6],R[7],R[8])||1; r.q=R.slice(5,9).map(x=>x/l); r.matrix(); const k=Math.exp(-dt*3.5); n.add=n.add.map(x=>x*k); r.v=[R[9]+n.add[0],R[10],R[11]+n.add[1]]; r.w=[0,R[12]+n.add[2],0]; if(r.s.heli){r.bank=clamp(R[13],-.8,.8); r.pitch=clamp(R[14],-.8,.8); r.lean=r.steer=0; const cr=!!(R[1]&CRASH); r.crashed=cr?(R[1]&REST?2:1):0} else{r.lean=R[13]; r.steer=R[14]} if(r.s.legs){r.cadence=R[17]/100; r.pedal+=r.cadence*dt} else r.engine=R[17]; r.load=R[18]; if(R[24])r.gear=Math.round(R[24])||1; r.awake=false; r.still=0;
@@ -137,6 +141,6 @@ export class Fleet{
     else{v=run(); const d=[r.v[0]-x,r.v[2]-z,r.w[1]-w]; if(Math.hypot(d[0],d[1])>.01){a.n.felt[b.i]=now; const n=b.n; n.add=n.add.map((y,i)=>y+d[i]); n.push??={a:a.i,d:[0,0,0]}; n.push.a=a.i; n.push.d=n.push.d.map((y,i)=>y+d[i])}}
     r.at=at; r.awake=false; return v}
   tell(lamps=0){const id=this.net.id(); if(!id)return; const now=this.net.time(), mine=this.on.mine(); for(const v of this.all){const n=v.n; if(n.push&&Math.abs(now-n.flushed)>=60){n.flushed=now; this.net.send({t:'hit',i:v.i,a:n.push.a,d:n.push.d.map(x=>round(x,1e3))}); n.push=null}}
-    if(Math.abs(now-this.sent)<SEND-4)return; this.sent=now; const c=[]; for(const v of this.all){const n=v.n, me=v===mine; if(this.theirs(v)||!me&&!v.r.awake&&!n.told)continue; const R=this.row(v,me?lamps:0), key=R.slice(1).map(x=>Math.round(x*50)).join(), end=me?key===n.key:!v.r.awake; if(me&&end&&n.told===2)continue; n.key=key; n.told=me?end?2:1:end?0:1; if(!me)n.own=end?0:id; if(end){R[1]|=REST; if(!me){R[9]=R[10]=R[11]=R[12]=0}} c.push(R)}
+    if(Math.abs(now-this.sent)<SEND-4)return; this.sent=now; const c=[]; for(const v of this.all){const n=v.n, me=v===mine; if(this.theirs(v)||!me&&!v.r.awake&&!n.told)continue; const R=this.row(v,me?lamps:0); if(n.stow&&!me&&v.r.s.heli)R[17]=0; const key=R.slice(1).map(x=>Math.round(x*50)).join(), end=me?key===n.key:!v.r.awake; if(me&&end&&n.told===2)continue; n.key=key; n.told=me?end?2:1:end?0:1; if(!me)n.own=end?0:id; if(end){R[1]|=REST; if(!me){R[9]=R[10]=R[11]=R[12]=0}} c.push(R)}
     if(c.length)this.net.send({t:'car',n:Math.round(now),c})}
 }

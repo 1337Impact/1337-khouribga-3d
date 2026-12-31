@@ -5,6 +5,7 @@ import G from './ground.json';
 import {CX} from './lift.js';
 import {PARKED,HELI_PAD_PLAN,HELI_PAD_Z,CRASH} from './fleet.js';
 import {GOALS,SIGNS} from './goals.js';
+import {HELI_FLIGHT,HELI_HOME} from './ride.js';   // the one flight specification shared with the page (Ride.fly)
 const map=new Uint16Array(G.w*G.h); {let i=0; for(let k=0;k<G.runs.length;k+=2){map.fill(G.runs[k+1],i,i+G.runs[k]); i+=G.runs[k]}}
 const CAB=4, WET=2, STARTS=[[21.5,-59,0],[169.9,-321.9,0]];   // STARTS: START in app2.js
 // is there a floor for something at height z, within r metres? it may stand down metres lower than the floor, on its edge, and up metres higher
@@ -14,11 +15,11 @@ export function floor(x,y,z,r,down,up){const c=G.cell, i0=Math.floor((x-r)/c)-G.
 export const LEGS={rate:8.5,cap:45,step:4,up:1.3,fall:5,r:.5,down:.45,over:.3,low:.12,hop:4.05,g:14,slack:.6}, WHEELS={rate:75,cap:400,step:16,up:2.2,fall:6,r:1.6,down:.4,over:1.5,low:1.1,hop:4,g:9.81,slack:.6};
 // Kestrel K2 (PR #103), the vehicle of PARKED index 11 in fleet.js: a helicopter, the only vehicle allowed to leave the ground,
 // so it gets its own rule here. The server never flies it; it only checks that no row of news (fleet.js ROW) of vehicle 11 moves
-// faster, climbs higher or goes further than kestrel/flight.mjs allows, that it stays inside the 320 m square around its home
-// (plan 21.5, -59, where it starts), and that it is above a floor (or over the open plain far out, where the ground is level 0).
-// Rows of the helicopter are accepted only from the page that holds the pilot's seat in the garage (fleet.js Garage.seat/where);
-// a passenger, or a page without the seat, is refused before this rule runs.
-export const HELI_INDEX=11, HELI={vmax:21,vside:11,vup:4,depth:4,yaw:1.22,ceil:120,range:320,home:[21.5,-59],slack:1.35};
+// faster, climbs higher or goes further than the flight specification (HELI_FLIGHT in ride.js) allows, that it stays inside the
+// 320 m square around its home (HELI_HOME, plan 21.5, -59), and that it is above a floor (or over the open plain far out, where
+// the ground is level 0). Rows of the helicopter are accepted only from the page that holds the pilot's seat in the garage
+// (fleet.js Garage.seat/where); a passenger, or a page without the seat, is refused before this rule runs.
+export const HELI_INDEX=11, HELI={vmax:HELI_FLIGHT.vmax,vside:HELI_FLIGHT.vside,vup:HELI_FLIGHT.vup,depth:HELI_FLIGHT.vdown,yaw:HELI_FLIGHT.turn,ceil:HELI_FLIGHT.ceil,range:HELI_FLIGHT.range,home:[HELI_HOME[0],-HELI_HOME[1]],slack:1.35};
 // The Kestrel's rooftop helipad (PARKED[HELI_INDEX] in fleet.js): plan (7.8, 13.0) at z = 15.05 m on the main building roof, facing south.
 // The 320 m boundary square stays centred at the campus start (plan 21.5, -59).
 export const HELI_PAD=HELI_PAD_PLAN, HELI_PAD_Y=HELI_PAD_Z+.55;

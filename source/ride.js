@@ -2,6 +2,13 @@
 // Every vehicle is a solid body on springs. Each tyre pushes with a grip that rises with slip, reaches its best and then falls when the tyre slides. Drifts and donuts come out of that by themselves.
 // Metres, seconds, kilograms. Axes are those of three.js: x right, y up, and a vehicle looks along -z. Steering is positive to the left.
 const G=9.81, TAU=Math.PI*2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), D2R=Math.PI/180;
+// Kestrel K2 flight specification (PR #103), shared with fair.js so the page (Ride.fly) and the server (heliStep) check the
+// same numbers. vmax bounds the horizontal speed vector (forward/back 21 m/s, sideways 11 m/s, any combined cyclic is
+// normalised to the vmax circle), vup/vdown the vertical speed, turn the yaw rate, ceil the height above the floor, range
+// half of the 320 m flight square, spinup/spindown the rotor response in seconds.
+export const HELI_FLIGHT={vmax:21,vside:11,vup:4,vdown:4,turn:1.22,ceil:120,range:320,spinup:5,spindown:.25};
+// the Kestrel flies inside a 320 m square around the START of app2.js (plan 21.5, -59 = three x 21.5, z 59)
+export const HELI_HOME=[21.5,59];
 // torque: [turns per minute, newton metres]. rear is the part of the engine's push that goes to the rear wheels. half: half the width and length of the body
 export const SPEC={
   m4:{name:'BMW M4',mass:1610,half:[.9,2.33],cg:.47,back:.02,torque:[[800,280],[1800,520],[5500,550],[7300,415],[7600,330]],idle:850,red:7400,gears:[4.4,2.59,1.70,1.28,1,.84],final:3.46,rear:1,lsd:260,brake:5200,grip:[1.12,1.04],drag:.42,spin:.22,lock:38,cyl:6},
@@ -9,12 +16,12 @@ export const SPEC={
   getz:{name:'Hyundai Getz',mass:1090,half:[.83,1.9],cg:.5,back:-.04,torque:[[800,130],[2400,205],[4800,215],[6200,175],[6700,120]],idle:850,red:6500,gears:[3.55,1.95,1.37,1.03,.82],final:4.1,rear:1,lsd:130,brake:3200,grip:[1.0,.92],drag:.39,spin:.14,lock:38,cyl:4},
   moto:{name:'Sanya motorbike',two:true,mass:215,half:[.34,1.0],cg:.62,back:.04,torque:[[1400,11],[5000,18],[7500,18.5],[9000,14],[9800,7]],idle:1400,red:9400,gears:[25,16.6,12.6,10.2,8.8],final:1,rear:1,lsd:0,brake:760,grip:[1.08,1.0],drag:.36,spin:.012,lock:34,lean:46,cyl:1},
   bike:{name:'mountain bike',two:true,legs:true,mass:90,half:[.3,.88],cg:.85,back:.06,power:520,push:210,brake:300,grip:[.98,.92],drag:.3,spin:.002,lock:40,lean:36,gears:[1],final:1,rear:1,lsd:0,cyl:0},
-  // Kestrel K2 (PR #103): a two-seat helicopter. The numbers are the ones of kestrel/flight.mjs: forward 21 m/s, sideways 11 m/s,
-  // climb and descent 4 m/s, yaw 1.22 rad/s, ceiling 120 m, boundary 320 m around the workshop, 5 s to spin the rotor up.
-  heli:{name:'Kestrel K2',heli:true,mass:640,half:[1.05,2.45],cg:.55,back:0,idle:0,red:480,lock:0,cyl:0,vmax:21,vside:11,vup:4,vdown:4,turn:1.22,dragAir:1.5,dragGround:9,ceil:120,range:320,spinup:5,spindown:.25}};
-// the Kestrel flies inside a 320 m square around the START of app2.js (plan 21.5, -59 = three x 21.5, z 59)
-export const HELI_HOME=[21.5,59];
-// where the Kestrel stands when nobody flies it (plan x, z = three z): PARKED[HELI_INDEX] in fleet.js (50, 45); it is NOT the centre of the 320 m square
+  // Kestrel K2 (PR #103): a two-seat helicopter. The flight numbers are one specification for the page (Ride.fly) and the
+  // server (fair.js heliStep): forward/back 21 m/s, sideways 11 m/s, climb and descent 4 m/s, yaw 1.22 rad/s, ceiling 120 m,
+  // boundary 320 m around HELI_HOME, 5 s to spin the rotor up. The cyclic is normalised to the vmax circle, so the horizontal
+  // speed never exceeds vmax (21 m/s): full forward + full sideways gives 18.57 forward and 9.75 sideways (21 m/s in all).
+  heli:{name:'Kestrel K2',heli:true,mass:640,half:[1.05,2.45],cg:.55,back:0,idle:0,red:480,lock:0,cyl:0,vmax:HELI_FLIGHT.vmax,vside:HELI_FLIGHT.vside,vup:HELI_FLIGHT.vup,vdown:HELI_FLIGHT.vdown,turn:HELI_FLIGHT.turn,dragAir:1.5,dragGround:9,ceil:HELI_FLIGHT.ceil,range:HELI_FLIGHT.range,spinup:HELI_FLIGHT.spinup,spindown:HELI_FLIGHT.spindown}};
+// where the Kestrel stands when nobody flies it (plan x, z = three z): PARKED[HELI_INDEX] in fleet.js (7.8, 13.0 on the main building rooftop); it is NOT the centre of the 320 m square
 const curve=(P,x)=>{if(x<=P[0][0])return P[0][1]; for(let i=1;i<P.length;i++)if(x<=P[i][0]){const [a,b]=P[i-1],[c,d]=P[i]; return b+(d-b)*(x-a)/(c-a)} return P[P.length-1][1]};
 // ground: 0 hard, 1 earth, 2 grass, 3 gravel. grip and how much it holds you back
 const SOFT=[[1,.012],[.62,.05],[.56,.06],[.66,.055]], WET=.09;
@@ -124,11 +131,15 @@ export class Ride{
     const power=this.rotor>=.999&&this.on, air=power&&!rest, ctrl=power&&!rest&&yag>.12;
     let f=this.v[0]*(-sy)+this.v[2]*(-cy), l=this.v[0]*cy+this.v[2]*(-sy); const drag=1-Math.exp(-h*(air?s.dragAir:s.dragGround));
     const kf=ctrl?clamp(go-stop,-1,1):0, kl=ctrl?clamp(this.sideIn||0,-1,1):0;
-    f+=(kf*s.vmax-f)*drag; l+=(kl*s.vside-l)*drag;
+    // cyclic: forward/back up to vmax, sideways up to vside, but the combined command is normalised to the vmax circle
+    // (fair.js heliStep bounds the horizontal speed vector by vmax): full forward + full sideways gives 18.57 + 9.75 m/s,
+    // 21 m/s in all, never sqrt(21^2 + 11^2) = 23.7 m/s.
+    let tf=kf*s.vmax, tl=kl*s.vside; const tm=Math.hypot(tf,tl); if(tm>s.vmax){const k=s.vmax/tm; tf*=k; tl*=k}
+    f+=(tf-f)*drag; l+=(tl-l)*drag;
     this.v[0]=(-sy)*f+cy*l; this.v[2]=(-cy)*f+(-sy)*l;
     // realistic cyclic pitch + lateral strafe bank + coordinated bank when yawing at forward speed
     const turnBank=ctrl&&Math.abs(f)>3?clamp(turn*f*.012,-.20,.20):0;
-    this.pitch+=(kf*.17-this.pitch)*drag; this.bank+=(clamp(-kl*.22-turnBank,-.28,.28)-this.bank)*drag;
+    this.pitch+=(tf/s.vmax*.17-this.pitch)*drag; this.bank+=(clamp(-tl/s.vside*.22-turnBank,-.28,.28)-this.bank)*drag;
     // vertical: rotor on and at speed -> collective (climb / descend, hold otherwise); subtle ground-effect cushion near floor; engine off -> autorotation <= 4 m/s
     const over=g0>this.hx+s.ceil+.05, ge=power&&yag<.8&&!full?1.08:1;
     let vy=this.v[1]; const tv=over?-s.vdown:power?clamp((hand?1:0)-(full?1:0),-1,1)*(hand>0?s.vup*ge:s.vdown):rest?0:-s.vdown;

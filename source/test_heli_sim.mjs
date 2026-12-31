@@ -6,12 +6,12 @@ mkdirSync(new URL('out/heli_test',import.meta.url),{recursive:true});
 const out=n=>new URL('out/heli_test/'+n,import.meta.url);
 const fairSrc = esbuild.transformSync(readFileSync(new URL('fair.js',import.meta.url),'utf8'),{format:'esm'}).code
   .replace(/import\s+(\w+)\s+from\s+['"]\.\/ground\.json['"];?/, "import {readFileSync as __rf} from 'fs'; const $1=JSON.parse(__rf(new URL('./ground.json',import.meta.url)));")
-  .replace(/from ['"]\.\/lift\.js['"]/g,"from './lift.mjs'").replace(/from ['"]\.\/fleet\.js['"]/g,"from './fleet.mjs'").replace(/from ['"]\.\/goals\.js['"]/g,"from './goals.mjs'");
+  .replace(/from ['"]\.\/lift\.js['"]/g,"from './lift.mjs'").replace(/from ['"]\.\/fleet\.js['"]/g,"from './fleet.mjs'").replace(/from ['"]\.\/goals\.js['"]/g,"from './goals.mjs'").replace(/from ['"]\.\/ride\.js['"]/g,"from './ride.mjs'");
 writeFileSync(out('fair.mjs'), fairSrc); copyFileSync(new URL('ground.json',import.meta.url), out('ground.json')); copyFileSync(new URL('goals.js',import.meta.url), out('goals.mjs'));
 writeFileSync(out('lift.mjs'), esbuild.transformSync(readFileSync(new URL('lift.js',import.meta.url),'utf8'),{format:'esm'}).code);
 writeFileSync(out('ride.mjs'), esbuild.transformSync(readFileSync(new URL('ride.js',import.meta.url),'utf8'),{format:'esm'}).code);
 writeFileSync(out('fleet.mjs'), esbuild.transformSync(readFileSync(new URL('fleet.js',import.meta.url),'utf8'),{format:'esm'}).code);
-const {Ride,World,HELI_HOME,SPEC}=await import(out('ride.mjs')), {Garage,PARKED,HELI,heli,HELI_PAD_Z,CRASH}=await import(out('fleet.mjs'));
+const {Ride,World,HELI_HOME,HELI_FLIGHT,SPEC}=await import(out('ride.mjs')), {Garage,PARKED,HELI,heli,HELI_PAD_Z,CRASH}=await import(out('fleet.mjs'));
 const {Fair,heliStep,heliFloor,heliYaw,HELI:HL,HELI_INDEX,HELI_PAD,HELI_PAD_Y}=await import(out('fair.mjs'));
 let bad=0; const say=(ok,s)=>{if(!ok)bad++; console.log((ok?'ok   ':'FAIL ')+s)};
 
@@ -198,4 +198,39 @@ say(heliStep(row(50,45,10),row(50,45,10,{engine:0}),100),'the engine slot does n
  const k=drv.indexOf("c==='KeyI'&&me.r.s.heli");
  const rule=k>=0?drv.slice(k,k+260):'';
  say(k>=0&&/if\(!me\.r\.on\)\{if\(me\.r\.at\[1\]-me\.r\.s\.cg-me\.r\.hx<\.08\)me\.r\.on=true\} else me\.r\.on=false\}/.test(rule),'I starts the engine only on the ground and always stops it (also in the air: engine-off descent)');}
+// ---------- combined cyclic: Ride.fly and fair.js heliStep share one flight specification (HELI_FLIGHT in ride.js); the
+// horizontal speed vector is normalised to the vmax circle (21 m/s). Regression for the audit finding: forward 20.99 m/s
+// was accepted, but forward + sideways gave 23.704 m/s, which the server (limit 21*1.1 = 23.1) refused.
+{ const c=new Ride('heli',{front:1,rear:-1,track:.7,r:.3}); c.place(50,0,-45,0); c.on=true;
+  const step=(input,sec)=>{const n=Math.round(sec*60); for(let i=0;i<n;i++){ if(i%4===0)w.gather(c,3.2); c.step(1/60,input,w); }};
+  const comp=()=>{const sy=Math.sin(c.yaw), cy=Math.cos(c.yaw); return {f:c.v[0]*(-sy)+c.v[2]*(-cy), l:c.v[0]*cy+c.v[2]*(-sy), h:Math.hypot(c.v[0],c.v[2])}};
+  c.sideIn=1; step({hand:1},5.2); step({hand:1,go:1},5); c.sideIn=0;   // Ride.fly reads the sideways cyclic from this.sideIn (drive.js sets it)
+  const a=comp();
+  say(Math.abs(a.h-21)<.1&&Math.abs(a.f-18.57)<.15&&Math.abs(a.l-9.75)<.15,'combined forward+sideways: '+a.h.toFixed(3)+' m/s in all ('+a.f.toFixed(2)+' forward + '+a.l.toFixed(2)+' sideways), not 23.7');
+  say(a.h<=21.0001,'the combined cyclic never exceeds the 21 m/s vmax circle');
+  say(Math.abs(c.pitch-.150)<.02&&Math.abs(c.bank+.195)<.02,'the airframe tilt follows the normalised cyclic (pitch '+c.pitch.toFixed(3)+', bank '+c.bank.toFixed(3)+')');
+  say(heliStep(row(50,45,10),row(50,45,10,{vx:23}),1000)&&!heliStep(row(50,45,10),row(50,45,10,{vx:23.7}),1000),'the server limit is not weakened: 23.0 m/s reported is accepted, 23.7 m/s refused');
+  // every row the page sends while flying combined cyclic, turning, climbing and landing is accepted by Fair.fly / heliStep
+  const hrow=r=>{const r3=v=>Math.round(v*1e3)/1e3, r2=v=>Math.round(v*100)/100, r4=v=>Math.round(v*1e4)/1e4;
+    return [HELI,0,r3(r.at[0]),r3(r.at[1]),r3(r.at[2]),...r.q.map(r4),r2(r.v[0]),r2(r.v[1]),r2(r.v[2]),r2(r.w[1]),0,0,0,0,Math.round(r.engine),r2(r.load),0,0,0,0,0,r.gear||1]};
+  // rooftop pad: the local test world is a flat roof at HELI_PAD_Z so the Ride lands on the same height the server map has under the pad
+  const wR=new World({solid:{getCapsuleTriangles:(c,T)=>{T.push({a:{x:-1000,y:HELI_PAD_Z,z:-1000},b:{x:-1000,y:HELI_PAD_Z,z:1000},c:{x:1000,y:HELI_PAD_Z,z:1000}},{a:{x:-1000,y:HELI_PAD_Z,z:-1000},b:{x:1000,y:HELI_PAD_Z,z:1000},c:{x:1000,y:HELI_PAD_Z,z:-1000}})}}});
+  const f=new Fair(), T0=9e6; f.parkHeli(T0); let prev=null, T=T0, sent=0, refused=0, maxH=0, maxV=0, maxTurn=0, minAlt=1e9, last=null;
+  const feed=ms=>{ const row=hrow(c), ok=f.fly(row,prev,T+ms,false); if(ok){prev=row; sent++; last=row; maxH=Math.max(maxH,Math.hypot(row[9],row[11])); maxV=Math.max(maxV,Math.abs(row[10])); maxTurn=Math.max(maxTurn,Math.abs(row[12])); minAlt=Math.min(minAlt,row[3]-HELI_PAD_Y);} else refused++; T+=ms; return ok };
+  const flyFor=(input,sec)=>{ c.sideIn=input.sideIn||0; const n=Math.round(sec*60); for(let i=0;i<n;i++){ if(i%4===0)wR.gather(c,3.2); c.step(1/60,input,wR); if((i+1)%6===0)feed(100); } };
+  c.place(HELI_PAD[0],HELI_PAD_Z,-HELI_PAD[1],Math.PI); c.on=true; c.sideIn=0;   // a fresh Kestrel on its rooftop pad for the client -> server row check
+  feed(100);                                   // first row on the pad
+  flyFor({hand:1},5.2);                        // rotor spins up, lifts off
+  flyFor({hand:1},2.6);                        // climb
+  flyFor({go:1,sideIn:1},3.5);                 // combined forward + sideways
+  flyFor({go:1,sideIn:1,turn:1},2.5);          // combined + turn
+  flyFor({hand:1,go:1,sideIn:1},2.2);          // combined + climb
+  flyFor({full:1,go:1,sideIn:1},4.0);          // combined + descent
+  flyFor({full:1},6.0);                        // land
+  flyFor({},0.6);                              // rest on the ground
+  say(refused===0&&sent>200,'every row of combined flight, turn, climb and landing is accepted by Fair.fly ('+sent+' rows, '+refused+' refused)');
+  say(maxH<=21.01&&maxV<=4.01&&maxTurn<=1.2201,'the accepted rows stay at the specification (horizontal '+maxH.toFixed(4)+' m/s, vertical '+maxV.toFixed(4)+' m/s, yaw '+maxTurn.toFixed(4)+' rad/s; rows are rounded to 0.01)');
+  say(minAlt<=0.01&&Math.abs(c.at[1]-c.s.cg-HELI_PAD_Z)<=0.01&&Math.abs(c.v[1])<.01&&Math.abs(last[3]-HELI_PAD_Y)<=0.01,'it lands and rests on the rooftop after the combined flight (alt above roof '+(c.at[1]-c.s.cg-HELI_PAD_Z).toFixed(2)+' m, last row alt above pad '+(last[3]-HELI_PAD_Y).toFixed(2)+' m)');
+  say(HL.vmax===HELI_FLIGHT.vmax&&HL.yaw===HELI_FLIGHT.turn&&HL.ceil===HELI_FLIGHT.ceil&&HL.range===HELI_FLIGHT.range&&HL.vup===HELI_FLIGHT.vup&&HL.vside===HELI_FLIGHT.vside&&HL.depth===HELI_FLIGHT.vdown&&HL.home[0]===HELI_HOME[0]&&HL.home[1]===-HELI_HOME[1]&&SPEC.heli.vmax===HELI_FLIGHT.vmax&&SPEC.heli.vside===HELI_FLIGHT.vside&&SPEC.heli.vup===HELI_FLIGHT.vup&&SPEC.heli.vdown===HELI_FLIGHT.vdown&&SPEC.heli.turn===HELI_FLIGHT.turn&&SPEC.heli.ceil===HELI_FLIGHT.ceil&&SPEC.heli.range===HELI_FLIGHT.range&&SPEC.heli.spinup===HELI_FLIGHT.spinup&&SPEC.heli.spindown===HELI_FLIGHT.spindown,'fair.js and ride.js read the same HELI_FLIGHT specification');
+}
 console.log(bad?bad+' FAILED':'heli: all fine'); process.exit(bad?1:0);

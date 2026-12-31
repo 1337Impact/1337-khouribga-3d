@@ -7,7 +7,7 @@ const need=createRequire(import.meta.url); const esbuild=need('esbuild');
 mkdirSync(new URL('out/heli_test',import.meta.url),{recursive:true}); const out=n=>new URL('out/heli_test/'+n,import.meta.url);
 const fairSrc=esbuild.transformSync(readFileSync(new URL('fair.js',import.meta.url),'utf8'),{format:'esm'}).code
   .replace(/import\s+(\w+)\s+from\s+['"]\.\/ground\.json['"];?/,"import {readFileSync as __rf} from 'fs'; const $1=JSON.parse(__rf(new URL('./ground.json',import.meta.url)));")
-  .replace(/from ['"]\.\/lift\.js['"]/g,"from './lift.mjs'").replace(/from ['"]\.\/fleet\.js['"]/g,"from './fleet.mjs'").replace(/from ['"]\.\/goals\.js['"]/g,"from './goals.mjs'");
+  .replace(/from ['"]\.\/lift\.js['"]/g,"from './lift.mjs'").replace(/from ['"]\.\/fleet\.js['"]/g,"from './fleet.mjs'").replace(/from ['"]\.\/goals\.js['"]/g,"from './goals.mjs'").replace(/from ['"]\.\/ride\.js['"]/g,"from './ride.mjs'");
 writeFileSync(out('fair.mjs'),fairSrc); copyFileSync(new URL('ground.json',import.meta.url),out('ground.json')); copyFileSync(new URL('goals.js',import.meta.url),out('goals.mjs'));
 writeFileSync(out('lift.mjs'),esbuild.transformSync(readFileSync(new URL('lift.js',import.meta.url),'utf8'),{format:'esm'}).code);
 writeFileSync(out('ride.mjs'),esbuild.transformSync(readFileSync(new URL('ride.js',import.meta.url),'utf8'),{format:'esm'}).code);
@@ -40,7 +40,7 @@ class Page{constructor(room,id,frame=16){this.room=room; this.id=id; this.frame=
   sit(i){this.guest=null; this.me=this.all[i]; this.f.take(this.me)}
   ride(i){this.me=null; this.guest=this.all[i]; this.f.hop(this.guest)}
   tick(){const dt=Math.min(.1,(this.room.t-this.clk)/1000); this.clk=this.room.t; const f=this.f; f.play(dt); const act=this.all.filter(v=>v===this.me||v.r.awake&&!f.theirs(v)); const n=Math.max(1,Math.ceil(dt/H)), h=dt/n;
-    for(let i=0;i<n;i++)for(const v of act){if(i%6===0)v.w.gather(v.r,4); if(v.kind==='heli'){const r=v.r; r.step(h,v===this.me?{go:this.input.go||0,stop:this.input.stop||0,turn:this.input.turn||0,hand:!!this.input.climb,full:!!this.input.sink,sideIn:this.input.side||0}:{park:true},v.w)} else v.r.step(h,v===this.me?this.input:{park:true},v.w)}
+    for(let i=0;i<n;i++)for(const v of act){if(i%6===0)v.w.gather(v.r,4); if(v.kind==='heli'){const r=v.r; r.sideIn=v===this.me?(this.input.side||0):0; r.step(h,v===this.me?{go:this.input.go||0,stop:this.input.stop||0,turn:this.input.turn||0,hand:!!this.input.climb,full:!!this.input.sink,sideIn:this.input.side||0}:{park:true},v.w)} else v.r.step(h,v===this.me?this.input:{park:true},v.w)}
     for(const v of act)if(v!==this.me&&v.r.still>.6){v.r.awake=false; v.r.v=[0,0,0]; v.r.w=[0,0,0]} f.tell()}
 }
 const pose=()=>{};
@@ -109,6 +109,40 @@ const st=p=>{const v=p.all[HELI], r=v.r; return {x:+r.at[0].toFixed(2),alt:+(r.a
   const D=new Page(R,50); R.welcome(D); R.run(0.3); D.sit(HELI); R.run(0.3); D.all[HELI].r.on=true; R.run(5.1); D.input={climb:true}; R.run(2.5); D.input={climb:false}; R.run(0.3);
   say(st(D).alt>HELI_PAD_Z+1&&R.g.c[HELI].r[3]-.55>HELI_PAD_Z+1,'next visitor after empty room takes off cleanly from the rooftop pad ('+st(D).alt+' m)');
   R.drop(D);
+}
+// ============================================================ B. combined cyclic + turn + climb + landing with a passenger:
+// every row is accepted by the room (audit finding: forward + sideways 23.704 m/s was refused by the server limit 23.1) and
+// the passenger and a third page see the same flight. Two-player synchronisation regression.
+{ const [R,A,B,C]=mk();
+  A.sit(HELI); R.run(0.3); B.ride(HELI); R.run(0.4);
+  let sent=0, accepted=0; const origGot=R.got.bind(R);
+  R.got=(p,s)=>{ let car=false, before=null; if(p===A){ const m=JSON.parse(s); car=m.t==='car'; if(car) before=R.g.c[HELI]?.r; } origGot(p,s); if(car){ sent++; const now=R.g.c[HELI]?.r; if(now&&now!==before) accepted++; } };
+  const yawOf=r=>Math.atan2(2*(r[6]*r[8]+r[5]*r[7]),1-2*(r[6]*r[6]+r[5]*r[5]));
+  A.all[HELI].r.on=true; R.run(5.2);
+  A.input={climb:true}; R.run(2.2);
+  const p0=st(A);
+  A.input={climb:true,go:1,side:1}; R.run(1.4);                 // combined forward + sideways + climb
+  const trA=R.g.c[HELI].r, trAH=Math.hypot(trA[9],trA[11]);
+  say(trAH>17&&trAH<=21.001,'the trusted row of the combined flight stays inside the 21 m/s vmax circle ('+trAH.toFixed(2)+' m/s, not 23.7)');
+  const h0=trA.slice();
+  A.input={climb:true,go:1,side:1,turn:1}; R.run(1.4);          // combined + turn + climb
+  const p1=st(A), tr1=R.g.c[HELI].r;
+  const trV=Math.abs(tr1[10]);
+  const dyaw=Math.abs(Math.atan2(Math.sin(yawOf(tr1)-yawOf(h0)),Math.cos(yawOf(tr1)-yawOf(h0))));
+  say(sent>40&&accepted===sent,'every combined-cyclic row of the pilot is accepted by the room ('+accepted+'/'+sent+' rows)');
+  say(Math.hypot(p1.x-p0.x,p1.z-p0.z)>15&&p1.alt>p0.alt+3,'the Kestrel moves diagonally and climbs (moved '+Math.hypot(p1.x-p0.x,p1.z-p0.z).toFixed(1)+' m, climbed '+(p1.alt-p0.alt).toFixed(1)+' m)');
+  say(trV<=4.001,'the trusted row reports at most 4 m/s vertically ('+trV.toFixed(2)+' m/s)');
+  say(dyaw>1.2,'the turn is part of the trusted flight (heading changed by '+dyaw.toFixed(2)+' rad)');
+  // let it settle into a hover so the passenger's interpolated copy catches up, then compare the positions
+  A.input={climb:true,go:1,side:1}; R.run(1.2); A.input={}; R.run(1.8);
+  const h1=st(A), hb=st(B), hc=st(C);
+  say(Math.abs(hb.x-h1.x)<1.5&&Math.abs(hb.z-h1.z)<1.5&&Math.abs(hb.alt-h1.alt)<1.5&&Math.abs(hc.x-h1.x)<1.5&&Math.abs(hc.z-h1.z)<1.5&&Math.abs(hc.alt-h1.alt)<1.5,'the passenger and the third page see the same combined flight as the pilot (hover: B '+hb.x+'/'+hb.z+' vs A '+h1.x+'/'+h1.z+')');
+  // descent with sideways cyclic and landing (wherever it comes down: rooftop or ground)
+  A.input={sink:true,side:1}; let landed=false; for(let k=0;k<160&&!landed;k++){ R.run(0.1); const r=A.all[HELI].r; if(r.air===0&&st(A).alt-r.hx<0.15) landed=true; }
+  A.input={}; R.run(0.5); const p2=st(A), b2=st(B), floorA=A.all[HELI].r.hx;
+  say(landed&&p2.alt-floorA<0.3&&Math.abs(b2.alt-p2.alt)<0.5,'the pilot lands after the combined flight and the passenger sees it on the ground (alt above floor '+(p2.alt-floorA).toFixed(2)+' m, B '+b2.alt+' vs A '+p2.alt+' m)');
+  say(accepted===sent,'no row was refused during the combined flight, the turn, the climb, the descent and the landing ('+accepted+'/'+sent+' rows)');
+  R.drop(B); R.drop(A); R.drop(C);
 }
 // ---------- a page cannot jump onto a pad row while the trusted state is elsewhere
 {const f=new Fair(), T=5e6; const nr=(x,y,alt)=>[HELI,0,x,alt+.55,-y,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]; f.parkHeli(T);

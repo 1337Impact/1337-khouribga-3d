@@ -90,6 +90,17 @@ const off=(p,q,i)=>Math.hypot(...p.at(i).map((x,k)=>x-q.at(i)[k])), three=(...a)
   const [R,A,B,C]=three(); A.sit(0); A.input={go:1}; R.run(3); const v=Math.hypot(...A.all[0].r.v); R.leave(A); const s=[...B.at(0)]; R.run(6); say(off(B,C,0)<SAME&&Math.hypot(...B.at(0).map((x,i)=>x-s[i]))>3&&!B.f.driven(B.all[0])&&!C.f.driven(C.all[0]),`the driver loses the line at ${(v*3.6).toFixed(0)} km/h: the car rolls out and is free, the same for both`);
   A.input={hand:true}; R.away=[A]; R.run(2); say(A.me===A.all[0],'who lost the line drives on alone'); R.away=[]; R.join(A); R.run(4); say(R.g.at(0).by===40&&B.f.driven(B.all[0])&&off(A,B,0)<SAME,'and has the seat again after coming back')
   R.leave(A); R.leave(B); R.leave(C); say(!R.g.list().length,'an empty campus puts every car back'); C.me=null; R.join(C); R.run(.5); say(R.g.list().length>=1&&R.g.at(0).by===0,'but the first one who comes back brings the cars as they were')}
+{ // Kestrel stow: engine off on exit is sent to the room as rotor 0 and load 0 while the local rotor keeps its spin-down value
+  const all=PARKED.map(([k,,x,z,yaw])=>({r:new Ride(k,SHAPE),home:[x,0,-z,yaw*Math.PI/180]})); all.forEach(v=>v.r.place(...v.home));
+  const sent=[], f=new Fleet(all,{id:()=>7,time:()=>1000,now:()=>1000,send:m=>sent.push(m)},{mine:()=>null,home(){},rider(){}});
+  const h=all.find(v=>v.r.s.heli); h.r.rotor=.8; h.r.on=true; h.r.load=1; h.r.engine=h.r.rotor*h.r.s.red;
+  f.stow(h); const row=sent.at(-1)?.c?.[0];
+  say(!!row&&row[0]===h.i&&row[17]===0&&row[18]===0&&Math.abs(h.r.rotor-.8)<1e-9&&h.r.on===true&&h.r.load===1&&Math.abs(h.r.engine-.8*h.r.s.red)<1e-6,'Kestrel stow: the room is told rotor 0 and engine off (load 0) while the local rotor keeps its spin-down value');
+  h.r.awake=true; h.n.told=1; sent.length=0; f.sent=0; f.tell(0); const r2=sent.flatMap(m=>m.c||[]).find(r=>r[0]===h.i);
+  say(!!r2&&r2[17]===0,'stow keeps the engine slot at 0 in the rows sent while the local rotor spins down');
+  h.n.stow=false; f.take(h); say(h.n.stow===false,'a new pilot clears the stow flag');
+  const n0=sent.length; f.stow(all[0]); say(sent.length===n0,'stow ignores vehicles that are not the Kestrel');
+}
 { // nonsense
   const g=new Garage(), r=Array(ROW).fill(0); r[8]=1; const n=c=>g.news(5,{n:1,c:[c]},1000); say(!!n(r)&&!n(r.slice(1))&&!n(Object.assign([...r],{2:NaN}))&&!n(Object.assign([...r],{2:'1'}))&&!n(Object.assign([...r],{0:99}))&&!n(Object.assign([...r],{0:PARKED.length}))&&!n(Object.assign([...r],{8:3}))&&!g.news(5,{c:'x'},1)&&!g.news(6,{n:1,c:[r]},1100),'the server refuses nonsense, and news from somebody who does not drive'); const h=g.hit({i:0,a:1,d:[999,0,0]},1100); say(h[0]===5&&h[1].d[0]===25&&!g.hit({i:0,a:1,d:[1,2]},1100)&&!g.seat(5,{i:-1,on:true},1).length&&!g.seat(5,{i:PARKED.length,on:true},1).length,'and hits like from a rocket')}
 for(const q of [5,60,120]){ // other lines and a slow page
