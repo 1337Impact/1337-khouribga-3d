@@ -1,7 +1,7 @@
 // TEMPORARY, for New Year's Eve 2026: a tree as high as the school, a countdown and fireworks at midnight in Khouribga. Everything ends by itself at OVER.
 // To remove it, delete this file, newyear.py, audio/newyear*.mp3 and test_newyear.js, and take newyear out of app2.js, test.mjs, CLAUDE.md and CREDITS.md. Then run bash pack2.sh and copy out/site to site.
 // Everybody sees the same show at the same moment: it follows from the clock of the server and from SHELLS, so nothing goes over the network.
-// ?newyear=-20 after the address starts the page 20 seconds before midnight. With &time=00:00 the sky is dark too.
+// ?newyear=-30 after the address starts 30 seconds before midnight, as soon as you press Start walking. With &time=00:00 the sky is dark too.
 import * as THREE from 'three';
 import * as files from './files.js';
 import * as sky from './sky.js';
@@ -13,7 +13,7 @@ const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 // ---------------------------------------------------------------- the clock
 let app=null, off=0; const TRY=(()=>{const v=new URLSearchParams(globalThis.location?.search??'').get('newyear'); return v!==null&&v!==''&&Number.isFinite(+v)?T0+v*1000-Date.now():null})();
-let forced=TRY, held=null; const wrap=x=>((x+2**31)%2**32+2**32)%2**32-2**31;   // the server sends its time without the upper digits
+let forced=TRY, held=TRY===null?null:(TRY+Date.now()-T0)/1000; const wrap=x=>((x+2**31)%2**32+2**32)%2**32-2**31;   // the server sends its time without the upper digits
 const clock=()=>{if(held!==null)return T0+held*1000; if(forced!==null)return Date.now()+forced; if(app?.live())off=wrap(app.net.now()-Date.now()%2**32); return Date.now()+off};
 export const since=()=>(clock()-T0)/1000, over=()=>clock()>=OVER;   // seconds after midnight, before it less than 0
 
@@ -164,7 +164,7 @@ const eye=new THREE.Vector3(); function seen(){if(!app.out()||app.busy())return 
 // ---------------------------------------------------------------- running it
 let hello=null, minute=false, gone=false, came=false, stray=0;
 // you start to walk for the first time. there is a short show for you alone, unless the big one is near
-export function enter(){if(!tree||came)return; came=true; const s=since(); if(s<-TEASE-15||s>SHOW)hello=performance.now()/1000; else if(s<0)app.say('The fireworks start in a moment. Look up at the sky')}
+export function enter(){if(!tree||came)return; came=true; if(TRY!==null&&held!==null){forced=T0+held*1000-Date.now(); held=null} const s=since(); if(s<-TEASE-15||s>SHOW)hello=performance.now()/1000; else if(s<0)app.say('The fireworks start in a moment. Look up at the sky')}
 export function update(dt){if(!tree||gone)return; if(over())return end(); const s=since(), n=performance.now()/1000; let t=null, A=null, which=0;
   if(hello!==null){t=n-hello; if(t>TEASE+3||s>-RISE-1&&s<SHOW){hello=null; t=null} else {A=HELLO; which=1}}
   if(s>-RISE-1&&s<SHOW+4){t=s; A=SHELLS; which=0}
