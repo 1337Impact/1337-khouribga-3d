@@ -1,8 +1,9 @@
 // node test_door.mjs   one address cannot open lines for ever, and a whole school still gets in
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {createRequire} from 'module';
 import {writeFileSync,mkdirSync} from 'fs';
-const esbuild=createRequire(import.meta.url)('esbuild'), at=f=>new URL(f,import.meta.url), load=async(from,to)=>{const o=await esbuild.build({entryPoints:[at(from).pathname],bundle:true,write:false,format:'esm',plugins:[{name:'cf',setup(b){b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'cf',namespace:'cf'})); b.onLoad({filter:/.*/,namespace:'cf'},()=>({contents:'export class DurableObject{constructor(c,e){this.ctx=c;this.env=e}}'}))}}]}); writeFileSync(at(to),o.outputFiles[0].text); return import(at(to))};
+const esbuild=createRequire(import.meta.url)('esbuild'), at=f=>new URL(f,import.meta.url), load=async(from,to)=>{const o=await esbuild.build({entryPoints:[fileURLToPath(at(from))],bundle:true,write:false,format:'esm',plugins:[{name:'cf',setup(b){b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'cf',namespace:'cf'})); b.onLoad({filter:/.*/,namespace:'cf'},()=>({contents:'export class DurableObject{constructor(c,e){this.ctx=c;this.env=e}}'}))}}]}); writeFileSync(at(to),o.outputFiles[0].text); return import(at(to))};
 mkdirSync(at('out'),{recursive:true}); globalThis.WebSocketRequestResponsePair??=class{}; const {Door}=await load('server.js','out/t_door.mjs'), {onRequest}=await load('../functions/ws.js','out/t_ws.mjs'), {line,alone,FULL,RATE}=await load('door.js','out/t_door2.mjs');
 const real=Date.now; let clock=1e12, asked=0, down=false; Date.now=()=>clock; const err=console.error;
 // the objects of Cloudflare: one for each name, and they forget everything but their storage when they fall asleep

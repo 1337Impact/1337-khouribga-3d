@@ -1,4 +1,5 @@
 // node test_pet.mjs   checks the rules of petting a cat and what the real room makes of them, without a network
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {createRequire} from 'module';
 import {writeFileSync,mkdirSync} from 'fs';
@@ -12,7 +13,7 @@ const T=1e12, O={i:3,late:1.5,off:[.1,0],yaw:1,side:-2,walk:.5}, P=(x,y,f=1,z=0)
 assert.equal(knee(O,0,null),0); assert.equal(knee(O,O.walk+DOWN,null),1); assert.equal(knee(O,20,0),1); assert.equal(knee(O,20,UP),0); assert.ok(Math.abs(knee(O,O.walk+DOWN/2,.0)-.5)<1e-9,'up again from half way'); assert.ok(stroke(O,O.walk+DOWN)<1e-9&&Math.abs(stroke(O,O.walk+DOWN+STROKE*1.25)-.25)<1e-9);
 // the real room
 const esbuild=createRequire(import.meta.url)('esbuild'); mkdirSync(new URL('out',import.meta.url),{recursive:true});
-const built=await esbuild.build({entryPoints:[new URL('server.js',import.meta.url).pathname],bundle:true,write:false,format:'esm',plugins:[{name:'cf',setup(b){b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'cf',namespace:'cf'})); b.onLoad({filter:/.*/,namespace:'cf'},()=>({contents:'export class DurableObject{constructor(c,e){this.ctx=c;this.env=e}}'}))}}]});
+const built=await esbuild.build({entryPoints:[fileURLToPath(new URL('server.js',import.meta.url))],bundle:true,write:false,format:'esm',plugins:[{name:'cf',setup(b){b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'cf',namespace:'cf'})); b.onLoad({filter:/.*/,namespace:'cf'},()=>({contents:'export class DurableObject{constructor(c,e){this.ctx=c;this.env=e}}'}))}}]});
 const out=new URL('out/t_pet.mjs',import.meta.url); writeFileSync(out,built.outputFiles[0].text); globalThis.WebSocketRequestResponsePair??=class{}; const {Campus}=await import(out);
 let done; const room=new Campus({storage:{get:async()=>undefined,put:async()=>{},delete:async()=>{},setAlarm(){},deleteAlarm(){}},getWebSockets:()=>[],setWebSocketAutoResponse(){},blockConcurrencyWhile:f=>done=f()},{}); await done; room.tested=()=>true;   // people jump from place to place here, see fair.js
 const nap=ms=>new Promise(ok=>setTimeout(ok,ms)), join=async at=>{const got=[], w={got,send:m=>{if(typeof m==='string')got.push(JSON.parse(m))},serializeAttachment(){},close(){},say:o=>room.webSocketMessage(w,JSON.stringify(o)),go:(x,y,yaw,f=1)=>{const d=new DataView(new ArrayBuffer(16)); d.setFloat32(0,x,true); d.setFloat32(4,y,true); d.setInt16(12,yaw*1e4,true); d.setUint8(15,f); return room.webSocketMessage(w,d.buffer)},last:t=>got.filter(m=>m.t===t).at(-1)}; await w.say({t:'hello'}); w.id=got[0].id; if(at)await w.go(...at); return w};
