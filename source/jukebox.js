@@ -10,16 +10,16 @@ import {reel,flat} from './reel.js';
 const PX=[1280,711], WAIT=10e3, GONE=60, OUT=.008, SOLO=.5;   // the pixels of the player, which has the shape of the screen. milliseconds the server may take to answer. seconds until the player goes when nobody hears it, and how far the hole lies before the screen
 // an iPhone plays a video always at full volume. there the music is on inside the playground and off outside, SOLO says where that changes
 const FULL=/iP(hone|ad|od)/.test(globalThis.navigator?.userAgent??'')||globalThis.navigator?.platform==='MacIntel'&&navigator.maxTouchPoints>1;
-let X=null, tv=null, hole=null, list=[], rows=[], here=0, near=0, idle=0, since=0, asked=0, said='', vol=null, late=0, place=null, at=-1;   // here: the playground you hear, near: how loud it is where you are, asked: when you paid, vol: a volume the server has not heard yet, at: the screen that the hole lies on
+let X=null, tv=null, hole=null, list=[], rows=[], here=0, near=0, idle=0, since=0, asked=0, said='', vol=null, late=0, place=null, at=-1, size=[1,1];   // here: the playground you hear, near: how loud it is where you are, asked: when you paid, vol: a volume the server has not heard yet, at: the screen that the hole lies on
 const wrap=x=>((x+2**31)%2**32+2**32)%2**32-2**31, after=r=>wrap(X.net.now()-r.t), left=r=>r.left-after(r), played=()=>{const r=rows[here]; return r?.on?(r.since+after(r))/1000:-Infinity};
 export const still=()=>X.sound.quiet||!(X.sound.music>0)||near<(FULL?SOLO:.004);
 export const debug={get rows(){return rows},get film(){return tv?.film??null},get deck(){return tv?.deck??null},get near(){return near},get here(){return here},get hole(){return hole},at:i=>now(i)};
 
 // o: sc, cam, R, net, sound
 export function init(o){X=o; tv=reel({id:'tube',title:'The video on the PlayStation',px:PX,canvas:()=>o.R.domElement,played,still,note:['hear','the music']});
-  const m=new THREE.ShaderMaterial({blending:THREE.NoBlending,vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'void main(){gl_FragColor=vec4(0.);}'}); m.userData.disco=true; hole=new THREE.Mesh(new THREE.PlaneGeometry(1,1),m); hole.name='tube'; hole.visible=false; o.sc.add(hole)}
-// l: the screens of ps.js, w and h: the size of their picture
-export function setup(l,w,h){list=l; hole.scale.set(w,h,1)}
+  const m=new THREE.ShaderMaterial({blending:THREE.NoBlending,vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'void main(){gl_FragColor=vec4(0.);}'}); m.userData.disco=true; hole=new THREE.Mesh(new THREE.PlaneGeometry(1,1),m); hole.name='tube'; hole.visible=false; hole.scale.set(...size,1); o.sc.add(hole)}
+// l: the screens of ps.js, w and h: the size of their picture. who starts at the dormitory gets the furniture before init, everybody else after it
+export function setup(l,w,h){list=l; size=[w,h]; hole?.scale.set(w,h,1)}
 function move(i){const t=list[i]; if(!t||at===i)return; at=i; const x=t.c.x+t.fx*OUT, y=t.c.y, z=t.c.z+t.fz*OUT; hole.position.set(x,y,z); hole.rotation.y=t.to; hole.updateMatrixWorld(); place=flat(x,y,z,t.fx,t.fz,hole.scale.x,hole.scale.y,PX)}
 // the server says what plays: s.l has one line for each playground
 export function news(s){rows=Array.from({length:HALLS},(_,h)=>{const r=s?.l?.[h]; return r&&hall(r.i)===h?{...r,t:s.t}:null}); if(vol!==null&&rows.some(r=>r?.vol===vol))vol=null}
