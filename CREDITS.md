@@ -33,7 +33,7 @@ The font is [Quicksand](https://github.com/andrew-paglinawan/QuicksandFamily) by
 
 The pictures on the three round buttons of a phone come from [game-icons.net](https://game-icons.net), under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). [Punch](https://game-icons.net/1x1/lorc/punch.html) is by Lorc. [High kick](https://game-icons.net/1x1/delapouite/high-kick.html) and [Jump across](https://game-icons.net/1x1/delapouite/jump-across.html) are by Delapouite. The jump lost its two blocks and got a line for the ground.
 
-Most recordings in `source/audio` were generated with [ElevenLabs](https://elevenlabs.io) sound effects. The squeal of the tyres is one of them.
+Most recordings in `source/audio` were generated with [ElevenLabs](https://elevenlabs.io) sound effects. The squeal of the tyres is one of them. So are the voice that counts down to the New Year and the booms and launches of the fireworks, from elevenlabs.io.
 
 The engines are recordings of real ones from Freesound, all in the public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). They were cut into loops.
 
@@ -48,7 +48,7 @@ The pool balls, cue, cushions and pockets are real recordings from the [Pool And
 
 The arcade ping pong game adapts [esc-ouni's Three_Playground](https://github.com/esc-ouni/Three_Playground/tree/c25c7637fed11049674c7c07c8e6e1413b99a91a/Imported-Models-GLTF) and uses its `ping_pong.mp3` impact sound.
 
-The page makes the horns, brakes and crashes with maths. The disco music is made with maths too, by `source/disco.py`. Videos on the stage belong to whoever published them on YouTube.
+The page makes the horns, brakes and crashes with maths. The disco music is made with maths too, by `source/disco.py`, and so is the song for New Year's Eve, by `source/newyear.py`. Its melody, Auld Lang Syne, is a folk song in the public domain. Videos on the stage belong to whoever published them on YouTube. The New Year disco plays [Selected New Year Mix 2026](https://www.youtube.com/watch?v=QqJMBaXpbIM) by Selected.
 
 Do not use this walkthrough commercially while it contains the iMac, the keyboard, the mouse and the cats.
 
