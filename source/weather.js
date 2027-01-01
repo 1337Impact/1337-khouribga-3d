@@ -211,11 +211,12 @@ void main(){
   vec3 vv=(viewMatrix*vec4(vel,0.)).xyz;
   float sl=length(vv.xy), depth=-mv.z;
   vec2 dir=sl>.001?vv.xy/sl:vec2(0.,1.), nr=vec2(-dir.y,dir.x);
-  float w=(.009+.005*aSeed.z)*uWidth, px=depth*.00115; if(w<px)w=px;
+  float w=(.009+.005*aSeed.z)*uWidth, px=depth*.0015; if(w<px)w=px;
   float len=(.55+.55*aSeed.y)*uLen*(.7+.45*clamp(sp/9.5,0.,1.5));
   mv.xy+=nr*position.x*w+dir*position.y*len;
   vU=position.xy;
-  float fade=smoothstep(.35,1.3,depth)*(1.-smoothstep(uFar>.5?44.:15.,uFar>.5?68.:26.,depth));
+  // near streaks cover the first 34 m, distant streaks start at 24 m and reach 86 m, so looking out through glass still shows rain
+  float fade=smoothstep(.35,1.3,depth)*(uFar>.5?(smoothstep(24.,42.,depth)*(1.-smoothstep(60.,86.,depth))):(1.-smoothstep(18.,34.,depth)));
   vA=uAlpha*(.55+.45*aSeed.y)*fade*clamp(uRain*1.5,0.,1.);
   vec2 luv=(p.xz-uLampBox.xy)/uLampBox.zw; vec3 lamp=vec3(0.);
   if(all(greaterThanEqual(luv,vec2(0.)))&&all(lessThanEqual(luv,vec2(1.)))){vec2 l=texture2D(uField,luv).rg; lamp=vec3(1.,.84,.60)*l.r+vec3(.78,.88,1.)*l.g;}
@@ -244,8 +245,8 @@ function ensureRain(){
   if(rainCreated||!ready||!sc)return;
   rainCreated=true;
   const small=lean;
-  rainNear=rainLayer(small?1600:5600,[30,24,30],9.6,.68,.013,.44,false,13371);
-  rainFar=rainLayer(small?1300:4400,[78,40,78],8.4,1.08,.021,.28,true,13372);
+  rainNear=rainLayer(small?1600:5600,[30,24,30],9.6,.72,.019,.70,false,13371);
+  rainFar=rainLayer(small?1300:4400,[78,40,78],8.4,1.08,.030,.42,true,13372);
 }
 export function setVisible(on){const prev=!hiddenForPass; hiddenForPass=!on; if(rainNear){const vis=state.rain>.004&&!hiddenForPass; rainNear.visible=vis; rainFar.visible=vis} return prev}
 function updateRainCol(){
@@ -264,10 +265,12 @@ export function tick(dt,zone){
   if(transition){
     transition.t+=dt; const k=Math.min(1,transition.t/transition.dur), e=smooth(k);
     blend(transition.from,transition.to,e,state); state.progress=clamp01((transition.t+(transition.total-transition.dur))/Math.max(.001,transition.total));
-    if(k>=1){transition=null; setVals(preset(state.target)); state.progress=1; state.from=state.target}
+    if(k>=1){transition=null; setVals(preset(state.target)); state.progress=1; state.from=state.target; try{hooks.onWeatherSettled?.(state.target)}catch{}}
   }
-  const sunH=clamp01(Math.sin(Math.max(0,skyNowE())*Math.PI/180));
+  const prevWet=state.wet, sunH=clamp01(Math.sin(Math.max(0,skyNowE())*Math.PI/180));
   const wp=stepWet(state.wet,state.puddle,state.rain,dt,state.wind,sunH); state.wet=wp[0]; state.puddle=wp[1];
+  // the wetness has practically dried: the surroundings can be captured again exactly as clear weather
+  if(state.target==='clear'&&prevWet>.02&&state.wet<=.02)try{hooks.onDry?.()}catch{}
   WU.rain.value=state.rain; WU.cloud.value=state.cloud; WU.wind.value=state.wind; WU.haze.value=state.haze; WU.sun.value=state.sun; WU.ambient.value=state.ambient; WU.wet.value=state.wet; WU.puddle.value=state.puddle;
   const s=sig(); if(s!==lastSkySig){skySig(s); applyWeather()}
   if(state.rain>.004||state.wet>.002||preset(state.target).rain>0){ensureCover(); ensureRain()}

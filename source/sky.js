@@ -85,6 +85,18 @@ export function applyWeather(){
   // a little extra cool diffuse on outside materials under thick cloud (uWxAmb is zero in clear weather)
   WU.amb.value=wa; WU.sun.value=ws;
 }
+// run a render with the clear-weather baseline, then put the current weather back. Used when the room reflections are
+// captured, so an environment map made while it rains or under thick cloud is identical to the clear one and never leaves
+// a zone darker or warmer after the weather returns to clear.
+export function clearWeather(fn){
+  const c=WU.cloud.value,r=WU.rain.value,h=WU.haze.value,s=WU.sun.value,a=WU.ambient.value,ab=WU.amb.value,w=WU.wet.value,p=WU.puddle.value;
+  WU.cloud.value=0; WU.rain.value=0; WU.haze.value=0; WU.sun.value=1; WU.ambient.value=0; WU.amb.value=0; WU.wet.value=0; WU.puddle.value=0;
+  applyWeather();
+  try{return fn()} finally {
+    WU.cloud.value=c; WU.rain.value=r; WU.haze.value=h; WU.sun.value=s; WU.ambient.value=a; WU.amb.value=ab; WU.wet.value=w; WU.puddle.value=p;
+    applyWeather();
+  }
+}
 // the light on everything that has no baked picture: people, cars, trees. it comes from one place, by day the sun and by night the moon
 const MOON=new THREE.Color(.50,.66,1);
 export function shine(sun,strong){const e=now.e, m=smooth(-6,-16,e)*.10; sun.intensity=strong*now.sun*WU.sun.value+m*(1-.85*clamp(WU.cloud.value)); sun.color.setRGB(1,.93,.82); if(now.sun>0)sun.color.multiply(L.outside.day.value.clone().multiplyScalar(1/now.sun)); else sun.color.copy(MOON)}
@@ -163,7 +175,8 @@ export const TOWER={uniforms:{uTower:L.tower,uSky:L.sky},head:'uniform float uTo
 
 // ---------------------------------------------------------------- running it
 // changed is called when the light is so different that the surroundings have to be taken again
-let last=-1, seen=null; const mark=()=>[now.sun,now.lamps*.6,Math.log2(1e-3+SKY[0]+SKY[1]+SKY[2])*.35];
+// what the time of day looks like, without the weather layer: weather changes never invalidate the zone environment maps
+let last=-1, seen=null; const mark=()=>{const h=base?base.q[1]:[SKY[0],SKY[1],SKY[2]]; return [now.sun,now.lamps*.6,Math.log2(1e-3+h[0]+h[1]+h[2])*.35]};
 export function tick(t,changed){SKY[23]=t; const s=Math.floor(t); if(s!==last||fixed!==null&&own===null&&hour!==fixed){last=s; hour=mineHour(); set(hour); lamps_.set([...L.outside.warm.value.toArray().map(v=>v*Math.PI),now.lamps,...L.outside.white.value.toArray().map(v=>v*Math.PI),0])} const m=mark(); if(!seen||m.some((v,i)=>Math.abs(v-seen[i])>.09)){const first=!seen; seen=m; if(!first)changed()}}
 // the clock for tests: hours, or nothing to let it run again
 export function go(h){fixed=h??null; own=null; last=-1}
