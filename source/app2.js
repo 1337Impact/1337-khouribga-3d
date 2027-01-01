@@ -101,7 +101,7 @@ function act(){if(fists.down()||greet.act()||stroke.act()||pong.act()||board.act
 // a game controller: left stick walks, right stick looks, A jumps, X or B opens doors, a trigger or a pressed stick runs
 const padWas={}; function gamepad(dt){const o={x:0,y:0,run:false}; let g=null; try{g=[...navigator.getGamepads?.()||[]].find(p=>p&&p.connected&&p.axes.length>=2)}catch{} if(!g)return o; const dz=a=>{const m=Math.abs(a||0); return m<.16?0:Math.sign(a)*(m-.16)/.84}, on=i=>!!g.buttons[i]?.pressed, tap=i=>{const p=on(i),r=p&&!padWas[i]; padWas[i]=p; return r};
   o.x=dz(g.axes[0]); o.y=-dz(g.axes[1]); if(paused()){if([0,9].map(tap).some(Boolean))go(); return o}
-  if(pong.active()){pong.pad(o.x,tap(0),tap(1)); return o}
+  if(pong.active()){pong.pad(o.x,tap(0),tap(1),tap(3)); return o}
   if(seat.busy()){const [a,b]=[0,1].map(tap); seat.pad(a,b); return o}
   if(drive?.busy()&&!paused()){const val=i=>g.buttons[i]?.value??0, [cross,circle,square,tri,menu,horn]=[0,1,2,3,9,10].map(tap); const rx=dz(g.axes[2]),ry=dz(g.axes[3]); if(rx||ry)drive.look(rx*dt*3,ry*dt*2); if(menu)stop(); void circle; return {...o,x:dz(g.axes[0]),go:val(7),stop:val(6),hand:on(0)||on(5),full:on(2)||on(4),leave:tri,cam:tap(12)||tap(11),reset:tap(13),horn:horn||circle,cross,square}}   // triggers drive, A is the handbrake, X gives full power, Y gets out
   if(ps.shown()&&!paused()){ps.pad(on,o.x,o.y); return {x:0,y:0,run:false}}
@@ -125,9 +125,9 @@ let lastDt=0; function loop(at){requestAnimationFrame(loop); const n=at??perform
     gamepad(dt);
     if(fists.down())pong.leave();
     if(!pong.active())return;
-    liftStep(dt); catchUp(raw,dt); doorStep(dt); crowd.update(dt);
+    liftStep(dt); catchUp(raw,dt); doorStep(dt); pong.tick(dt); crowd.update(dt);
     npc.update(dt,atTable); staff.update(dt,atTable);
-    pong.tick(dt); render(); pace(raw);
+    render(); pace(raw);
     atTable.zone=zone; atTable.gust=nature.gust(cam.position.x,cam.position.z);
     sound.update(dt,atTable);
     return;
@@ -382,7 +382,7 @@ async function arrive(data,head,tell){
   home.updateMatrixWorld(true); still(home); await warm(home); sc.add(home);
   const all=plant(by,data.inst); for(const g of lods)for(const T of g.tier)if(T)for(const o of T)o.visible=false; all.add(pieces.setup({cam,lod:lods.find(g=>g.name==='chess'),model:by['T|chess'],still:matchMedia('(prefers-reduced-motion: reduce)').matches})); all.add(felt.setup({cam,lods,lean:card.lean||touch})); await warm(all); sc.add(all); vend.models(by); shown='x'; fresh();
   const motion=matchMedia('(prefers-reduced-motion: reduce)').matches; chair.setup({cam,lods,inst:data.inst,solid:tree,popup:$('#perch'),touch,still:motion,taken:s=>crowd.sits(s)||board.taken(s),sound:sound.sit,calm:()=>{want=0; v.set(0,0,0)},turn:(y,p)=>{yaw=y;pitch=p},free:()=>{want=0; v.set(0,0,0); eye=null}}); board.setup({cam,inst:data.inst,solid:tree,popup:$('#match'),touch,taken:crowd.sits,say:vend.say,tone:sound.chess,...chessHooks}); play.setup({cam,solid:tree,popup:$('#cue'),touch,still:motion,say:vend.say,sound:sound.table,...chessHooks}); ps.setup({cam,sc,inst:data.inst,solid:tree,popup:$('#duo'),touch,still:motion,say:vend.say,sound:sound.game,...chessHooks});
-  pong.setup({sc,cam,lod:lods.find(g=>g.name==='pingpong'),solid:tree,hit:sound.pong,
+  pong.setup({sc,cam,net:crowd.net,lod:lods.find(g=>g.name==='pingpong'),solid:tree,hit:sound.pong,
     can:()=>roams()&&ground&&!drive?.busy()&&!vend.active()&&!chair.on()&&!staff.on()&&!greet.busy()&&!stroke.busy()&&!fists.down(),
     open(){
       calm(); want=0; fists.look(false); sound.loadPong();

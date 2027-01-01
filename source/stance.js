@@ -42,8 +42,10 @@ const ARMS=['Left','Right'].flatMap(s=>['Shoulder','Arm','ForeArm','Hand'].map(n
 // the turn of a hand whose fingers point along a, with the skin of the palm towards o. the left one is a mirror of the right one
 export const left=H=>H.left??={along:mirror(H.along),up:mirror(H.up),out:mirror(H.out),mid:mirror(hand.middle(H))};
 export function grip(H,a,o,is,q){a_.copy(a).normalize(); b_.copy(o).addScaledVector(a_,-o.dot(a_)).normalize(); c_.copy(a_).cross(b_); if(is)c_.negate(); return hand.aimed(is?left(H):H,a_,c_,b_,q)}
-// down over the table, a: how far, turn: the left shoulder ahead, split: one foot ahead. the feet stay on the floor
-function bow(p,id,tilt,a,turn,split,z){joint(p,id.LeftFoot,LA); joint(p,id.RightFoot,RT); LA.z+=.17*split*z; LA.x+=.03*split*z; RT.z-=.15*split*z;
+// Down over the table. a sets the bend, turn brings the left shoulder ahead, split puts one foot ahead.
+// Optional sidesteps give the hips and feet in metres to the player's right.
+export function bow(p,id,tilt,a,turn,split,z,feet){joint(p,id.LeftFoot,LA); joint(p,id.RightFoot,RT); LA.z+=.17*split*z; LA.x+=.03*split*z; RT.z-=.15*split*z;
+  if(feet){LA.x=feet.x-feet.left.x; RT.x=feet.x-feet.right.x; LA.y+=feet.left.lift; RT.y+=feet.right.lift; hip.y-=feet.drop}
   tilt(id.Hips,SIDE,.42*a); tilt(id.Spine,SIDE,.68*a); tilt(id.Spine1,SIDE,.88*a); tilt(id.Spine2,SIDE,a); for(const n of ARMS)tilt(id[n],SIDE,a); tilt(id.Neck,SIDE,.62*a); tilt(id.Head,SIDE,.22*a); tilt(id.Spine,UP,.4*turn); tilt(id.Spine1,UP,.7*turn); tilt(id.Spine2,UP,turn); for(const n of ARMS)tilt(id[n],UP,turn);
   hip.z-=.15*Math.sin(a)*z; hip.y-=(.055*split+.02*a)*z; limb(p,id.LeftUpLeg,id.LeftLeg,id.LeftFoot,LA,pole.set(.08,0,1),1); limb(p,id.RightUpLeg,id.RightLeg,id.RightFoot,RT,pole.set(-.1,0,1),1)}
 function act(W,id,b,tilt){const s=this.play; if(!s||s.k<=0&&s.hold<=0)return; const H=b.h.hands[0], z=this.height/1.75, k=ease(s.k), hold=ease(s.hold), c=Math.cos(this.turn), n=Math.sin(this.turn), R=this.root.position;

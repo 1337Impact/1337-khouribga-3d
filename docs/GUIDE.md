@@ -159,11 +159,15 @@ Black tyre marks stay until you leave the page (newcomers do not see older marks
 
 ### Ping pong
 
-Facing the main entrance from the pools, look to the right under the covered walkway for the blue table. Walk up to either end, face the table and press **E** or tap **Play ping pong**. Each visitor can play a local match against the bot, even when the campus is offline.
+Facing the main entrance from the pools, look to the right under the covered walkway for the blue table. Walk up to either end, face the table and press **E** or tap **Play ping pong**. Choose **Challenge nearby players** to invite anyone at the table. The other player opens the table and selects **Accept challenge**. The first player serves, then service switches every two points. Both players see their own character with the red paddle.
+
+While a match is in progress, choose **Join queue**. The next two visitors in line play when the table opens. If only one visitor is waiting, their challenge opens to everyone at the table for 30 seconds. **Leave** or **Esc** cancels your place or ends your match. Disconnecting also gives up your place.
+
+For practice, choose **Play against the bot** at a free table. Offline, the bot is ready immediately.
 
 Select **Serve** or press **Space** or **R** to start. Move the red paddle with your mouse, **A** and **D**, or the left and right arrows. On a phone, slide a finger anywhere across the view. The paddle follows the bounce height. Catch the ball near the edge of the paddle or sweep sideways at contact to aim a wider shot.
 
-The next serve comes automatically after each point. First to seven wins. Choose **Play again** for a rematch, or use **Leave** or **Esc** to continue walking. On a controller, use the left stick to move the paddle, **A** to serve and **B** to leave.
+The next serve comes automatically after each point. First to seven wins. **Play again** returns you to the multiplayer choices or restarts a bot match. On a controller, use **A** to challenge, accept, queue or serve, **Y** to practice, the left stick to move and **B** to leave.
 
 ### Chess
 

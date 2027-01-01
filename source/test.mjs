@@ -23,7 +23,7 @@ const SOURCE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SOURCE, '..');
 const PY = process.env.PY || (existsSync(path.join(SOURCE, 'v/bin/python')) ? 'v/bin/python' : 'python3');
 
-const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'fight', 'staff', 'play', 'go', 'money', 'ps', 'dj', 'tabs', 'fair', 'window', 'tune'];
+const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'fight', 'staff', 'play', 'go', 'money', 'ps', 'dj', 'tabs', 'fair', 'window', 'tune', 'pong'];
 
 // All runnable test tasks.
 const TASKS = {
@@ -126,7 +126,7 @@ const GROUPS = {
   lift: ['unit:lift', 'walk:0', 'net:lift'],
   shake: ['unit:shake', 'net:shake'],
   fight: ['unit:fight', 'net:fight', 'npc'],
-  pong: ['unit:rally', 'pong:ui'],
+  pong: ['unit:rally', 'pong:ui', 'net:pong'],
   chess: ['unit:chess', 'net:chess'],
   play: ['unit:tables', 'net:play'],
   ps: ['unit:ps', 'ps:pc', 'ps:phone', 'ps:memory', 'net:ps'],
@@ -168,7 +168,7 @@ const RULES = [
   [/^source\/(test_npc|npc|people)\.js$|^source\/npc\.py$/, ['npc', 'talk:pc']],
   [/^source\/(staff|talk|test_talk)\.js$/, ['talk:pc', 'talk:lang', 'talk:phone', 'net:staff']],
   [/^source\/(lang|darija)\.js$|^functions\/lang\.js$/, ['unit:staff', 'talk:lang', 'talk:phone', 'npc']],
-  [/^source\/(test_pong|pong|rally|app2)\.js$|^source\/(page2\.html|test_rally\.mjs)$/, ['pong:ui']],
+  [/^source\/(test_pong|pong|pong_room|rally|app2)\.js$|^source\/(page2\.html|test_rally\.mjs)$/, ['pong:ui', 'net:pong']],
   [/^source\/(test_signs|signs)\.js$/, ['signs']],
   [/^source\/(test_deploy|files)\.js$|^source\/(page\.py|page2\.html)$/, ['deploy']],
   [/^source\/(test_spot|app2)\.js$/, ['spot']],

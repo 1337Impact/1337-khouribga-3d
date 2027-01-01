@@ -1,7 +1,7 @@
-// node test_net.js [meet|voice|chat|lift|menu|drive|look|sit|shake|pet|radius|chess|fight|staff|play|ps|go|money|dj|tabs|fair|window|tune]   two visitors meet in out/site, on a real server on this computer. they walk, talk, ride and leave. pictures go to out/n_*.png
+// node test_net.js [meet|voice|chat|lift|menu|drive|look|sit|shake|pet|radius|chess|fight|staff|play|pong|ps|go|money|dj|tabs|fair|window|tune]   two visitors meet in out/site, on a real server on this computer. they walk, talk, ride and leave. pictures go to out/n_*.png
 // without a name all parts run one after the other. each part has its own server, so they can run side by side.
 // a computer without a graphics card draws only a few pictures a second, so the pages draw nothing except for a screenshot. everything else runs at full speed
-const {chromium,devices}=require('playwright'), {spawn}=require('child_process'), http=require('http'), PART=process.argv[2], SHOTS=process.env.SHOTS==='1', PORT=8799+['meet','voice','chat','lift','menu','drive','look','sit','shake','pet','radius','chess','fight','staff','play','go','money','ps','dj','tabs','fair','window','tune'].indexOf(PART), AT=`http://localhost:${PORT}`;
+const {chromium,devices}=require('playwright'), {spawn}=require('child_process'), http=require('http'), PART=process.argv[2], SHOTS=process.env.SHOTS==='1', PORT=8799+['meet','voice','chat','lift','menu','drive','look','sit','shake','pet','radius','chess','fight','staff','play','go','money','ps','dj','tabs','fair','window','tune','pong'].indexOf(PART), AT=`http://localhost:${PORT}`;
 const nap=ms=>new Promise(ok=>setTimeout(ok,ms)); let bad=0; const say=(ok,what,more='')=>{if(!ok)bad++; console.log((ok?'ok   ':'FAIL ')+what,more)};
 const knock=(headers,path='/ws')=>new Promise(ok=>{const q=http.request(AT+path,{headers:{Connection:'Upgrade',Upgrade:'websocket','Sec-WebSocket-Version':'13','Sec-WebSocket-Key':'dGhlIHNhbXBsZSBub25jZQ==',...headers}}); q.on('response',r=>{r.resume(); ok(r.statusCode)}); q.on('upgrade',(r,s)=>{s.destroy(); ok(101)}); q.on('error',()=>ok(0)); q.end()});
 (async()=>{if(PART==='money'||PART==='dj'||PART==='tune')require('fs').rmSync(__dirname+'/out/net_'+PART,{recursive:true,force:true});   // the list of the richest needs an empty database
@@ -12,10 +12,11 @@ try{for(let i=0;i<90;i++){if(await fetch(AT).then(r=>r.ok,()=>false))break; awai
  say(await knock({Origin:'https://example.com'})===403,'another website cannot connect'); say(await knock({Origin:AT},'/ws?room=A_b')===400,'a strange room name is refused'); say(await knock({Origin:AT},'/ws?room=door')===101,'our own page can connect');
  b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required','--disable-features=WebRtcHideLocalIpsWithMdns','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows']});
  let room='', offline=null; const er=[], visit=async(name,more={})=>{const c=await b.newContext({viewport:{width:800,height:500},permissions:['microphone'],...more}), p=await c.newPage(); await p.addInitScript(()=>{window.heard=[]; const f=(n,a)=>{heard.push([n,a])}; Object.defineProperty(window,'watch',{get:()=>f,set(){}})}); p.on('pageerror',e=>er.push(name+': '+e.message)); p.on('console',m=>/^(error|warning)$/.test(m.type())&&!/GPU stall|GL Driver/i.test(m.text())&&!(p===offline&&m.text().startsWith("WebSocket connection to '")&&m.text().includes('/ws?room=sit')&&m.text().includes('ERR_INTERNET_DISCONNECTED'))&&er.push(name+': '+m.text().slice(0,200))); await p.goto(AT+'/?room='+room); await p.waitForFunction('window.T&&T.ready',null,{timeout:120000}); await p.evaluate(()=>{const R=T.R, real=R.render; T.Q.refl=false; window.still=yes=>{R.render=yes?(s,c)=>{if(c!==T.cam)real.call(R,s,c)}:real}; still(true)}); await p.waitForFunction(()=>!document.querySelector('#load:not(.done)'),null,{timeout:15000}).catch(()=>{}); await nap(100); await p.fill('#name',name); return p};
+ const pongPhone={hasTouch:true,viewport:{width:390,height:844}};
  const shot=async(p,n)=>{if(!SHOTS)return; await p.evaluate(()=>still(false)); await nap(n==='walk'?700:3500); await p.screenshot({path:`out/n_${n}.png`}); await p.evaluate(()=>still(true))};
  const wait=async(p,what,f,arg,ms=30000)=>{try{await p.waitForFunction(f,arg,{timeout:ms}); say(true,what)}catch{say(false,what)}}, other=()=>[...T.crowd.people()][0];
- const together=async part=>{room=part; const A=await visit('west wind'), start=await A.evaluate(()=>T.pos()); say(start.every((v,i)=>Math.abs(v-[21.5,-59,0][i])<.1),'typing a name does not walk'); await shot(A,'menu'); await A.press('#name','Enter'); await wait(A,'A is on line',()=>T.crowd.live()&&!T.paused()); if(part==='menu'){await wait(A,'a tip tells about Tab',()=>document.body.classList.contains('tip')&&document.querySelector('#tip').innerText.startsWith('Tab')); await wait(A,'and after it one tells about F and R',()=>document.body.classList.contains('tip')&&/^F\s*Punch\s*R\s*Kick$/.test(document.querySelector('#tip').innerText),null,20000)}
- const B=await visit('<b>Bilal</b>'); await B.click('#go'); await wait(B,'B is on line',()=>T.crowd.live()); if(part==='window')return [A,B];
+ const together=async part=>{room=part; const A=await visit(part==='pong'?'':'west wind'), start=await A.evaluate(()=>T.pos()); say(start.every((v,i)=>Math.abs(v-[21.5,-59,0][i])<.1),'typing a name does not walk'); await shot(A,'menu'); await A.press('#name','Enter'); await wait(A,'A is on line',()=>T.crowd.live()&&!T.paused()); if(part==='menu'){await wait(A,'a tip tells about Tab',()=>document.body.classList.contains('tip')&&document.querySelector('#tip').innerText.startsWith('Tab')); await wait(A,'and after it one tells about F and R',()=>document.body.classList.contains('tip')&&/^F\s*Punch\s*R\s*Kick$/.test(document.querySelector('#tip').innerText),null,20000)}
+ const B=await visit(part==='pong'?'':'<b>Bilal</b>',part==='pong'?pongPhone:undefined); await B.click('#go'); await wait(B,'B is on line',()=>T.crowd.live()); if(part==='window'||part==='pong')return [A,B];
  await wait(A,'A sees B',()=>[...T.crowd.people()].some(p=>p.now&&p.name==='<b>Bilal</b>')); await wait(B,'B sees A',()=>[...T.crowd.people()].some(p=>p.now&&p.name==='west wind')); return [A,B]};
  const stand=async(p,at,see)=>{await p.evaluate(a=>T.put(a),at); await nap(400); if(see)await p.evaluate(s=>T.lookAt(...s),see); await nap(200)};
  // both pages share one drawing process here. while one prepares its rooms the other stands still, for longer than the doors stay open. so wait until both are quiet
@@ -315,6 +316,70 @@ const to=(x,y,what)=>A.evaluate(a=>{window.near_=false; const go=setInterval(()=
  await low.evaluate(()=>T.chair.stand()); await wait(low,'the chair is free again',()=>!T.chair.on());
  // whoever leaves gives the chair back
  await face(A); await wait(A,'the iMac again',()=>T.seat.aimed()); await A.evaluate(()=>T.seat.start()); await wait(B,'the chair rolls in',()=>T.chair.at(16.08,7.12,5.3).now!==''); await A.close(); await wait(B,'A leaves, and the chair rolls back',()=>[...T.crowd.people()].length===0&&T.chair.at(16.08,7.12,5.3).now==='');},
+ // Open challenge, a match from opposite ends and a third visitor in line.
+ pong:async(A,B)=>{
+  const C=await visit('',pongPhone); await C.click('#go');
+  await wait(C,'third visitor is online',()=>T.crowd.live());
+  // Let the three pages finish uploading textures before measuring input.
+  await Promise.all([A,B,C].map(p=>p.waitForFunction(()=>T.full&&T.furnished,null,{timeout:120000})));
+  const lobby='#pingpong .lobby', challenge='#pingpong .challenge';
+  const open=async(p,x)=>{
+    await stand(p,[x,2,0,x>27?90:-90,-18]);
+    await p.waitForFunction(()=>T.pong.aimed());
+    if(p===B)await p.tap('#racket');
+    else await p.keyboard.press('e');
+    await p.waitForSelector(lobby);
+  };
+  await open(A,30); await open(B,25.15); await open(C,29.8);
+  await A.click(challenge);
+  await wait(B,'nearby visitor sees the challenge',()=>document.querySelector('#pingpong .challenge').textContent==='Accept challenge');
+  await B.click(challenge);
+  await wait(A,'challenger serves first',()=>!!document.querySelector('#pingpong .serve').offsetWidth);
+  await wait(B,'both visitors hold rackets',()=>T.crowd.debug.body?.play?.bat&&[...T.crowd.people()].some(p=>p.body.mesh&&p.body.play?.bat));
+  const paddles=scale=>['Your paddle','Other paddle'].every(name=>T.sc.getObjectByName(name).scale.x===scale);
+  say(await B.evaluate(paddles,.85),'both PvP paddles are smaller');
+  const inHand=local=>{
+    const body=local?T.crowd.debug.body:[...T.crowd.people()].find(p=>p.body.play?.bat)?.body;
+    const ball=T.sc.getObjectByName('Ping pong ball');
+    if(!body?.mesh||!ball?.visible)return false;
+    const wrist=body.bones[body.b.id.LeftHand];
+    return ball.getWorldPosition(ball.position.clone()).distanceTo(wrist.getWorldPosition(ball.position.clone()))<.16;
+  };
+  await wait(A,'server holds the ball before the first serve',inHand,true);
+  await wait(B,'receiver sees it in the same hand',inHand,false);
+  const cleared=()=>!T.crowd.debug.body.play&&![...T.crowd.people()].some(p=>p.body.play?.bat)&&
+    ['Your paddle','Other paddle','Ping pong ball'].every(name=>!T.sc.getObjectByName(name).visible);
+  await shot(A,'pong_ready');
+  await C.waitForFunction(()=>document.querySelector('#pingpong .challenge').textContent==='Join queue');
+  say(await C.locator(challenge).innerText()==='Join queue'&&!await C.locator('#pingpong .solo').isVisible(),'a third player cannot take the table');
+  await C.click(challenge);
+  await wait(C,'first in the queue',()=>document.querySelector('#pingpong .lobby p').textContent.includes('#1'));
+  await A.keyboard.press('Space');
+  await wait(B,'both see a return',()=>document.querySelector('#pingpong small').textContent==='Rally 1');
+  await B.touchscreen.tap(375,480);
+  await wait(A,'opposite ends mirror the bat',()=>T.sc.getObjectByName('Other paddle').position.x<-.5);
+  await wait(A,'challenger gets a point',()=>document.querySelector('#pingpong .you').textContent==='1');
+  await wait(B,'same point at the other end',()=>document.querySelector('#pingpong .bot').textContent==='1');
+  await wait(B,'both feet settle after the sidestep',()=>{
+    const {left,right,x}=T.crowd.debug.body.play;
+    return x>0&&left.x<x&&x<right.x&&!left.lift&&!right.lift;
+  });
+  await shot(B,'pong_return');
+  await A.keyboard.press('Escape');
+  await wait(B,'leaving ends the match',()=>!!document.querySelector('#pingpong .lobby').offsetWidth);
+  await wait(B,'leaving clears both poses, paddles and ball',cleared);
+  await wait(C,'queued visitor is next',()=>document.querySelector('#pingpong .lobby p').textContent.includes('Waiting'));
+  await B.click(challenge);
+  await wait(C,'queued visitor serves',()=>!!document.querySelector('#pingpong .serve').offsetWidth);
+  await C.context().close();
+  await wait(B,'disconnect releases both rackets',()=>!T.crowd.debug.body.play&&!!document.querySelector('#pingpong .solo').offsetWidth);
+  await wait(B,'disconnect clears the table',cleared);
+  await B.click('#pingpong .solo');
+  await wait(B,'bot still works online',()=>!!document.querySelector('#pingpong .serve').offsetWidth&&document.querySelector('#pingpong .rival').textContent==='Bot');
+  say(await B.evaluate(paddles,1),'solo restores both full-size paddles');
+  await B.keyboard.press('Escape');
+  await wait(B,'back to walking',()=>!T.pong.active()&&!T.paused());
+ },
  // pool and table football at the tables of the playground
  play:async(A,B)=>{
  for(const p of [A,B])await p.waitForFunction(()=>T.full&&T.furnished,null,{timeout:120000}); await quiet(A,B);
