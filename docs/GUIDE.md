@@ -16,6 +16,7 @@ This guide covers all controls, multiplayer features, campus activities, and aud
 | Sit on a chair | Look at it, then E or click | Look at it, then X or B | Tap the popup |
 | Stand up from a chair | E, Space, or walk | X, B or A, or walk | Tap the hint, or walk |
 | Shake hands | Stand face to face, then E. X refuses | Stand face to face, then X. B refuses | Tap the hint |
+| Emotes and social actions | Q opens the emote wheel. Arrows or the mouse choose, Enter or click picks, Tab changes page, Esc closes. E accepts a request, X refuses or cancels | | Emote button |
 | Pet a cat | Look at it from close by, then E or click | Look at it, then X or B | Tap the cat or the hint |
 | Let go of the cat | E, Space, or walk | X, B or A, or walk | Tap the hint, or walk |
 | Talk to the guard or the cook | Stand close, then E or click. 1 to 4 answer, L changes the language, X ends it | Stand close, then X or B. Up and down choose, A answers, Y changes the language, B ends it | Tap the hint, then an answer |
@@ -218,6 +219,12 @@ Your browser loads the video from `youtube-nocookie.com` when you come near, so 
 ### Shaking Hands
 
 Stand less than two metres from another visitor and look at each other. A hint at the bottom prompts you to press **E** to offer a handshake. The other person sees who is asking and accepts with **E** or refuses with **X**. On acceptance, both step together and shake hands while everyone nearby watches. An offer expires after 10 seconds or when either person walks away, and refusing sets a 20-second cooldown with that person. Handshakes are disabled while sitting, driving, or in the pool.
+
+### Emotes and Social Actions
+
+Press **Q** (or the **Emotes** button on a phone) to open the emote wheel. It has two pages of eight sectors: **Wave**, **Salute**, **Applause**, **Laugh**, **Shrug**, **Thumbs up**, **Point** and **More** on the first, then **Celebration**, **Facepalm**, **Dance** and the four paired actions. Move with the arrow keys or the mouse, press **Enter** or click to play, **Tab** or the mouse wheel changes page, and **Esc** or **Q** closes the wheel without doing anything. Each sector has an icon, a name and a label for screen readers, and the selected action shows in the middle. Emotes run on the existing skeleton and fingers, so everyone nearby sees the same movement at the same time. Walking, jumping, sitting, driving or starting another action ends your emote.
+
+The second page holds four paired actions: **High-five**, **Fist bump**, **Hug** and **Celebrate together**. Stand face to face with another visitor, within reach of the action, and pick one; the slot shows their name when they qualify. They see the same prompt as a handshake, in the same place, with **E** to accept and **X** or **Refuse** to refuse (a single tap on a phone). Nothing happens unless they accept. On acceptance the two of you take a small step together, turn to each other and act on one shared clock; if you are already too close or the wall is in the way, you step back instead. Walking away, jumping or pressing **X** cancels the action for both of you, and so does a lost connection. Requests expire after 9 seconds, refusing one keeps that pair apart for 15 seconds, and each visitor can have one request out and two waiting. The server checks the distance, facing, floor, and whether either of you is busy, and sends only small start and stop events; nothing is sent while nobody is acting. With reduced motion turned on, the wheel appears without fading or shaking.
 
 ### Sitting on Chairs
 

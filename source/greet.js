@@ -24,12 +24,13 @@ export function lost(){open=[]; on=[]; shy.clear()}
 const at=new THREE.Vector3(), eye=new THREE.Vector3();
 // free: you stand on your feet and nothing else is open. else_: you point at a button, a door or a screen, and E belongs to that
 export function look(free,else_){asked=true; let o=null; const id=h?.id();
+  if(h?.taken?.()){over=null; seen='held'; return}
   if(id&&free&&!busy()){const me=self(), offer=open.find(q=>q.b===id&&close(me,spot(who(q.a)??{}),.7)), out=open.find(q=>q.a===id);
     if(offer)o={p:who(offer.a),kind:'answer'}; else if(out&&who(out.b))o={p:who(out.b),kind:'wait'};
     else if(!else_){let best=9; for(const p of h.all()){const s=spot(p); if(!s||!facing(me,s)||now()-(shy.get(p.id)??-1e9)<REST||on.some(q=>q.a===p.id||q.b===p.id))continue; const d=Math.hypot(s.x-me.x,s.y-me.y); if(d<best&&!h.wall(eye.copy(h.cam.position),at.set(s.x,s.z+1.3,-s.y))){best=d; o={p,kind:'ask'}}}}}
   over=o; show()}
 // the hint at the bottom, in the place and the look of the one about Tab. names come from strangers, and it only ever sets them as text
-function show(){const key=over?over.kind+over.p.id+over.p.name:''; if(!h||key===seen)return; seen=key; const e=h.box; e.classList.toggle('on',!!over); if(!over)return; const {kind:k,p:{name:n}}=over, [E,text,X,no]=e.children, tap=h.touch?'Tap here to ':'';
+function show(){const key=over?over.kind+over.p.id+over.p.name:''; if(!h||key===seen)return; seen=key; const e=h.box; e.classList.toggle('on',!!over); if(!over){if(e.dataset.holder==='greet')e.dataset.holder=''; return} e.dataset.holder='greet'; const {kind:k,p:{name:n}}=over, [E,text,X,no]=e.children, tap=h.touch?'Tap here to ':'';
   text.textContent=k==='wait'?`Waiting for ${n}`:tap+(k==='ask'?`${tap?'shake':'Shake'} hands with ${n}`:`${tap?'accept':'Accept'} the handshake of ${n}`); E.hidden=k==='wait'; X.hidden=no.hidden=k!=='answer'||h.touch; e.classList.toggle('plain',k==='wait')}
 // E. true means nothing else hears the key
 export function act(){if(busy())return true; if(!over)return false; if(over.kind!=='wait')h.send({t:'shake',to:over.p.id}); return true}
@@ -44,7 +45,7 @@ export function pull(yaw,pitch,dt){const o=h&&mine(); if(!o)return null; const p
   const c=Math.cos(yaw), q=Math.sin(yaw), X=dx/d*m, Y=dy/d*m, out={x:X*c+Y*q,y:Y*c-X*q,yaw,pitch}; if(t<1500){const k=1-Math.exp(-dt*7), to=near(yaw,Math.atan2(-dx,dy)); out.yaw=yaw+(to-yaw)*k; out.pitch=pitch+(-.3-pitch)*k} return out}
 
 // ---------------------------------------------------------------- every frame, before crowd.js draws the people
-export function update(body){own=body; if(!h)return; const T=now(), id=h.id(); if(!asked){over=null; show()} asked=false;
+export function update(body){own=body; if(!h)return; const T=now(), id=h.id(); if(!asked){over=null; if(h.taken?.())seen='held'; else show()} asked=false;
   for(const o of open)if(T-o.t>=ASK&&o.a===id&&who(o.b))h.say(`${who(o.b).name} did not answer`);
   const here=i=>i===id||!!who(i); open=open.filter(o=>T-o.t<ASK&&here(o.a)&&here(o.b)); on=on.filter(o=>T-o.t<LONG&&here(o.a)&&here(o.b));
   const B=i=>i===id?body:who(i)?.body, S=i=>i===id?h.me():spot(who(i)), tall=b=>b?.height??1.75;
