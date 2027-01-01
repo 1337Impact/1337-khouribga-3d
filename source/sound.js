@@ -3,6 +3,7 @@
 // Positions are plan metres: x to the right, y to the back, z up.
 import {get} from './files.js'; import {now} from './sky.js';
 import * as mix from './mix.js';
+import * as weather from './weather.js';
 // the recordings in audio/. they come over the network after the first click
 const CLIPS=['stepsout','stepsrun','stepsgrass','stepsin','stepscab','dooropen','doorshut','slideopen','slideshut','cubicleopen','cubicleshut','liftopen','liftshut','bulbul','poolhit','poolcue','pooledge','pooldrop'], LOOPS=['fountain','leaves','wind','air','ride'];
 const SLOT={poolhit:.25,poolcue:.25,pooledge:.35,bulbul:4,stepsin:.5,stepsout:.5,stepsrun:.5,stepsgrass:.5,stepscab:.5}; // these files hold several pieces, one every so many seconds. audio.py and cues.py must say the same
@@ -22,6 +23,19 @@ function build(){const L=s=>Math.floor((s+.5)*RATE), two=f=>[loop(f()),loop(f())
   return {fan:two(()=>{const a=level(low(high(white(L(5)),350),1900),.1); for(let i=0;i<a.length;i++)a[i]+=.018*Math.sin(TAU*236*i/RATE)+.01*Math.sin(TAU*472*i/RATE); return a}),noise:[white(RATE*2)],purr:[purring()]}}
 // one breath of a purring cat, in and out: soft little knocks, 26 a second while it breathes in and 23 while it breathes out
 function purring(){const a=high(low(white(Math.floor(RATE*2.6)),420),45); let p=0; for(let i=0;i<a.length;i++){const t=i/RATE, into=t<1.2, u=into?t/1.2:(t-1.32)/1.22, e=u>0&&u<1?Math.min(1,u*5,(1-u)*4)*(into?.8:1):0; p=(p+(into?26:23)/RATE)%1; const k=Math.exp(-p*6.5)*Math.min(1,p*40); a[i]=e*(a[i]*k*3+.12*k*Math.sin(TAU*62*t))} return level(a,.09)}
+// rain: original procedural loops, made on first use only, so clear weather costs no audio work or bytes.
+// rain is the bright outdoor hiss and pavement crackle; rainLow is the muffled body heard under roofs and indoors.
+let rainMade=false;
+function makeRain(){if(rainMade||!ctx)return; rainMade=true; const sec=5.2, n=Math.floor(sec*RATE), m=Math.floor(.9*RATE);
+  const make=(seed,bright)=>{const rnd=(a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296})(seed), ch=[];
+    for(let c=0;c<2;c++){const len=n+m, a=new Float32Array(len), w=new Float32Array(len), drops=new Float32Array(len); for(let i=0;i<len;i++)w[i]=rnd()*2-1;
+      const hi=high(Float32Array.from(w),bright?900:220), lo=low(Float32Array.from(w),bright?5200:700), nd=Math.floor((bright?95:22)*len/RATE);
+      for(let d=0;d<nd;d++){const p=Math.floor(rnd()*(len-90)), amp=(.2+.8*rnd())*(bright?.7:.28), f=1800+rnd()*4200, l=20+Math.floor(rnd()*60); for(let j=0;j<l;j++)drops[p+j]+=amp*Math.exp(-j/(l*.28))*Math.sin(TAU*f*j/RATE)*(1-j/l)}
+      for(let i=0;i<len;i++){const t=i/RATE, mod=.82+.18*Math.sin(TAU*.11*t+seed+c*1.7)+.08*Math.sin(TAU*.37*t+c); a[i]=(hi[i]*.85+lo[i]*.55+(bright?hi[i]*.35:lo[i]*.9))*mod+drops[i]*(bright?1.35:.42)}
+      ch.push(level(loop(a,.9,RATE),bright?.115:.10))}
+    const b=ctx.createBuffer(2,ch[0].length,RATE); ch.forEach((a,i)=>b.copyToChannel(a,i)); return b};
+  bufs.rain=make(5317,true); bufs.rainLow=make(7321,false);
+  N.rain=bed('rain',bus.weather.out,11000); N.rainLow=bed('rainLow',bus.weather.inn,800)}
 function load(){raw??=build(); for(const k in raw){const b=bufs[k]=ctx.createBuffer(raw[k].length,raw[k][0].length,RATE); raw[k].forEach((a,i)=>b.copyToChannel(a,i))} raw=null}
 
 // ---------------------------------------------------------------- the desk
@@ -176,6 +190,12 @@ export function update(dt,s){
   if(N.fountain){const w=field(A.jets,2.6,1.1), f=field(A.jets,7,1.2); N.fountain.set(w[0]*NEAR+f[0]*FAR,w[1]*NEAR+f[1]*FAR,.15); ease(N.fountain.f,clamp(14000-w[2]*450,2500,14000))}
   const l=field(A.trees,3.4,1.5), g=.22+.95*gust; N.leaves?.set(l[0]*g*.35,l[1]*g*.35,.25);
   const high=clamp(ear.z/16,0,1), wv=(.10+.34*gust)*(.55+1.1*high); if(N.wind){N.wind.set(wv*1.6,wv*1.6*(.8+.4*gust),.4); ease(N.wind.f,700+2500*gust+800*high,.5)}
+  // rain: bright outside, soft under a roof, muffled indoors. the open front door lets some brightness in, like the fountains
+  const wr=Math.min(1,Math.max(0,weather.state.rain));
+  if(wr>.004&&!rainMade)makeRain();
+  if(N.rain){const ri=Math.pow(wr,.75), ex=wr>.004?weather.exposureAt(ear.x,ear.z,-ear.y):1, gOut=ri*(.10+.90*ex)*(.25+.75*open)*(1+.22*Math.max(0,gust-.5)), gLow=ri*(.20+.55*(1-ex))*(.55+.45*(1-open));
+    N.rain.set(gOut*.9,gOut*.9,.25); ease(N.rain.f,clamp(11000*ex+(1-ex)*(1800+5000*open),700,14000),.35);
+    N.rainLow.set(gLow,gLow,.3); ease(N.rainLow.f,clamp(420+900*ex,350,1800),.35)}
   if(ctx.currentTime>nextBird){nextBird=ctx.currentTime+rnd(7,20); if(open>.1&&now.e>-2)bird()}
   // machines on the same floor
   const fl=a=>a.filter(m=>Math.abs(m[2]-p[2])<2.4), r=field(fl(A.racks),1.8,1.5), h=field(fl(A.hums),1.2,1), k=field(fl(A.macs),1.1,1.2); N.fan.set(r[0]*.2+k[0]*.02,r[1]*.2+k[1]*.02); ease(N.hum.gain,Math.max(h[0],h[1])*.03); N.air?.set(q.air*.4,q.air*.4,.3);
