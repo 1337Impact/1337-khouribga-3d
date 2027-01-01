@@ -4,6 +4,7 @@ import {Ray,Vector3} from 'three';
 import {Octree} from 'three/examples/jsm/math/Octree.js';
 const LEAF=6, line=new Ray(), spot=new Vector3();
 export class Solid extends Octree{
+  annex=[];   // more shapes that come and go, with tris and floor like the two below. dorm.js has the inside of the student residence there
   build(){
     const T=this.triangles, n=T.length, B=new Float64Array(n*6), C=new Float64Array(n*3), ids=this.ids=new Uint32Array(n), nodes=new Float64Array(Math.max(1,n*2)*9); let nc=0;
     for(let i=0;i<n;i++){ids[i]=i; const {a,b,c}=T[i], o=i*6, co=i*3;
@@ -28,12 +29,12 @@ export class Solid extends Octree{
       nodes[no+6]=p; nodes[no+7]=q; nodes[no+8]=0; return at};
     if(n)grow(0,n); this.nodes=nodes.subarray(0,nc*9); this.boxes=B; this.stack=[]; return this}
   // every triangle whose box touches the box of the capsule, in the order of the model
-  getCapsuleTriangles(c,out){const N=this.nodes; if(!N.length)return; const r=c.radius,s=c.start,e=c.end, x0=Math.min(s.x,e.x)-r,y0=Math.min(s.y,e.y)-r,z0=Math.min(s.z,e.z)-r,x1=Math.max(s.x,e.x)+r,y1=Math.max(s.y,e.y)+r,z1=Math.max(s.z,e.z)+r, B=this.boxes, S=this.stack, hit=[]; S.push(0);
+  getCapsuleTriangles(c,out){for(const a of this.annex)a.tris(c,out); const N=this.nodes; if(!N.length)return; const r=c.radius,s=c.start,e=c.end, x0=Math.min(s.x,e.x)-r,y0=Math.min(s.y,e.y)-r,z0=Math.min(s.z,e.z)-r,x1=Math.max(s.x,e.x)+r,y1=Math.max(s.y,e.y)+r,z1=Math.max(s.z,e.z)+r, B=this.boxes, S=this.stack, hit=[]; S.push(0);
     while(S.length){const o=S.pop()*9; if(N[o]>x1||N[o+3]<x0||N[o+1]>y1||N[o+4]<y0||N[o+2]>z1||N[o+5]<z0)continue; const p=N[o+6],q=N[o+7]; if(q<0){S.push(p,-q);continue}
       for(let i=p;i<p+q;i++){const t=this.ids[i], b=t*6; if(B[b]<=x1&&B[b+3]>=x0&&B[b+1]<=y1&&B[b+4]>=y0&&B[b+2]<=z1&&B[b+5]>=z0)hit.push(t)}}
     hit.sort((a,b)=>a-b); for(const t of hit)out.push(this.triangles[t])}
   // the highest floor at x,z between two heights, or null. walls do not count
-  floor(x,z,top,low){const N=this.nodes, B=this.boxes, S=this.stack; let best=null; if(!N.length)return null; S.push(0);
+  floor(x,z,top,low){const N=this.nodes, B=this.boxes, S=this.stack; let best=null; for(const a of this.annex){const y=a.floor(x,z,top,best??low); if(y!==null&&(best===null||y>best))best=y} if(!N.length)return best; S.push(0);
     while(S.length){const o=S.pop()*9; if(N[o]>x||N[o+3]<x||N[o+2]>z||N[o+5]<z||N[o+1]>top||N[o+4]<(best??low))continue; const p=N[o+6],q=N[o+7]; if(q<0){S.push(p,-q);continue}
       for(let i=p;i<p+q;i++){const t=this.ids[i], b=t*6; if(B[b]>x||B[b+3]<x||B[b+2]>z||B[b+5]<z||B[b+1]>top||B[b+4]<(best??low))continue; const {a,b:c,c:d}=this.triangles[t], k=(c.x-a.x)*(d.z-a.z)-(d.x-a.x)*(c.z-a.z); if(Math.abs(k)<1e-9)continue;
         const u=((x-a.x)*(d.z-a.z)-(d.x-a.x)*(z-a.z))/k, v=((c.x-a.x)*(z-a.z)-(x-a.x)*(c.z-a.z))/k; if(u<-1e-6||v<-1e-6||u+v>1+1e-6)continue; const y=a.y+u*(c.y-a.y)+v*(d.y-a.y); if(y<=top&&y>=low&&(best===null||y>best))best=y}}

@@ -97,7 +97,7 @@ Press **M** to mute or unmute all audio, or press **Esc** and open the button wi
 - **My voice reaches**: sets how far away others can hear you (10 to 90 metres).
 - **Chat messages**: sets how loud a new chat message rings.
 - **All surroundings**: turns all environmental sounds down together while leaving voices and chat untouched.
-- **Individual sliders**: steps, water, wind and leaves, birds, cats, doors and the elevator, machines and objects, vehicles, and disco music.
+- **Individual sliders**: steps, water, wind and leaves, birds, cats, doors and the elevator, machines and objects, vehicles, disco music, and the music of the playgrounds.
 
 The page saves your mixer preferences in your browser.
 
@@ -203,6 +203,17 @@ Move with the arrow keys or **W A S D**. The first button is **J**, **Z**, **Spa
 Alone you play against the computer, and your browser keeps your best result. When somebody else presses **E** at your screen, a round for two begins in the game you have on. In Phosphate Run each of you sees your own half of the picture, and the first one at two flags wins. In a round for two the game goes on while you look at the menu.
 
 The screens are live TVs. While somebody plays, alone or against another visitor, everybody in the same playground sees the game on that screen, also when they walk in later. Outside that playground, and on the other floor, nobody gets it. With nobody watching, a game that you play alone stays in your browser.
+
+**YouTube.** The last tile in the menu of a PlayStation plays a YouTube video for everybody in that playground. Paste a link and pay **100 DH** for ten minutes. A time in the link, like `?t=90`, counts too.
+
+- The video plays on that screen, and everybody in the playground sees and hears it. It gets quieter towards the stairs and the cluster of the same floor. The other floors hear nothing. The lights stay as they are.
+- During the ten minutes everybody can sit down at that PlayStation and change the video, turn the volume up or down, or turn it off and on again. That is free, and it adds no time. The ten minutes also run while the video is off.
+- The other PlayStation of the same playground cannot play YouTube meanwhile. It shows how long you have to wait. Its games still work. The playground of the other floor is independent.
+- When somebody else is faster, you get your money back. When the ten minutes end, the music stops, and somebody has to pay again.
+- While the campus is in disco mode, the video waits.
+- The sound mixer has a slider for it, and **M** mutes it. An iPhone plays videos only at full volume, so there the music is on in the playground and off outside.
+
+Your browser loads the video from `youtube-nocookie.com` when you come near, so YouTube sees the visit.
 
 ### Shaking Hands
 

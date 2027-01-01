@@ -12,7 +12,8 @@ import {Pets} from './pet.js';
 import {Fights} from './fight.js';
 import {Boards} from './chess.js';
 import {Tables,BEAT} from './tables.js';
-import {Couches} from './couch.js';
+import {Couches,inside as hall} from './couch.js';
+import {Tunes,wish,PRICE as SONG} from './tune.js';
 import {Staff} from './staff.js';
 import {ChatTimeouts} from './chat_timeout.js';
 import {JevBudget} from './jev_budget.js';
@@ -55,11 +56,11 @@ export class JevLimits extends DurableObject{
 }
 
 export class Campus extends DurableObject{
-  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.pets=new Pets(); this.fights=new Fights(); this.boards=new Boards(); this.tables=new Tables(); this.screens=new Couches(); this.beats=null; this.staff=new Staff(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.pending=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null; this.weather=null; this.wxb=null; this.bank=env.DB?new Bank(env.DB):null; this.bans=new Bans(env.DB); this.fair=new Fair(); this.pulled=new WeakMap(); this.greeting=new WeakSet(); this.best=null; this.births={n:60,t:Date.now()}; this.purses=new WeakMap(); this.stays=new WeakMap(); this.chairs();
+  constructor(ctx,env){super(ctx,env); this.lift=newLift(); this.cars=new Garage(); this.hands=new Hands(); this.pets=new Pets(); this.fights=new Fights(); this.boards=new Boards(); this.tables=new Tables(); this.screens=new Couches(); this.beats=null; this.staff=new Staff(); this.moved=new Set(); this.budget=new Map(); this.chat=new Map(); this.pending=new Map(); this.timer=null; this.ice=null; this.last=0; this.told=0; this.phase=''; this.show=null; this.tunes=new Tunes(); this.weather=null; this.wxb=null; this.bank=env.DB?new Bank(env.DB):null; this.bans=new Bans(env.DB); this.fair=new Fair(); this.pulled=new WeakMap(); this.greeting=new WeakSet(); this.best=null; this.births={n:60,t:Date.now()}; this.purses=new WeakMap(); this.stays=new WeakMap(); this.chairs();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping','pong'));
     // the object sleeps while nobody moves. each socket carries its visitor, so nothing is lost
     this.all=new Map(); for(const ws of ctx.getWebSockets()){const p=ws.deserializeAttachment(); if(p&&p.id!==undefined)this.all.set(ws,p)}   // {born} only: a socket that never said hello is no visitor
-    ctx.blockConcurrencyWhile(async()=>{this.lift=await restoreLift(ctx.storage); this.show=await ctx.storage.get('show')??null; this.weather=await ctx.storage.get('weather')??null; this.staff=new Staff(await ctx.storage.get('staff')); if(this.all.size){this.cars=new Garage(await ctx.storage.get('cars')); this.cars.wake(new Set([...this.all.values()].map(p=>p.id))); this.cars.dirty=true; this.park(); const here=new Set([...this.all.values()].map(p=>p.id)); this.boards=new Boards(await ctx.storage.get('chess'),here); this.chairs(); this.tables=new Tables(await ctx.storage.get('tables'),here); this.play([]); this.screens=new Couches(await ctx.storage.get('ps'),here); this.ps([])}})}
+    ctx.blockConcurrencyWhile(async()=>{this.lift=await restoreLift(ctx.storage); this.show=await ctx.storage.get('show')??null; this.tunes=new Tunes(await ctx.storage.get('tunes')); this.weather=await ctx.storage.get('weather')??null; this.staff=new Staff(await ctx.storage.get('staff')); if(this.all.size){this.cars=new Garage(await ctx.storage.get('cars')); this.cars.wake(new Set([...this.all.values()].map(p=>p.id))); this.cars.dirty=true; this.park(); const here=new Set([...this.all.values()].map(p=>p.id)); this.boards=new Boards(await ctx.storage.get('chess'),here); this.chairs(); this.tables=new Tables(await ctx.storage.get('tables'),here); this.play([]); this.screens=new Couches(await ctx.storage.get('ps'),here); this.ps([])}})}
   async fetch(request){
     const home=line(request.headers.get('X-Campus-IP')||'unknown'), network=await who('network:'+home);
     if(this.bans.due(Date.now()))await this.police();
@@ -70,6 +71,10 @@ export class Campus extends DurableObject{
   // disco mode: what plays and since when, see show.js. what a visitor sends comes here only through party() and dj() below
   async disco(o){const now=Date.now(); if(o){this.show=mix(this.show,o,now); if(this.show)await this.ctx.storage.put('show',this.show); else await this.ctx.storage.delete('show'); if(this.show)this.say(this.pets.clear()); this.tell({t:'disco',s:news(this.show,now)})}
     return {people:this.all.size,show:news(this.show,now)}}
+  // YouTube in the playgrounds, see tune.js. how loud somebody hears it is up to their page, so everybody gets the news
+  tuned(){this.ctx.storage.put('tunes',this.tunes.t); this.tell({t:'tune',s:this.tunes.news(Date.now())})}
+  // the PlayStation somebody sits at, or -1. whoever says so from somewhere else does not count
+  screen(p){const i=this.screens.seat(p.id)?.[0]??-1; return i>=0&&hall(i,this.spot(p.id),.8)?i:-1}
   // everybody except one
   tell(o,but){const s=typeof o==='object'&&!(o instanceof ArrayBuffer)?JSON.stringify(o):o; for(const ws of this.all.keys())if(ws!==but)try{ws.send(s)}catch{}}
   keep(ws,p){this.all.set(ws,p); ws.serializeAttachment(p)}
@@ -212,6 +217,7 @@ export class Campus extends DurableObject{
     else if(o.t==='buy')await this.buy(ws,p,o);
     else if(o.t==='weather')this.setWeather(ws,p,o);
     else if(o.t==='dj')await this.dj(p,o);
+    else if(o.t==='tune')this.tune(p,o);
     else if(o.t==='mac')await this.mac(ws,p,o);
     else if(o.t==='rich')await this.rich(ws,p);
     else if(o.t==='rtc')this.rtc(ws,p,o);
@@ -222,7 +228,7 @@ export class Campus extends DurableObject{
     const count=Array(LOOKS).fill(0); for(const p of used)count[p.look]++; const least=Math.min(...count), free=count.flatMap((n,i)=>n===least?[i]:[]);
     const look=known(o.look)?o.look:free[Math.floor(Math.random()*free.length)];
     const p={id,look,style:known(o.look)?tidy(o.style):null,name:this.anon(),mic:false,at:null}, chess=this.boards.back(key,id,p.name,Date.now()), play=this.tables.back(key,id,p.name,Date.now());   // whoever lost the connection in a game of chess gets the seat back
-    ws.send(JSON.stringify({t:'welcome',id,look,style:p.style,name:p.name,people:used.map(open),lift:this.news(),cars:this.cars.list(),disco:news(this.show,Date.now()),weather:wxNews(this.weather,Date.now()),host:this.hostId()||id,pets:this.pets.list(Date.now(),Date.now()),chess:this.boards.list(),play:this.tables.list(Date.now()),ps:this.screens.list(Date.now()),npc:this.staff.list()})); this.keep(ws,{...p,key,chatId,device,born:Date.now()}); this.tell({t:'join',p},ws); this.chess(chess); this.play(play);
+    ws.send(JSON.stringify({t:'welcome',id,look,style:p.style,name:p.name,people:used.map(open),lift:this.news(),cars:this.cars.list(),disco:news(this.show,Date.now()),tune:this.tunes.news(Date.now()),weather:wxNews(this.weather,Date.now()),host:this.hostId()||id,pets:this.pets.list(Date.now(),Date.now()),chess:this.boards.list(),play:this.tables.list(Date.now()),ps:this.screens.list(Date.now()),npc:this.staff.list()})); this.keep(ws,{...p,key,chatId,device,born:Date.now()}); this.tell({t:'join',p},ws); this.chess(chess); this.play(play);
     // Let visitors walk under a safe name while we check their chosen one.
     const name=clean(o.name), visitor=this.all.get(ws);
     return Promise.all([this.purse(ws,wallet?chatId:null),name&&this.review(ws,visitor,'displayName',name)])}
@@ -308,10 +314,18 @@ export class Campus extends DurableObject{
     const m=this.wxb??=new Map(); let b=m.get(ws); if(!b)m.set(ws,b={n:3,t:now}); b.n=Math.min(3,b.n+Math.max(0,now-b.t)/6000); b.t=now; if(b.n<1)return reply('slow'); b.n--;
     const st=wxNext(cur,k,now); this.weather={k:st.k,prev:st.prev,at:st.at%2**32,ms:st.at}; this.ctx.storage.put('weather',this.weather);
     this.tell({t:'weather',k:this.weather.k,prev:this.weather.prev,at:this.weather.at,n:now%2**32,host:this.hostId()});}
+  // ten minutes of YouTube in a playground. the money goes first, so nobody hears a second of it for nothing, and comes back when somebody else was faster or the room fails
+  async song(ws,p,o){const no=(why,dh)=>this.post(ws,{t:'bought',item:'music',q:o.q,ok:false,why,...(dh!==undefined&&{dh})}), i=this.screen(p), k=wish(o);
+    if(!p.bank||!this.purseOk(ws)||!k?.song)return no('down'); if(i<0)return no('far'); if(this.tunes.at(i,Date.now()))return no('busy');
+    try{const by=p.bank, who=p.name, {w,did}=await this.bank.change(by,spend(SONG),Date.now()); if(!did)return no('poor',w.dh);
+      if(!this.tunes.start(i,k,who,Date.now())){const r=await this.bank.change(by,refund(SONG),Date.now()); no('busy',r.w.dh); return this.worth(by,r.w,ws)}
+      this.post(ws,{t:'bought',item:'music',q:o.q,ok:true,dh:w.dh}); this.worth(by,w,ws); this.tuned()}catch(e){console.error('wallet music',e.message); no('down')}}
+  // whoever sits at the PlayStation that plays changes the video, the volume or turns it off, for free. a few times a second is enough
+  tune(p,o){const now=Date.now(), i=this.screen(p), k=wish(o); if(i<0||!k)return; const b=(this.dials??=[])[i]??={n:8,t:now}; b.n=Math.min(8,b.n+Math.max(0,now-b.t)/1e3); b.t=now; if(b.n<1)return; b.n--; if(this.tunes.turn(i,k,now))this.tuned()}
   isDj(p){return !!p.bank&&this.show?.by===p.bank&&!!news(this.show,Date.now())}
   // the DJ turns a knob. everybody hears it, so never more than 8 at once and then one a second
   async dj(p,o){const k=knob(o), now=Date.now(); if(!k||!this.isDj(p))return; const b=this.knobs??={n:8,t:now}; b.n=Math.min(8,b.n+Math.max(0,now-b.t)/1e3); b.t=now; if(b.n<1)return; b.n--; await this.disco(k)}
-  async buy(ws,p,o){if(o.item==='disco')return this.party(ws,p,o); const i=typeof o.item==='string'&&Object.hasOwn(CAT.items,o.item)?CAT.items[o.item]:null; let ok=false; if(i&&p.bank&&this.purseOk(ws))try{const {w,did}=await this.bank.change(p.bank,spend(i.price),Date.now()); ok=did; this.post(ws,{t:'bought',q:o.q,ok,dh:w.dh}); if(did)this.worth(p.bank,w,ws); return}catch(e){console.error('wallet buy',e.message)} this.post(ws,{t:'bought',q:o.q,ok:false})}
+  async buy(ws,p,o){if(o.item==='disco')return this.party(ws,p,o); if(o.item==='music')return this.song(ws,p,o); const i=typeof o.item==='string'&&Object.hasOwn(CAT.items,o.item)?CAT.items[o.item]:null; let ok=false; if(i&&p.bank&&this.purseOk(ws))try{const {w,did}=await this.bank.change(p.bank,spend(i.price),Date.now()); ok=did; this.post(ws,{t:'bought',q:o.q,ok,dh:w.dh}); if(did)this.worth(p.bank,w,ws); return}catch(e){console.error('wallet buy',e.message)} this.post(ws,{t:'bought',q:o.q,ok:false})}
   // a game of chess ended. nobody gets money for a game against themselves
   game(seats,won,how,moves,ms){if(!this.bank||!counts(how,moves,ms))return; const P=seats.map(id=>{const ws=id&&this.find(id); return ws?[ws,this.all.get(ws)]:null}); if(!P[0]?.[1].bank||!P[1]?.[1].bank||P[0][1].bank===P[1][1].bank)return; P.forEach((q,s)=>{if(how==='left'&&s!==won)return; this.give(...q,s===won?'win':'chess',played(s===won))})}
   // somebody works at an iMac. the page says so after every minute, and this clock counts. on: still there, idle: but does nothing, without on: stood up. ago: how many ms ago that was, if the line was broken. more: this sitting began before the line broke

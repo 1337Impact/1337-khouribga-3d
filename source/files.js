@@ -13,11 +13,12 @@ const nap=ms=>new Promise(ok=>setTimeout(ok,ms));
 export async function get(name,tell){
   const s=document.querySelector(`script.pack[data-n="${name}"]`);   // the page in one file, for tests and for a double click
   if(s){const t=atob(s.textContent), b=new Uint8Array(t.length); for(let i=0;i<t.length;i++)b[i]=t.charCodeAt(i); return b}
-  const [url,size]=files[name]; for(let turn=0;;turn++)try{
-    const r=await fetch(url); if(!r.ok)throw new Error(url+' '+r.status); if(!tell||!r.body)return new Uint8Array(await r.arrayBuffer());
+  // right after a deploy a server of Cloudflare can still miss a new file. it then sends the page instead and keeps that for a year, and so does the browser. another address gets the real one
+  const [url,size]=files[name]; let wrong=false; for(let turn=0;;turn++)try{
+    const r=await fetch(wrong?`${url}?${Date.now()}`:url); if(!r.ok)throw new Error(url+' '+r.status); if(/^text\/html/.test(r.headers.get('content-type')))throw wrong=new Error(url+' is not there yet'); if(!tell||!r.body)return new Uint8Array(await r.arrayBuffer());
     const parts=[], from=r.body.getReader(); let n=0; for(;;){const {done,value}=await from.read(); if(done)break; parts.push(value); n+=value.length; tell(Math.min(1,n/size))}
     const b=new Uint8Array(n); n=0; for(const p of parts){b.set(p,n); n+=p.length} return b
-  }catch(e){if(turn===3)throw e; await nap(500*2**turn)}}
+  }catch(e){if(turn===(wrong?5:3))throw e; await nap(500*2**turn)}}
 // the picture that fits this machine
 export const best=name=>get(card.lean&&files[name+'@half']?name+'@half':name);
 export const unzip=async b=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
@@ -35,10 +36,10 @@ export const standIn=async(name,b)=>{tiny.set(name,b.slice()); const t=pic(name)
 // the graphics card has its copy after initTexture, so the unpacked one can go. that is hundreds of megabytes on a phone
 function swap(R,t,image){t.dispose(); t.image=image; t.needsUpdate=true; R.initTexture(t); image.close?.(); here.add(t.name)}
 // the graphics card forgot everything, and the full pictures are not unpacked any more. the stand-ins take their places. returns the names of the pictures that have to come again
-let grey=null; export async function forget(){const names=[...here]; if(!grey){grey=document.createElement('canvas'); grey.width=grey.height=1; const c=grey.getContext('2d'); c.fillStyle='#777'; c.fillRect(0,0,1,1)}
+let grey=null, black=null; export async function forget(){const names=[...here]; if(!grey){grey=document.createElement('canvas'); grey.width=grey.height=1; const c=grey.getContext('2d'); c.fillStyle='#777'; c.fillRect(0,0,1,1)}
   await Promise.all(names.map(async n=>{const t=pic(n), b=tiny.get(n); t.image=b?await decode(b):t.colorSpace===THREE.SRGBColorSpace?grey:level(); t.needsUpdate=true})); return card.spare?names.filter(n=>!tiny.has(n)&&pic(n).colorSpace===THREE.SRGBColorSpace):names}
 // full pictures that nobody sees any more. the stand-ins take their places
-export async function giveBack(names){for(const n of names)if(here.has(n)){const t=pic(n), b=tiny.get(n), image=b?await decode(b):level(); here.delete(n); t.dispose(); t.image=image; t.needsUpdate=true}}
+export async function giveBack(names){if(!black){black=document.createElement('canvas'); black.width=black.height=1; const c=black.getContext('2d'); c.fillStyle='#000'; c.fillRect(0,0,1,1)} if(!grey){grey=document.createElement('canvas'); grey.width=grey.height=1; const c=grey.getContext('2d'); c.fillStyle='#777'; c.fillRect(0,0,1,1)} for(const n of names)if(here.has(n)){const t=pic(n), b=tiny.get(n), image=b?await decode(b):n.startsWith('night:')?black:t.colorSpace===THREE.SRGBColorSpace?grey:level(); here.delete(n); t.dispose(); t.image=image; t.needsUpdate=true}}
 // waits until the graphics card did everything we asked for, without stopping the page. copying a picture to or from a busy card stops everything until it is done
 export async function drained(R,most=10000){const end=performance.now()+most, g=R.getContext(), s=g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE,0); g.flush(); while(s&&performance.now()<end&&!card.gone(R)&&g.getSyncParameter(s,g.SYNC_STATUS)!==g.SIGNALED)await nap(20); g.deleteSync(s)}
 // the full pictures, a few on the way at once. they go to the graphics card between frames, a few milliseconds of work at a time, or a tenth of a slow frame

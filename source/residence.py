@@ -55,16 +55,21 @@ def hfront(f,s0,s1,n,boxes,slats,d=HG):   # n floors of galleries. boxes: (s, fl
                 if z1-z0>.4: p=[f.at(s-.03,d-.03),f.at(s-.03,d+.10),f.at(s+.03,d+.10),f.at(s+.03,d-.03)]; add([(*q,z) for z in(z0,z1) for q in p],[(1,2,6,5),(0,1,5,4),(2,3,7,6),(3,0,4,7)],'o_slat')
     for s,k in near: 
         if s0<=s<s1: hbox(f,s,k,d)
-def hfins(f,a,b_,d):   # stair tower: four tan panels with notched edges, dark glass behind
-    w=b_-a; zt=15.0; D=d+.45; f.box(a,b_,0,d-.25,-.02,14.2,'o_hwall'); f.pan(a+.05,b_-.05,d-.2,0,14.2,'o_pane')
-    for k in range(1,8): f.box(a,b_,d-.2,d-.1,1.85*k-.05,1.85*k+.05,'o_hbox')
+HDOOR=2.6   # height of the ways into the bars and the restaurant. dorm.py builds what lies behind them
+def hfins(f,a,b_,d):   # stair tower: four tan panels with notched edges, dark glass behind, and the way in between the two in the middle
+    w=b_-a; zt=15.0; D=d+.45; m_=(a+b_)/2; e0,e1=m_-1.2,m_+1.2; side=lambda s,o:add([(*f.at(s,i),z) for i,z in((0,-.02),(d-.2,-.02),(d-.2,14.2),(0,14.2))],[(0,1,2,3) if o else (3,2,1,0)],'o_hwall'); side(a,False); side(b_,True)   # nothing behind the glass, or you would look at it from inside
+    f.pan(a+.05,e0,d-.2,0,HDOOR,'o_pane'); f.pan(e1,b_-.05,d-.2,0,HDOOR,'o_pane'); f.pan(a+.05,b_-.05,d-.2,HDOOR,14.2,'o_pane')
+    f.box(e0,e1,d-.2,D+.9,HDOOR,HDOOR+.12,'o_hbox'); f.box(e0+.25,e1-.25,D+.25,D+.45,HDOOR-.015,HDOOR,'glow'); [f.box(s-.05,s+.05,d-.2,D+.06,-.02,HDOOR,'o_hbox') for s in(e0-.05,e1+.05)]
+    for k in range(1,8):
+        for s0,s1 in(((a,e0),(e1,b_)) if k==1 else((a,b_),)): f.box(s0,s1,d-.2,d-.1,1.85*k-.05,1.85*k+.05,'o_hbox')
     G_=[]
     for i in range(3): m=a+w*(i+1)/4; g=(1,-1,1)[i]; q=(0,1.1,-.6)[i]; G_.append([(z,m-.27-(.85*o if g<0 else 0),m+.27+(.85*o if g>0 else 0)) for z,o in((-.02,1 if i==1 else 0),(1.0,1 if i==1 else 0),(1.7,0),(3.0+q,0),(3.8+q,1),(7.9+q,1),(8.7+q,0),(zt,0))])
     ed=lambda i,z,c: next(lerp(p[c],q[c],(z-p[0])/((q[0]-p[0]) or 1)) for p,q in zip(G_[i],G_[i][1:]) if z<=q[0]+1e-6)
-    zs=sorted({round(p[0],3) for g in G_ for p in g})
+    zs=sorted({round(p[0],3) for g in G_ for p in g}|{HDOOR})
     for z0,z1 in zip(zs,zs[1:]):
         for i in range(4):
             l=[a if i==0 else ed(i-1,z,2) for z in(z0,z1)]; r=[b_ if i==3 else ed(i,z,1) for z in(z0,z1)]
+            if z1<=HDOOR and i in(1,2): l,r=(l,[min(s,e0) for s in r]) if i==1 else ([max(s,e1) for s in l],r)
             q=lambda s,e,z:(*f.at(s,e),z)
             add([q(l[0],D,z0),q(r[0],D,z0),q(r[1],D,z1),q(l[1],D,z1)],[(0,1,2,3)],'o_fin')
             add([q(l[0],d-.2,z0),q(l[0],D,z0),q(l[1],D,z1),q(l[1],d-.2,z1)],[(0,1,2,3)],'o_fin'); add([q(r[0],D,z0),q(r[0],d-.2,z0),q(r[1],d-.2,z1),q(r[1],D,z1)],[(0,1,2,3)],'o_fin')
@@ -100,17 +105,22 @@ def hbar(n):
     for k in range(26):
         u=ORN.choice((ORN.uniform(3,21),ORN.uniform(36,54))); v=ORN.choice((ORN.uniform(3,7),ORN.uniform(11.2,14))); a,b_,c=ORN.uniform(.5,1.4),ORN.uniform(.5,1.0),ORN.uniform(.5,1.3); bx(u,v,u+a,v+b_,R_+.1,R_+.1+c,ORN.choice(('alu','o_white','grey','o_hwall')))
     for u,v,l in((6,3.4,7),(12,6.6,6),(38,5.8,9),(44,3.4,8),(40,12.6,10),(8,12.4,9)): bx(u,v,u+l,v+.45,R_+.35,R_+.75,'alu')
-    # what stops you
-    for Q in([(0,HV0),(HM,HV0),(HM,HV1),(0,HV1)],[(HM,E),(HL,E),(HL,HV1),(HM,HV1)],[(a0,E-HG-.45),(b0,E-HG-.45),(b0,E),(a0,E)],[(a1,HV1),(b1,HV1),(b1,HV1+HG+.45),(a1,HV1+HG+.45)],[(-o,v0),(0,v0),(0,v1),(-o,v1)],[(HL,v0),(HL+o,v0),(HL+o,v1),(HL,v1)]): prism([P(*p) for p in Q],-.1,14,None)
+    # what stops you outside. the walls themselves and all inside come from dorm.py
+    y0,y1=E-HG-.45,HV1+HG+.45; ds_=lambda a,b_:((a+b_)/2-1.2,(a+b_)/2+1.2); (c0,c1),(d0,d1)=ds_(a0,b0),ds_(a1,b1)
+    for Q,z in(((a0,y0,c0,E),-.1),((c1,y0,b0,E),-.1),((c0,y0,c1,E),HDOOR),((a1,HV1,d0,y1),-.1),((d1,HV1,b1,y1),-.1),((d0,HV1,d1,y1),HDOOR),((-o,v0,0,v1),-.1),((HL,v0,HL+o,v1),-.1)): prism([P(*p) for p in((Q[0],Q[1]),(Q[2],Q[1]),(Q[2],Q[3]),(Q[0],Q[3]))],z,14,None)
 
 # ---------------------------------------------------------------- the smaller buildings
+HRDOOR=[]   # side, from and to along it
 def hrest():   # restaurant: white walls set back under a flat roof with a dark edge, thin dark fins, white screens with zeros and ones
-    Q=ooff(osp(hm.REST),0); I=ooff(Q,-1.5); prism(I,-.05,4.5,'o_hwall'); prism(Q,4.5,5.0,'o_hbox',False); prism(Q,5.0,5.5,'o_hwall',False); add([(*p,5.51) for p in ooff(Q,-.35)],[(0,1,2,3)],'o_hroof')
+    Q=ooff(osp(hm.REST),0); I=ooff(Q,-1.5); prism(Q,4.5,5.0,'o_hbox',False); prism(Q,5.0,5.5,'o_hwall',False); add([(*p,5.51) for p in ooff(Q,-.35)],[(0,1,2,3)],'o_hroof')
     for i in range(4):
-        f=OFace(Q[i],Q[(i+1)%4]); n=round(f.L/3.1); g=f.L/n
+        f=OFace(Q[i],Q[(i+1)%4]); n=round(f.L/3.1); g=f.L/n; D_=(3*g+.35,4*g-.35) if i in(0,2) else None   # two of its four sides have a way in
+        if D_: HRDOOR.append([i,*D_]); f.pan(1.5,D_[0],-1.5,-.05,4.5,'o_hwall'); f.pan(D_[0],D_[1],-1.5,HDOOR,4.5,'o_hwall'); f.pan(D_[1],f.L-1.5,-1.5,-.05,4.5,'o_hwall'); f.box(D_[0]-.1,D_[1]+.1,-1.5,-.3,HDOOR,HDOOR+.12,'o_hbox'); f.box(D_[0]+.4,D_[1]-.4,-.9,-.75,HDOOR-.015,HDOOR,'glow')
+        else: f.pan(1.5,f.L-1.5,-1.5,-.05,4.5,'o_hwall')
         for k in range(n+1): s=min(max(k*g,.1),f.L-.1); f.box(s-.09,s+.09,-1.1,-.02,-.02,4.5,'o_hbox',True)
         for k in range(n):
             a,b_=k*g+.35,(k+1)*g-.35
+            if D_ and k==3: continue
             if k%3==1: f.pan(a,b_,-.45,.35,4.2,'o_hperf'); x,y=f.at(a,-.46),f.at(b_,-.46); add([(*y,.35),(*x,.35),(*x,4.2),(*y,4.2)],[(0,1,2,3)],'o_hperf')
             elif max(k,n-k)<n: f.pan(a,b_,-1.46,.05,3.4,'o_hbox'); f.pan(a+.08,b_-.08,-1.43,.12,3.32,'o_pane')
     c=lambda x,y:os_((x+1.8,y-1.3))
