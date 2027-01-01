@@ -1,7 +1,6 @@
 // node test_drive.js [part]   drives every vehicle through the real page, without waiting for real time. PAGE= tests another file. parts: foot road home drift bump two view keys touch
 // The page holds still (T.pause) and the test moves the physics itself, so the numbers are the same on every machine.
-// newyear=90000 is after New Year's Day, or the welcome fireworks drown the engine. see newyear.js
-const {chromium}=require('playwright'); const WHERE=process.env.PAGE||__dirname+'/out/walk2.html', PAGE=WHERE+(WHERE.includes('?')?'&':'?')+'newyear=90000', only=process.argv[2]?new Set(process.argv[2].split(',').filter(Boolean)):null; let bad=0; const say=(ok,s)=>{if(!ok)bad++; console.log((ok?'ok   ':'FAIL ')+s)};
+const {chromium}=require('playwright'); const PAGE=process.env.PAGE||__dirname+'/out/walk2.html', only=process.argv[2]?new Set(process.argv[2].split(',').filter(Boolean)):null; let bad=0; const say=(ok,s)=>{if(!ok)bad++; console.log((ok?'ok   ':'FAIL ')+s)};
 const PARTS={
  // on foot: the elevator, the stairs, the ramp, and a car is solid
  foot(){const o=[], run=(n,f=()=>{})=>{for(let i=0;i<n;i++){f();T.step(.01,0,0,false)}}, to=(x,y,n=1500)=>{for(let i=0;i<n;i++){const c=T.pos();if(Math.hypot(c[0]-x,c[1]-y)<.15)return true;T.aim(x,y);T.step(.01,0,.8,false)}return false}, at=()=>T.pos().map(v=>v.toFixed(2)).join(' ');
