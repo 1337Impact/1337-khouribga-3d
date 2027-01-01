@@ -534,3 +534,4 @@ for k in range(70):   # the town around, far enough to be a skyline
 
 # ---------------------------------------------------------------- the student residence
 exec(compile(open(os.path.dirname(os.path.abspath(__file__))+'/residence.py').read(),'residence.py','exec'))
+exec(compile(open(os.path.dirname(os.path.abspath(__file__))+'/dorm.py').read(),'dorm.py','exec'))   # and its inside

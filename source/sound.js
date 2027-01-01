@@ -43,7 +43,7 @@ function start(){
   master=gain(muted?0:.9,lim); N.outGain=gain(1,master); out=filt('lowpass',18000,.3,N.outGain); inn=gain(1,master);
   // the echo of a hard room
   const sr=ctx.sampleRate, ir=ctx.createBuffer(2,Math.floor(1.5*sr),sr); for(let c=0;c<2;c++){const a=low(white(ir.length),3800); for(let i=0;i<a.length;i++)a[i]*=Math.exp(-i/sr*4.6)*Math.min(1,i/200); ir.copyToChannel(level(a,.05),c)} const cv=ctx.createConvolver(); cv.buffer=ir; wet=gain(0); wet.connect(cv); cv.connect(master);
-  voices=gain(mix.level('voices'),master); bus=Object.fromEntries(mix.KINDS.filter(([k])=>k!=='disco').map(([k])=>[k,{out:gain(mix.level(k),out),inn:gain(mix.level(k),inn),wet:gain(mix.level(k),wet)}])); bus.chat={out:gain(mix.level('chat'),master)};   // the chat rings in your ear and not in the room
+  voices=gain(mix.level('voices'),master); bus=Object.fromEntries(mix.KINDS.filter(([k])=>k!=='disco'&&k!=='music').map(([k])=>[k,{out:gain(mix.level(k),out),inn:gain(mix.level(k),inn),wet:gain(mix.level(k),wet)}])); bus.chat={out:gain(mix.level('chat'),master)};   // the chat rings in your ear and not in the room
   N.fan=bed('fan',bus.things.inn); recordings();
   // compressors of fridges and vending machines: mains hum
   N.hum=gain(0,bus.things.inn); for(const [f,v] of [[50,.5],[100,.35],[150,.12],[200,.06]]){const o=ctx.createOscillator(); o.frequency.value=f; o.connect(gain(v,N.hum)); o.start()}
@@ -79,6 +79,7 @@ function door(d,ev){if(twin(d,ev))return; const h=d.b[5]-d.b[2], small=h<1.3, to
   if(small){if(ev==='open'){puff(to,t,.04,{f:2900,q:3,v:.5}); tone(to,t+.02,.3,{f:640,f1:780,v:.04,type:'triangle',att:.08})} if(ev==='shut'){puff(to,t,.05,{f:2300,q:3,v:.7}); tone(to,t,.35,{f:1240,v:.08}); tone(to,t,.25,{f:2015,v:.05})} return}
   if(ev==='close')return; play(to,(d.stall?'cubicle':'door')+ev,{v:ev==='open'?.55:.85,rate:rnd(.95,1.05)})}
 const CX=22.35, CY=15.2;
+export const swung=(d,ev)=>{if(ctx)door(d,ev==='shut'?'shut':'open')};   // the doors of the student residence, see dorm.js
 function liftDoor(z,ev){const to=spot(CX,14.65,z+1.1,.85,3,false,.5,'doors'); if(!to)return; count('lift '+ev);
   if(ev!=='shut')swap(lift,play(to,ev==='open'?'liftopen':'liftshut',{v:.48,skip:.15}))}
 function ding(z){const to=spot(CX,14.4,z+2.2,.85,4,false,.9,'doors'); if(!to)return; const t=ctx.currentTime; count('ding'); [[1318.5,0],[1046.5,.34]].forEach(([f,d])=>{tone(to,t+d,1.3,{f,v:.34}); tone(to,t+d,.8,{f:f*2.01,v:.09}); tone(to,t+d,.35,{f:f*3.98,v:.04})})}
@@ -204,4 +205,4 @@ export function setup(data,dyn,button){
   setTimeout(()=>{if(!ctx)raw??=build()},400)} // ready before the first click, so the click does not stutter
 // what engine.js needs to play the vehicles into the same rooms
 export const kit=()=>ctx&&{ctx,inn:bus.cars.inn,wet:bus.cars.wet,puff,tone,live,bufs};
-export const S={log:{},note,get muted(){return muted},get quiet(){return quiet()},get ctx(){return ctx},get master(){return master},get voices(){return voices},get bus(){return bus},get disco(){return mix.level('disco')},get beds(){return N},get pieces(){return CLIPS.filter(k=>bufs[k]).length}};
+export const S={log:{},note,get muted(){return muted},get quiet(){return quiet()},get ctx(){return ctx},get master(){return master},get voices(){return voices},get bus(){return bus},get disco(){return mix.level('disco')},get music(){return mix.level('music')},get beds(){return N},get pieces(){return CLIPS.filter(k=>bufs[k]).length}};

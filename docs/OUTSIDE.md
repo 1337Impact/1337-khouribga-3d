@@ -124,7 +124,17 @@ To walk there, leave the pools at their far end, walk to the roundabout and take
 
 **What the page loads.** `0 Home` holds the buildings and `0 Yard` the ground, each with its own light picture. Both arrive with the furniture, after you can walk (except at `/dormitory`), so the first download stays small. Until then you see plain soil there, half a metre lower. `ZONE` is the outline where the ground changes hands.
 
-**Limits.** You can walk inside `WALK`. The bars and the restaurant have no inside. `squeeze.mjs` cannot store a point more than 1024 m from the origin.
+**The inside.** `dorm.py` draws it and `dorm.js` shows it. All five bars share one plan, and nobody knows the real one, so the layout is ours. The look of the rooms follows two pictures from the owner. The way in is in the middle of both long sides.
+
+| Floor | What is there |
+| --- | --- |
+| Ground | Lobby with a reception and mail boxes, a gym of 27 m, a study hall, a cinema, a games room, a lounge, a laundry, a prayer room and a kitchen for everybody |
+| 1 to 3 | 21 rooms on each floor (19 on the third, two doors stay shut because the building steps back there), a living room with a kitchen and a corner to read |
+| Restaurant | A long counter and tables, with doors on two sides |
+
+Rooms in the front are `RoomA`, rooms at the back `RoomB`. Each has a kitchen, a bathroom, a bed in a lit alcove, a sofa, a screen and a wardrobe with a mirror. E or a click opens the door, and each room has one of 16 colours. The interior is baked as `room` and `dorm`. A room is only drawn while its door is open. `test_dorm.js` walks into all of it, and `SHOTS=2 node test_dorm.js page` takes pictures.
+
+**Limits.** You can walk inside `WALK`. The containers have no inside. `squeeze.mjs` cannot store a point more than 1024 m from the origin.
 
 **Sources.** The satellite picture and drone pictures from the owner, [NY Architecture](https://nyarchitecture.ma/nos-projets/internat-dexcellence-1337/) for the renders, [Fes News](https://fesnews.media/?p=311570) for the opening in 2025. The same architect also shows a "Résidence court séjour 1337". The satellite does not show it, so it is not here. None of these pictures are in this repository.
 
@@ -152,7 +162,7 @@ To walk there, leave the pools at their far end, walk to the roundabout and take
 
 Rules that keep both sides working.
 
-* `LV` picks the light picture. `0 Outside` is for near things (`light_site`), `0 Around` for the ground (`light_around`), `0 Town` for the other buildings (`light_town`), `0 Home` and `0 Yard` for the student residence (`light_home`, `light_yard`).
+* `LV` picks the light picture. `0 Outside` is for near things (`light_site`), `0 Around` for the ground (`light_around`), `0 Town` for the other buildings (`light_town`), `0 Home` and `0 Yard` for the student residence (`light_home`, `light_yard`). Levels that start with `6 ` are its inside (`light_room`, `light_dorm`).
 * Use only `ORN` for random numbers. `RN` belongs to the furniture.
 * Templates draw while `LV` is `T:name`. `@tpl` sets that for you.
 * Put new materials in `mats.py`. It is a shared file, so keep the change small. Prefix new names with `o_`.

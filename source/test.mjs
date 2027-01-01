@@ -23,7 +23,7 @@ const SOURCE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(SOURCE, '..');
 const PY = process.env.PY || (existsSync(path.join(SOURCE, 'v/bin/python')) ? 'v/bin/python' : 'python3');
 
-const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'fight', 'staff', 'play', 'go', 'money', 'ps', 'dj', 'tabs', 'fair', 'window'];
+const NET_PARTS = ['meet', 'voice', 'chat', 'lift', 'menu', 'drive', 'look', 'sit', 'shake', 'pet', 'radius', 'chess', 'fight', 'staff', 'play', 'go', 'money', 'ps', 'dj', 'tabs', 'fair', 'window', 'tune'];
 
 // All runnable test tasks.
 const TASKS = {
@@ -47,6 +47,7 @@ const TASKS = {
   'unit:tables': {cmd: ['node', 'test_tables.mjs'], type: 'unit'},
   'unit:staff':  {cmd: ['node', 'test_staff.mjs'], type: 'unit'},
   'unit:ps':     {cmd: ['node', 'test_ps.mjs'], type: 'unit'},
+  'unit:tune':   {cmd: ['node', 'test_tune.mjs'], type: 'unit'},
 
   // Python geometry check (needs out/full.glb)
   'cats:way':    {cmd: [PY, '-I', 'cats_way.py'], type: 'py', needsFull: true},
@@ -58,7 +59,12 @@ const TASKS = {
   'guide:0':      {cmd: ['node', 'test_guide.js'], env: {PART: '0/3'}, type: 'browser'},
   'guide:1':      {cmd: ['node', 'test_guide.js'], env: {PART: '1/3'}, type: 'browser'},
   'guide:2':      {cmd: ['node', 'test_guide.js'], env: {PART: '2/3'}, type: 'browser'},
+  'dorm:phone':   {cmd: ['node', 'test_dorm.js', 'phone'], type: 'browser'},
   'out':          {cmd: ['node', 'test_out.js'], type: 'browser'},
+  'dorm:walk':    {cmd: ['node', 'test_dorm.js', 'walk'], type: 'browser'},
+  'dorm:rooms':   {cmd: ['node', 'test_dorm.js', 'rooms'], type: 'browser'},
+  'dorm:page':    {cmd: ['node', 'test_dorm.js', 'page'], type: 'browser'},
+  'dorm:retry':  {cmd: ['node', 'test_dorm.js', 'retry'], type: 'browser'},
   'ui:pc':        {cmd: ['node', 'ui2.js', 'pc'], type: 'browser'},
   'ui:phone':     {cmd: ['node', 'ui2.js', 'phone'], type: 'browser'},
   'mac:pc':       {cmd: ['node', 'test_mac.js', 'pc'], type: 'browser'},
@@ -82,6 +88,8 @@ const TASKS = {
   'talk:phone':   {cmd: ['node', 'test_talk.js', 'phone'], type: 'browser'},
   'watch':        {cmd: ['node', 'test_watch.js'], type: 'browser'},
   'view':         {cmd: ['node', 'test_view.js'], type: 'browser'},
+  'deploy':       {cmd: ['node', 'test_deploy.js'], type: 'browser'},
+  'newyear':      {cmd: ['node', 'test_newyear.js'], type: 'browser'},   // temporary, see newyear.js
   'cats:sim':     {cmd: ['node', 'test_cats.js'], type: 'browser'},
   'closet:ui':    {cmd: ['node', 'test_closet.js'], type: 'browser'},
   'lost':         {cmd: ['node', 'test_lost.js'], type: 'browser'},
@@ -103,6 +111,7 @@ const GROUPS = {
   walk: ['walk:0', 'walk:1', 'walk:2'],
   guide: ['guide:0', 'guide:1', 'guide:2', 'net:go'],
   out: ['out'],
+  dorm: ['dorm:walk', 'dorm:rooms', 'dorm:page', 'dorm:phone', 'dorm:retry'],
   ui: ['ui:pc', 'ui:phone'],
   mac: ['mac:pc', 'mac:phone', 'mac:memory'],
   drive: ['drive:routes', 'drive:sim', 'unit:fleet', 'net:drive'],
@@ -122,6 +131,7 @@ const GROUPS = {
   chess: ['unit:chess', 'net:chess'],
   play: ['unit:tables', 'net:play'],
   ps: ['unit:ps', 'ps:pc', 'ps:phone', 'ps:memory', 'net:ps'],
+  tune: ['unit:tune', 'unit:bank', 'net:tune'],
   pet: ['unit:pet', 'cats:sim', 'net:pet'],
   sit: ['mac:pc', 'net:sit'],
   voice: ['voice:sim', 'net:voice', 'net:radius'],
@@ -130,6 +140,8 @@ const GROUPS = {
   lost: ['lost'],
   npc: ['npc'],
   signs: ['signs'],
+  newyear: ['newyear'],
+  deploy: ['deploy'],
   staff: ['unit:staff', 'talk:pc', 'talk:lang', 'talk:phone', 'net:staff'],
   watch: ['watch', 'unit:visitor'],
   net: ALL_NET_IDS,
@@ -139,7 +151,7 @@ const GROUPS = {
 const IGNORED_RE = /^(README\.md|CLAUDE\.md|CREDITS\.md|\.gitignore|docs\/|site\/|plan\/|model\/|\.github\/|source\/out\/)/;
 
 // Files that require a full model/asset rebuild (not just `pack2.sh --page`).
-const FULL_BUILD_RE = /^source\/(build|furn|roof|mk|parking|outside|residence|lamps|mats|export|assets|pics|o_tex|tex\d*)\.py$|^source\/squeeze\.mjs$|^source\/(tex|light|site_plan)\//;
+const FULL_BUILD_RE = /^source\/(build|furn|roof|mk|parking|outside|residence|dorm|lamps|mats|export|assets|pics|o_tex|tex\d*)\.py$|^source\/squeeze\.mjs$|^source\/(tex|light|site_plan)\//;
 
 // Ordered file -> impacted test tasks mapping. First matching rules accumulate.
 const RULES = [
@@ -160,16 +172,20 @@ const RULES = [
   [/^source\/(lang|darija)\.js$|^functions\/lang\.js$/, ['unit:staff', 'talk:lang', 'talk:phone', 'npc']],
   [/^source\/(test_pong|pong|rally|app2)\.js$|^source\/(page2\.html|test_rally\.mjs)$/, ['pong:ui']],
   [/^source\/(test_signs|signs)\.js$/, ['signs']],
+  [/^source\/(test_deploy|files)\.js$|^source\/(page\.py|page2\.html)$/, ['deploy']],
+  [/^source\/(test_newyear|newyear)\.js$|^source\/newyear\.py$|^source\/audio\/newyear/, ['newyear']],
   [/^source\/(test_spot|app2)\.js$/, ['spot']],
   [/^source\/test_cats\.js$/, ['cats:sim']],
   [/^source\/(test_watch|trail|posthog|sit|mac|view|chair|stroke|vend|mix)\.js$/, ['watch']],
   [/^source\/test_closet\.js$/, ['closet:ui']],
-  [/^source\/(ps|tv|gamer|chair|stance|test_ps|games)\.js$|^source\/ps\//, ['ps:pc', 'ps:phone', 'ps:memory', 'net:ps']],
+  [/^source\/(ps|tv|gamer|chair|stance|test_ps|games)\.js$|^source\/ps\//, ['ps:pc', 'ps:phone', 'ps:memory', 'net:ps', 'net:tune']],
+  [/^source\/(tune|jukebox|reel)\.js$/, ['net:tune', 'ps:pc']],
+  [/^source\/(reel|show)\.js$/, ['disco:ui', 'view', 'net:dj', 'net:tune']],
   [/^source\/couch\.js$/, ['ps:pc', 'net:ps']],
   [/^source\/test_lost\.js$/, ['lost']],
   [/^source\/test_net\.js$/, ALL_NET_IDS],
   [/^source\/cats_way\.py$/, ['cats:way']],
-  [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff|tables)\.(m?js)$|^source\/test_ps\.mjs$/, []], // covered by always-on unit tests
+  [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff|tables|tune)\.(m?js)$|^source\/test_ps\.mjs$/, []], // covered by always-on unit tests
   [/^source\/test\.mjs$/, []],
 
   // The walk to somebody
@@ -179,6 +195,9 @@ const RULES = [
   // Indoor geometry & lighting
   [/^source\/(build|furn|roof|mk|parking|export|mats|assets|tex\d*)\.py$/, ['walk:0', 'walk:1', 'walk:2', 'cats:way', 'drive:routes', 'mac:pc']],
   [/^source\/light\/(light|night)_(0|1|2|3|arcade|park)\./, ['walk:0', 'walk:1', 'walk:2']],
+
+  // The inside of the student residence
+  [/^source\/(dorm|test_dorm|solid|app2|chair)\.js$|^source\/(dorm|residence|mats|export)\.py$|^source\/(light\/(light|night)_(room|dorm)|tex\/o_d_)/, ['dorm:walk', 'dorm:rooms', 'dorm:page', 'dorm:phone', 'dorm:retry']],
 
   // Outside geometry, lighting & textures
   [/^source\/(outside|residence|lamps|o_tex)\.py$|^source\/site_plan\//, ['out', 'drive:routes', 'view']],
@@ -215,7 +234,7 @@ const RULES = [
 
   // Multiplayer features
   [/^source\/(chat|ping)\.js$/, ['net:chat']],
-  [/^source\/(fair|goals|ground|door)\.(js|json|mjs)$/, ['net:fair', 'net:drive', 'net:go', 'signs']],
+  [/^source\/(fair|goals|ground|door)\.(js|json|mjs)$/, ['net:fair', 'net:drive', 'net:go', 'signs', 'dorm:walk']],
   [/^source\/voice\.js$/, ['voice:sim', 'net:voice', 'net:radius']],
   [/^source\/lift\.js$/, ['walk:0', 'drive:routes', 'net:lift']],
   [/^source\/(chess|board|pieces)\.js$/, ['net:chess', 'net:sit']],
