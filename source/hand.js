@@ -59,11 +59,17 @@ const folded=H=>{const T=GRIP.thumb.fist.map(([x,y,z],j)=>{const q=new THREE.Qua
 export function clench(H,bones,k){(H.fist??=folded(H)).forEach((q,i)=>bones[i].quaternion.slerp(q,k))}
 // a clear thumbs up or a pointing finger with the same finger bones: one digit stays straight while the others close
 const CLAP_THUMB=[.55,.82,-.18];   // along the fingers and towards the thumb side, tipped away from the other palm so the two thumbs rest beside each other instead of crossing
+const SOFT_CURL=[[0,0,0],[4,5,3],[4,6,3],[5,6,4],[6,7,4]], SOFT_THUMB=[.65,.75,-.15];   // gently curved relaxed fingers, thumb resting away from the body
 export function gesture(H,bones,kind,k){if(kind==='clap'){
     // bend() already opened the thumb. Flatten the four curled fingers
     // relative to this character's measured rest angles, keeping soft tips.
     for(let i=3;i<COUNT;i++)bones[i].quaternion.setFromAxisAngle(H.turn[i],((i%3===0?-.035:.036)-H.hung[i])*k);
     bones[0].quaternion.identity().slerp(thumb(H,CLAP_THUMB,qa),k);
+    return
+  }
+  if(kind==='soft'){
+    bones[0].quaternion.identity().slerp(thumb(H,SOFT_THUMB,qa),k); bones[1].quaternion.identity(); bones[2].quaternion.identity();
+    for(let i=3;i<COUNT;i++){const f=i/3|0, j=i%3; bones[i].quaternion.setFromAxisAngle(H.turn[i],(SOFT_CURL[f][j]*Math.PI/180-H.hung[i])*k)}
     return
   }
   if(kind==='fist'){clench(H,bones,k); return} const F=H.fist??=folded(H); const open=qa.identity();

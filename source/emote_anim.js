@@ -6,7 +6,7 @@ const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), TAU=Math.PI*2, clamp=(v,a,b)=>v
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1); return t*t*(3-2*t)};
 const SIDE=V(1,0,0), UP=V(0,1,0), FRONT=V(0,0,1);
 // scratch vectors: every function finishes with its vectors before the next one uses them
-const to=V(), pole=V(), along=V(), out=V(), above=V(), v1=V(), v2=V(), v3=V();
+const to=V(), pole=V(), along=V(), out=V(), above=V(), v1=V(), v2=V(), v3=V(), v4=V(), v5=V(), v6=V(), v7=V(), v8=V(), v9=V();
 const env=(t,dur,attack=.22,release=.3)=>t<=0||t>=dur?0:smooth(0,attack,t)*(1-smooth(dur-release,dur,t));
 const bell=(t,dur,attack=.22,release=.3)=>env(t,dur,attack,release);
 // carry one hand to a point with the palm and fingers aimed by along and out. which: 'Left' or 'Right'
@@ -84,16 +84,106 @@ function applause(c,t,u,k,dur){
     fingers(c,which,k,'clap');
   }
 }
+// Laughing: irregular asymmetric pulses instead of a sine loop. Each pulse has its own
+// quick inhale, short peak and slower release; chest, shoulders and head follow with lag.
+const pulse=(t,t0,a,r)=>t<=t0-a||t>=t0+r?0:t<t0?smooth(t0-a,t0,t):1-smooth(t0,t0+r,t);
+const pulseSum=(t,ts,as,atk,rel)=>{let s=0; for(let i=0;i<ts.length;i++){const u=pulse(t,ts[i],atk[i],rel[i]); if(u>0)s+=as[i]*u} return s};
+// knee bend with the feet planted: thigh forward, shin back under it; the caller restores the ankle height
+function bendKnees(c,a,k){
+  const ang=a*k; if(ang<=.0005)return;
+  const id=c.id;
+  for(const s of ['Left','Right']){c.tilt(id[s+'UpLeg'],SIDE,-ang); c.tilt(id[s+'Leg'],SIDE,ang)}
+}
+// average vertical offset of both ankles relative to the hips in the current pose
+function ankleAvg(c){
+  const id=c.id, rest=c.p.b.rest, wh=c.W[id.Hips]; let sum=0;
+  for(const s of ['Left','Right']){v4.copy(rest[id[s+'UpLeg']]).applyQuaternion(wh); v5.copy(rest[id[s+'Leg']]).applyQuaternion(c.W[id[s+'UpLeg']]); v6.copy(rest[id[s+'Foot']]).applyQuaternion(c.W[id[s+'Leg']]); sum+=v4.y+v5.y+v6.y}
+  return sum/2;
+}
+// Per-body surface landmarks for the laugh hands, read once from the dressed rest mesh (includes clothes, beard,
+// glasses and hat). Offsets are relative to the rest Spine and Head joints in body space.
+function laughFit(p){
+  const b=p.b, h=b.h.height;
+  if(p._laughFit&&p._laughFitFor===p.mesh&&p._laughFitH===h)return p._laughFit;
+  const s=h/1.83, J=b.h.joints, g=b.lod[0], pos=g.attributes.position, si=g.attributes.skinIndex, sw=g.attributes.skinWeight;
+  const wsum=(i,lo,hi)=>{let n=0; for(let k=0;k<4;k++){const bn=[si.getX(i),si.getY(i),si.getZ(i),si.getW(i)][k], w=[sw.getX(i),sw.getY(i),sw.getZ(i),sw.getW(i)][k]; if(bn>=lo&&bn<=hi)n+=w} return n};
+  const torso=[], head=[];
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+    if(wsum(i,0,3)>=.5)torso.push([x,y,z]);
+    if(wsum(i,4,5)>=.5)head.push([x,y,z]);
+  }
+  const front=(pts,xT,yT,hw,ylo,yhi)=>{let z=-9; for(let i=0;i<pts.length;i++){const p=pts[i]; if(Math.abs(p[0]-xT)<=hw&&p[1]>=yT+ylo&&p[1]<=yT+yhi&&p[2]>z)z=p[2]} return z>-9?z:0};
+  const rel=(xT,yT,z,base)=>({x:xT-J[base][0],y:yT-J[base][1],z:z-J[base][2]});
+  const yA=.640*h, zA=front(torso,-.048*s,yA,.060*s,-.075*h,.075*h);
+  const yF=J[5][1]-.030*h, zF=front(head,.020*s,yF,.075*s,-.025*h,.150*h);
+  const fit={aBelly:[rel(-.048*s,yA,zA,1).x,rel(-.048*s,yA,zA,1).y,rel(-.048*s,yA,zA,1).z],
+    face:[rel(.020*s,yF,zF,5).x,rel(.020*s,yF,zF,5).y,rel(.020*s,yF,zF,5).z], h, s};
+  p._laughFit=fit; p._laughFitFor=p.mesh; p._laughFitH=h; return fit;
+}
+// a palm resting flat on the abdomen, following the spine pose. sign: -1 right hand, +1 left hand.
+// o: gap from the belly surface, finger direction (ax, ay), elbow pole (px, py, pz) and roll of the palm (tilt)
+function bellyHand(c,which,sign,k,off,o){
+  const bone=c.id.Spine, q=c.W[bone];
+  const p=c.joint(c.p,bone,v4);
+  v5.set(off[0],off[1],off[2]).applyQuaternion(q).add(p);   // point follows the bent spine
+  v6.set(0,0,1);                                            // belly front stays upright while the hand rests on it
+  v5.addScaledVector(v6,o.gap+.003);                        // palm middle is recessed 3 mm inside the skin
+  v7.set(o.ax,o.ay,0).normalize();
+  v8.copy(v6).negate();                                     // palm faces the body
+  if(o.tilt){v9.crossVectors(v6,v7).normalize(); v8.addScaledVector(v9,-sign*o.tilt).normalize()}
+  carryHand(c,which,v5.x,v5.y,v5.z,o.px,o.py,o.pz,k,v7.x,v7.y,v7.z,v8.x,v8.y,v8.z);
+}
+// left hand held in front of the mouth, following the head pose; the face front offset clears nose, beard and glasses
+function mouthHand(c,k,off,o){
+  const bone=c.id.Head, q=c.W[bone];
+  const p=c.joint(c.p,bone,v4);
+  v5.set(off[0],off[1],off[2]).applyQuaternion(q).add(p);
+  v6.set(0,0,1).applyQuaternion(q).normalize();
+  v5.addScaledVector(v6,o.gap+.003);
+  v7.set(o.ax,o.ay,0).applyQuaternion(q); v7.addScaledVector(v6,-v7.dot(v6)).normalize();
+  v8.copy(v6).negate();
+  if(o.tilt){v9.crossVectors(v6,v7).normalize(); v8.addScaledVector(v9,o.tilt).normalize()}
+  carryHand(c,'Left',v5.x,v5.y,v5.z,o.px,o.py,o.pz,k,v7.x,v7.y,v7.z,v8.x,v8.y,v8.z);
+}
+// Laughing: a short head-back anticipation, then irregular asymmetric pulses through the chest, shoulders,
+// head and waist while one hand covers the mouth and the other rests on the stomach; a small knee give keeps
+// the feet planted; then the hands release and the body straightens.
+const LA_T=[.68,.94,1.21,1.54], LA_A=[1,.72,.88,.52], LA_ATK=[.060,.050,.070,.055], LA_REL=[.17,.15,.18,.15];
 function laugh(c,t,u,k,dur){
-  const ph=(t-.12)*TAU*3.6, shake=Math.sin(ph), bounce=.5+.5*Math.sin(ph+.6), h=c.p.height, wrap=bell(t,dur,.25,.35);
-  lean(c,.07+.035*bounce,k); side(c,.035*shake,k); nod(c,-.10+.07*shake+.05*bounce,k); tiltHead(c,.045*shake,k);
-  c.tilt(c.id.LeftShoulder,FRONT,.045*bounce*k); c.tilt(c.id.RightShoulder,FRONT,-.045*bounce*k);
-  c.hipA.y-=.022*bounce*k; c.hipA.x+=.010*shake*k;
-  // one hand on the belly, the other loose
-  carryHand(c,'Right',-.055,h*.61,h*.19,-.7,-.7,-.2,k*wrap,0,.25,1,-.15,.15,-1);
-  fingers(c,'Right',k*wrap,'open');
-  carryHand(c,'Left',.28,h*.55,h*.05,.8,-.8,-.2,k*.65,-.05,-1,.06,0,0,1);
-  fingers(c,'Left',k*.65,'open');
+  const h=c.p.height, id=c.id, spine=c.spine;
+  const footRef=ankleAvg(c), fit=laughFit(c.p);
+  const antic=smooth(.02,.18,t)*(1-smooth(.20,.40,t));
+  const enter=smooth(.22,.60,t), hold=1-smooth(1.84,2.22,t), base=enter*hold;
+  const p=pulseSum(t,LA_T,LA_A,LA_ATK,LA_REL)*hold+.18*pulse(t,1.78,.08,.16)*hold;
+  const pL=pulseSum(t-.035,LA_T,LA_A,LA_ATK,LA_REL)*hold+.15*pulse(t,1.745,.08,.16)*hold;
+  const pH=pulseSum(t-.018,LA_T,LA_A,LA_ATK,LA_REL)*hold+.13*pulse(t,1.762,.08,.16)*hold;
+  const pAlt=pulseSum(t,LA_T,[1,-.55,.8,-.35],LA_ATK,LA_REL)*hold;
+  // chest opens and shoulders rise in the anticipation, then the upper body folds into the laughs
+  c.tilt(spine[0],SIDE,(-.020*antic+.050*base+.055*pL+.020*p)*k);
+  c.tilt(spine[1],SIDE,(-.030*antic+.070*base+.080*pL+.030*p)*k);
+  c.tilt(spine[2],SIDE,(-.040*antic+.080*base+.085*pH+.035*pL)*k);
+  c.tilt(spine[2],UP,(.036*pAlt+.012*base)*k);
+  c.tilt(spine[1],FRONT,(.026*pAlt-.012*base)*k);
+  c.tilt(id.LeftShoulder,FRONT,(.060*antic+.035*base+.125*pH+.040*pL+.026*pAlt)*k);
+  c.tilt(id.RightShoulder,FRONT,-(.050*antic+.028*base+.095*pH+.030*pL-.020*pAlt)*k);
+  c.tilt(id.LeftShoulder,UP,-(.060*pH+.025*base)*k);
+  c.tilt(id.RightShoulder,UP,(.060*pH+.025*base)*k);
+  nod(c,-.130*antic+.090*base+.095*pH+.032*pL,k);
+  tiltHead(c,.035*antic-.038*pAlt+.015*pH,k);
+  turnHead(c,.022*base+.024*pAlt,k);
+  // subtle weight shift at the hips; the legs stay vertical so the feet do not slide
+  const roll=(.011*base+.011*pAlt)*k;
+  c.tilt(id.Hips,FRONT,roll);
+  bendKnees(c,.050*base+.065*pL,1);
+  c.hipA.y+=footRef-ankleAvg(c);
+  // hands arrive during the first laugh and leave during recovery; relaxed, slightly curved fingers
+  const wR=smooth(.24,.56,t)*(1-smooth(1.88,2.26,t));
+  const wL=smooth(.28,.62,t)*(1-smooth(1.94,2.32,t));
+  bellyHand(c,'Right',-1,k*wR,fit.aBelly,{gap:.043,ax:.15,ay:-.99,px:-.85,py:-.55,pz:-.12,tilt:.65});
+  fingers(c,'Right',k*wR,'soft');
+  mouthHand(c,k*wL,fit.face,{gap:.026,ax:-.32,ay:.95,px:.90,py:-.50,pz:-.12,tilt:1.0});
+  fingers(c,'Left',k*wL,'soft');
 }
 function shrug(c,t,u,k,dur){
   const h=c.p.height, lift=smooth(.05,.32,t)*(1-smooth(.55,.92,t)), up=.065*lift, hold=bell(t,dur,.2,.28);
