@@ -42,13 +42,11 @@ if(uDJ[0].x>0.){vec3 djP=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz,
 function darker(root){root.traverse(o=>{const m=o.material; if(!m?.isShaderMaterial||m.uniforms.tDiffuse||m.uniforms.uDim||m.userData.disco)return; m.uniforms.uDim=dim; m.fragmentShader='uniform float uDim;\n'+m.fragmentShader.replace(/\}\s*$/,'gl_FragColor.rgb*=uDim;}')})}
 
 // ---------------------------------------------------------------- what plays
-let X=null, all=null, room=null, fest=null, own=null, show=null, on=0, stage=null, beams=[], vol=0, close_=1; const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+let X=null, all=null, own=null, show=null, on=0, stage=null, beams=[], vol=0, close_=1; const calm=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const wrap=x=>((x+2**31)%2**32+2**32)%2**32-2**31, after=(s=show)=>s.own?performance.now()-s.t:wrap(X.net.now()-s.t);   // milliseconds since the news came. the clock of the server starts over every 49 days
 const played=()=>show?(show.since+after())/1000:-Infinity, key=()=>show&&show.song+'|'+Math.round((show.t-show.since)/250);   // without a show nothing plays: -Infinity keeps the >=0 and <0 tests right while a silent film fades out   // the same key: only the volume changed
 // from the server, or null when it is over
-export function news(s){room=s&&typeof s==='object'?{...s,song:/^[\w-]{11}$/.test(s.song??'')?s.song:null}:null; all=fest??room; choose()}
-// a disco that every page starts by itself at a fixed moment, so the server knows nothing of it. it goes before the one of the server. only newyear.js uses it
-export function party(s){fest=s&&{first:0,...s,own:true,t:performance.now()}; all=fest??room; choose()}
+export function news(s){all=s&&typeof s==='object'?{...s,song:/^[\w-]{11}$/.test(s.song??'')?s.song:null}:null; choose()}
 // all is the disco of everybody and own is what a visitor chose for their own eyes and ears: true, false, or null to go with the others. when both say the same, they go with the others again. see view.js
 function choose(){if(own===!!all)own=null; show=own===null?all:own?show?.own?show:{own:true,song:null,bpm:BPM,first:0,vol:70,t:performance.now(),since:0,left:null}:null}
 export function mine(yes){own=yes; choose()}
@@ -93,7 +91,7 @@ export function init(o){X=o; tv=reel({id:'tv',title:'The video on the stage scre
 
 const axis=new THREE.Vector3(), DOWN=new THREE.Vector3(0,-1,0), col=new THREE.Color(); let since=0, dark=0, last=0;
 export function update(){if(!X)return; const now=performance.now(), dt=Math.min(1,(now-last)/1000); last=now;   // real time, so a slow computer fades as fast as the others
-  if(all?.left!=null&&after(all)>all.left){if(all===fest)fest=null; else room=null; all=fest??room; choose()} const yes=!!show&&played()>=0, old=show?played()+(show.early??0)/1000:-1; groove.for=old>=0?old:null; if(!yes&&!on&&!film()&&!src&&!show)return;
+  if(all?.left!=null&&after(all)>all.left){all=null; choose()} const yes=!!show&&played()>=0, old=show?played()+(show.early??0)/1000:-1; groove.for=old>=0?old:null; if(!yes&&!on&&!film()&&!src&&!show)return;
   on=clamp(on+(yes?dt/2.2:-dt/1.8),0,1); const t=yes?played():time.value+dt; time.value=t; const bpm=show?.bpm??BPM, beat=(t-(show?.first??0))*bpm/60, slow=bpm>150?.5:1, w=calm?.3:1;   // never more than two and a half soft pulses a second. fast flashes are dangerous for some people
   tick.value=calm?t*.2:beat*slow; const pulse=calm?0:Math.pow(.5+.5*Math.cos(beat*slow*TAU),2); D[1]=(t*.022*w)%50; D[2]=pulse; D[3]=calm?1:0; groove.on=calm?0:smooth(on); groove.beat=beat;
   for(let i=0;i<4;i++){const a=i*TAU/4+t*.31*w*(i%2?-1:1), e=-.62-.34*Math.sin(t*.47*w+i*1.7); axis.set(Math.cos(a)*Math.cos(e),Math.sin(e),Math.sin(a)*Math.cos(e)); D.set([axis.x,axis.y,axis.z,0],4+i*4);
