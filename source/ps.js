@@ -1,19 +1,19 @@
 // The PlayStations of the playgrounds on floor 1 and floor 2. Look at a screen or its chairs and a popup shows. E sits you down before it and brings your eyes to the screen, and whoever presses E there next takes the chair beside you and plays against you.
-// The games themselves are ps/main.js. That program only loads when you press E, and it goes away with its pictures when you leave, so nobody pays for games they do not play.
+// The games themselves are ps/main.js, and so is the panel for YouTube. That program only loads when you press E, and it goes away with its pictures when you leave, so nobody pays for games they do not play.
 // It comes as a plain script and not as a module, because a browser never forgets a module. couch.js holds who plays where, and app2.js and crowd.js reach this file through games.js.
 import * as THREE from 'three';
 import {get} from './files.js';
 import * as tv from './tv.js';
-import * as chair from './chair.js'; import * as gamer from './gamer.js';
+import * as chair from './chair.js'; import * as gamer from './gamer.js'; import * as jukebox from './jukebox.js';
 const REACH=3.3, NEAR=2, W=1.426, H=.792, X=.05, Y=.002, LAYER=2, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), smooth=k=>k*k*(3-2*k);   // metres: how near you have to stand to the screen, or to a chair. then the picture on the screen as furn.py draws it, and the layer of the people
 let app=null, net=null, list=[], rows=new Map(), target=null, said='', cur=null, k=0, box=null, prog=null, seated=false, size='', rect=null, turn=0, eyes=0, last=null, byChair=null;
 export const debug={tv:tv.debug,get list(){return list},get rows(){return rows},get prog(){return prog},get at(){return k},get rect(){return rect},get box(){return box}};
 export const shown=()=>cur!==null, aimed=()=>target!==null;
-// nothing in the 3D picture moves while you play, so app2.js draws none
-export const rests=()=>prog!==null&&k===1;
+// nothing in the 3D picture moves while you play, so app2.js draws none. a video on this screen is part of that picture, see jukebox.js
+export const rests=()=>prog!==null&&k===1&&!prog.clear;
 
 // app: cam, inst, solid, popup, touch, still, say, sound(place,from,to,seconds,volume,wave), open() and close() for the mouse
-export function setup(a){app=a; for(const [n,lv,x,y,z,r] of a.inst){if(n!=='tvgame')continue; const t=r*Math.PI/180, fx=Math.cos(t), fz=-Math.sin(t); list.push({i:list.length,fx,fz,c:new THREE.Vector3(x+fx*X,z+Y,-y+fz*X),front:new THREE.Vector3(x+fx*(X+.12),z+Y,-y+fz*(X+.12)),to:Math.atan2(fx,fz)})} const C=chair.all().filter(s=>s.g?.name==='pschair'); for(const t of list)t.seats=[C[t.i*2],C[t.i*2+1]]; a.popup.onclick=()=>join(); tv.setup(a,list,()=>rows,send,W,H)}
+export function setup(a){app=a; for(const [n,lv,x,y,z,r] of a.inst){if(n!=='tvgame')continue; const t=r*Math.PI/180, fx=Math.cos(t), fz=-Math.sin(t); list.push({i:list.length,fx,fz,c:new THREE.Vector3(x+fx*X,z+Y,-y+fz*X),front:new THREE.Vector3(x+fx*(X+.12),z+Y,-y+fz*(X+.12)),to:Math.atan2(fx,fz)})} const C=chair.all().filter(s=>s.g?.name==='pschair'); for(const t of list)t.seats=[C[t.i*2],C[t.i*2+1]]; a.popup.onclick=()=>join(); tv.setup(a,list,()=>rows,send,W,H,jukebox.shows); jukebox.setup(list,W,H)}
 export function init(n){net=n}   // send, id(), live()
 const live=()=>!!net?.live(), send=o=>{if(live())net.send({t:'ps',...o})};
 
@@ -41,7 +41,7 @@ export const plays=id=>{for(const r of rows.values())if(r.s.some(q=>q?.[0]===id)
 function join(){if(!target)return false; if(full(target))return true; const t=cur=target; target=null; said=''; app.popup.classList.remove('on'); seated=false; size=''; const me=++turn; eyes=0; tv.stop(); document.body.classList.add('gaming'); app.open(); settle(rows.get(t.i)?.s[0]?1:0); send({do:'sit',i:t.i}); addEventListener('keyup',up); addEventListener('blur',off);
   get('ps').then(b=>{if(turn===me)mount(new Function(new TextDecoder().decode(b)+';return PS')(),t)}).catch(e=>{if(turn===me){window.watchError?.(e); hide('The games did not load. Try again')}}); return true}
 function mount(code,t){box=document.createElement('div'); box.id='ps'; box.className='ph-no-capture'; box.setAttribute('role','application'); box.setAttribute('aria-label','PlayStation'); document.body.append(box); const at=[t.c.x,-t.c.z,t.c.y];
-  prog=code.open(box,{touch:app.touch,send,leave:hide,blip:(...a)=>app.sound(at,...a),told:(game,two)=>window.watch?.('playstation_played',{game,two})}); const r=rows.get(t.i); if(seated&&r)prog.row(r,net.id()); prog.eyes(eyes); size=''}   // view() shows it with the next frame
+  prog=code.open(box,{touch:app.touch,send,leave:hide,tube:{now:()=>jukebox.now(t.i),play:s=>jukebox.play(t.i,s),turn:jukebox.turn,louder:n=>jukebox.louder(t.i,n),hush:jukebox.hush},blip:(...a)=>app.sound(at,...a),told:(game,two)=>window.watch?.('playstation_played',{game,two})}); const r=rows.get(t.i); if(seated&&r)prog.row(r,net.id()); prog.eyes(eyes); size=''}   // view() shows it with the next frame
 // everything of the games goes, so the browser can take its memory back
 export function hide(why){if(!cur)return; turn++; if(seated||live())send({do:'up'}); last=cur; cur=null; seated=false; chair.stand(); removeEventListener('keyup',up); removeEventListener('blur',off); prog?.close(); prog=null; box?.remove(); box=null; rect=null; app.cam.layers.enable(LAYER); document.body.classList.remove('gaming'); if(app.still)k=0; app.close(); if(typeof why==='string')app.say(why)}
 

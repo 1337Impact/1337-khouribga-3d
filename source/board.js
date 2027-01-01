@@ -30,7 +30,7 @@ export function news(m){
   if(m.mv){const r=rows.get(m.i); if(r?.m!==undefined){r.m+=(r.m?' ':'')+m.mv; lay(m.i,m.mv)} return}
   if(m.s){const q=mine(), was=rows.get(m.i); rows.set(m.i,m); if(was?.m!==m.m||was?.w!==m.w)lay(m.i); foe=other()?.[1]??foe; if(q?.i===m.i&&mine()&&g?.over&&!other())g.again=[false,false]; return paint(true)}
   if(!m.g||!mine()||mine().i!==m.i)return; foe=other()?.[1]??foe; const old=g, fresh=!old||old.over&&!m.g.over; g=m.g; at=now(); sent=''; if(fresh||pick>=0&&!own(pick))pick=-1; if(fresh||g.over)up=null; sure=0; poked=0; follow();
-  if(fresh){flip=side()===1; show()} if(fresh||g.over&&!old.over)app?.tone('start'); else if(g.m!==old.m)app?.tone('move'); paint(true)}
+  if(fresh){flip=side()===1; show()} else if(g.over&&!old.over&&!shown()){flip=side()===1; show()} if(fresh||g.over&&!old.over)app?.tone('start'); else if(g.m!==old.m)app?.tone('move'); paint(true)}   // a game that ends while the window is closed opens once, so the result can be read
 const other=()=>{const q=mine(); return q&&rows.get(q.i)?.s[1-q.s]}, side=()=>{const q=mine(); return q?g.w===q.s?0:1:0}, name=()=>foe||'Your opponent'; let foe='';   // foe: who plays against you, also after they left
 // the position after all moves. usually only one is new
 function follow(){const all=g.m+(sent?(g.m?' ':'')+sent:''); if(all!==done&&!(done&&all.startsWith(done+' '))){pos=begin(); list=[]; done=''} for(const w of all.slice(done.length).split(' ').filter(Boolean)){const m=find(pos,w); if(!m)break; list.push(short(pos,m)); pos=make(pos,m)} done=all}
