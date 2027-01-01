@@ -11,8 +11,11 @@ const env=(t,dur,attack=.22,release=.3)=>t<=0||t>=dur?0:smooth(0,attack,t)*(1-sm
 const bell=(t,dur,attack=.22,release=.3)=>env(t,dur,attack,release);
 // carry one hand to a point with the palm and fingers aimed by along and out. which: 'Left' or 'Right'
 function carryHand(c,which,x,y,z,px,py,pz,k,ax,ay,az,ox,oy,oz){
-  to.set(x,y,z); pole.set(px,py,pz); along.set(ax,ay,az).normalize(); out.set(ox,oy,oz).normalize(); above.crossVectors(along,out).normalize();
-  const H=c.p.b.h.hands[which==='Left'?1:0]; hand.aimed(H,along,above,out,c.qh);
+  to.set(x,y,z); pole.set(px,py,pz); along.set(ax,ay,az).normalize(); out.set(ox,oy,oz).normalize();
+  const H=c.p.b.h.hands[which==='Left'?1:0];
+  // the two hands have opposite rest-basis handedness: flip the up axis for the mirrored hand so aimed() stays a proper rotation
+  above.crossVectors(along,out).multiplyScalar(H.side).normalize();
+  hand.aimed(H,along,above,out,c.qh);
   c.carry(c.p,c.id,to,pole,k,which,hand.middle(H));
 }
 function fingers(c,which,k,gesture='',grip=0){const i=which==='Left'?1:0; c.p.ek[i]=k; c.p.eg[i]=grip; c.p.eKind[i]=gesture;}
@@ -42,12 +45,44 @@ function salute(c,t,u,k,dur){
   carryHand(c,'Left',.25,h*.51,h*.03,.8,-.8,-.2,k*.6,-.05,-1,.06,0,0,1);
   fingers(c,'Left',k*.6,'open');
 }
+// Seconds on the shared 2.4 s animation clock. Each accent has its own
+// backswing, contact, short compression and slower rebound.
+const beats=[.42,.724,1.008,1.339,1.644,2.006];
+const spread=[.153,.117,.103,.143,.115,.16,.09];
 function applause(c,t,u,k,dur){
-  const ph=(t-.16)*TAU*3.1, clap=.5+.5*Math.cos(ph), gap=.018+.055*(1-clap), h=c.p.height, bob=Math.sin(ph*.5)*.012;
-  lean(c,.035+bob*.4,k); nod(c,.04*Math.sin(ph)+.02,k); tiltHead(c,.03*Math.sin(ph*.5),k); c.hipA.y-=.008*clap*k;
-  carryHand(c,'Right',-.012-gap,h*.735+bob,h*.20+.02*clap,-.75,-.75,-.15,k,0,1,.05,1,0,0);
-  carryHand(c,'Left',.012+gap,h*.735+bob,h*.20+.02*clap,.75,-.75,-.15,k,0,1,.05,-1,0,0);
-  fingers(c,'Right',k,'open'); fingers(c,'Left',k,'open');
+  const h=c.p.height, scale=h/1.75;
+  let i=0;
+  while(i<beats.length && t>beats[i]+.038)i++;
+  const prev=i?beats[i-1]:0, next=beats[i]??dur+.08;
+  const openAt=prev+(next-prev)*.59;
+  const rebound=i?smooth(prev+.038,openAt,t):1;
+  const drive=smooth(openAt,next,t);
+  const width=spread[i]*rebound*(1-drive)*scale;
+  const accent=i?1-smooth(prev+.04,prev+.17,t):0;
+  const lift=smooth(.02,.29,t)*(1-smooth(2.12,dur,t));
+  const sway=Math.sin(t*3.45-.75);
+  const x=.023*sway*scale, y=h*(.747+.012*Math.sin(4*t)-.055*(1-lift))-.006*accent;
+  const z=h*.202-.036*(1-lift)-.018*rebound*(1-drive);
+  const gap=.003+width;
+  lean(c,.022+.008*accent,k); twist(c,.025*sway,k);
+  nod(c,-.055+.03*Math.sin(7*t)+.014*accent,k);
+  tiltHead(c,.047*sway,k); c.hipA.x+=.012*sway*k;
+  // The right hand travels farther. The two hands meet at the palm surface
+  // (hand.middle is recessed 3 mm); the clap gesture tips the thumbs away
+  // from the other palm so they rest beside each other.
+  for(let j=0;j<2;j++){
+    const which=j?'Left':'Right', sign=j?1:-1;
+    const H=c.p.b.h.hands[j];
+    to.set(x+sign*gap-.19*width,y+sign*.004,z+sign*(.004+.08*width));
+    pole.set(sign*(.64+width),-1,-.19);
+    along.set(-sign*width*.65,j?.86:.57,j?.51:.82).normalize();
+    out.set(-sign,0,0); out.addScaledVector(along,-out.dot(along)).normalize();
+    // Match the handedness of each rig's rest basis before converting to a quaternion.
+    above.crossVectors(along,out).multiplyScalar(H.side);
+    hand.aimed(H,along,above,out,c.qh).normalize();
+    c.carry(c.p,c.id,to,pole,k,which,hand.middle(H));
+    fingers(c,which,k,'clap');
+  }
 }
 function laugh(c,t,u,k,dur){
   const ph=(t-.12)*TAU*3.6, shake=Math.sin(ph), bounce=.5+.5*Math.sin(ph+.6), h=c.p.height, wrap=bell(t,dur,.25,.35);
@@ -161,7 +196,7 @@ function cheer(c,t,u,k,dur,e){
 export function poseEmote(c,e){
   if(!e||!e.k)return;
   const t=e.t??0, dur=Math.max(.1,e.dur??1), u=clamp(t/dur,0,1);
-  const k=e.k==='dance'?env(t,dur,.25,.35):e.paired?env(t,dur,e.k==='hug'?.28:.2,e.k==='hug'?.45:.3):env(t,dur,.2,.3);
+  const k=e.k==='applause'?env(t,dur,.29,.29):e.k==='dance'?env(t,dur,.25,.35):e.paired?env(t,dur,e.k==='hug'?.28:.2,e.k==='hug'?.45:.3):env(t,dur,.2,.3);
   if(k<=.001)return;
   switch(e.k){
     case 'wave': wave(c,t,u,k,dur); break;
