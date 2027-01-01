@@ -205,13 +205,14 @@ export class Campus extends DurableObject{
     else if(o.t==='seat'){if(o.on===true&&!this.beside(ws,p,o.i))return this.post(ws,o.s===1?{t:'beside',i:o.i,no:true,who:this.cars.c[o.i]?.side||0}:{t:'seat',i:o.i,no:true,by:this.cars.c[o.i]?.by||0}); const [all,one]=this.cars.seat(p.id,o,Date.now()); if(all)this.tell(all); if(one)ws.send(JSON.stringify(one)); this.park()}
     else if(o.t==='hit'){if(!this.rams(ws,p,o))return; const m=this.cars.hit(o,Date.now()), to=m&&m[0]!==p.id&&this.find(m[0]); if(to)try{to.send(JSON.stringify(m[1]))}catch{}}
     else if(o.t==='noise'){const m=this.cars.noise(p.id,o,Date.now()); if(m)this.tell(m,ws)}
-    else if(o.t==='shake'){const now=Date.now(); if(Number.isInteger(o.to)&&this.find(o.to))this.say(o.no===true?this.hands.stop(p.id,o.to,now):this.hands.want(p.id,o.to,id=>this.busyNow(id,now)?null:this.spot(id),now))}
-    else if(o.t==='pet')this.say(o.no===true?this.pets.stop(p.id):news(this.show,Date.now())||this.busyNow(p.id,Date.now())?[]:this.pets.want(p.id,o,id=>this.spot(id),Date.now()))
-    else if(o.t==='punch'){const now=Date.now(), list=this.fights.want(p.id,o.to,{kick:o.kick===true,left:o.left===true},id=>this.spot(id),id=>this.busyNow(id,now),now); this.say(list); for(const m of list)if(m.fall){this.say(this.hands.end(o=>o.a===m.b||o.b===m.b)); this.say(this.social.stop(m.b,undefined,now)); this.emo.delete(m.b)}}   // whoever falls takes the hand back
+    // social actions and emotes join the existing busy rules; sitting at a table or screen keeps its own rule (you may change seats)
+    else if(o.t==='shake'){const now=Date.now(); if(Number.isInteger(o.to)&&this.find(o.to))this.say(o.no===true?this.hands.stop(p.id,o.to,now):this.hands.want(p.id,o.to,id=>this.pets.has(id,now)||this.fights.down(id,now)||this.plays(id)||this.social.busy(id,now)||(this.emo.get(id)?.until??0)>now?null:this.spot(id),now))}
+    else if(o.t==='pet'){const now=Date.now(); this.say(o.no===true?this.pets.stop(p.id):news(this.show,now)||this.hands.busy(p.id,now)||this.fights.down(p.id,now)||this.plays(p.id)||this.social.busy(p.id,now)||(this.emo.get(p.id)?.until??0)>now?[]:this.pets.want(p.id,o,id=>this.spot(id),now))}
+    else if(o.t==='punch'){const now=Date.now(), list=this.fights.want(p.id,o.to,{kick:o.kick===true,left:o.left===true},id=>this.spot(id),id=>this.pets.has(id,now)||this.hands.busy(id,now)||this.plays(id)||this.social.busy(id,now)||(this.emo.get(id)?.until??0)>now,now); this.say(list); for(const m of list)if(m.fall){this.say(this.hands.end(o=>o.a===m.b||o.b===m.b)); this.say(this.social.stop(m.b,undefined,now)); this.emo.delete(m.b)}}   // whoever falls takes the hand back
     else if(o.t==='chess'){const now=Date.now(); this.chess(o.do==='sit'?this.boards.sit(p.id,p.key,p.name,o.i,o.s,now):o.do==='up'?this.boards.leave(p.id,now):this.boards.hear(p.id,o,now))}
-    else if(o.t==='ps'){const now=Date.now(); this.ps(o.do==='sit'?this.busyNow(p.id,now)?[]:this.screens.sit(p.id,p.name,o.i,now):o.do==='up'?this.screens.leave(p.id,now):o.do==='watch'?this.screens.watch(p.id,o.i,o.on===true,id=>this.spot(id)):this.screens.hear(p.id,o,now))}
+    else if(o.t==='ps'){const now=Date.now(); this.ps(o.do==='sit'?this.fights.down(p.id,now)||this.hands.busy(p.id,now)||this.pets.has(p.id,now)||this.social.busy(p.id,now)||(this.emo.get(p.id)?.until??0)>now?[]:this.screens.sit(p.id,p.name,o.i,now):o.do==='up'?this.screens.leave(p.id,now):o.do==='watch'?this.screens.watch(p.id,o.i,o.on===true,id=>this.spot(id)):this.screens.hear(p.id,o,now))}
     else if(o.t==='play'&&o.do==='aim'){const m=this.tables.aim(p.id,o); if(m)this.near(...m,p.id)}
-    else if(o.t==='play'){const now=Date.now(); this.play(o.do==='sit'&&this.busyNow(p.id,now)?[]:o.do==='sit'?this.tables.sit(p.id,p.key,p.name,o.i,o.s,now):o.do==='up'?this.tables.leave(p.id,now):this.tables.hear(p.id,o,now))}
+    else if(o.t==='play'){const now=Date.now(); this.play(o.do==='sit'&&(this.fights.down(p.id,now)||this.hands.busy(p.id,now)||this.pets.has(p.id,now)||this.social.busy(p.id,now)||(this.emo.get(p.id)?.until??0)>now)?[]:o.do==='sit'?this.tables.sit(p.id,p.key,p.name,o.i,o.s,now):o.do==='up'?this.tables.leave(p.id,now):this.tables.hear(p.id,o,now))}
     else if(o.t==='npc')this.npc(o.no===true?this.staff.stop(p.id,Date.now()):this.staff.want(p.id,o.i,o.n,id=>this.spot(id),Date.now()))
     else if(o.t==='chat'){const text=say(o.text); if(text&&this.chatOk(ws))return this.review(ws,p,'chat',text)}
     else if(o.t==='buy')await this.buy(ws,p,o);
@@ -324,7 +325,7 @@ export class Campus extends DurableObject{
     this.emo.set(id,{k:o.k,until:now+(EMOTES[o.k].dur||0)+120});
     this.tell({t:'emote',a:id,k:o.k,at:now%2**32,n:now%2**32});
   }
-  socialMsg(ws,p,o){const now=Date.now(), id=p.id, to=Number.isInteger(o.to)?o.to:0, at=i=>this.spot(i), busy=i=>this.pets.has(i,now)||this.fights.down(i,now)||this.hands.busy(i,now)||this.plays(i)||(this.emo.get(i)?.until??0)>now;
+  socialMsg(ws,p,o){const now=Date.now(), id=p.id, to=Number.isInteger(o.to)?o.to:0, at=i=>this.spot(i), busy=i=>this.busyNow(i,now);
     if(o.yes===true){this.say(this.social.accept(id,to,isSocial(o.k)?o.k:null,at,busy,now)); return}
     if(o.no===true){this.say(this.social.decline(id,to,now)); return}
     if(o.s==='off'||o.off===true){this.say(this.social.stop(id,to,now)); return}

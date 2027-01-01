@@ -74,4 +74,9 @@ await a.say({t:'social',to:b.id,k:'highfive'}); await b.say({t:'social',to:a.id,
 const n0=c.got.filter(x=>x.t==='emote'&&x.a===a.id).length; await a.say({t:'emote',k:'wave'}); assert.equal(c.got.filter(x=>x.t==='emote'&&x.a===a.id).length,n0,'busy in a paired action: individual emote is dropped');
 await b.say({t:'social',to:a.id,s:'off'}); assert.ok(c.last('social').startsWith('off:'),'cancelled');
 reset(); {const n1=a.got.filter(x=>x.t==='social'&&x.s==='ask'&&x.a===a.id).length; await a.say({t:'social',to:b.id,k:'nope'}); assert.equal(a.got.filter(x=>x.t==='social'&&x.s==='ask'&&x.a===a.id).length,n1,'unknown action id dropped');}
+// the busy rule for tables keeps its own meaning: a seated visitor may change tables, but cannot emote or be invited there
+reset(); await c.say({t:'play',do:'sit',i:0,s:0}); assert.deepEqual(room.tables.seat(c.id),[0,0],'sits at the pool table');
+await c.say({t:'play',do:'sit',i:2,s:0}); assert.deepEqual(room.tables.seat(c.id),[2,0],'changes to the football table while seated');
+{const e0=c.got.filter(x=>x.t==='emote'&&x.a===c.id).length; await c.say({t:'emote',k:'wave'}); assert.equal(c.got.filter(x=>x.t==='emote'&&x.a===c.id).length,e0,'no emote while playing at a table');}
+await c.say({t:'play',do:'up'}); await nap(60); reset();
 console.log('emote: all fine'); process.exit(0);
