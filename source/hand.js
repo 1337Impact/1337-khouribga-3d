@@ -57,3 +57,6 @@ export function bend(H,bones,k,g,other=H.long){const r=clamp(other/H.long,.7,1.4
 const folded=H=>{const T=GRIP.thumb.fist.map(([x,y,z],j)=>{const q=new THREE.Quaternion(); return q.setFromUnitVectors(a.copy(H.line[0][j+1]).sub(H.line[0][j]).normalize(),b.set(0,0,0).addScaledVector(H.along,x).addScaledVector(H.up,y).addScaledVector(H.out,z).normalize())});
   return H.turn.map((t,i)=>i<3?i?T[i-1].clone().conjugate().multiply(T[i]):T[0]:new THREE.Quaternion().setFromAxisAngle(t,GRIP.fist[i/3|0][i%3]*Math.PI/180-H.hung[i]))};
 export function clench(H,bones,k){(H.fist??=folded(H)).forEach((q,i)=>bones[i].quaternion.slerp(q,k))}
+// a clear thumbs up or a pointing finger with the same finger bones: one digit stays straight while the others close
+export function gesture(H,bones,kind,k){if(kind==='fist'){clench(H,bones,k); return} const F=H.fist??=folded(H); const open=qa.identity();
+  for(let i=0;i<COUNT;i++){const f=i/3|0; if(kind==='thumb') bones[i].quaternion.slerp(f?F[i]:open,k); else if(kind==='point') bones[i].quaternion.slerp(f===1?open:F[i],k); else bones[i].quaternion.slerp(open,k)}}
