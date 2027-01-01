@@ -1,6 +1,6 @@
 // The sound panel: how loud everything around you is, one slider for each kind of sound, and how loud and how far away you hear people.
 // sound.js has one channel for each name in KINDS, voice.js asks for the radius and the reach and disco.js and jukebox.js for the music. The settings stay in this browser. The volumes and how far you hear change nothing for others. Only your own slider 'reach' lets people hear you from further away than NEAR, and WIDE is the limit.
-export const KINDS=[['steps','Steps'],['water','Water'],['wind','Wind and leaves'],['birds','Birds'],['cats','Cats'],['doors','Doors and elevator'],['things','Machines and objects'],['cars','Vehicles'],['disco','Disco music'],['music','Playground music']];
+export const KINDS=[['steps','Steps'],['water','Water'],['wind','Wind and leaves'],['weather','Rain'],['birds','Birds'],['cats','Cats'],['doors','Doors and elevator'],['things','Machines and objects'],['cars','Vehicles'],['disco','Disco music'],['music','Playground music']];
 export const NEAR=50, WIDE=90;   // metres: how far everybody hears and is heard at first, and the furthest anybody can choose. the server reads WIDE too
 // name: [start, least, most, step]
 const LIMIT={voices:[100,0,200,5],chat:[100,0,100,5],radius:[NEAR,10,WIDE,2],reach:[NEAR,10,WIDE,2],all:[100,0,100,5],...Object.fromEntries(KINDS.map(([k])=>[k,[100,0,100,5]]))}, KEY='mix';

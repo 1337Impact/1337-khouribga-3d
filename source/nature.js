@@ -3,7 +3,7 @@
 // Every drop of the fountains is a real particle on the graphics card: thrown up, slowed by the air, pushed by the wind, stopped by you. Where one lands it makes its own ring.
 // Positions here are three.js metres: x to the right, y up, z towards the plaza (minus the plan's y).
 import * as THREE from 'three';
-import {SKY,GLSL,L} from './sky.js';
+import {SKY,GLSL,L,WU} from './sky.js';
 const STEP=1/60, G=9.81, SMALL=innerWidth<800;
 export const SUND=new THREE.Vector3(-38,44,58).normalize();
 export const time={value:0};
@@ -12,10 +12,11 @@ export const time={value:0};
 // GLSL and JavaScript hold the same formula, so sounds and physics agree with the picture. Change both or none
 const WX=.86, WZ=.51;
 export const WIND=`
+uniform float uWind;
 const vec2 WD=vec2(${WX},${WZ});
-float gustAt(vec2 p,float t){float s=dot(p,WD), c=dot(p,vec2(-WD.y,WD.x)), a=s*.055-t*.36; return smoothstep(-.75,.95,.5*sin(a+.35*sin(c*.045+t*.05))+.3*sin(a*2.3+c*.03+1.7)+.2*sin(a*4.7-c*.06+t*.13+.6));}
+float gustAt(vec2 p,float t){float s=dot(p,WD), c=dot(p,vec2(-WD.y,WD.x)), a=s*.055-t*.36; return uWind*smoothstep(-.75,.95,.5*sin(a+.35*sin(c*.045+t*.05))+.3*sin(a*2.3+c*.03+1.7)+.2*sin(a*4.7-c*.06+t*.13+.6));}
 `;
-export function gust(x,z,t=time.value){const s=x*WX+z*WZ, c=-x*WZ+z*WX, a=s*.055-t*.36, g=.5*Math.sin(a+.35*Math.sin(c*.045+t*.05))+.3*Math.sin(a*2.3+c*.03+1.7)+.2*Math.sin(a*4.7-c*.06+t*.13+.6), k=Math.max(0,Math.min(1,(g+.75)/1.7)); return k*k*(3-2*k)}
+export function gust(x,z,t=time.value){const s=x*WX+z*WZ, c=-x*WZ+z*WX, a=s*.055-t*.36, g=.5*Math.sin(a+.35*Math.sin(c*.045+t*.05))+.3*Math.sin(a*2.3+c*.03+1.7)+.2*Math.sin(a*4.7-c*.06+t*.13+.6), k=Math.max(0,Math.min(1,(g+.75)/1.7)); return k*k*(3-2*k)*WU.wind.value}
 const NOISE=`
 float h1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z);}
 vec3 nd(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.),du=30.*f*f*(f*(f-2.)+1.); float a=h1(i),b=h1(i+vec2(1,0)),c=h1(i+vec2(0,1)),d=h1(i+vec2(1,1)); return vec3(a+(b-a)*u.x+(c-a)*u.y+(a-b-c+d)*u.x*u.y,du*(vec2(b-a,c-a)+(a-b-c+d)*u.yx));}
@@ -39,11 +40,12 @@ function makeWaves(){
   const o={type:THREE.HalfFloatType,format:THREE.RGBAFormat,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false};
   wave=[new THREE.WebGLRenderTarget(SIM,SIM,o),new THREE.WebGLRenderTarget(SIM,SIM,o)]; mask=new THREE.WebGLRenderTarget(SIM,SIM,{depthBuffer:false,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
   // red is the height in metres, green how fast it moves up, blue the foam
-  stepMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{uA:{value:null},uK:{value:mask.texture},uShift:{value:new THREE.Vector2()}},vertexShader:WAVEV,fragmentShader:`uniform sampler2D uA,uK; uniform vec2 uShift; varying vec2 vU;
+  stepMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{uA:{value:null},uK:{value:mask.texture},uShift:{value:new THREE.Vector2()},uRain:WU.rain,uT:time,uC:S.c,uLean:WU.lean},vertexShader:WAVEV,fragmentShader:`uniform sampler2D uA,uK; uniform vec2 uShift,uC; uniform float uRain,uT,uLean; varying vec2 vU; ${NOISE}
    void main(){ivec2 c=ivec2(gl_FragCoord.xy), s=ivec2(uShift); if(texelFetch(uK,c,0).r<.5){gl_FragColor=vec4(0.);return;}
     vec4 a=texelFetch(uA,clamp(c+s,ivec2(0),ivec2(${SIM-1})),0); if(any(notEqual(clamp(c+s,ivec2(0),ivec2(${SIM-1})),c+s)))a=vec4(0.);
     float sum=0., f=0.; for(int i=0;i<4;i++){ivec2 d=ivec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0), n=c+d; bool in_=n.x>=0&&n.y>=0&&n.x<${SIM}&&n.y<${SIM}&&texelFetch(uK,n,0).r>.5; vec4 b=in_?texelFetch(uA,clamp(n+s,ivec2(0),ivec2(${SIM-1})),0):a; sum+=b.r; f+=b.b;}   // the edge of the pool throws waves back
     float v=a.g+(sum-4.*a.r)*${(1.1**2/CELL**2*STEP).toFixed(4)}; v*=.982; vec2 e=min(vU,1.-vU); v*=mix(.86,1.,smoothstep(0.,.06,min(e.x,e.y)));
+    if(uRain>.01){vec2 wp=uC+(vU*2.-1.)*${(SIZE/2).toFixed(1)}; vec2 q=wp/.55, ci=floor(q), cf=fract(q); float s1=h1(ci), s2=h1(ci+vec2(3.1,7.7)), s3=h1(ci+vec2(5.3,1.9)); float ph=fract(uT*(1.1+.8*s2)+s1), dist=length(cf-.5); float ring=exp(-abs(dist-.30)*42.)*(1.-ph)*(1.-ph); v+=ring*uRain*step(.50-uRain*.22+uLean*.12,s3)*(.65+.35*sin(ph*30.+s1*20.));}
     float h=(a.r+v*${STEP.toFixed(6)})*.998; gl_FragColor=vec4(clamp(h,-.25,.25),clamp(v,-4.,4.),min(1.6,mix(a.b,f*.25,.16)*.978),1.);}`});
   // where the fountains' drops came down in this step
   const n=DT.w*DT.h, g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));
@@ -77,9 +79,9 @@ export const dark=()=>LED.fill(0);
 const list=()=>({value:Array.from({length:NJ},()=>new THREE.Vector4(0,0,0,0))}), poolJ=list(), rillJ=list();
 export let waterMat, rillMat;
 export function materials(U){
-  const uniforms={uOn:U.on,uM:U.mat,uR:U.tex,uSky:{value:SKY},uT:time,uS:{value:SUND},uSim:S.tex,uSimOn:S.on,uC:S.c};
+  const uniforms={uOn:U.on,uM:U.mat,uR:U.tex,uSky:{value:SKY},uT:time,uS:{value:SUND},uSim:S.tex,uSimOn:S.on,uC:S.c,uWind:WU.wind,uRain:WU.rain,uLean:WU.lean};
   const m=J=>new THREE.ShaderMaterial({uniforms:{...uniforms,uJ:J,uLed:{value:J===poolJ?LED.subarray(0,NJ*3):LED.subarray(NJ*3)}},vertexShader:'varying vec3 vW; void main(){vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}',
-   fragmentShader:`varying vec3 vW; uniform float uOn,uT,uSimOn; uniform mat4 uM; uniform sampler2D uR,uSim; uniform vec3 uS; uniform vec2 uC; uniform vec4 uJ[${NJ}]; uniform vec3 uLed[${NJ}];
+   fragmentShader:`varying vec3 vW; uniform float uOn,uT,uSimOn,uRain,uLean; uniform mat4 uM; uniform sampler2D uR,uSim; uniform vec3 uS; uniform vec2 uC; uniform vec4 uJ[${NJ}]; uniform vec3 uLed[${NJ}];
   ${GLSL}${WIND}${NOISE}
   // slope of the surface: small wind waves, each layer turned and moving on its own. layers that are too fine to see from here become roughness
   vec2 waves(vec2 p,float px,float g0,out float rough){vec2 g=vec2(0.); rough=0.; float k=1.9,a=.052; mat2 m=mat2(.8,.6,-.6,.8); vec2 q=p; mat2 M=mat2(1.); for(int i=0;i<5;i++){float fi=float(i), w=1.-smoothstep(.12,.5,px*k); if(w>0.){vec3 n=nd(q*k+vec2(uT*(.75+.30*fi),uT*.27*(fi+1.))*(mod(fi,2.)<.5?-1.:1.)); g+=(n.yz*M)*a*w;} rough+=a*a*(1.-w*w); q=m*q; M=m*M; k*=2.05; a*=1.02;} float s=.45+.95*g0; rough*=s*s; return g*s;}
@@ -87,10 +89,13 @@ export function materials(U){
   float caus(vec2 p){vec2 w=vec2(nd(p*1.7+uT*.2).x,nd(p*1.7-uT*.23+9.).x)*.9; float a=nd(p*3.6+w+uT*.45).x*.7+nd(p*7.1-w).x*.3, b=nd(p*4.3-w-uT*.4+7.).x*.7+nd(p*8.3+w+3.).x*.3; return pow(max(1.-abs(a-b)*1.5,0.),5.);}
   float wt(vec2 p){vec2 e=abs(p-uC)/${SIZE.toFixed(1)}; return uSimOn*smoothstep(.49,.40,max(e.x,e.y));}
   vec4 sim(vec2 p){return texture2D(uSim,(p-uC)/${SIZE.toFixed(1)}+.5);}
+  // small random rain rings over the surface, in world space. uRain fades them in with the weather; one octave on lean devices
+  vec2 rainRings(vec2 p,float t,float amt,float lean,out float fo){vec2 g=vec2(0.); fo=0.; float cell=.60; for(int k=0;k<2;k++){if(k==1&&lean>.5)break; vec2 q=p/cell+vec2(float(k)*13.7,float(k)*7.3); vec2 i=floor(q), f=fract(q); float s1=h1(i+float(k)*3.1), s2=h1(i+vec2(5.2,1.3)+float(k)*3.1), s3=h1(i+vec2(9.7,4.1)+float(k)*3.1), s4=h1(i+vec2(2.3,8.8)+float(k)*3.1); float ph=fract(t*(1.35+.7*s3)+s1); vec2 c=vec2(.18+.64*s2,.18+.64*s4); vec2 d=f-c; float dist=length(d), rad=ph*.78; float w=exp(-abs(dist-rad)*26.)*(1.-ph)*(1.-ph); g+=d/max(dist,.02)*w*cos((dist-rad)*48.)*(.8+amt); fo+=w*.35; cell*=.82;} return g*amt;}
   void main(){vec3 V=normalize(cameraPosition-vW); float d=length(cameraPosition-vW); vec2 p=vW.xz; float px=d*.0016/max(V.y,.06), g0=gustAt(p,uT), rough; vec2 g=waves(p,px,g0,rough); float foam=0., lens=0.;
    float near=wt(p); if(near>0.){float e=max(${CELL.toFixed(4)},px*.7); vec4 s0=sim(p); float a=sim(p+vec2(e,0.)).r,b=sim(p-vec2(e,0.)).r,c=sim(p+vec2(0.,e)).r,f=sim(p-vec2(0.,e)).r; g+=vec2(a-b,c-f)/(2.*e)*near; foam=s0.b*near; lens=(4.*s0.r-a-b-c-f)/(e*e)*near;}
    // fountains outside the square: rings from a formula, uneven like the real ones
    if(near<1.)for(int i=0;i<${NJ};i++){vec4 j=uJ[i]; if(j.w<.01)continue; vec2 o=p-j.xy; float q=length(o); if(q>6.)continue; vec2 n=o/max(q,.001); float u=nd(p*1.9+j.z+uT*.6).x, A=.16*(1.-near)*min(1.,j.w)*exp(-q*.75)*smoothstep(.05,.5,q)*(.3+1.2*u); g+=n*A*(cos(q*17.-uT*13.+j.z+u*5.)+.6*cos(q*9.-uT*8.+u*4.)); foam=max(foam,(1.-near)*min(1.,j.w)*exp(-q*q/(.10+.12*j.w))*.9);}
+   if(uRain>.001){float rf=0.; vec2 rg=rainRings(p,uT,uRain,uLean,rf); g+=rg*uRain*(.22+.42*g0); rough+=uRain*.015; foam=max(foam,rf*uRain*.06);}
    vec3 N=normalize(vec3(-g.x,1.,-g.y)); float nv=max(dot(V,N),.02), sg=sqrt(rough); vec3 r=reflect(-V,N); r.y=abs(r.y)+sg*.7;
    vec3 A=uSky[6].rgb, c=skyAt(r)*skyDim(); if(uOn>.5){vec4 q=uM*vec4(vW,1.); vec2 u=q.xy/q.w, k=N.xz*vec2(.20,.42)*(1.+4./(1.+d*.2)); u=clamp(u+k+vec2(0.,sg*.10),.002,.998); c=mix(c,textureLod(uR,u,clamp(sg*18.,0.,3.)).rgb,.86);}
    float F=.02+.98*pow(max(1.-nv,0.),5.*exp(-2.69*sg))/(1.+22.7*pow(sg,1.5));
@@ -139,7 +144,7 @@ function makeDrops(){
   const tex=a=>{const t=new THREE.DataTexture(a,DT.w,DT.h,THREE.RGBAFormat,THREE.FloatType); t.needsUpdate=true; return t}; DT.J=tex(J); DT.K=tex(K);
   const o={count:2,type:R.extensions.has('EXT_color_buffer_float')?THREE.FloatType:THREE.HalfFloatType,format:THREE.RGBAFormat,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false};
   state=[new THREE.WebGLRenderTarget(DT.w,DT.h,o),new THREE.WebGLRenderTarget(DT.w,DT.h,o)];
-  moveMat=new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,depthTest:false,depthWrite:false,uniforms:{uP:{value:tex(P)},uV:{value:tex(V)},uJ:{value:DT.J},uK:{value:DT.K},uT:{value:0},uDt:{value:STEP},uMe:{value:new THREE.Vector4()}},vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:FLIGHT});
+  moveMat=new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,depthTest:false,depthWrite:false,uniforms:{uP:{value:tex(P)},uV:{value:tex(V)},uJ:{value:DT.J},uK:{value:DT.K},uT:{value:0},uDt:{value:STEP},uMe:{value:new THREE.Vector4()},uWind:WU.wind},vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:FLIGHT});
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3)); g.setIndex([0,1,2,0,2,3]); g.instanceCount=n;
   spray=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:{uP:{value:null},uV:{value:null},uJ:{value:DT.J},uK:{value:DT.K},uLate:{value:0},uS:{value:SUND},uSky:{value:SKY},uLed:{value:LED}},
    vertexShader:`uniform sampler2D uP,uV,uJ,uK; uniform float uLate; uniform vec3 uS; uniform vec3 uLed[${NJ*2}]; varying vec3 vC; varying vec2 vU; varying float vA,vK,vB,vD,vL;
@@ -229,7 +234,7 @@ function cards(g){const ix=g.index, p=g.attributes.position, n=p.count, up=new I
 // give one mesh of a plant its wind. name is the template, for example o_tree~lo
 export function windy(mesh,name){const P=PLANTS[name.replace('~lo','')]; if(!P)return; const old=mesh.material, m=old.clone(), before=old.onBeforeCompile, key=old.customProgramCacheKey(), card=P[5]!==2&&/^img:o_(leaf|shade|weep|flora)/.test(old.name); if(card)cards(mesh.geometry);
   if(card)m.defines={...m.defines,USE_CARD:''}; const uTree={value:new THREE.Vector4(...P)}, uLeaf={value:new THREE.Vector2(P[4],P[5])};
-  m.onBeforeCompile=(s,r)=>{before.call(m,s,r); Object.assign(s.uniforms,{uT:time,uTree,uLeaf}); s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+SWAY).replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nvec3 swayed=position; sway(swayed,objectNormal);').replace('#include <begin_vertex>','vec3 transformed=swayed;')}; m.customProgramCacheKey=()=>key+'wind'+(card?1:0); mesh.material=m}
+  m.onBeforeCompile=(s,r)=>{before.call(m,s,r); Object.assign(s.uniforms,{uT:time,uTree,uLeaf,uWind:WU.wind}); s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+SWAY).replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nvec3 swayed=position; sway(swayed,objectNormal);').replace('#include <begin_vertex>','vec3 transformed=swayed;')}; m.customProgramCacheKey=()=>key+'wind'+(card?1:0); mesh.material=m}
 
 // ---------------------------------------------------------------- start and every picture
 let warmed=false;
@@ -246,5 +251,6 @@ function oneStep(){const c=R.autoClear, rt=R.getRenderTarget(); R.autoClear=fals
 export function tick(now,x,y,z,away=false){const dt=Math.min(.07,Math.max(0,now-clock)); clock=now; const near=!away&&!waterBox.isEmpty()&&waterBox.distanceToPoint(cam.position)<140;
   if(!near&&!bitsOn&&!late.length&&!nHits){time.value=(time.value+dt)%7200; if(spray)spray.visible=false; return}
   if(ok&&near&&!warmed){warmed=true; for(let i=0;i<70;i++)oneStep()}
-  lights(time.value); me.set(x,y,z,1); acc+=dt; let n=0; while(acc>=STEP&&n++<5){acc-=STEP; oneStep()} if(ok){S.tex.value=wave[0].texture; const u=spray.material.uniforms; u.uP.value=state[0].textures[0]; u.uV.value=state[0].textures[1]; u.uLate.value=acc; spray.visible=near} if(bitMesh)drawBits(acc)}
+  lights(time.value); me.set(x,y,z,1);
+  acc+=dt; let n=0; while(acc>=STEP&&n++<5){acc-=STEP; oneStep()} if(ok){S.tex.value=wave[0].texture; const u=spray.material.uniforms; u.uP.value=state[0].textures[0]; u.uV.value=state[0].textures[1]; u.uLate.value=acc; spray.visible=near} if(bitMesh)drawBits(acc)}
 export const debug={get ok(){return ok},get drops(){return DT.n},get bits(){return bits.filter(b=>b.t<b.life).length},read(){const c=new Float32Array(SIM*SIM*4), h=new Uint16Array(SIM*SIM*4); R.readRenderTargetPixels(wave[0],0,0,SIM,SIM,h); for(let i=0;i<h.length;i++)c[i]=THREE.DataUtils.fromHalfFloat(h[i]); return c},SIM,SIZE,centre:S.c.value};

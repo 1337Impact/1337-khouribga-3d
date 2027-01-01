@@ -19,15 +19,22 @@ export function mine(m){own=m in HOURS&&m!==moodAt(clock())?m:null; last=-1}
 export const moodForAll=()=>moodAt(clock()), mood=()=>want===null?own??moodForAll():want==='live'?moodForAll():want, apart=()=>want===null?own!==null:mood()!==moodForAll(), wish=v=>{want=v}, wished=()=>want;
 
 // ---------------------------------------------------------------- what the shaders read
-// 0 horizon and how many clouds, 1 zenith and stars, 2 glow round the sun and how low it lies, 3 direction and strength of the sun, 4 the same for the moon, 5 light on the clouds and the time, 6 light on foam and spray and how much the sun sparkles, 7 colour of the sun and how much darker the disco makes the sky
-export const SKY=new Float32Array(32);
+// 0 horizon and how many clouds, 1 zenith and stars, 2 glow round the sun and how low it lies, 3 direction and strength of the sun, 4 the same for the moon, 5 light on the clouds and the time, 6 light on foam and spray and how much the sun sparkles, 7 colour of the sun and how much darker the disco makes the sky, 8 weather: cloud cover, cloud darkness, haze, wind scale
+export const SKY=new Float32Array(36);
 export const L={sky:{value:SKY},led:{value:0},glow:{value:0},tower:{value:0},rooms:{value:0},gain:{value:1},
   inside:{day:{value:new THREE.Color(1,1,1)},warm:{value:new THREE.Color()},white:{value:new THREE.Color()},air:{value:new THREE.Color()}},
   outside:{day:{value:new THREE.Color(1,1,1)},warm:{value:new THREE.Color()},white:{value:new THREE.Color()},air:{value:new THREE.Color()}},
   park:{day:{value:new THREE.Color(1,1,1)},warm:{value:new THREE.Color()},white:{value:new THREE.Color()},air:{value:new THREE.Color()}}};
+// shared weather uniforms. weather.js writes them, sky/nature/grass/baked materials read them. clear weather leaves all of them neutral
+// uCover starts as the existing lamp field (already uploaded) until the first rain builds the real cover heightfield, so clear weather allocates no texture
+export const WU={rain:{value:0},cloud:{value:0},haze:{value:0},wind:{value:1},sun:{value:1},ambient:{value:0},amb:{value:0},
+  wet:{value:0},puddle:{value:0},lean:{value:0},time:{value:0},
+  cover:{value:null},coverBox:{value:new THREE.Vector4(0,0,1,1)},coverRange:{value:new THREE.Vector2(-10,56)},
+  lamp:{value:null},lampBox:{value:new THREE.Vector4(-170,-150,440,760)},rainCol:{value:new THREE.Color(.62,.68,.78)},windDir:{value:new THREE.Vector2(.86,.51)}};
 export const GLSL=`
-uniform vec4 uSky[8];
-vec3 skyAt(vec3 d){float y=clamp(d.y,0.,1.); vec3 c=mix(uSky[0].rgb,uSky[1].rgb,pow(y,.6)); float s=dot(normalize(d.xz+vec2(1e-5)),normalize(uSky[3].xz+vec2(1e-5)))*.5+.5; return c+uSky[2].rgb*(pow(max(s,0.),6.)*exp(-y*uSky[2].w)+.16*s*exp(-y*uSky[2].w*.45));}
+uniform vec4 uSky[9];
+vec3 skyAt(vec3 d){float y=clamp(d.y,0.,1.); vec3 c=mix(uSky[0].rgb,uSky[1].rgb,pow(y,.6)); float s=dot(normalize(d.xz+vec2(1e-5)),normalize(uSky[3].xz+vec2(1e-5)))*.5+.5; c+=uSky[2].rgb*(pow(max(s,0.),6.)*exp(-y*uSky[2].w)+.16*s*exp(-y*uSky[2].w*.45));
+ float cov=uSky[8].x, hz=uSky[8].z; if(cov>0.||hz>0.){float lum=dot(c,vec3(.2126,.7152,.0722)); c=mix(c,lum*vec3(.94,.97,1.03),cov*.55); c*=1.-cov*.20; c=mix(c,mix(c,uSky[0].rgb*vec3(.85,.90,1.),.35),hz*.5);} return c;}
 vec3 skyDim(){float f=1.+uSky[7].w; return f*mix(vec3(1.,.65,.9),vec3(1.),f);}
 `;
 
@@ -49,17 +56,50 @@ const YELLOW=[1.30,.70,.27], LED=[.74,.92,1.20], OFFICE=[1.03,1.0,.93];   // lan
 let foam=SKY.slice(24,28);   // the light on the water as the hour says it, before the disco takes it away
 const lampsAt=h=>{const e=62*Math.sin((h-6)/12*Math.PI); return h<12?1-smooth(-3,1,e):1-smooth(0,2.2,e)};
 export const lampsForAll=()=>lampsAt(clock());   // what counts for everybody, whatever you chose
+let base=null;
+const lum=c=>c[0]*.2126+c[1]*.7152+c[2]*.0722, mulc=(c,k)=>[c[0]*k,c[1]*k,c[2]*k], desat=(c,k)=>{const l=lum(c); return [c[0]+(l*.94-c[0])*k,c[1]+(l*.97-c[1])*k,c[2]+(l*1.03-c[2])*k]};
 function set(h){
   const e=62*Math.sin((h-6)/12*Math.PI), am=h<12, q=at(e), dir=path(h), moon=path((h+12)%24), S=(i,c,w)=>SKY.set([...c,w],i*4);
-  const sun=am?smooth(-.5,9,e):smooth(1.5,14,e), tint=am?mixed([1.08,.62,.34],[1,1,1],smooth(2,26,e)):mixed([1.06,.70,.42],[1,1,1],smooth(4,26,e)), lamps=lampsAt(h), night=smooth(-4,-14,e);
-  S(0,q[1],q[5]); S(1,q[2],q[7]); S(2,q[3],q[4]); S(3,dir,smooth(-1.2,.4,e)); S(4,moon,night); S(5,q[6],SKY[23]); S(6,mixed(q[9].map(v=>v*1.05),[1,1,1],sun),sun); foam=SKY.slice(24,28); S(7,mixed([5,1.5,.28],[14,12.5,10],smooth(0,22,e)),0);
+  const sun=am?smooth(-.5,9,e):smooth(1.5,14,e), tint=am?mixed([1.08,.62,.34],[1,1,1],smooth(2,26,e)):mixed([1.06,.70,.42],[1,1,1],smooth(4,26,e)), lamps=lampsAt(h), night=smooth(-4,-14,e), sunW=smooth(-1.2,.4,e);
+  const air=q[9], rest=1-sun, col=(g,k,lamp,warm,white)=>({day:tint.map(v=>v*sun),air:air.map(v=>v*k*rest),warm:warm.map(v=>v*lamp),white:white.map(v=>v*lamp)});
+  base={e,am,q,dir,moon,sun,night,sunW,tint,lamps,rest,air,
+    inside:col(L.inside,2,rest*1.9,YELLOW,OFFICE),park:col(L.park,1,rest,YELLOW,OFFICE),outside:col(L.outside,1,lamps,YELLOW,LED),
+    foam:mixed(q[9].map(v=>v*1.05),[1,1,1],sun),sunCol:mixed([5,1.5,.28],[14,12.5,10],smooth(0,22,e)),
+    gain:lerp(3.5,1,sun),rooms:am?1-smooth(-8,2,e):1-smooth(-7,3,e)};
+  S(0,q[1],q[5]); S(1,q[2],q[7]); S(2,q[3],q[4]); S(3,dir,sunW); S(4,moon,night); S(5,q[6],SKY[23]); S(6,base.foam,sun); S(7,base.sunCol,0); SKY[31]=0; SKY[32]=0; SKY[33]=0; SKY[34]=0; SKY[35]=1;
   Object.assign(now,{e,sun,lamps,open:q[8],morning:am});
-  const air=q[9], rest=1-sun, put=(g,k,lamp,warm,white)=>{g.day.value.setRGB(...tint.map(v=>v*sun)); g.air.value.setRGB(...air.map(v=>v*k*rest)); g.warm.value.setRGB(...warm.map(v=>v*lamp)); g.white.value.setRGB(...white.map(v=>v*lamp))};
-  put(L.inside,2,rest*1.9,YELLOW,OFFICE); put(L.park,1,rest,YELLOW,OFFICE); put(L.outside,1,lamps,YELLOW,LED);
-  L.led.value=lamps; L.glow.value=lamps; L.tower.value=lamps; L.rooms.value=am?1-smooth(-8,2,e):1-smooth(-7,3,e); L.gain.value=lerp(3.5,1,sun)}
+  applyWeather();
+  L.led.value=lamps; L.glow.value=lamps; L.tower.value=lamps; L.rooms.value=base.rooms; L.gain.value=base.gain}
+// layer the current weather over the clear-sky baseline. Every term is neutral when WU holds clear values, so clear weather matches the original sky exactly
+export function applyWeather(){
+  if(!base)return;
+  const wc=clamp(WU.cloud.value), wr=clamp(WU.rain.value), wh=clamp(WU.haze.value), ws=clamp(WU.sun.value), wa=clamp(WU.ambient.value), wwind=WU.wind.value;
+  const b=base, q=b.q, day=clamp(b.sun*1.25,0,1), dark=clamp(wc*.72+wr*.2,0,1), S=(i,c,w)=>SKY.set([...c,w],i*4);
+  const hor=mulc(desat(q[1],wc*.5), 1-wc*(.16+.06*day)-wr*.08), zen=mulc(desat(q[2],wc*.45), 1-wc*(.20+.08*day)-wr*.06);
+  const glow=mulc(q[3], (1-wc*.78)*(1-wr*.25)), cl=mulc(desat(q[6],wc*.35), (1-wc*.38-wr*.18));
+  S(0,hor,Math.min(1.8,q[5]+wc*1.15+wr*.15)); S(1,zen,q[7]*(1-wc*.95)); S(2,glow,q[4]); S(3,b.dir,b.sunW*ws);
+  S(4,b.moon,b.night*(1-wc*.8-wr*.12)); S(5,cl,SKY[23]); S(6,mulc(b.foam,.55+.45*ws),b.sun*ws);
+  SKY.set([...mulc(b.sunCol,.72+.28*ws)],28); SKY[32]=wc; SKY[33]=dark; SKY[34]=wh; SKY[35]=wwind;
+  const dayK=.60+.40*ws, setG=(g,c)=>{g.day.value.setRGB(...mulc(c.day,dayK)); g.air.value.setRGB(...c.air); g.warm.value.setRGB(...c.warm); g.white.value.setRGB(...c.white)};
+  setG(L.inside,b.inside); setG(L.park,b.park); setG(L.outside,b.outside);
+  // a little extra cool diffuse on outside materials under thick cloud (uWxAmb is zero in clear weather)
+  WU.amb.value=wa; WU.sun.value=ws;
+}
+// run a render with the clear-weather baseline, then put the current weather back. Used when the room reflections are
+// captured, so an environment map made while it rains or under thick cloud is identical to the clear one and never leaves
+// a zone darker or warmer after the weather returns to clear.
+export function clearWeather(fn){
+  const c=WU.cloud.value,r=WU.rain.value,h=WU.haze.value,s=WU.sun.value,a=WU.ambient.value,ab=WU.amb.value,w=WU.wet.value,p=WU.puddle.value;
+  WU.cloud.value=0; WU.rain.value=0; WU.haze.value=0; WU.sun.value=1; WU.ambient.value=0; WU.amb.value=0; WU.wet.value=0; WU.puddle.value=0;
+  applyWeather();
+  try{return fn()} finally {
+    WU.cloud.value=c; WU.rain.value=r; WU.haze.value=h; WU.sun.value=s; WU.ambient.value=a; WU.amb.value=ab; WU.wet.value=w; WU.puddle.value=p;
+    applyWeather();
+  }
+}
 // the light on everything that has no baked picture: people, cars, trees. it comes from one place, by day the sun and by night the moon
 const MOON=new THREE.Color(.50,.66,1);
-export function shine(sun,strong){const e=now.e, m=smooth(-6,-16,e)*.10; sun.intensity=strong*now.sun+m; sun.color.setRGB(1,.93,.82); if(now.sun>0)sun.color.multiply(L.outside.day.value.clone().multiplyScalar(1/now.sun)); else sun.color.copy(MOON)}
+export function shine(sun,strong){const e=now.e, m=smooth(-6,-16,e)*.10; sun.intensity=strong*now.sun*WU.sun.value+m*(1-.85*clamp(WU.cloud.value)); sun.color.setRGB(1,.93,.82); if(now.sun>0)sun.color.multiply(L.outside.day.value.clone().multiplyScalar(1/now.sun)); else sun.color.copy(MOON)}
 // is one of the two sets of light pictures still needed?
 export const needsNight=()=>want!==null&&mood()!=='day'||now.sun<1||now.e<34&&!now.morning||now.morning&&now.e<0, needsDay=()=>want!==null&&want!=='sunset'&&mood()!=='night'||now.sun>0||now.morning&&now.e>-14;
 
@@ -80,7 +120,7 @@ let bowl=null; export function dome(sc){
       if(uSky[4].w>.01){vec3 M=uSky[4].xyz, a=normalize(cross(M,vec3(0.,1.,0.))); vec2 p=vec2(dot(d,a),dot(d,cross(a,M)))/.0165; float r=length(p); if(m>0.){float face=smoothstep(1.,.93,r)*(.62+.55*fbm(p*1.7+4.))*(1.-.25*r*r); c+=vec3(1.25,1.2,1.08)*uSky[4].w*up*(face*1.5+.050*exp(-(r-1.)*.35)*step(1.,r)+.012*exp(-r*.06));}}
       if(uSky[3].w>.01){c+=uSky[7].rgb*uSky[3].w*up*(smoothstep(.99990,.99995,s)*2.+.10*pow(max(s,0.),900.)+.018*pow(max(s,0.),60.));}
      }
-     if(uSky[0].w>.01&&d.y>0.){vec2 p=d.xz/(d.y+.16)*1.25+vec2(T*.0011,T*.0006); float a=fbm(p*.8+2.), b=fbm(p*vec2(5.,7.)+a*3.), e=smoothstep(.44,.64,a*.42+b*.62)*smoothstep(.0,.10,d.y)*uSky[0].w; vec2 k=normalize(uSky[3].xz+vec2(1e-5)); float to=dot(normalize(d.xz+vec2(1e-5)),k)*.5+.5; float up_=smoothstep(.0,.9,d.y); vec3 w=mix((uSky[0].rgb+uSky[1].rgb)*.42+uSky[5].rgb*.10,uSky[5].rgb*(.45+.9*b),clamp(pow(max(to,0.),2.6)*(1.-.45*up_)+.10,0.,1.)); c=mix(c,w,e*.85);}   // small torn clouds, lit from below
+     if(uSky[0].w>.01&&d.y>0.){float cov=uSky[8].x, cd=uSky[8].y, wsp=uSky[8].w; vec2 p=d.xz/(d.y+.16)*1.25+vec2(T*.0011,T*.0006)*wsp; float a=fbm(p*.8+2.), b=fbm(p*vec2(5.,7.)+a*3.), e=smoothstep(mix(.44,.08,cov),mix(.64,.30,cov),a*.42+b*.62)*smoothstep(.0,.10,d.y)*uSky[0].w; vec2 k=normalize(uSky[3].xz+vec2(1e-5)); float to=dot(normalize(d.xz+vec2(1e-5)),k)*.5+.5; float up_=smoothstep(.0,.9,d.y); vec3 cl=uSky[5].rgb*(.45+.9*b); cl=mix(cl,cl*vec3(.55,.59,.65),cd*(.55+.45*b)); vec3 w=mix((uSky[0].rgb+uSky[1].rgb)*.42+uSky[5].rgb*.10,cl,clamp(pow(max(to,0.),2.6)*(1.-.45*up_)+.10,0.,1.)); c=mix(c,w,min(1.,e*(.85+cov*.15)));}   // clouds, thicker and darker under weather
      gl_FragColor=vec4(c*uTint*skyDim(),1.);
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
@@ -93,7 +133,7 @@ export const plain=on=>{bowl.uniforms.uPlain.value=on?1:0};
 
 // ---------------------------------------------------------------- every material: haze in the colour of the sky behind it, and lamps that light people, cars and trees
 // FIELD is a map of the ground with the light of the lamps on it. red counts the yellow ones and green the white ones
-const F={x:-170,z:-150,w:440,h:760}, data=new Uint16Array(F.w*F.h*4), field=new THREE.DataTexture(data,F.w,F.h,THREE.RGBAFormat,THREE.HalfFloatType); field.magFilter=field.minFilter=THREE.LinearFilter; field.needsUpdate=true; field.clone=()=>field;   // three.js copies the uniforms of its materials, and this keeps it one picture
+const F={x:-170,z:-150,w:440,h:760}, data=new Uint16Array(F.w*F.h*4), field=new THREE.DataTexture(data,F.w,F.h,THREE.RGBAFormat,THREE.HalfFloatType); field.magFilter=field.minFilter=THREE.LinearFilter; field.needsUpdate=true; field.clone=()=>field; WU.lamp.value=field; if(!WU.cover.value)WU.cover.value=field; WU.lampBox.value.set(F.x,F.z,F.w,F.h);   // three.js copies the uniforms of its materials, and this keeps it one picture
 const lamps_=new Float32Array(8);
 function patch(){const C=THREE.ShaderChunk, swap=(k,a,b)=>{if(!C[k].includes(a))throw new Error('three.js changed '+k); C[k]=C[k].replace(a,b)};
   swap('fog_pars_vertex','varying float vFogDepth;','varying float vFogDepth; varying vec3 vFogAt;'); swap('fog_vertex','vFogDepth = - mvPosition.z;','vFogDepth = - mvPosition.z; vFogAt = mvPosition.xyz;');
@@ -135,7 +175,8 @@ export const TOWER={uniforms:{uTower:L.tower,uSky:L.sky},head:'uniform float uTo
 
 // ---------------------------------------------------------------- running it
 // changed is called when the light is so different that the surroundings have to be taken again
-let last=-1, seen=null; const mark=()=>[now.sun,now.lamps*.6,Math.log2(1e-3+SKY[0]+SKY[1]+SKY[2])*.35];
+// what the time of day looks like, without the weather layer: weather changes never invalidate the zone environment maps
+let last=-1, seen=null; const mark=()=>{const h=base?base.q[1]:[SKY[0],SKY[1],SKY[2]]; return [now.sun,now.lamps*.6,Math.log2(1e-3+h[0]+h[1]+h[2])*.35]};
 export function tick(t,changed){SKY[23]=t; const s=Math.floor(t); if(s!==last||fixed!==null&&own===null&&hour!==fixed){last=s; hour=mineHour(); set(hour); lamps_.set([...L.outside.warm.value.toArray().map(v=>v*Math.PI),now.lamps,...L.outside.white.value.toArray().map(v=>v*Math.PI),0])} const m=mark(); if(!seen||m.some((v,i)=>Math.abs(v-seen[i])>.09)){const first=!seen; seen=m; if(!first)changed()}}
 // the clock for tests: hours, or nothing to let it run again
 export function go(h){fixed=h??null; own=null; last=-1}

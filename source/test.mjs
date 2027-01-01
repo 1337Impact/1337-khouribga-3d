@@ -48,6 +48,7 @@ const TASKS = {
   'unit:staff':  {cmd: ['node', 'test_staff.mjs'], type: 'unit'},
   'unit:ps':     {cmd: ['node', 'test_ps.mjs'], type: 'unit'},
   'unit:tune':   {cmd: ['node', 'test_tune.mjs'], type: 'unit'},
+  'unit:weather':{cmd: ['node', 'test_weather.mjs'], type: 'unit'},   // weather presets, wetness and shared-state validation
 
   // Python geometry check (needs out/full.glb)
   'cats:way':    {cmd: [PY, '-I', 'cats_way.py'], type: 'py', needsFull: true},
@@ -185,7 +186,7 @@ const RULES = [
   [/^source\/test_lost\.js$/, ['lost']],
   [/^source\/test_net\.js$/, ALL_NET_IDS],
   [/^source\/cats_way\.py$/, ['cats:way']],
-  [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff|tables|tune)\.(m?js)$|^source\/test_ps\.mjs$/, []], // covered by always-on unit tests
+  [/^source\/test_(wallet|bank|visitor|trail|lift|chat|fleet|shake|pet|fight|chess|staff|tables|tune|weather)\.(m?js)$|^source\/test_ps\.mjs$/, []], // covered by always-on unit tests
   [/^source\/test\.mjs$/, []],
 
   // The walk to somebody
@@ -231,6 +232,7 @@ const RULES = [
   [/^source\/(disco|show)\.js$|^source\/disco\.py$/, ['disco:ui', 'view', 'cats:sim', 'net:dj']],
   [/^source\/(booth|bank|wallet)\.js$/, ['net:dj']],
   [/^source\/view\.js$/, ['view']],
+  [/^source\/(weather|weather_core)\.js$/, ['out', 'view', 'lost', 'net:meet']],
 
   // Multiplayer features
   [/^source\/(chat|ping)\.js$/, ['net:chat']],
